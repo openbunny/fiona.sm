@@ -272,7 +272,7 @@ url_api = "https://api.github.com/repos/lycheeverse/lychee/releases/assets/40995
 
 [[tools."npm:renovate"]]
 version = "44.239.1"
-aube = { path = ".mise/locks/npm-renovate/44.239.1~aa673d8d", digest = "sha256:76160ec7abf14b18ca03dbf1974a19d09d11a0ae3f19d2a6d5cdc995243b7353" }
+aube = { path = ".mise/locks/npm-renovate/44.239.1~aa673d8d", digest = "sha256:673825b50b157e55bdb3bbfe323bc95bb14ba0a1972cffbc421b946e051b0785" }
 backend = "npm:renovate"
 specifiers = ["44.239.1"]
 
