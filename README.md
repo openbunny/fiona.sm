@@ -1,45 +1,72 @@
-# fiona.sm
+<!-- markdownlint-disable MD041 -->
+
+<div align="center">
+  <img src="./public/img/bd0a1c582aa64034a09953f1571e2782fdae0b481ffc42371b836b1fc92611e7f02ec73b31412729aae840b832052051b5db404ecf532a3a38219451eb273c34.webp" alt="fiona.sm" width="400" />
+
+  <h1>fiona.sm</h1>
+
+  <p>
+    <em>Personal site, blog and PGP key canary for fiona</em>
+  </p>
+</div>
+
+<!-- markdownlint-enable MD041 -->
 
 [![renew by 29 december 2026](https://img.shields.io/badge/renew%20by-29%20december%202026-000000)](https://fiona.sm/canary.asc)
 
-Personal site for fiona, with a blog and a PGP key canary at `/canary`.
+## Abstract
 
-The badge and the proof-of-date section below are rewritten by
-`bun run canary renew`; edit them there, not by hand.
+fiona.sm is fiona's personal site: a blog, a CV and a warrant canary at
+`/canary`, built as a Next.js static export. This document serves two readers:
+anyone verifying the canary or a published post, and anyone changing the site.
+The canary is the clearsigned statement at `https://fiona.sm/canary.asc`. A
+site that could ship without a verifiable statement could hide a compromise, so
+the build fails unless the statement verifies against `public/fiona.asc`
+([AGENTS.md §4](AGENTS.md#4-the-canary-must-verify-or-the-build-must-fail)).
+Posts carry the same guarantee: a clearsigned manifest attests to the article
+text a browser receives, and the build fails when it disagrees with the built
+posts
+([§7](AGENTS.md#7-the-post-content-manifest-must-verify-or-the-build-must-fail)).
 
-## Shared libraries
+## Usage
 
-The site consumes published `@openbunny/theme` tokens, self-hosted fonts, and
-`@openbunny/react` components. `package.json` pins both packages; `bun.lock`
-pins their resolved files. Tailwind scans the component package through the
-`@source` entry in `app/globals.css`.
+### Verify the canary
 
-Site adapters keep lowercase copy, dates, and clipboard actions local.
-Command blocks use the shared components with those adapters. The theme supplies
-woff fonts for social images and woff2 fonts for browsers. Artwork and print
-rules stay in the site.
+The signed document is `https://fiona.sm/canary.asc`, not the rendered
+`/canary` page.
 
-## What to verify
+1. Fetch the public key and the statement:
 
-The live document is the clearsigned statement at `https://fiona.sm/canary.asc`,
-not the rendered page.
+   ```bash
+   curl -fsSO https://fiona.sm/fiona.asc && curl -fsSO https://fiona.sm/canary.asc
+   ```
 
-```bash
-curl -fsSO https://fiona.sm/fiona.asc
-curl -fsSO https://fiona.sm/canary.asc
-gpg --import fiona.asc
-gpg --verify canary.asc
-```
+2. Import the key:
 
-The fingerprint is `4820 FA93 8BA2 573D E08E  4FAD 45B4 B546 0D72 A034`. Compare
-it against an independent source. The good signature is the cryptography; the
-warning about trust is expected and correct.
+   ```bash
+   gpg --import fiona.asc
+   ```
 
-Or locate the key by email:
+   Alternatively, fetch it by email through the Web Key Directory
+   [[2]](#bibliography):
 
-```bash
-gpg --locate-keys mail@fiona.sm
-```
+   ```bash
+   gpg --locate-keys mail@fiona.sm
+   ```
+
+3. Compare the key's fingerprint,
+   `4820 FA93 8BA2 573D E08E  4FAD 45B4 B546 0D72 A034`, against an independent
+   source.
+
+4. Verify the statement:
+
+   ```bash
+   gpg --verify canary.asc
+   ```
+
+   `Good signature` is the cryptographic result. The warning that the key is
+   not certified with a trusted signature reports the local trust database,
+   not the signature.
 
 ### Check the proof of date
 
@@ -70,63 +97,123 @@ question in a browser: <https://xmrchain.net/block/3773944>.
 
 Substitute the height and hash from the statement you fetched.
 
-## Running it
+### Verify a post
 
-```bash
-bun install
-bun dev
-```
+Follow <https://fiona.sm/blog/verify-posts>. It checks a post's published text
+at `https://fiona.sm/posts/<slug>.txt` against the signed manifest
+`https://fiona.sm/posts.asc` with the key above.
 
-`bun dev` serves `https://localhost:3000` with a self-signed certificate.
-Production TLS is Cloudflare's. See [deployment](docs/deployment.md) for the build and migration checklist.
+### Report a security issue
 
-`bun run verify-asc` checks the published key and statement against the
-fingerprint pinned in `lib/canary/canary.ts`. It runs before the production
-build, so a build that cannot verify the canary does not ship.
+Email `mail@fiona.sm` about key compromise, duress or a vulnerability. The
+public policy is `https://fiona.sm/security-policy.txt`.
 
-Renew the statement with the YubiKey:
+## Concepts
 
-```bash
-bun run canary renew
-```
+### Signed artifacts gate the build
 
-The merge bar is `just quality`. `just check` is its offline, pre-push subset:
-`bun run check` — formatting, lint, types, docs, spelling, dead code and the
-test suite, which builds first because the build-output tests assert the
-production `.next/` output — plus a `typos` spelling check, a Renovate config
-check and semgrep.
-`just quality` adds a lockfile dependency scan and a gitleaks history scan.
-`just exhaustive` adds the Playwright suite on top of `just quality`, and is
-not required to merge. `just actions-check` gates the workflow files.
-`mise trust && mise install` provisions the pinned tools
-those gates call and writes `mise.lock`.
+Every deploy command (`bun run build:cloudflare`, `vercel.json` and the
+`Dockerfile`) runs `bun run verify-asc` before `next build` and
+`bun run manifest verify` after it. Both check artifacts signed by the key on
+the owner's YubiKey. A change to the canary's claims or to a published post's
+text therefore cannot pass until the owner signs the regenerated artifact; that
+failure is the design, not a broken gate.
+[The post content manifest](docs/post-manifest.md) owns the manifest's
+normalisation and format.
 
-`just semgrep` runs the comment and voice rules. `just check` runs it too.
+### Proof of date
 
-Enable the hooks in a fresh clone:
+The statement's last line quotes a Monero block height and hash fetched at
+signing time. `bun run canary renew` rejects a height that does not exceed the
+published one or advances implausibly for the time elapsed since the last
+signing
+([AGENTS.md §4](AGENTS.md#4-the-canary-must-verify-or-the-build-must-fail)).
+The node query above uses the daemon's `get_block_header_by_height` RPC
+[[3]](#bibliography).
 
-```bash
-git config core.hooksPath .githooks
-```
+### Generated README content
 
-## Reporting
+`bun run canary renew` rewrites the renew-by badge and the "Check the proof of
+date" section from the newly signed statement. Change their templates in
+[`lib/publish/readme-badge.ts`](lib/publish/readme-badge.ts) and
+[`lib/publish/readme-proof-date.ts`](lib/publish/readme-proof-date.ts), not
+their text in this file.
 
-For anything sensitive, key compromise, duress or a vulnerability, email
-`mail@fiona.sm`. The public route is `https://fiona.sm/security-policy.txt`.
+### Shared libraries
 
-## Contributing
+The site consumes published `@openbunny/theme` tokens, self-hosted fonts, and
+`@openbunny/react` components. `package.json` pins both packages; `bun.lock`
+pins their resolved files. Tailwind scans the component package through the
+`@source` entry in `app/globals.css`.
 
-This repository follows the [openbunny organisation
-defaults](https://github.com/openbunny/.github): contribution, code of
-conduct, security and support policies, plus the DCO check on pull requests.
-`just check` is the offline gate; `just quality` is the merge gate and adds the
-dependency and history scans. CI runs `just quality` and `just bun-e2e`.
+Site adapters keep lowercase copy, dates, and clipboard actions local.
+Command blocks use the shared components with those adapters. The theme supplies
+woff fonts for social images and woff2 fonts for browsers. Artwork and print
+rules stay in the site.
 
-Two invariants gate the build, and a change that reaches either needs the
-owner's signing key rather than a code fix. `verify-asc` fails the build when
-the published statement does not verify against `lib/canary/canary.ts`, and
-`manifest verify` fails it when the built post text disagrees with the signed
-manifest. Both are signed artifacts: regenerating either needs a signature from
-the key on the YubiKey, so a pull request that changes site content or a
-published post cannot go green on its own. That is the design, not a broken
-gate.
+### Tool providers
+
+The flake's development shell supplies bun, node, mise, Colima, the gate
+tools, the image tools `docs/adding-a-post.md` uses and the language servers
+Zed launches for this repository, from the nixpkgs revision `flake.lock` pins.
+Bun follows `engines.bun`: nixpkgs' build when the versions match, otherwise
+the release archive whose hash `flake.nix` records. `mise.toml` and `mise.lock` pin the gate tools CI
+installs; nixpkgs matches some of those pins exactly and others within a patch
+or minor version. `gpg` comes from the host, because canary renewal and
+manifest signing use its card agent.
+
+## Developer instructions
+
+Prerequisite: Nix with flakes enabled.
+
+1. Enter the development shell:
+
+   ```bash
+   nix develop
+   ```
+
+2. Install the dependencies:
+
+   ```bash
+   bun install --frozen-lockfile
+   ```
+
+3. Enable the Git hooks:
+
+   ```bash
+   git config core.hooksPath .githooks
+   ```
+
+4. Serve the site at `https://localhost:3000` with a self-signed certificate:
+
+   ```bash
+   bun dev
+   ```
+
+With direnv, `direnv allow` loads the same shell on entering the directory.
+Launch Zed from the shell with `zed .` so it resolves the language servers.
+`just actions-check` needs a Docker daemon: run `colima start` first and
+`colima stop` afterwards.
+
+Read [AGENTS.md](AGENTS.md) before changing visitor-facing text,
+`app/globals.css` or the canary pipeline. Its
+[gates section](AGENTS.md#6-gates) owns the checks: `just check` is the
+offline pre-push gate, `just quality` is the merge gate, CI runs
+`just quality` and `just bun-e2e`, and `just actions-check` gates the
+workflow files. [Adding a post](docs/adding-a-post.md) owns publishing a post,
+[deployment](docs/deployment.md) owns the build and deployment, and
+[architecture notes](docs/architecture.md) record component decisions. The
+owner renews the canary with the YubiKey through `bun run canary renew`.
+
+Contributions follow the openbunny organisation defaults [[1]](#bibliography):
+contribution, code of conduct, security and support policies, and the DCO
+check on pull requests.
+
+## Bibliography
+
+1. openbunny. Organisation defaults. <https://github.com/openbunny/.github>
+2. W. Koch. OpenPGP Web Key Directory. IETF Internet-Draft
+   draft-koch-openpgp-webkey-service.
+   <https://datatracker.ietf.org/doc/draft-koch-openpgp-webkey-service/>
+3. Monero Project. Daemon RPC: `get_block_header_by_height`.
+   <https://docs.getmonero.org/rpc-library/monerod-rpc/>
