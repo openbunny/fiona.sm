@@ -9,7 +9,7 @@ lockfile = true
 [tools]
 # aqua backends ship a prebuilt binary for every pinned tool below; none is
 # compiled from source.
-act = "0.2.97"
+act = "0.2.98"
 actionlint = "1.7.12"
 # Installs the binary under its full name, not the `ec` alias its own docs
 # use -- `mise which editorconfig-checker` is the one that resolves.
@@ -20,18 +20,18 @@ lychee = "0.24.2"
 # @yarnpkg/libzip@3.2.2 lost npm provenance attestation because arcanis
 # (yarnpkg/berry's own maintainer) published it by hand, confirmed via
 # `npm view @yarnpkg/libzip@3.2.2 _npmUser`, not a compromised release.
-"npm:renovate" = { version = "44.239.1", trust_policy_excludes = [
+"npm:renovate" = { version = "44.263.5", trust_policy_excludes = [
   "@yarnpkg/libzip@3.2.2",
 ] }
 osv-scanner = "2.7.1"
 pinact = "5.0.2"
-semgrep = "1.185.0"
+semgrep = "1.187.0"
 # semgrep installs through the pypi backend, which refuses to write a
 # dependency lock without uv 0.12.10 or newer. A runner without uv fails the
 # semgrep install, not the semgrep gate.
-uv = "0.13.8"
+uv = "0.13.10"
 typos = "1.52.2"
-zizmor = "1.32.0"
+zizmor = "1.33.1"
 
 [env]
 # Left unset, Playwright falls back to a machine-wide browser cache that

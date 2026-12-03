@@ -25,21 +25,36 @@ export function cloudflareHeaders(assetPaths: readonly string[]): string {
       value: "public, max-age=0, must-revalidate",
     },
   ]
-  const blocks = [
-    "/*\n" +
-      globalHeaders.map(({ key, value }) => `  ${key}: ${value}`).join("\n"),
-    "/_next/static/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable",
-  ]
-
-  for (const assetPath of [...new Set(assetPaths)].sort()) {
-    const path =
-      assetPath === "/index.html" ? "/" : assetPath.replace(/\.html$/u, "")
+  const routeHeadersFor = (path: string): Map<string, string> => {
     const headers = new Map<string, string>()
     for (const rule of rules.filter((rule) => rule.matches(path))) {
       for (const { key, value } of rule.headers) {
         headers.set(key, value)
       }
     }
+    return headers
+  }
+  const headerLines = (headers: Iterable<readonly [string, string]>): string =>
+    [...headers].map(([key, value]) => `  ${key}: ${value}`).join("\n")
+  const globalLines = headerLines(
+    globalHeaders.map(({ key, value }) => [key, value] as const)
+  )
+  const rootHeaders = new Map(
+    globalHeaders.map(({ key, value }) => [key, value] as const)
+  )
+  for (const [key, value] of routeHeadersFor("/")) rootHeaders.set(key, value)
+  const blocks = [
+    `/*/\n${globalLines}`,
+    `/*:rest\n${globalLines}`,
+    `/\n${headerLines(rootHeaders)}`,
+    "/_next/static/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable",
+  ]
+
+  for (const assetPath of [...new Set(assetPaths)].sort()) {
+    const path =
+      assetPath === "/index.html" ? "/" : assetPath.replace(/\.html$/u, "")
+    if (path === "/") continue
+    const headers = routeHeadersFor(path)
     if (shareCardPath.test(path)) {
       headers.set("Content-Type", "image/png")
       headers.set("Cache-Control", "public, max-age=31536000, immutable")

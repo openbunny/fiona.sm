@@ -60,7 +60,7 @@ afterEach(() => {
 })
 
 describe("CV document viewer", () => {
-  it("renders every PDF page without enabling evaluation or external fonts", async () => {
+  it("renders every PDF page without external fonts", async () => {
     const { container } = render(<CvViewer />)
 
     await waitFor(() => {
@@ -70,7 +70,6 @@ describe("CV document viewer", () => {
 
     expect(mocks.getDocument).toHaveBeenCalledWith({
       url: "/cv.pdf",
-      isEvalSupported: false,
       useSystemFonts: false,
     })
     expect(pdfDocument.getPage).toHaveBeenCalledTimes(2)

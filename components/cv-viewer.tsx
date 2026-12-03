@@ -47,7 +47,6 @@ export function CvViewer(): ReactElement {
         pdfjs.GlobalWorkerOptions.workerSrc = "/vendor/pdf.worker.min.mjs"
         const task = pdfjs.getDocument({
           url: pdfPath,
-          isEvalSupported: false,
           useSystemFonts: false,
         })
         documentTask = task
