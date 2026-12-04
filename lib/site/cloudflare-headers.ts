@@ -1,13 +1,17 @@
 import { match } from "path-to-regexp"
 
 import { routeHeaders } from "@/lib/site/route-headers"
+import { withScriptHashes } from "@/lib/site/inline-script-hashes"
 import { securityHeaders } from "@/lib/site/security-headers"
 
 const headerRuleLimit = 100
 const headerLineLimit = 2000
 const shareCardPath = /\/opengraph-image\/[0-9a-f]{128}$/u
 
-export function cloudflareHeaders(assetPaths: readonly string[]): string {
+export function cloudflareHeaders(
+  assetPaths: readonly string[],
+  scriptHashes: ReadonlyMap<string, readonly string[]> = new Map()
+): string {
   if (assetPaths.length === 0) {
     throw new Error(
       "The static export contains no assets. Run `bun run build` before generating Cloudflare headers."
@@ -36,13 +40,28 @@ export function cloudflareHeaders(assetPaths: readonly string[]): string {
   }
   const headerLines = (headers: Iterable<readonly [string, string]>): string =>
     [...headers].map(([key, value]) => `  ${key}: ${value}`).join("\n")
-  const globalLines = headerLines(
+  const csp = "Content-Security-Policy"
+  const defaultCsp = globalHeaders.find(({ key }) => key === csp)?.value ?? ""
+  const hashedCsp = (headers: Map<string, string>, html: string) => {
+    const policy = headers.get(csp)
+    const hashes = scriptHashes.get(html)
+    if (policy && hashes) headers.set(csp, withScriptHashes(policy, hashes))
+  }
+  if (scriptHashes.size > 0 && !scriptHashes.has("/404.html")) {
+    throw new Error(
+      "The static export has no 404.html; missing paths inherit its script hashes, so the default rule cannot be written."
+    )
+  }
+  const defaultHeaders = new Map(
     globalHeaders.map(({ key, value }) => [key, value] as const)
   )
+  hashedCsp(defaultHeaders, "/404.html")
+  const globalLines = headerLines(defaultHeaders)
   const rootHeaders = new Map(
     globalHeaders.map(({ key, value }) => [key, value] as const)
   )
   for (const [key, value] of routeHeadersFor("/")) rootHeaders.set(key, value)
+  hashedCsp(rootHeaders, "/index.html")
   const blocks = [
     `/*/\n${globalLines}`,
     `/*:rest\n${globalLines}`,
@@ -60,6 +79,10 @@ export function cloudflareHeaders(assetPaths: readonly string[]): string {
       headers.set("Cache-Control", "public, max-age=31536000, immutable")
     }
     if (path.startsWith("/_next/static/")) continue
+    if (scriptHashes.has(assetPath)) {
+      headers.set(csp, headers.get(csp) ?? defaultCsp)
+      hashedCsp(headers, assetPath)
+    }
     if (headers.size === 0) continue
     const lines = [...headers].flatMap(([key, value]) => [
       `  ! ${key}`,

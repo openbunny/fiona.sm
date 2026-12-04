@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { type Page, expect, test } from "@playwright/test"
 
 import { canary } from "@/lib/canary/canary"
 import { iconUrls } from "@/lib/images/icon-urls"
@@ -37,8 +37,8 @@ test("sets security headers", async ({ request }) => {
   expect(headers["cross-origin-resource-policy"]).toBe("same-origin")
   expect(headers["content-security-policy"]).toContain("object-src 'none'")
   expect(headers["content-security-policy"]).toContain("connect-src 'self'")
-  expect(headers["content-security-policy"]).toContain(
-    "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js"
+  expect(headers["content-security-policy"]).toMatch(
+    /script-src 'self'( 'sha256-[A-Za-z0-9+/]+=*')+ 'unsafe-inline' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js;/u
   )
   expect(headers["content-security-policy"]).toContain("style-src 'self'")
   expect(headers["content-security-policy"]).toContain("base-uri 'none'")
@@ -159,7 +159,7 @@ test("labels the unpublished archive 404 as html", async ({ request }) => {
   expect(await response.text()).toContain("<html")
 })
 
-test("renders with no content security policy violations", async ({ page }) => {
+function collectViolations(page: Page): string[] {
   const violations: string[] = []
   const blocked = /content security policy|requires 'trusted/i
   page.on("console", (message) => {
@@ -172,8 +172,59 @@ test("renders with no content security policy violations", async ({ page }) => {
       violations.push(error.message)
     }
   })
-  await page.goto("/")
+  return violations
+}
+
+for (const route of [
+  "/",
+  "/blog",
+  "/blog/worms-wmd",
+  "/blog/verify-posts",
+  "/canary",
+  "/privacy",
+  "/no-such-page",
+]) {
+  test(`renders ${route} with no content security policy violations`, async ({
+    page,
+  }) => {
+    const violations = collectViolations(page)
+    const response = await page.goto(route)
+    expect(response?.headers()["content-security-policy"]).toMatch(
+      /script-src 'self' 'sha256-/u
+    )
+    await page.waitForLoadState("load")
+    await expect.poll(() => violations).toEqual([])
+  })
+}
+
+test("renders the cv pdf with no content security policy violations", async ({
+  page,
+}) => {
+  const violations = collectViolations(page)
+  const response = await page.goto("/cv")
+  expect(response?.headers()["content-security-policy"]).toMatch(
+    /script-src 'self' 'sha256-.*worker-src 'self'/u
+  )
+  await expect(page.locator("canvas").first()).toBeAttached()
   await expect.poll(() => violations).toEqual([])
+})
+
+test("blocks an inline script injected at runtime", async ({ page }) => {
+  const violations: string[] = []
+  page.on("console", (message) => {
+    if (/content security policy/i.test(message.text())) {
+      violations.push(message.text())
+    }
+  })
+  await page.goto("/canary")
+  const executed = await page.evaluate(() => {
+    const script = document.createElement("script")
+    script.textContent = "document.documentElement.dataset.injected = 'yes'"
+    document.head.append(script)
+    return document.documentElement.dataset["injected"] ?? "no"
+  })
+  expect(executed).toBe("no")
+  await expect.poll(() => violations.length).toBeGreaterThan(0)
 })
 
 test("serves each hashed share card as an immutable png", async ({

@@ -10,3 +10,9 @@ next-env.d.ts
 
 out/
 .wrangler/
+
+# Trust-policy bytes are hashed and signed; they must stay in RFC 8785
+# canonical form, which lib/pqc/policy.ts checks byte for byte. The published
+# copies under public/crypto/ are the same bytes.
+lib/pqc/anchor/
+public/crypto/

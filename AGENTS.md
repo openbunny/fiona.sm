@@ -174,9 +174,17 @@ this forbids, anywhere in the app:
 - An inline `style` attribute. `style-src-attr 'none'` blocks it outright,
   so a component cannot fall back to `style={{ ... }}` for something
   Tailwind cannot express — find the Tailwind or CSS-file route instead.
-- `script-src` allows `'unsafe-inline'` (development also allows
-  `'unsafe-eval'`), but `script-src-attr` does not — no `onclick="..."`
-  or other inline event-handler attribute.
+- On the Cloudflare export, each HTML page's `script-src` lists the
+  SHA-256 of every executable inline script on that page
+  (`lib/site/inline-script-hashes.ts`, written into `_headers` by
+  `scripts/build-cloudflare-headers.ts`); missing paths inherit the
+  hashes of `404.html`, and the build fails without it. `'unsafe-inline'`
+  stays only as the CSP1 fallback, which browsers ignore once a hash is
+  present, so an injected inline script does not run; a page with no
+  inline script gets no `'unsafe-inline'` at all. The Vercel and Docker paths serve the
+  source policy without hashes. Development also allows `'unsafe-eval'`.
+  `script-src-attr` allows nothing — no `onclick="..."` or other inline
+  event-handler attribute.
 
 `next/image` sets an inline style attribute on every image whose `alt` is
 empty, so the CSP blocks it on exactly the decorative images, and this
@@ -196,8 +204,8 @@ Run from the justfile, not ad hoc:
   semgrep. Offline and deterministic.
 - `just quality` — the merge gate: `check` plus a lockfile OSV scan and a
   gitleaks history scan.
-- `just exhaustive` — `quality` plus the Playwright end-to-end suite. Not
-  required to merge.
+- `just exhaustive` — `quality` plus the Playwright end-to-end suite and
+  `just pqc` (which needs the Nix shell). Not required to merge.
 - `just bun` (called by the gates above and directly) runs `bun run check`,
   which builds the site once and then runs `prettier`, `eslint`,
   `tsc --noEmit`, `markdownlint`, `cspell`, `editorconfig-checker`,
@@ -419,7 +427,32 @@ path starting at a devDependency and the vulnerable code never sees
 untrusted input. The entry names the one advisory id, states that
 evidence as its `reason`, and carries an `ignoreUntil` date, so the scan
 fails again on that date and the entry is re-checked rather than
-forgotten. Any other advisory without a fix keeps the scan red.
+forgotten. Any other advisory without a fix keeps the scan red. Three further
+cases get an entry, each with an `ignoreUntil` at most 90 days out and a
+`reason` that names its case, the parent that holds the version, and the
+evidence:
+
+- An advisory whose fixed version a pinned parent makes unreachable, with no
+  compatible upgrade or patch, when evidence shows the vulnerable code path
+  does not run in this repository's use. RUSTSEC-2025-0144 (`ml-dsa`
+  signing; `rsopv` cannot sign), RUSTSEC-2026-0387 (`crypto-bigint` on
+  secret integers; `rsopv` handles no secret), RUSTSEC-2023-0071 (`rsa`
+  private-key operations; none exist) and RUSTSEC-2026-0620
+  (`curve25519-dalek`'s AVX-512 backend; never compiled on stable rustc) are
+  this case, all reached through `pgp` 0.21.1, whose requirements exclude
+  every fixed release.
+- An advisory in one of the two post-quantum verifiers that is unreachable
+  as above except that the code runs, when evidence shows its only effect is
+  that this verifier accepts input the other rejects, or rejects valid input.
+  §11 counts a signature only when both verifiers accept it, so either effect
+  ends in a refusal, never an acceptance. The `reason` names the test that
+  shows the other verifier rejecting what this one wrongly accepts.
+  GHSA-5x2r-hc65-25f9 and GHSA-h37v-hp6w-2pp8 (`ml-dsa` 0.0.4 in `rsopv`) are
+  this case.
+- An informational `unmaintained` notice with no vulnerability and no
+  replacement the pinned parents accept. RUSTSEC-2026-0543 (`chrono`, held by
+  `rpgpie` 0.12.1 and `sop` 0.8.2) is this case; it lapses with the other
+  entries and is re-checked then.
 
 This section is about `package.json`'s own content, not the files next
 to it. Two adjacent gaps are known and deliberately unaddressed by
@@ -497,4 +530,45 @@ any share card whose name is not the digest of its bytes.
 
 A Cloudflare zone feature that rewrites image bytes in transit, such as
 Polish, would serve bytes that no longer match the name. Nothing in the
-repository detects that; keep such features off for this zone.
+repository detects that; keep such features off for this zone. The same
+holds for features that rewrite HTML or inline scripts (Rocket Loader, HTML
+minification, Zaraz or other script injection): they change the bytes the
+per-page CSP hashes cover, and the affected scripts stop running.
+
+Every HTML page now takes one `_headers` rule for its CSP, on top of the
+per-post share card, article text and archive rules. The generator fails
+the build above Cloudflare's 100-rule limit; keep that headroom in mind when
+adding pages, and never drop per-page hashes to make room.
+
+## 11. The post-quantum trust policy
+
+`lib/pqc/` verifies the post-quantum OpenPGP trust policy (RFC 9980).
+`lib/pqc/anchor/pin.json` pins the policy epoch the site must satisfy, and
+`bun run pqc gate` enforces it in every deploy path: `build:cloudflare`,
+`vercel.json` and the `Dockerfile`. While the pinned phase is `legacy`, the
+gate fails if anything exists under `/crypto/`. After activation it requires
+the chain from `lib/pqc/anchor/0.json` to end at the pinned policy, every
+post-quantum signature to verify as a binary signature with both `rsopv`
+(rPGP) and `sqop` (Sequoia on OpenSSL), and every classical signature to
+verify with OpenPGP.js. Both verifiers are built from
+`tools/pqc-openpgp/Cargo.lock`, and the checker refuses a build below
+rPGP 0.21.1, Sequoia 2.5.1 or OpenSSL 3.5. Do not weaken either condition, and
+do not treat a missing or outdated verifier as a pass; the gate returns
+`VERIFIER_UNAVAILABLE` for exactly that case.
+
+Policy files must stay in RFC 8785 canonical form; `lib/pqc/anchor/` is
+excluded from prettier for that reason. Certificate paths a policy names are
+content-addressed (`/crypto/keys/<fingerprint>/<sha256>.asc`); never
+overwrite or delete one a published epoch names; artifact signature paths
+name the signer's fingerprint for the same reason. rPGP verifies only:
+`rsopv` is built with the SOP verification subset, and no command, script or
+document may sign with rPGP outside `tools/pqc-openpgp/tests`, because its
+ML-DSA signing code is affected by RUSTSEC-2025-0144 (`osv-scanner.toml`).
+
+Only the owner generates post-quantum keys, signs, and runs
+`bun run pqc ceremony finalize`, following `docs/security/PQC_CEREMONY.md`.
+The CLI refuses TEST-ONLY certificates; fixture rehearsals run through
+`just pqc`, which runs the Rust interop suite (`tools/pqc-openpgp/tests`,
+both implementations driven through the `sop` library interface) and
+`lib/pqc/pqc.integration.test.ts`. `nix flake check` runs the Rust suite in
+the build sandbox. Both need Nix and are not part of GitHub CI.

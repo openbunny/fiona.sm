@@ -4,7 +4,7 @@ export PATH := `mise bin-paths 2>/dev/null | tr '\n' ':'` + env('PATH')
 
 check_gates := "bun spelling renovate semgrep"
 quality_gates := "bun spelling renovate semgrep osv secrets-history"
-exhaustive_gates := "bun spelling renovate semgrep osv secrets-history bun-e2e"
+exhaustive_gates := "bun spelling renovate semgrep osv secrets-history bun-e2e pqc"
 
 _default:
     @just --list
@@ -60,7 +60,14 @@ semgrep:
     semgrep scan "${args[@]}" --error --quiet --metrics=off .
 
 osv:
-    osv-scanner scan source --lockfile=bun.lock
+    osv-scanner scan source --config=osv-scanner.toml --lockfile=bun.lock --lockfile=tools/pqc-openpgp/Cargo.lock
+
+# Real RFC 9980 keys and both independent verifiers (rsopv, sqop): needs `nix develop`.
+pqc:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo test --locked --manifest-path tools/pqc-openpgp/Cargo.toml
+    PQC_INTEGRATION=1 bunx vitest run --project pqc-integration
 
 # Cost scales with history, not the tree, hence `quality` not `check`.
 secrets-history:

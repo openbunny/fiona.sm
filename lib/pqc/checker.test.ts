@@ -1,0 +1,289 @@
+import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { createMessage, generateKey, sign } from "openpgp"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+
+import {
+  combineToolResults,
+  sopChecker,
+  sopTools,
+  unmetBackend,
+} from "@/lib/pqc/checker"
+
+const encoder = new TextEncoder()
+let bin: string
+
+async function tool(name: string, script: string) {
+  const path = join(bin, name)
+  await writeFile(path, `#!/bin/sh\n${script}\n`)
+  await chmod(path, 0o755)
+  return path
+}
+
+const rsopvVersion = String.raw`printf "rpgpie 0.12.1\nrpgp 0.21.1\n- bzip2: no\n- pqc: yes\n"`
+const sqopVersion = String.raw`printf "sequoia-sop 0.38.0\nOpenSSL 3.5.9\nSequoia 2.5.1\n"`
+
+function sop(version: string, verify: string) {
+  return `if [ "$1" = version ]; then ${version}; else ${verify}; fi`
+}
+
+beforeAll(async () => {
+  bin = await mkdtemp(join(tmpdir(), "pqc-checker-"))
+  const binary = 'echo "2026-12-04T00:00:00Z AAAA BBBB mode:binary"'
+  await tool("good-rsopv", sop(rsopvVersion, binary))
+  await tool(
+    "good-sqop",
+    sop(sqopVersion, 'echo "2026-12-04T00:00:00Z aaaa bbbb mode:binary"')
+  )
+  await tool(
+    "text-sqop",
+    sop(sqopVersion, 'echo "2026-12-04T00:00:00Z aaaa bbbb mode:text"')
+  )
+  await tool(
+    "text-rsopv",
+    sop(rsopvVersion, 'echo "2026-12-04T00:00:00Z aaaa bbbb mode:text"')
+  )
+  await tool(
+    "other-sqop",
+    sop(sqopVersion, 'echo "2026-12-04T00:00:00Z cccc bbbb mode:binary"')
+  )
+  await tool(
+    "later-sqop",
+    sop(sqopVersion, 'echo "2026-12-05T00:00:00Z aaaa bbbb mode:binary"')
+  )
+  await tool(
+    "nettle-sqop",
+    sop(String.raw`printf "Nettle 3.10\nSequoia 2.5.1\n"`, binary)
+  )
+  await tool(
+    "old-sqop",
+    sop(String.raw`printf "OpenSSL 3.5.9\nSequoia 2.4.0\n"`, binary)
+  )
+  await tool(
+    "old-rsopv",
+    sop(String.raw`printf "rpgp 0.21.0\n- pqc: yes\n"`, binary)
+  )
+  await tool(
+    "classic-rsopv",
+    sop(String.raw`printf "rpgp 0.21.1\n- pqc: no\n"`, binary)
+  )
+  await tool(
+    "double-rsopv",
+    sop(
+      rsopvVersion,
+      'echo "2026-12-04T00:00:00Z aaaa bbbb mode:binary"; echo "2026-12-04T00:00:00Z cccc dddd mode:binary"'
+    )
+  )
+  await tool(
+    "timeless-rsopv",
+    sop(rsopvVersion, 'echo "yesterday aaaa bbbb mode:binary"')
+  )
+  await tool(
+    "timeless-sqop",
+    sop(sqopVersion, 'echo "yesterday aaaa bbbb mode:binary"')
+  )
+  await tool("reject-rsopv", sop(rsopvVersion, "exit 3"))
+  await tool("reject-sqop", sop(sqopVersion, "exit 3"))
+  await tool("silent-rsopv", sop(rsopvVersion, "exit 0"))
+  await tool(
+    "inspect",
+    'echo \'{"fingerprint":"ABCD","version":6,"keys":[{"fingerprint":"ABCD","algorithmId":31,"signing":true,"certification":true,"encryption":false}]}\''
+  )
+})
+
+afterAll(async () => {
+  await rm(bin, { recursive: true, force: true })
+})
+
+const bytes = encoder.encode("x")
+
+describe("combineToolResults", () => {
+  it("requires both implementations to agree", () => {
+    expect(
+      combineToolResults([
+        { kind: "valid", signers: ["a"], createdAt: undefined },
+        { kind: "valid", signers: ["a"], createdAt: undefined },
+      ])
+    ).toEqual({ kind: "valid", signers: ["a"], createdAt: undefined })
+    expect(
+      combineToolResults([
+        { kind: "valid", signers: ["a"], createdAt: undefined },
+        { kind: "valid", signers: ["b"], createdAt: undefined },
+      ]).kind
+    ).toBe("disagreement")
+    expect(
+      combineToolResults([
+        { kind: "valid", signers: ["a"], createdAt: undefined },
+        { kind: "invalid", detail: "x" },
+      ]).kind
+    ).toBe("disagreement")
+    expect(
+      combineToolResults([
+        { kind: "invalid", detail: "x" },
+        { kind: "invalid", detail: "y" },
+      ]).kind
+    ).toBe("invalid")
+    expect(
+      combineToolResults([
+        { kind: "unavailable", detail: "x" },
+        { kind: "valid", signers: ["a"], createdAt: undefined },
+      ]).kind
+    ).toBe("unavailable")
+  })
+})
+
+describe("unmetBackend", () => {
+  it("compares versions numerically, not as strings", () => {
+    const [rsopv] = sopTools(["rsopv", "sqop"])
+    expect(rsopv && unmetBackend(rsopv, "rpgp 0.100.0\n- pqc: yes")).toBe(
+      undefined
+    )
+    expect(rsopv && unmetBackend(rsopv, "rpgp 0.9.9\n- pqc: yes")).toMatch(
+      /0\.21\.1/u
+    )
+    expect(rsopv && unmetBackend(rsopv, "rpgp 1.0.0\n- pqc: yes")).toBe(
+      undefined
+    )
+  })
+})
+
+describe("sopChecker", () => {
+  const tools = (rsopv: string, sqop: string) =>
+    sopTools([join(bin, rsopv), join(bin, sqop)])
+  const verify = async (rsopv: string, sqop: string) =>
+    sopChecker(tools(rsopv, sqop)).verifyDetached(
+      "composite",
+      bytes,
+      bytes,
+      bytes
+    )
+
+  it("accepts a signature both implementations verify with the same signers", async () => {
+    expect(await verify("good-rsopv", "good-sqop")).toEqual({
+      kind: "valid",
+      signers: ["aaaa", "bbbb"],
+      createdAt: "2026-12-04T00:00:00Z",
+    })
+  })
+
+  it("reports disagreement on different signature times or signers", async () => {
+    expect((await verify("good-rsopv", "later-sqop")).kind).toBe("disagreement")
+    expect((await verify("good-rsopv", "other-sqop")).kind).toBe("disagreement")
+  })
+
+  it("reports one rejection as disagreement and two as invalid", async () => {
+    expect((await verify("reject-rsopv", "good-sqop")).kind).toBe(
+      "disagreement"
+    )
+    expect((await verify("silent-rsopv", "reject-sqop")).kind).toBe("invalid")
+  })
+
+  it("rejects text-mode signatures", async () => {
+    expect(await verify("text-rsopv", "text-sqop")).toMatchObject({
+      kind: "invalid",
+      detail: expect.stringMatching(/mode:text/u),
+    })
+  })
+
+  it("requires one verification with a signature time", async () => {
+    expect((await verify("double-rsopv", "good-sqop")).kind).toBe(
+      "disagreement"
+    )
+    expect((await verify("timeless-rsopv", "timeless-sqop")).kind).toBe(
+      "invalid"
+    )
+  })
+
+  it("fails closed on a missing binary or a backend below the floor", async () => {
+    for (const [rsopv, sqop, reason] of [
+      ["absent", "good-sqop", /not installed/u],
+      ["good-rsopv", "nettle-sqop", /OpenSSL 3\.5/u],
+      ["good-rsopv", "old-sqop", /Sequoia 2\.5\.1/u],
+      ["old-rsopv", "good-sqop", /rPGP 0\.21\.1/u],
+      ["classic-rsopv", "good-sqop", /pqc feature/u],
+    ] as const) {
+      expect(await verify(rsopv, sqop)).toEqual({
+        kind: "unavailable",
+        detail: expect.stringMatching(reason),
+      })
+    }
+  })
+
+  it("parses certificate facts through the inspector", async () => {
+    const facts = await sopChecker(
+      tools("good-rsopv", "good-sqop"),
+      join(bin, "inspect")
+    ).inspectCertificate("composite", bytes)
+    expect(facts).toEqual({
+      fingerprint: "abcd",
+      version: 6,
+      keys: [
+        {
+          fingerprint: "abcd",
+          algorithmId: 31,
+          signing: true,
+          certification: true,
+          encryption: false,
+        },
+      ],
+    })
+  })
+
+  it("verifies classical detached signatures with OpenPGP.js", async () => {
+    const { privateKey, publicKey } = await generateKey({
+      type: "curve25519",
+      userIDs: [{ name: "TEST-ONLY" }],
+      format: "armored",
+    })
+    const { readPrivateKey } = await import("openpgp")
+    const data = encoder.encode("policy bytes\n")
+    const signature = await sign({
+      message: await createMessage({ binary: data }),
+      signingKeys: await readPrivateKey({ armoredKey: privateKey }),
+      detached: true,
+    })
+    const checker = sopChecker(tools("good-rsopv", "good-sqop"))
+    const valid = await checker.verifyDetached(
+      "classical",
+      encoder.encode(publicKey),
+      data,
+      encoder.encode(signature)
+    )
+    expect(valid).toMatchObject({
+      kind: "valid",
+      createdAt: expect.stringMatching(
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u
+      ),
+    })
+    const tampered = await checker.verifyDetached(
+      "classical",
+      encoder.encode(publicKey),
+      encoder.encode("policy bytes!\n"),
+      encoder.encode(signature)
+    )
+    expect(tampered.kind).toBe("invalid")
+    const textSignature = await sign({
+      message: await createMessage({ text: "policy bytes\n" }),
+      signingKeys: await readPrivateKey({ armoredKey: privateKey }),
+      detached: true,
+    })
+    expect(
+      await checker.verifyDetached(
+        "classical",
+        encoder.encode(publicKey),
+        data,
+        encoder.encode(textSignature)
+      )
+    ).toMatchObject({
+      kind: "invalid",
+      detail: expect.stringMatching(/binary \(type 0x00\)/u),
+    })
+    const clear = await checker.verifyClearsigned(
+      encoder.encode(publicKey),
+      data
+    )
+    expect(clear.kind).toBe("invalid")
+  })
+})

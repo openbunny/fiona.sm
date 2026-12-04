@@ -135,19 +135,75 @@
         pkgs.statix
       ];
 
+      pqcOpenpgpFor =
+        pkgs:
+        pkgs.rustPlatform.buildRustPackage {
+          pname = "pqc-openpgp";
+          version = "0.1.0";
+          src = ./tools/pqc-openpgp;
+          cargoLock.lockFile = ./tools/pqc-openpgp/Cargo.lock;
+          # The ossl bindings run bindgen, which needs libclang.
+          nativeBuildInputs = [
+            pkgs.pkg-config
+            pkgs.rustPlatform.bindgenHook
+          ];
+          # sqlite: sequoia-sop links Sequoia's cert store.
+          buildInputs = [
+            pkgs.openssl
+            pkgs.sqlite
+          ];
+          env.OPENSSL_NO_VENDOR = "1";
+          # The build directory is random on Darwin; keep it out of the binary.
+          preBuild = ''
+            export RUSTFLAGS="''${RUSTFLAGS:-} --remap-path-prefix=$NIX_BUILD_TOP=/build"
+          '';
+        };
+
+      # pqc-openpgp also installs the two independent SOP verifiers from its
+      # Cargo.lock: rsopv (rPGP over RustCrypto, verification subset only)
+      # and sqop (Sequoia over OpenSSL).
+      pqcTools = pkgs: [
+        (pqcOpenpgpFor pkgs)
+        pkgs.cargo
+        pkgs.rustc
+        pkgs.rustfmt
+        pkgs.clippy
+        pkgs.rust-analyzer
+        pkgs.pkg-config
+        pkgs.rustPlatform.bindgenHook
+        pkgs.openssl
+        pkgs.sqlite
+        pkgs.jq
+        # Drives the ceremony's password prompts in the integration test.
+        pkgs.expect
+      ];
+
       shellFor =
         pkgs:
         pkgs.mkShell {
-          packages = gateTools pkgs ++ authoringTools pkgs ++ languageServers pkgs ++ nixTools pkgs;
+          packages =
+            gateTools pkgs ++ authoringTools pkgs ++ pqcTools pkgs ++ languageServers pkgs ++ nixTools pkgs;
           # mise.toml's [env]: browsers live under node_modules, not a
           # machine-wide cache.
           PLAYWRIGHT_BROWSERS_PATH = "0";
+          OPENSSL_NO_VENDOR = "1";
         };
     in
     {
       devShells = forEachSystem (pkgs: rec {
         default = shellFor pkgs;
         agent = default;
+      });
+
+      packages = forEachSystem (pkgs: {
+        pqc-openpgp = pqcOpenpgpFor pkgs;
+      });
+
+      # Building the package runs `cargo test`: the RFC 9980 interop suite
+      # drives rPGP and Sequoia through the `sop` library interface with
+      # TEST-ONLY keys generated in the sandbox, no network and no YubiKey.
+      checks = forEachSystem (pkgs: {
+        pqc-interop = pqcOpenpgpFor pkgs;
       });
 
       formatter = forEachSystem (pkgs: pkgs.nixfmt);

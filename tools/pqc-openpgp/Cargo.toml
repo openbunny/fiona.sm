@@ -1,0 +1,22 @@
+[package]
+name = "pqc-openpgp"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+publish = false
+license = "UNLICENSED"
+
+[dependencies]
+anyhow = "=1.0.105"
+clap = { version = "=4.6.10", features = ["derive"] }
+serde_json = "=1.0.145"
+sequoia-openpgp = { version = "=2.5.1", default-features = false, features = ["crypto-openssl", "compression"] }
+rpgpie-sop = { version = "=0.12.0", default-features = false, features = ["pqc"] }
+sequoia-sop = { version = "=0.38.0", default-features = false, features = ["crypto-openssl"] }
+sop = { version = "=0.8.2", default-features = false, features = ["cli"] }
+
+[dev-dependencies]
+tempfile = "=3.27.0"
+
+[profile.release]
+panic = "abort"

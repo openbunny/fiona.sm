@@ -7,6 +7,7 @@ const alias = {
 
 const setupFiles = ["./test/node-realm-globals.ts", "./test/setup.ts"]
 const buildOutputTests = "tests/unit/*.build-output.test.ts"
+const pqcIntegrationTests = "lib/pqc/*.integration.test.ts"
 
 const commonExclude = [
   "**/node_modules/**",
@@ -63,7 +64,7 @@ export default defineConfig({
           environment: "node",
           globals: false,
           include: ["**/*.{test,spec}.{ts,tsx}"], // nosemgrep
-          exclude: [...commonExclude, buildOutputTests],
+          exclude: [...commonExclude, buildOutputTests, pqcIntegrationTests],
           restoreMocks: true,
           setupFiles,
         },
@@ -80,6 +81,23 @@ export default defineConfig({
           setupFiles,
         },
       },
+      ...(process.env["PQC_INTEGRATION"] === "1"
+        ? [
+            {
+              resolve: { alias },
+              test: {
+                name: "pqc-integration",
+                environment: "node" as const,
+                globals: false,
+                include: [pqcIntegrationTests],
+                exclude: commonExclude,
+                restoreMocks: true,
+                setupFiles,
+                testTimeout: 300_000,
+              },
+            },
+          ]
+        : []),
     ],
   },
 })

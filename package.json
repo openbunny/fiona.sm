@@ -19,7 +19,7 @@
     "dev": "next dev --experimental-https",
     "build": "next build && bun run scripts/copy-pdf-worker.ts",
     "start": "wrangler dev --local",
-    "build:cloudflare": "bun run verify-asc && bun run build && bun run scripts/build-cloudflare-headers.ts && bun run manifest verify --build-output out/blog --article-text-dir out/posts --manifest out/posts.asc --public-key out/fiona.asc",
+    "build:cloudflare": "bun run verify-asc && bun run build && bun run scripts/build-cloudflare-headers.ts && bun run manifest verify --build-output out/blog --article-text-dir out/posts --manifest out/posts.asc --public-key out/fiona.asc && bun run pqc gate --site out",
     "deploy": "bun run build:cloudflare && wrangler deploy",
     "preview": "bun run build:cloudflare && wrangler dev --local",
     "lint": "eslint .",
@@ -43,17 +43,21 @@
     "verify-asc": "bun run scripts/verify-asc.ts",
     "icons": "bun run scripts/build-favicons.ts",
     "canary": "bun run cli/canary.ts",
-    "manifest": "bun run cli/manifest.ts"
+    "manifest": "bun run cli/manifest.ts",
+    "pqc": "bun run cli/pqc.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
     "@openbunny/react": "0.3.1",
     "@openbunny/theme": "0.1.1",
+    "canonicalize": "5.1.0",
+    "katex": "0.18.2",
     "next": "16.4.6",
     "openpgp": "6.3.3",
+    "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "pdfjs-dist": "6.5.438"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",

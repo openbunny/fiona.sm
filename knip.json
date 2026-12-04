@@ -57,5 +57,5 @@
   "lint-staged": {
     "config": [".lintstagedrc.mjs"]
   },
-  "ignoreBinaries": ["editorconfig-checker", "gpg", "lychee"]
+  "ignoreBinaries": ["editorconfig-checker", "expect", "gpg", "lychee"]
 }

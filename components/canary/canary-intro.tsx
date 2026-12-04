@@ -1,6 +1,10 @@
 import type { ReactElement } from "react"
 
+import { loadAnchor } from "@/lib/pqc/anchor"
+import { postQuantumSummary } from "@/lib/pqc/summary"
+
 export function CanaryIntro(): ReactElement {
+  const anchor = loadAnchor()
   return (
     <>
       <p className="mt-12 font-display text-[0.92rem] leading-[1.7] text-pretty">
@@ -17,6 +21,9 @@ export function CanaryIntro(): ReactElement {
         alone: a clause that is missing, reordered, or altered in a later
         statement is itself the signal, and it will arrive under a signature
         that verifies and a renewal that is on time.
+      </p>
+      <p className="mt-6 font-display text-[0.92rem] leading-[1.7] text-pretty">
+        {postQuantumSummary(anchor.policy, anchor.sha256).note}
       </p>
     </>
   )

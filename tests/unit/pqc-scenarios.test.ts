@@ -1,0 +1,996 @@
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+
+import { afterEach, describe, expect, it } from "vitest"
+
+import { planActivation } from "@/lib/pqc/ceremony"
+import type {
+  CertificateFacts,
+  Checker,
+  ClearsignedOutcome,
+  Evaluation,
+  FindingCode,
+  SignatureOutcome,
+  SiteReader,
+  VerifierState,
+} from "@/lib/pqc/evaluate"
+import { evaluate } from "@/lib/pqc/evaluate"
+import { runGate } from "@/lib/pqc/gate"
+import {
+  type IdentityRole,
+  type ParsedPolicy,
+  type TrustPolicy,
+  artifactSignaturePath,
+  parsePolicy,
+  policyPath,
+  policySignaturePath,
+  serializePolicy,
+  sha256Hex,
+} from "@/lib/pqc/policy"
+
+const encoder = new TextEncoder()
+const decoder = new TextDecoder()
+
+const classical = "a".repeat(40)
+const composite = "b".repeat(64)
+const hashBased = "c".repeat(64)
+const rogue = "d".repeat(64)
+const replacement = "e".repeat(64)
+const now = new Date("2026-12-10T00:00:00Z")
+
+type Files = Map<string, Uint8Array>
+
+function certificate(
+  fingerprint: string,
+  algorithmId: number,
+  version: number,
+  extra: CertificateFacts["keys"] = []
+): Uint8Array {
+  const facts: CertificateFacts = {
+    fingerprint,
+    version,
+    keys: [
+      {
+        fingerprint,
+        algorithmId,
+        signing: true,
+        certification: true,
+        encryption: false,
+      },
+      ...extra,
+    ],
+  }
+  return encoder.encode(JSON.stringify(facts))
+}
+
+function sign(
+  signer: string,
+  data: Uint8Array,
+  createdAt = "2026-12-05T00:00:00Z"
+): Uint8Array {
+  return encoder.encode(
+    JSON.stringify({ signer, sha256: sha256Hex(data), createdAt })
+  )
+}
+
+function clearsigned(signer: string, body: string, createdAt: string) {
+  return encoder.encode(
+    JSON.stringify({
+      signer,
+      body,
+      createdAt,
+      sha256: sha256Hex(encoder.encode(body)),
+    })
+  )
+}
+
+type CheckerOptions = {
+  unavailable?: IdentityRole[]
+  disagree?: IdentityRole[]
+  reportPrimary?: boolean
+}
+
+function checker(options: CheckerOptions = {}): Checker {
+  const facts = (bytes: Uint8Array) =>
+    JSON.parse(decoder.decode(bytes)) as CertificateFacts
+  const fingerprints = (bytes: Uint8Array) =>
+    facts(bytes).keys.map((key) => key.fingerprint)
+  return {
+    async inspectCertificate(_role, bytes) {
+      return facts(bytes)
+    },
+    async verifyDetached(
+      role,
+      cert,
+      data,
+      signature
+    ): Promise<SignatureOutcome> {
+      if (options.unavailable?.includes(role)) {
+        return { kind: "unavailable", detail: "verifier missing" }
+      }
+      if (options.disagree?.includes(role)) {
+        return { kind: "disagreement", detail: "one implementation rejected" }
+      }
+      const parsed = JSON.parse(decoder.decode(signature)) as {
+        signer: string
+        sha256: string
+        createdAt: string
+      }
+      return fingerprints(cert).includes(parsed.signer) &&
+        parsed.sha256 === sha256Hex(data)
+        ? {
+            kind: "valid",
+            signers: options.reportPrimary
+              ? [parsed.signer, facts(cert).fingerprint]
+              : [parsed.signer],
+            createdAt: parsed.createdAt,
+          }
+        : { kind: "invalid", detail: "signature does not verify" }
+    },
+    async verifyClearsigned(cert, artifact): Promise<ClearsignedOutcome> {
+      const parsed = JSON.parse(decoder.decode(artifact)) as {
+        signer: string
+        body: string
+        createdAt: string
+        sha256: string
+      }
+      return fingerprints(cert).includes(parsed.signer) &&
+        parsed.sha256 === sha256Hex(encoder.encode(parsed.body))
+        ? {
+            kind: "valid",
+            signers: [parsed.signer],
+            createdAt: parsed.createdAt,
+          }
+        : { kind: "invalid", detail: "clearsigned signature does not verify" }
+    },
+  }
+}
+
+function site(files: Files): SiteReader {
+  return {
+    async read(path) {
+      return files.get(path)
+    },
+  }
+}
+
+function must<T>(value: T | undefined, what: string): T {
+  if (value === undefined) throw new Error(`missing ${what}`)
+  return value
+}
+
+function certificateOf(
+  plan: { policy: ParsedPolicy },
+  fingerprint: string
+): string {
+  const identity = plan.policy.policy.identities.find(
+    (candidate) => candidate.fingerprint === fingerprint
+  )
+  return must(identity, fingerprint).certificate
+}
+
+function policyBytes(policy: TrustPolicy): Uint8Array {
+  return encoder.encode(serializePolicy(policy))
+}
+
+const anchorPolicy: TrustPolicy = {
+  type: "fiona.sm/crypto-policy",
+  version: 1,
+  origin: "https://fiona.sm",
+  epoch: 0,
+  phase: "legacy",
+  predecessor: null,
+  issued: "2026-12-04T00:00:00Z",
+  expires: "2027-12-04T00:00:00Z",
+  identities: [
+    {
+      role: "classical",
+      fingerprint: classical,
+      algorithm: 22,
+      certificate: "/fiona.asc",
+      certificateSha256: null,
+    },
+  ],
+  artifacts: [
+    { path: "/canary.asc", signers: ["classical"], signatures: {} },
+    { path: "/posts.asc", signers: ["classical"], signatures: {} },
+  ],
+  policySigners: ["classical"],
+}
+const anchor: ParsedPolicy = parsePolicy(policyBytes(anchorPolicy))
+
+function baseSite(): Files {
+  return new Map([
+    ["/fiona.asc", certificate(classical, 22, 4)],
+    ["/canary.asc", clearsigned(classical, "canary", "2026-12-04T10:00:00Z")],
+    ["/posts.asc", clearsigned(classical, "posts", "2026-12-04T10:00:00Z")],
+  ])
+}
+
+async function signPlan(
+  files: Files,
+  steps: Awaited<ReturnType<typeof planActivation>>["steps"]
+) {
+  for (const step of steps) {
+    const data = files.get(step.input)
+    if (!data) throw new Error(`missing ${step.input}`)
+    files.set(step.output, sign(step.signer.fingerprint, data))
+  }
+}
+
+async function activatedSite(
+  certificates: { composite?: Uint8Array; hash?: Uint8Array } = {}
+) {
+  const files = baseSite()
+  const plan = await planActivation({
+    anchor,
+    identities: [
+      {
+        role: "composite",
+        certificate: certificates.composite ?? certificate(composite, 31, 6),
+      },
+      {
+        role: "hash-based",
+        certificate: certificates.hash ?? certificate(hashBased, 34, 6),
+      },
+    ],
+    phase: "dual",
+    issued: "2026-12-05T00:00:00Z",
+    expires: "2027-06-01T00:00:00Z",
+    checker: checker(),
+    classicalCertificate: must(
+      files.get("/fiona.asc"),
+      "classical certificate"
+    ),
+    now,
+  })
+  for (const [path, bytes] of plan.files) files.set(path, bytes)
+  await signPlan(files, plan.steps)
+  return { files, plan }
+}
+
+function codes(evaluation: Evaluation): FindingCode[] {
+  return evaluation.findings
+    .filter((finding) => finding.severity === "error")
+    .map((finding) => finding.code)
+}
+
+async function run(
+  files: Files,
+  options: { state?: VerifierState; at?: Date; checker?: Checker } = {}
+) {
+  return evaluate({
+    anchor,
+    reader: site(files),
+    checker: options.checker ?? checker(),
+    now: options.at ?? now,
+    state: options.state,
+  })
+}
+
+function nextPolicy(previous: ParsedPolicy, change: Partial<TrustPolicy>) {
+  const policy: TrustPolicy = {
+    ...previous.policy,
+    epoch: previous.policy.epoch + 1,
+    predecessor: { epoch: previous.policy.epoch, sha256: previous.sha256 },
+    issued: "2026-12-06T00:00:00Z",
+    expires: "2027-06-01T00:00:00Z",
+    ...change,
+  }
+  return policyBytes(policy)
+}
+
+function publishSigned(
+  files: Files,
+  bytes: Uint8Array,
+  epoch: number,
+  signers: readonly string[]
+) {
+  files.set(policyPath(epoch), bytes)
+  for (const signer of signers) {
+    files.set(policySignaturePath(epoch, signer), sign(signer, bytes))
+  }
+}
+
+describe("before activation", () => {
+  it("reports the legacy anchor as not activated and unwitnessed", async () => {
+    const evaluation = await run(baseSite())
+    expect(evaluation.status).toBe("not-activated")
+    expect(evaluation.findings.map((f) => f.code)).toEqual([
+      "UNWITNESSED",
+      "NOT_YET_ACTIVE",
+    ])
+    expect(evaluation.nextState).toBeUndefined()
+  })
+})
+
+describe("activation", () => {
+  it("authenticates a correctly signed dual-phase site", async () => {
+    const { files, plan } = await activatedSite()
+    const evaluation = await run(files)
+    expect(codes(evaluation)).toEqual([])
+    expect(evaluation.status).toBe("authenticated")
+    expect(evaluation.epoch).toBe(1)
+    expect(evaluation.policySha256).toBe(plan.policy.sha256)
+    expect(evaluation.nextState?.artifacts["/canary.asc"]?.signedAt).toEqual({
+      classical: "2026-12-04T10:00:00Z",
+      composite: "2026-12-05T00:00:00Z",
+      "hash-based": "2026-12-05T00:00:00Z",
+    })
+  })
+
+  it("requires the classical anchor to authorize the new policy", async () => {
+    const { files } = await activatedSite()
+    files.delete(policySignaturePath(1, classical))
+    const evaluation = await run(files)
+    expect(evaluation.status).toBe("failed")
+    expect(codes(evaluation)).toContain("MISSING_SIGNATURE")
+  })
+
+  it.each([composite, hashBased])(
+    "requires proof of possession from new identity %s",
+    async (fingerprint) => {
+      const { files } = await activatedSite()
+      files.delete(policySignaturePath(1, fingerprint))
+      expect(codes(await run(files))).toContain("MISSING_SIGNATURE")
+    }
+  )
+
+  it.each([composite, hashBased])(
+    "rejects a site stripped of the artifact signature by %s",
+    async (fingerprint) => {
+      const { files } = await activatedSite()
+      files.delete(artifactSignaturePath("/canary.asc", fingerprint))
+      const evaluation = await run(files)
+      expect(evaluation.status).toBe("failed")
+      expect(codes(evaluation)).toEqual(["MISSING_SIGNATURE"])
+    }
+  )
+
+  it("rejects an artifact altered after signing", async () => {
+    const { files } = await activatedSite()
+    files.set(
+      "/canary.asc",
+      clearsigned(classical, "canary", "2026-12-04T10:00:00Z").map((b, i) =>
+        i === 20 ? b ^ 1 : b
+      )
+    )
+    expect(codes(await run(files))).toContain("INVALID_SIGNATURE")
+  })
+
+  it("rejects an artifact signature made by a key outside the policy", async () => {
+    const { files } = await activatedSite()
+    const canary = must(files.get("/canary.asc"), "canary")
+    files.set(
+      artifactSignaturePath("/canary.asc", composite),
+      sign(rogue, canary)
+    )
+    expect(codes(await run(files))).toEqual(["INVALID_SIGNATURE"])
+  })
+
+  it("rejects a substituted certificate", async () => {
+    const { files, plan } = await activatedSite()
+    files.set(certificateOf(plan, composite), certificate(rogue, 31, 6))
+    expect(codes(await run(files))).toContain("CERTIFICATE_MISMATCH")
+  })
+
+  it("rejects a PQ signing identity that carries an encryption key", async () => {
+    const { files } = await activatedSite({
+      composite: certificate(composite, 31, 6, [
+        {
+          fingerprint: rogue,
+          algorithmId: 35,
+          signing: false,
+          certification: false,
+          encryption: true,
+        },
+      ]),
+    })
+    expect(codes(await run(files))).toContain("UNSUPPORTED_ALGORITHM")
+  })
+
+  it("rejects a signing-capable subkey with a non-policy algorithm", async () => {
+    const { files } = await activatedSite({
+      hash: certificate(hashBased, 34, 6, [
+        {
+          fingerprint: rogue,
+          algorithmId: 27,
+          signing: true,
+          certification: false,
+          encryption: false,
+        },
+      ]),
+    })
+    expect(codes(await run(files))).toContain("UNSUPPORTED_ALGORITHM")
+  })
+
+  it("rejects a certificate whose version does not fit its role", async () => {
+    await expect(
+      activatedSite({ composite: certificate(composite.slice(0, 40), 31, 4) })
+    ).rejects.toThrow(/wrong key version/u)
+    const pq = await activatedSite({
+      composite: certificate(composite, 31, 4),
+    })
+    const pqRun = await run(pq.files)
+    expect(codes(pqRun)).toContain("UNSUPPORTED_ALGORITHM")
+    expect(pqRun.findings.map((f) => f.detail).join()).toMatch(
+      /v4 key where v6 is required/u
+    )
+  })
+
+  it("fails closed when an independent verifier is unavailable", async () => {
+    const { files } = await activatedSite()
+    const evaluation = await run(files, {
+      checker: checker({ unavailable: ["hash-based"] }),
+    })
+    expect(evaluation.status).toBe("failed")
+    expect(codes(evaluation)).toContain("VERIFIER_UNAVAILABLE")
+  })
+
+  it("fails closed when the two implementations disagree", async () => {
+    const { files } = await activatedSite()
+    const evaluation = await run(files, {
+      checker: checker({ disagree: ["composite"] }),
+    })
+    expect(codes(evaluation)).toContain("IMPLEMENTATION_DISAGREEMENT")
+  })
+
+  it("rejects a policy whose bytes are not canonical", async () => {
+    const { files } = await activatedSite()
+    const text = decoder.decode(must(files.get(policyPath(1)), "policy 1"))
+    files.set(
+      policyPath(1),
+      encoder.encode(text.replace('{"artifacts"', '{ "artifacts"'))
+    )
+    expect(codes(await run(files))).toEqual(["MALFORMED_POLICY"])
+  })
+
+  it.each([
+    ["expired", new Date("2027-06-01T00:00:00Z"), "EXPIRED"],
+    ["not yet valid", new Date("2026-12-04T12:00:00Z"), "NOT_YET_VALID"],
+  ] as const)("rejects a policy that is %s", async (_label, at, code) => {
+    const { files } = await activatedSite()
+    expect(new Set(codes(await run(files, { at })))).toEqual(new Set([code]))
+  })
+})
+
+describe("after activation", () => {
+  async function epochOne() {
+    const { files, plan } = await activatedSite()
+    return { files, one: plan.policy }
+  }
+
+  it("rejects a properly signed downgrade back to the legacy phase", async () => {
+    const { files, one } = await epochOne()
+    const downgrade = nextPolicy(one, {
+      phase: "legacy",
+      identities: anchorPolicy.identities,
+      artifacts: anchorPolicy.artifacts,
+      policySigners: ["classical"],
+    })
+    publishSigned(files, downgrade, 2, [classical, composite, hashBased])
+    expect(codes(await run(files))).toEqual(["POLICY_DOWNGRADE"])
+  })
+
+  it("rejects a policy that stops covering an artifact", async () => {
+    const { files, one } = await epochOne()
+    const fewer = nextPolicy(one, {
+      artifacts: one.policy.artifacts.filter((a) => a.path !== "/posts.asc"),
+    })
+    publishSigned(files, fewer, 2, [classical, composite, hashBased])
+    expect(codes(await run(files))).toEqual(["POLICY_DOWNGRADE"])
+  })
+
+  it("rejects a policy that does not chain to its predecessor", async () => {
+    const { files, one } = await epochOne()
+    const forged = nextPolicy(one, {
+      predecessor: { epoch: 1, sha256: "f".repeat(64) },
+    })
+    publishSigned(files, forged, 2, [classical, composite, hashBased])
+    expect(codes(await run(files))).toEqual(["POLICY_CHAIN_BROKEN"])
+  })
+
+  it("rejects a policy update signed by the classical key alone", async () => {
+    const { files, one } = await epochOne()
+    publishSigned(files, nextPolicy(one, {}), 2, [classical])
+    const evaluation = await run(files)
+    expect(evaluation.status).toBe("failed")
+    expect(codes(evaluation)).toEqual([
+      "MISSING_SIGNATURE",
+      "MISSING_SIGNATURE",
+    ])
+  })
+
+  it("requires both the outgoing and incoming key to sign a rotation", async () => {
+    const { files, one } = await epochOne()
+    const replacementCert = certificate(replacement, 31, 6)
+    const path = `/crypto/keys/${replacement}.asc`
+    files.set(path, replacementCert)
+    const rotated = nextPolicy(one, {
+      identities: one.policy.identities.map((identity) =>
+        identity.role === "composite"
+          ? {
+              ...identity,
+              fingerprint: replacement,
+              certificate: path,
+              certificateSha256: sha256Hex(replacementCert),
+            }
+          : identity
+      ),
+      artifacts: one.policy.artifacts.map((artifact) => ({
+        ...artifact,
+        signatures: {
+          ...artifact.signatures,
+          composite: artifactSignaturePath(artifact.path, replacement),
+        },
+      })),
+    })
+    publishSigned(files, rotated, 2, [classical, composite, hashBased])
+    expect(codes(await run(files))).toEqual(["MISSING_SIGNATURE"])
+    files.set(policySignaturePath(2, replacement), sign(replacement, rotated))
+    for (const artifact of ["/canary.asc", "/posts.asc"]) {
+      files.set(
+        artifactSignaturePath(artifact, replacement),
+        sign(replacement, must(files.get(artifact), artifact))
+      )
+    }
+    const evaluation = await run(files)
+    expect(codes(evaluation)).toEqual([])
+    expect(evaluation.epoch).toBe(2)
+  })
+
+  it("detects a rollback to an older policy epoch with remembered state", async () => {
+    const { files, one } = await epochOne()
+    const two = nextPolicy(one, {})
+    publishSigned(files, two, 2, [classical, composite, hashBased])
+    const first = await run(files)
+    expect(first.epoch).toBe(2)
+    files.delete(policyPath(2))
+    expect(
+      codes(await run(files, { state: must(first.nextState, "state") }))
+    ).toEqual(["POLICY_ROLLBACK"])
+  })
+
+  it("detects a fork against remembered state", async () => {
+    const { files } = await epochOne()
+    const state: VerifierState = {
+      version: 1,
+      epoch: 1,
+      policySha256: "0".repeat(64),
+      artifacts: {},
+    }
+    expect(codes(await run(files, { state }))).toEqual(["POLICY_FORK"])
+  })
+
+  it("detects a replayed older canary with remembered state", async () => {
+    const { files } = await epochOne()
+    const state: VerifierState = {
+      ...must((await run(files)).nextState, "state"),
+      artifacts: {
+        "/canary.asc": {
+          sha256: "0".repeat(64),
+          signedAt: { composite: "2026-12-09T00:00:00Z" },
+        },
+      },
+    }
+    const evaluation = await run(files, { state })
+    expect(codes(evaluation)).toEqual(["ARTIFACT_ROLLBACK"])
+    expect(evaluation.witnessed).toBe(true)
+  })
+
+  it("detects one replayed signature even when another signer is newer", async () => {
+    const { files } = await activatedSite()
+    const canary = must(files.get("/canary.asc"), "canary")
+    files.set(
+      artifactSignaturePath("/canary.asc", composite),
+      sign(composite, canary, "2026-12-09T00:00:00Z")
+    )
+    const state: VerifierState = {
+      ...must((await run(files)).nextState, "state"),
+      artifacts: {
+        "/canary.asc": {
+          sha256: sha256Hex(canary),
+          signedAt: {
+            classical: "2026-12-04T10:00:00Z",
+            composite: "2026-12-05T00:00:00Z",
+            "hash-based": "2026-12-07T00:00:00Z",
+          },
+        },
+      },
+    }
+    const evaluation = await run(files, { state })
+    expect(codes(evaluation)).toEqual(["ARTIFACT_ROLLBACK"])
+    expect(evaluation.findings[0]?.detail).toMatch(/hash-based/u)
+  })
+
+  it("rejects a signature dated after the verification time", async () => {
+    const { files } = await activatedSite()
+    const canary = must(files.get("/canary.asc"), "canary")
+    files.set(
+      artifactSignaturePath("/canary.asc", composite),
+      sign(composite, canary, "2026-12-10T00:06:00Z")
+    )
+    const evaluation = await run(files)
+    expect(codes(evaluation)).toEqual(["NOT_YET_VALID"])
+    expect(evaluation.nextState).toBeUndefined()
+  })
+})
+
+describe("build gate", () => {
+  const dirs: string[] = []
+  afterEach(async () => {
+    for (const dir of dirs.splice(0))
+      await rm(dir, { recursive: true, force: true })
+  })
+
+  async function materialize(files: Files): Promise<string> {
+    const dir = await mkdtemp(join(tmpdir(), "pqc-gate-"))
+    dirs.push(dir)
+    for (const [path, bytes] of files) {
+      await mkdir(dirname(join(dir, path)), { recursive: true })
+      await writeFile(join(dir, path), bytes)
+    }
+    return dir
+  }
+
+  it("passes a legacy site without /crypto and fails one with it", async () => {
+    expect(
+      (await runGate(await materialize(baseSite()), anchor, checker(), now)).ok
+    ).toBe(true)
+    const { files } = await activatedSite()
+    const result = await runGate(
+      await materialize(files),
+      anchor,
+      checker(),
+      now
+    )
+    expect(result.ok).toBe(false)
+    expect(result.findings.map((f) => f.code)).toEqual(["NOT_YET_ACTIVE"])
+  })
+
+  it("verifies an activated site against the pinned epoch", async () => {
+    const { files, plan } = await activatedSite()
+    const result = await runGate(
+      await materialize(files),
+      plan.policy,
+      checker(),
+      now
+    )
+    expect(result.ok).toBe(true)
+    expect(result.epoch).toBe(1)
+  })
+
+  it("fails when the site publishes a policy beyond the pinned epoch", async () => {
+    const { files, plan } = await activatedSite()
+    publishSigned(files, nextPolicy(plan.policy, {}), 2, [
+      classical,
+      composite,
+      hashBased,
+    ])
+    const result = await runGate(
+      await materialize(files),
+      plan.policy,
+      checker(),
+      now
+    )
+    expect(result.ok).toBe(false)
+  })
+
+  it("fails when the published policy differs from the pinned bytes", async () => {
+    const { files, plan } = await activatedSite()
+    files.delete(policyPath(1))
+    const result = await runGate(
+      await materialize(files),
+      plan.policy,
+      checker(),
+      now
+    )
+    expect(result.ok).toBe(false)
+    expect(result.findings.map((f) => f.code)).toContain("POLICY_FORK")
+  })
+})
+
+describe("coverage of the remaining codes", () => {
+  it("rejects a signed successor that weakens the composite algorithm", async () => {
+    const { files, plan } = await activatedSite()
+    const one = plan.policy
+    const weaker = certificate(replacement, 30, 6)
+    const path = `/crypto/keys/${replacement}.asc`
+    files.set(path, weaker)
+    const downgraded = nextPolicy(one, {
+      identities: one.policy.identities.map((identity) =>
+        identity.role === "composite"
+          ? {
+              ...identity,
+              fingerprint: replacement,
+              algorithm: 30,
+              certificate: path,
+              certificateSha256: sha256Hex(weaker),
+            }
+          : identity
+      ),
+      artifacts: one.policy.artifacts.map((artifact) => ({
+        ...artifact,
+        signatures: {
+          ...artifact.signatures,
+          composite: artifactSignaturePath(artifact.path, replacement),
+        },
+      })),
+    })
+    publishSigned(files, downgraded, 2, [
+      classical,
+      composite,
+      hashBased,
+      replacement,
+    ])
+    expect(codes(await run(files))).toEqual(["POLICY_DOWNGRADE"])
+  })
+
+  it("detects a replayed artifact in the pq phase from post-quantum signature times", async () => {
+    const { files, plan } = await activatedSite()
+    const pq = nextPolicy(plan.policy, {
+      phase: "pq",
+      artifacts: plan.policy.policy.artifacts.map((artifact) => ({
+        ...artifact,
+        signers: ["composite", "hash-based"],
+      })),
+    })
+    publishSigned(files, pq, 2, [classical, composite, hashBased])
+    const first = await run(files)
+    expect(codes(first)).toEqual([])
+    expect(first.nextState?.artifacts["/canary.asc"]?.signedAt).toEqual({
+      composite: "2026-12-05T00:00:00Z",
+      "hash-based": "2026-12-05T00:00:00Z",
+    })
+    const state: VerifierState = {
+      ...must(first.nextState, "state"),
+      artifacts: {
+        "/canary.asc": {
+          sha256: "0".repeat(64),
+          signedAt: { composite: "2026-12-08T00:00:00Z" },
+        },
+      },
+    }
+    expect(codes(await run(files, { state }))).toEqual(["ARTIFACT_ROLLBACK"])
+  })
+
+  it("keeps the hardware key as a policy signer in the pq phase", async () => {
+    const { files, plan } = await activatedSite()
+    const pq = nextPolicy(plan.policy, {
+      phase: "pq",
+      policySigners: ["composite", "hash-based"],
+    })
+    publishSigned(files, pq, 2, [composite, hashBased])
+    expect(codes(await run(files))).toEqual(["MALFORMED_POLICY"])
+  })
+
+  it("reports a valid signature from a key that is not the identity", async () => {
+    const subkey = "f".repeat(64)
+    const { files } = await activatedSite({
+      composite: certificate(composite, 31, 6, [
+        {
+          fingerprint: subkey,
+          algorithmId: 31,
+          signing: true,
+          certification: false,
+          encryption: false,
+        },
+      ]),
+    })
+    const canary = must(files.get("/canary.asc"), "canary")
+    files.set(
+      artifactSignaturePath("/canary.asc", composite),
+      sign(subkey, canary)
+    )
+    expect(codes(await run(files))).toEqual(["UNKNOWN_KEY"])
+  })
+
+  it("reports a missing artifact, a missing certificate and a malformed one", async () => {
+    const missing = await activatedSite()
+    missing.files.delete("/posts.asc")
+    expect(codes(await run(missing.files))).toEqual(["ARTIFACT_MISSING"])
+
+    const noCert = await activatedSite()
+    noCert.files.delete(certificateOf(noCert.plan, hashBased))
+    expect(codes(await run(noCert.files))).toContain("CERTIFICATE_MISSING")
+
+    const malformed = encoder.encode("not a certificate")
+    const bad = await activatedSite()
+    const sha = sha256Hex(malformed)
+    bad.files.set(certificateOf(bad.plan, hashBased), malformed)
+    const policyText = decoder.decode(
+      must(bad.files.get(policyPath(1)), "policy")
+    )
+    expect(policyText).toContain(sha256Hex(certificate(hashBased, 34, 6)))
+    const swapped = encoder.encode(
+      policyText.replaceAll(sha256Hex(certificate(hashBased, 34, 6)), sha)
+    )
+    bad.files.set(
+      certificateOf(bad.plan, hashBased).replace(
+        sha256Hex(certificate(hashBased, 34, 6)),
+        sha
+      ),
+      malformed
+    )
+    publishSigned(bad.files, swapped, 1, [classical, composite, hashBased])
+    expect(codes(await run(bad.files))).toContain("MALFORMED_CERTIFICATE")
+  })
+
+  it("fails when remembered state has a time the site no longer provides", async () => {
+    const { files } = await activatedSite()
+    const timeless = (await activatedSite()).files
+    for (const artifact of ["/canary.asc", "/posts.asc"]) {
+      for (const fingerprint of [composite, hashBased]) {
+        const path = artifactSignaturePath(artifact, fingerprint)
+        const parsed = JSON.parse(
+          decoder.decode(must(timeless.get(path), path))
+        ) as Record<string, unknown>
+        delete parsed["createdAt"]
+        files.set(path, encoder.encode(JSON.stringify(parsed)))
+      }
+      files.set(
+        artifact,
+        clearsigned(
+          classical,
+          artifact === "/canary.asc" ? "canary" : "posts",
+          ""
+        )
+      )
+    }
+    const state: VerifierState = {
+      version: 1,
+      epoch: 1,
+      policySha256: must(
+        (await run((await activatedSite()).files)).nextState,
+        "state"
+      ).policySha256,
+      artifacts: {
+        "/canary.asc": {
+          sha256: "0".repeat(64),
+          signedAt: { composite: "2026-12-01T00:00:00Z" },
+        },
+      },
+    }
+    expect(codes(await run(files, { state }))).toContain("ARTIFACT_ROLLBACK")
+  })
+
+  it("gate fails when an intermediate epoch is missing from the export", async () => {
+    const { files, plan } = await activatedSite()
+    const two = nextPolicy(plan.policy, {})
+    publishSigned(files, two, 2, [classical, composite, hashBased])
+    const pinned = parsePolicy(two)
+    const dir = await mkdtemp(join(tmpdir(), "pqc-chain-"))
+    try {
+      for (const [path, bytes] of files) {
+        if (path === policyPath(1)) continue
+        await mkdir(dirname(join(dir, path)), { recursive: true })
+        await writeFile(join(dir, path), bytes)
+      }
+      const result = await runGate(dir, pinned, checker(), now, anchor)
+      expect(result.ok).toBe(false)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("keeps verifying the chain after a same-fingerprint certificate refresh", async () => {
+    const { files, plan } = await activatedSite()
+    const refreshed = encoder.encode(
+      JSON.stringify({
+        ...JSON.parse(decoder.decode(certificate(composite, 31, 6))),
+        userIds: ["renewed"],
+      })
+    )
+    const refreshedPath = `/crypto/keys/${composite}/${sha256Hex(refreshed)}.asc`
+    files.set(refreshedPath, refreshed)
+    const renewal = nextPolicy(plan.policy, {
+      identities: plan.policy.policy.identities.map((identity) =>
+        identity.role === "composite"
+          ? {
+              ...identity,
+              certificate: refreshedPath,
+              certificateSha256: sha256Hex(refreshed),
+            }
+          : identity
+      ),
+    })
+    publishSigned(files, renewal, 2, [classical, composite, hashBased])
+    const evaluation = await run(files)
+    expect(codes(evaluation)).toEqual([])
+    expect(evaluation.epoch).toBe(2)
+    files.delete(certificateOf(plan, composite))
+    expect(codes(await run(files))).toContain("CERTIFICATE_MISSING")
+  })
+
+  it("authorizes an epoch with the certificates its predecessor pinned", async () => {
+    const { files, plan } = await activatedSite()
+    const swapped = certificate(composite, 31, 6, [
+      {
+        fingerprint: rogue,
+        algorithmId: 31,
+        signing: true,
+        certification: false,
+        encryption: false,
+      },
+    ])
+    const swappedPath = `/crypto/keys/${composite}/${sha256Hex(swapped)}.asc`
+    files.set(swappedPath, swapped)
+    const takeover = nextPolicy(plan.policy, {
+      identities: plan.policy.policy.identities.map((identity) =>
+        identity.role === "composite"
+          ? {
+              ...identity,
+              certificate: swappedPath,
+              certificateSha256: sha256Hex(swapped),
+            }
+          : identity
+      ),
+    })
+    publishSigned(files, takeover, 2, [classical, hashBased])
+    files.set(policySignaturePath(2, composite), sign(rogue, takeover))
+    const sop = checker({ reportPrimary: true })
+    expect(codes(await run(files, { checker: sop }))).toEqual([
+      "INVALID_SIGNATURE",
+    ])
+  })
+
+  it("verifies a remembered epoch's chain up to a newer anchor", async () => {
+    const { files, plan } = await activatedSite()
+    const witnessed = must((await run(files)).nextState, "state")
+    const two = nextPolicy(plan.policy, {})
+    publishSigned(files, two, 2, [classical, composite, hashBased])
+    const pinned = parsePolicy(two)
+    const fromState = (state: VerifierState) =>
+      evaluate({
+        anchor: pinned,
+        reader: site(files),
+        checker: checker(),
+        now,
+        state,
+      })
+    expect(codes(await fromState(witnessed))).toEqual([])
+    const forked = { ...witnessed, policySha256: "1".repeat(64) }
+    expect(codes(await fromState(forked))).toEqual(["POLICY_FORK"])
+    files.delete(policySignaturePath(2, hashBased))
+    expect(codes(await fromState(witnessed))).toContain("MISSING_SIGNATURE")
+  })
+
+  it("refuses remembered state that does not descend from the anchor", async () => {
+    const genuineOne = (await activatedSite()).plan.policy
+    const forged = await activatedSite()
+    const forgedTwo = nextPolicy(forged.plan.policy, {})
+    publishSigned(forged.files, forgedTwo, 2, [classical, composite, hashBased])
+    const state: VerifierState = {
+      version: 1,
+      epoch: 2,
+      policySha256: parsePolicy(forgedTwo).sha256,
+      artifacts: {},
+    }
+    const independent = parsePolicy(
+      encoder.encode(
+        serializePolicy({
+          ...genuineOne.policy,
+          issued: "2026-12-05T00:00:01Z",
+        })
+      )
+    )
+    const evaluation = await evaluate({
+      anchor: independent,
+      reader: site(forged.files),
+      checker: checker(),
+      now,
+      state,
+    })
+    expect(evaluation.status).toBe("failed")
+    expect(codes(evaluation)).toContain("POLICY_CHAIN_BROKEN")
+  })
+
+  it("verifies epoch 1 from the root after /fiona.asc changes", async () => {
+    const { files } = await activatedSite()
+    files.set("/fiona.asc", certificate("9".repeat(40), 22, 4))
+    const evaluation = await run(files)
+    expect(codes(evaluation)).toEqual([])
+    expect(evaluation.status).toBe("authenticated")
+  })
+})

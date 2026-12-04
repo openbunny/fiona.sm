@@ -133,4 +133,53 @@ describe("cloudflareHeaders", () => {
       servedHeaders(headers, "/canary/2020-01-01.asc").get("cache-control")
     ).toEqual(["public, max-age=0, must-revalidate"])
   })
+
+  it("serves each HTML page a CSP with its own inline script hashes", () => {
+    const hashes = new Map([
+      ["/index.html", ["'sha256-root'"]],
+      ["/cv.html", ["'sha256-cv'"]],
+      ["/blog.html", ["'sha256-blog'"]],
+      ["/404.html", ["'sha256-missing'"]],
+    ])
+    const headers = cloudflareHeaders(
+      ["/index.html", "/cv.html", "/blog.html", "/404.html", "/fiona.asc"],
+      hashes
+    )
+    const scriptSrc = (path: string) =>
+      servedHeaders(headers, path)
+        .get("content-security-policy")
+        ?.map((csp) => /script-src ([^;]*)/u.exec(csp)?.[1])
+    expect(scriptSrc("/")).toEqual([
+      "'self' 'sha256-root' 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js",
+    ])
+    expect(scriptSrc("/blog")?.[0]).toContain("'sha256-blog'")
+    expect(scriptSrc("/cv")?.[0]).toContain("'sha256-cv'")
+    expect(
+      servedHeaders(headers, "/cv").get("content-security-policy")?.[0]
+    ).toContain("worker-src 'self'")
+    expect(scriptSrc("/no-such-page")?.[0]).toContain("'sha256-missing'")
+    expect(scriptSrc("/fiona.asc")?.[0]).toContain("'sha256-missing'")
+  })
+
+  it("drops the inline fallback on a page without scripts and needs 404.html", () => {
+    const headers = cloudflareHeaders(
+      ["/index.html", "/static.html", "/404.html"],
+      new Map([
+        ["/index.html", ["'sha256-root'"]],
+        ["/static.html", []],
+        ["/404.html", ["'sha256-missing'"]],
+      ])
+    )
+    expect(
+      servedHeaders(headers, "/static").get("content-security-policy")?.[0]
+    ).toMatch(
+      /script-src 'self' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js;/u
+    )
+    expect(() =>
+      cloudflareHeaders(
+        ["/index.html"],
+        new Map([["/index.html", ["'sha256-root'"]]])
+      )
+    ).toThrow(/no 404\.html/u)
+  })
 })

@@ -2,6 +2,8 @@ import type { ReactElement } from "react"
 
 import { canary } from "@/lib/canary/canary"
 import { formatLongDate, formatLongDateTime } from "@/lib/iso-date"
+import { loadAnchor } from "@/lib/pqc/anchor"
+import { postQuantumSummary } from "@/lib/pqc/summary"
 
 export function CanaryFacts({
   signedAt,
@@ -10,6 +12,8 @@ export function CanaryFacts({
   readonly signedAt: string
   readonly renewBy: string
 }): ReactElement {
+  const anchor = loadAnchor()
+  const summary = postQuantumSummary(anchor.policy, anchor.sha256)
   return (
     <dl className="mt-10 grid grid-cols-[auto_1fr] gap-x-8 gap-y-3">
       <Fact
@@ -23,6 +27,18 @@ export function CanaryFacts({
         datetime={renewBy}
       />
       <Fact label="key type" value={canary.algorithm} />
+      <Fact label="post-quantum" value={summary.state} />
+      {summary.policyHref === undefined ||
+      summary.policySha256 === undefined ? null : (
+        <>
+          <Fact
+            label="policy"
+            value={summary.policyHref}
+            href={summary.policyHref}
+          />
+          <Fact label="policy sha-256" value={summary.policySha256} />
+        </>
+      )}
     </dl>
   )
 }
@@ -31,17 +47,25 @@ function Fact({
   label,
   value,
   datetime,
+  href,
 }: {
   readonly label: string
   readonly value: string
   readonly datetime?: string
+  readonly href?: string
 }): ReactElement {
+  let content: ReactElement | string = value
+  if (datetime) content = <time dateTime={datetime}>{value}</time>
+  else if (href)
+    content = (
+      <a href={href} className="link">
+        {value}
+      </a>
+    )
   return (
     <>
       <dt className="font-mono text-[0.72rem] text-muted">{label}</dt>
-      <dd className="font-mono text-[0.8rem]">
-        {datetime ? <time dateTime={datetime}>{value}</time> : value}
-      </dd>
+      <dd className="font-mono text-[0.8rem]">{content}</dd>
     </>
   )
 }

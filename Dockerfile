@@ -22,6 +22,7 @@ ENV COMMIT_DATE=$COMMIT_DATE
 RUN bun run verify-asc
 RUN bun run build
 RUN bun run manifest verify
+RUN bun run pqc gate --site public
 
 FROM oven/bun:1.4.5-slim AS runner
 WORKDIR /app

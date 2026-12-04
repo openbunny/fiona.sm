@@ -14,6 +14,11 @@ bun run start
 
 ## Workers Builds
 
+Once a post-quantum policy is activated, `build:cloudflare` needs `rsopv`,
+`sqop` and `pqc-openpgp`, which the Workers Builds image lacks, so its builds
+of `main` fail; `docs/security/PQC_CEREMONY.md` step 2 covers the change.
+The configuration below applies until then.
+
 Connect this repository with `main` as production and the repository root as the build directory. Set the build command to `bun install --frozen-lockfile --ignore-scripts && bun run build:cloudflare` and the deploy command to `wrangler deploy`. Leave preview deployments disabled while `workers_dev` and `preview_urls` are false in `wrangler.jsonc`. Set `BUN_VERSION` to the version in `packageManager` and `SKIP_DEPENDENCY_INSTALL=1` to prevent an automatic install before the pinned command. See [build configuration](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) and [build image variables](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/). Keep the build output `out/` as the asset directory in `wrangler.jsonc`.
 
 Workers Builds supplies `WORKERS_CI_COMMIT_SHA` to the page footer. Local builds read the checked-out commit. The build writes `_headers` from the route policy and copies `_redirects` from `public/`. The header generator enumerates published files for route-specific caching; its default rules keep missing signed archives revalidating. Workers Static Assets applies `_headers` rules in the byte order of their paths, so `/` precedes every splat rule and cannot detach a default a splat sets (`orderHeaderRulesForAssetWorker` in wrangler 4.171.0's `wrangler-dist/cli.js`). The defaults therefore live in `/*/` and `/*:rest`, which match every path except `/`, and the `/` rule carries the full set itself.

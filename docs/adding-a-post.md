@@ -66,7 +66,10 @@ Create `app/blog/<slug>/` with:
   for one claim with several sources, `Screenshot` for an in-body image, and
   the `Reference` type, all from `@openbunny/react`; and `CommandLine`
   (`components/command-line.tsx`, the lowercase wrapper) for a shell
-  command. End the body with `<Paragraph>-f</Paragraph>`.
+  command; `MathFormula` (`components/blog/math-formula.tsx`) renders TeX to
+  MathML at build time, inline or with `display` between paragraphs, and
+  refuses TeX that would need an inline style. End the body with
+  `<Paragraph>-f</Paragraph>`.
 - `opengraph-image.tsx`: a copy of an existing post's, with the slug
   changed. It exports `dynamic = "force-static"`, `dynamicParams = false`,
   `generateImageMetadata` and the default image function, all keyed by the
@@ -152,5 +155,12 @@ after signing. It also writes `public/posts/<slug>.txt` and the archived
 revision under `public/posts/<slug>/`; commit those with the signed
 manifest.
 
-Done when the owner has the three commands and knows the deploy fails
-until they run.
+Once the post-quantum policy is activated (`bun run pqc status`), the new
+`posts.asc` also needs its two post-quantum signatures, or the deploy fails
+`bun run pqc gate`. After `manifest sign`, the owner prints and runs those
+commands with
+`bun run pqc resign --artifact /posts.asc --composite-key <file> --hash-key <file>`
+(`docs/security/PQC_CEREMONY.md`). Before activation there is nothing to add.
+
+Done when the owner has the three commands, and the `resign` step once the
+policy is activated, and knows the deploy fails until they run.

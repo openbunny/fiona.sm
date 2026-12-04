@@ -121,6 +121,12 @@ bun run manifest generate # writes public/posts/<slug>.txt, the exact text each 
 bun run manifest sign     # regenerates public/posts.asc and clearsigns it in one step
 ```
 
+Once the post-quantum policy is activated, every new `posts.asc` also needs
+detached post-quantum signatures, which
+`bun run pqc resign --artifact /posts.asc` prints the commands for; the
+deploy's `bun run pqc gate` fails until they exist
+(`docs/security/PQC_CEREMONY.md`).
+
 `bun run manifest generate` (`lib/manifest/manifest-generate.ts`) writes three
 things from the same pass over the build output: the unsigned manifest text;
 for every published post, its normalised article text to

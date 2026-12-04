@@ -1,4 +1,11 @@
-import { readCleartextMessage, readKeys, verify } from "openpgp"
+import {
+  createMessage,
+  enums,
+  readCleartextMessage,
+  readKeys,
+  readSignature,
+  verify,
+} from "openpgp"
 import type { Key } from "openpgp"
 
 const clearsignedBegin = "-----BEGIN PGP SIGNED MESSAGE-----"
@@ -209,4 +216,44 @@ export async function verifiedClearsignedArmor(
 ): Promise<string> {
   const { armored } = await verifyClearsignedBlock(clearsigned, armoredKey)
   return armored
+}
+
+export async function verifiedDetachedSignature(
+  data: Uint8Array,
+  armoredSignature: string,
+  armoredKey: string
+): Promise<{ signerFingerprint: string; signatureCreatedAt: string }> {
+  const { key } = await parsePublicKey(armoredKey)
+  const signature = await readSignature({ armoredSignature })
+  if (signature.packets.length !== 1) {
+    throw new Error(
+      `Detached signature has ${signature.packets.length} packets, expected exactly one`
+    )
+  }
+  if (signature.packets.at(0)?.signatureType !== enums.signature.binary) {
+    throw new Error(
+      "Detached signature is not a binary (type 0x00) signature over the exact bytes"
+    )
+  }
+  const message = await createMessage({ binary: data })
+  const result = await verify({
+    message,
+    signature,
+    verificationKeys: key,
+    expectSigned: true,
+    format: "binary",
+  })
+  const verified = result.signatures.at(0)
+  if (result.signatures.length !== 1 || verified === undefined) {
+    throw new Error("Detached signature verification produced no result")
+  }
+  await verified.verified
+  const created = signature.packets.at(0)?.created
+  if (created === null || created === undefined) {
+    throw new Error("Verified signature has no creation time")
+  }
+  return {
+    signerFingerprint: key.getFingerprint().toLowerCase(),
+    signatureCreatedAt: `${created.toISOString().slice(0, 19)}Z`,
+  }
 }

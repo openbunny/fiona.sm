@@ -151,6 +151,19 @@ Command blocks use the shared components with those adapters. The theme supplies
 woff fonts for social images and woff2 fonts for browsers. Artwork and print
 rules stay in the site.
 
+### Post-quantum trust policy
+
+The site's signatures are classical today. `bun run pqc status` reports the
+pinned post-quantum policy, which is not activated. Every deploy path runs
+`bun run pqc gate`: before the owner's ceremony it fails if anything exists
+under `/crypto/`, and after it, it requires each pinned post-quantum signature
+to verify with both `rsopv` (rPGP) and `sqop` (Sequoia on OpenSSL). Once
+activated, each `canary renew` and `manifest sign` is followed by
+`bun run pqc resign`, which prints the post-quantum signing commands for the
+changed files.
+[docs/security/](docs/security/MIGRATION_READINESS_MATRIX.md) holds the
+readiness matrix, threat model, ceremony and evidence records.
+
 ### Tool providers
 
 The flake's development shell supplies bun, node, mise, Colima, the gate
