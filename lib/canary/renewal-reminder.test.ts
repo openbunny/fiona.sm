@@ -5,6 +5,7 @@ import {
   canaryRenewalCheck,
   canaryRenewalMessage,
 } from "@/lib/canary/renewal-reminder"
+import { addIsoDays } from "@/lib/iso-date"
 
 const renewBy = "2026-12-29"
 
@@ -16,13 +17,19 @@ describe("canaryRenewalCheck", () => {
   })
 
   it("is current the day after the warning window opens", () => {
-    const check = canaryRenewalCheck(renewBy, "2026-11-28")
+    const check = canaryRenewalCheck(
+      renewBy,
+      addIsoDays(renewBy, -(RENEWAL_WARNING_LEAD_DAYS + 1))
+    )
     expect(check.state).toBe("current")
     expect(check.daysRemaining).toBe(RENEWAL_WARNING_LEAD_DAYS + 1)
   })
 
   it("is approaching exactly at the warning lead time", () => {
-    const check = canaryRenewalCheck(renewBy, "2026-11-29")
+    const check = canaryRenewalCheck(
+      renewBy,
+      addIsoDays(renewBy, -RENEWAL_WARNING_LEAD_DAYS)
+    )
     expect(check.state).toBe("approaching")
     expect(check.daysRemaining).toBe(RENEWAL_WARNING_LEAD_DAYS)
   })
@@ -77,10 +84,10 @@ describe("canaryRenewalMessage", () => {
 
   it("reads as an actionable warning when approaching", () => {
     const message = canaryRenewalMessage(
-      canaryRenewalCheck(renewBy, "2026-12-10")
+      canaryRenewalCheck(renewBy, "2026-12-24")
     )
     expect(message).toContain("canary renewal approaching")
-    expect(message).toContain("19 day(s) left")
+    expect(message).toContain("5 day(s) left")
     expect(message).toContain("YubiKey")
     expect(message).not.toContain("EXPIRED")
   })

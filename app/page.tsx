@@ -88,7 +88,7 @@ export default function Page(): ReactElement {
               {linkLabel("/canary")}
             </Link>{" "}
             <span className="text-muted">
-              — signed statement, renewed every 90 days
+              — signed statement, renewed every 30 days
             </span>
           </Row>
         </dl>

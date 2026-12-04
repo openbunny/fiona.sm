@@ -32,7 +32,7 @@ export function CanaryHeader(): ReactElement {
           <p className="max-w-[58ch] font-display text-[0.95rem] leading-[1.7] text-pretty text-muted">
             a statement <strong className="text-foreground">clearsigned</strong>{" "}
             with the {canary.algorithm} key below, replaced on a{" "}
-            <strong className="text-foreground">90-day schedule</strong>, and
+            <strong className="text-foreground">30-day schedule</strong>, and
             dated against a{" "}
             <strong className="text-foreground">monero block</strong> that could
             not have been known before it was mined. verify it with{" "}

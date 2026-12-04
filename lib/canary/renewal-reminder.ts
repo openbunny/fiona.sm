@@ -1,6 +1,6 @@
 import { daysUntil, formatLongDate, todayIsoUtc } from "@/lib/iso-date"
 
-export const RENEWAL_WARNING_LEAD_DAYS = 30
+export const RENEWAL_WARNING_LEAD_DAYS = 7
 
 export type CanaryRenewalState = "current" | "approaching" | "expired"
 

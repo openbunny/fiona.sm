@@ -29,7 +29,7 @@ program
     "--days <n>",
     `Days until renew-by (1-${maxRenewDays})`,
     parseDays,
-    90
+    30
   )
   .option("--dry-run", "Print plaintext without signing")
   .option("--rotate", "Allow a signing key whose fingerprint differs")

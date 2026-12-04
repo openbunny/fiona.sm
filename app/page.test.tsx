@@ -75,7 +75,7 @@ describe("Page (personal home)", () => {
     const link = main.getByRole("link", { name: "/canary" })
     expect(link.getAttribute("href")).toBe("/canary")
     expect(
-      main.getByText(/signed statement, renewed every 90 days/)
+      main.getByText(/signed statement, renewed every 30 days/)
     ).toBeInTheDocument()
   })
 
