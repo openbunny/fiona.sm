@@ -71,8 +71,8 @@ check it in production.
      external script with an integrity attribute before `</body>`, outside
      every `<article>`, and the CSP names its host and path.
 
-   These were applied on 2026-12-04, except Crawler Hints and Web
-   Analytics; re-read them with the commands named before activation.
+   All of these were applied on 2026-12-04; re-read them with the
+   commands named before activation.
 
 4. Check the YubiKey, without resetting it. It keeps its role: its Ed25519
    key is the classical identity epoch 0 names, it authorizes epoch 1, and it

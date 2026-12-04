@@ -3,6 +3,8 @@ import { createHash } from "node:crypto"
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { basename, dirname, join } from "node:path"
 
+import { format, resolveConfig } from "prettier"
+
 import { canary } from "@/lib/canary/canary"
 import { archiveKeyName, listCanaryArchives } from "@/lib/canary/canary-history"
 import {
@@ -780,6 +782,10 @@ async function writeCanaryFiles(fields: {
       previousStatementHash: fields.previousStatementHash ?? null,
     }
   )
+  const formatted = await format(source, {
+    ...(await resolveConfig(paths.canaryModule)),
+    filepath: paths.canaryModule,
+  })
 
   await commitWrites([
     ...fields.archive,
@@ -814,6 +820,6 @@ async function writeCanaryFiles(fields: {
       }),
     },
     { path: paths.readme, data: readme },
-    { path: paths.canaryModule, data: source },
+    { path: paths.canaryModule, data: formatted },
   ])
 }

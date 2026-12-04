@@ -387,8 +387,13 @@ describe("verify-asc", () => {
       const result = await runVerify(dir)
 
       expect(result.exitCode).not.toBe(0)
+      const archived = createHash("sha256")
+        .update(canary.signedStatement)
+        .digest("hex")
       expect(chainFailures(result.stderr)).toEqual([
-        `public/canary.asc carries no "previous statement: sha256:<64 hex>" line, but /canary/${signedOn}.asc is published as an earlier statement: the published chain cannot be walked through it`,
+        canary.previousStatementHash === undefined
+          ? `public/canary.asc carries no "previous statement: sha256:<64 hex>" line, but /canary/${signedOn}.asc is published as an earlier statement: the published chain cannot be walked through it`
+          : `public/canary.asc chains to sha256:${canary.previousStatementHash}, but /canary/${signedOn}.asc hashes to sha256:${archived}: published history is missing, altered, or out of order`,
       ])
     },
     timeout
