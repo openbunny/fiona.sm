@@ -28,17 +28,17 @@ signatures are the classical Ed25519 ones.
 
 ## Tier B: prepared, activated only through the owner
 
-| Item                                                 | Gate before activation                                                                                               | State                                |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| Production PQ keys and custody                       | Encrypted storage, second copy, recovery drill (ceremony steps 7 to 11)                                              | Not started                          |
-| Epoch 1 policy authorized by the YubiKey key         | Signed by all three identities, `ceremony verify` authenticated                                                      | Not started                          |
-| PQ signatures on canary, manifest and `security.txt` | Verified by rsopv and sqop                                                                                           | Not started                          |
-| Deploy path with verifiers                           | Workers Builds disabled or given rsopv and sqop; deploy from the Nix shell                                           | Blocked on owner choice              |
-| GitHub CI `e2e` job after activation                 | Runs the gate through `build:cloudflare`; needs Nix and the verifiers (ceremony step 2)                              | Not started                          |
-| `BUN_VERSION` in Workers Builds                      | Set to 1.4.5                                                                                                         | Owner dashboard                      |
-| Real-crypto suite in CI                              | CI installs Nix, or the suite runs on a reviewed self-hosted runner                                                  | Not started                          |
-| Blog post publication                                | Draft refreshed after the ceremony, moved into `app/blog/`, registered, manifest re-signed (`docs/adding-a-post.md`) | Draft only                           |
-| External witness for the policy digest               | An independently operated copy of each epoch's digest                                                                | Interface is the `--state` file only |
+| Item                                                 | Gate before activation                                                                                                              | State                                                                           |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Production PQ keys and custody                       | Encrypted storage, second copy, recovery drill (ceremony steps 7 to 11)                                                             | Not started                                                                     |
+| Epoch 1 policy authorized by the YubiKey key         | Signed by all three identities, `ceremony verify` authenticated                                                                     | Not started                                                                     |
+| PQ signatures on canary, manifest and `security.txt` | Verified by rsopv and sqop                                                                                                          | Not started                                                                     |
+| Deploy path with verifiers                           | GitHub CI `deploy` job builds rsopv, sqop and pqc-openpgp with Nix and deploys after `check` and `e2e`; Workers Builds disconnected | Code ready; owner creates the token and secret, then disconnects Workers Builds |
+| GitHub CI `e2e` job after activation                 | Runs the gate through `build:cloudflare`; needs Nix and the verifiers (ceremony step 2)                                             | Not started                                                                     |
+| Bun version in the deploy path                       | `oven-sh/setup-bun` pins 1.4.5 in the `deploy` job                                                                                  | Done in code                                                                    |
+| Real-crypto suite in CI                              | CI installs Nix, or the suite runs on a reviewed self-hosted runner                                                                 | Not started                                                                     |
+| Blog post publication                                | Draft refreshed after the ceremony, moved into `app/blog/`, registered, manifest re-signed (`docs/adding-a-post.md`)                | Draft only                                                                      |
+| External witness for the policy digest               | An independently operated copy of each epoch's digest                                                                               | Interface is the `--state` file only                                            |
 
 ## Tier C: monitored, not implemented
 

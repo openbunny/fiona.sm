@@ -71,9 +71,97 @@ jobs:
       # and pqc-openpgp once a post-quantum policy is pinned (AGENTS.md §11).
       # They are built from the flake, so the versions match tools/pqc-openpgp/Cargo.lock.
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'tools/pqc-openpgp/Cargo.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
+          gc-max-store-size-linux: 4G
       - run: |
           nix build .#pqc-openpgp --out-link "$RUNNER_TEMP/pqc-openpgp"
           echo "$RUNNER_TEMP/pqc-openpgp/bin" >> "$GITHUB_PATH"
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
       - run: just bun-e2e
+  deploy:
+    name: deploy
+    needs: [check, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: production
+    permissions:
+      contents: read
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/mise
+            ~/.local/share/mise/installs
+            ~/.bun/install/cache
+          key: ${{ runner.os }}-portable-${{ hashFiles('mise.lock', 'bun.lock') }}
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          version: "2026.9.15"
+          cache: false
+          install_args: --locked
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'tools/pqc-openpgp/Cargo.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
+          gc-max-store-size-linux: 4G
+      - run: |
+          nix build .#pqc-openpgp --out-link "$RUNNER_TEMP/pqc-openpgp"
+          echo "$RUNNER_TEMP/pqc-openpgp/bin" >> "$GITHUB_PATH"
+      - run: bun install --frozen-lockfile
+      - run: bun run deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Verify the published CV
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="$(sha256sum public/cv.pdf | cut -d ' ' -f1)"
+          verified=false
+          for attempt in $(seq 1 36); do
+            if curl -fsS --max-time 20 -H 'Cache-Control: no-cache' -D "$RUNNER_TEMP/direct.headers" -o "$RUNNER_TEMP/direct.pdf" "https://fiona.sm/cv.pdf?commit=$GITHUB_SHA&attempt=$attempt" &&
+              grep -Eiq '^content-type:[[:space:]]*application/pdf' "$RUNNER_TEMP/direct.headers" &&
+              grep -Eiq '^content-disposition:[[:space:]]*inline' "$RUNNER_TEMP/direct.headers" &&
+              [[ "$(sha256sum "$RUNNER_TEMP/direct.pdf" | cut -d ' ' -f1)" == "$expected" ]]; then
+              verified=true
+              break
+            fi
+            sleep 10
+          done
+          if [[ "$verified" != true ]]; then
+            echo "Production PDF is not available inline with the expected SHA-256" >&2
+            exit 1
+          fi
+          for path in /cv /resume /CV; do
+            status="$(curl -sS --max-time 20 -D "$RUNNER_TEMP/route.headers" -o "$RUNNER_TEMP/route.body" -w '%{http_code}' "https://fiona.sm$path")"
+            if [[ "$status" == 403 ]] &&
+              grep -Eiq '^cf-mitigated:[[:space:]]*challenge' "$RUNNER_TEMP/route.headers"; then
+              echo "::warning::Cloudflare WAF challenged the GitHub runner on $path; route behavior must be checked from an ordinary browser"
+              continue
+            fi
+            if [[ "$path" == /cv ]]; then
+              if [[ "$status" != 200 ]] ||
+                ! grep -Eiq '^content-type:[[:space:]]*text/html' "$RUNNER_TEMP/route.headers" ||
+                ! grep -q 'curriculum vitae' "$RUNNER_TEMP/route.body"; then
+                echo "Unexpected HTML viewer response from /cv: HTTP $status" >&2
+                exit 1
+              fi
+            elif [[ "$status" != 308 ]] ||
+              ! grep -Eiq '^location:[[:space:]]*(https://fiona\.sm)?/cv[[:space:]]*$' "$RUNNER_TEMP/route.headers"; then
+              echo "Unexpected redirect from $path: HTTP $status" >&2
+              exit 1
+            fi
+          done

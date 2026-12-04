@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "fiona-sm",
+  "account_id": "da3ce18220a32da9e5ea44310a9cee4f",
   "compatibility_date": "2026-10-03",
   "workers_dev": false,
   "preview_urls": false,

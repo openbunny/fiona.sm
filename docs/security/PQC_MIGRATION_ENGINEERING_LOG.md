@@ -256,6 +256,13 @@ change below is uncommitted. Network requests are in
   rather than add the verifiers to its image; `next.config.ts` lost its
   standalone output. GitHub CI's `e2e` job now builds `.#pqc-openpgp` with
   Nix and puts the three binaries on its `PATH`.
+- **Deploys move to GitHub CI.** Deployment timestamps showed Workers Builds
+  deploying each push to `main` within minutes, whether or not CI passed.
+  A `deploy` job in `ci.yml` now runs after `check` and `e2e`, builds the
+  verifiers with Nix, deploys with `bun run deploy` and checks the published
+  CV; the separate CV smoke workflow folded into it. The owner creates a
+  token limited to Workers Scripts and Workers Routes, then disconnects
+  Workers Builds.
 - **Not done.** No production key, ceremony or signature exists. The
   real-crypto suite is not in GitHub CI. No external witness exists. No
   whole-site release inventory exists. Live TLS and header checks were not

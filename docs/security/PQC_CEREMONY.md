@@ -30,14 +30,15 @@ check it in production.
    pinned, or stop it building. The gate needs `rsopv`, `sqop` and
    `pqc-openpgp`, which `nix develop .#agent` provides; a path without them
    fails from the activation commit on:
-   - **Cloudflare Workers Builds**: turn off its production builds in the
-     dashboard and deploy only with `bun run deploy` from the Nix shell.
+   - **Cloudflare Workers Builds**: disconnect it; GitHub CI's `deploy` job
+     deploys `main` after every gate passes (`docs/deployment.md`). Create
+     its Cloudflare API token and the `production` environment secret first,
+     and confirm one deploy from CI before disconnecting.
    - **Vercel**: disconnect its Git deployments, or retire the project once
      `docs/cloudflare-todo.md` is done.
-   - **GitHub CI**: the `e2e` job builds `.#pqc-openpgp` with Nix and puts
-     the three binaries on its `PATH` before `just bun-e2e`, whose
-     `build:cloudflare` runs the gate. Confirm the job is green on `main`
-     before the activation commit.
+   - **GitHub CI**: the `e2e` and `deploy` jobs build `.#pqc-openpgp` with
+     Nix and put the three binaries on their `PATH` before
+     `build:cloudflare`, which runs the gate.
 
    Also confirm that `https://fiona.sm` is served by the Cloudflare Worker
    (`docs/cloudflare-todo.md`); the last step verifies that origin.

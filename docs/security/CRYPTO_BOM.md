@@ -49,5 +49,5 @@ Re-evaluate this inventory when any of these occurs:
 - An audit of the RFC 9980 code in rPGP, Sequoia, or OpenSSL is published, or an advisory names a crate or library in either verifier stack.
 - An owner-authorized live probe establishes the TLS key exchange that Cloudflare negotiates.
 - The owner runs the PQ key ceremony, or the policy's phase changes (legacy, dual, pq), or an epoch nears its 400-day maximum validity.
-- Cloudflare Workers Builds gains or loses the ability to run `rsopv` and `sqop`.
+- The deploy path changes, or stops building `rsopv` and `sqop` with Nix before `build:cloudflare`.
 - Guidance cited in `docs/security/DECEMBER_2026_CRYPTO_EVIDENCE.md` changes for Ed25519, ML-DSA, or SLH-DSA.
