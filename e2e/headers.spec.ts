@@ -32,13 +32,13 @@ test("sets security headers", async ({ request }) => {
   expect(headers["x-frame-options"]).toBe("DENY")
   expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'")
   expect(headers["referrer-policy"]).toBe("no-referrer")
-  expect(headers["x-robots-tag"]).toBe("index, follow")
+  expect(headers["x-robots-tag"]).toBeUndefined()
   expect(headers["cross-origin-opener-policy"]).toBe("same-origin")
   expect(headers["cross-origin-resource-policy"]).toBe("same-origin")
   expect(headers["content-security-policy"]).toContain("object-src 'none'")
   expect(headers["content-security-policy"]).toContain("connect-src 'self'")
   expect(headers["content-security-policy"]).toMatch(
-    /script-src 'self'( 'sha256-[A-Za-z0-9+/]+=*')+ 'unsafe-inline' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js;/u
+    /script-src 'self'( 'sha256-[A-Za-z0-9+/]+=*')+ 'unsafe-inline' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js\/;/u
   )
   expect(headers["content-security-policy"]).toContain("style-src 'self'")
   expect(headers["content-security-policy"]).toContain("base-uri 'none'")
@@ -70,15 +70,9 @@ for (const path of everyPath) {
     expect(headers["strict-transport-security"]).toContain("max-age=63072000")
   })
 
-  test(`carries the X-Robots-Tag noindex header on ${path}`, async ({
-    request,
-  }) => {
+  test(`sends no X-Robots-Tag on ${path}`, async ({ request }) => {
     const headers = (await request.get(path)).headers()
-    expect(headers["x-robots-tag"]).toBe(
-      path === "/"
-        ? "index, follow"
-        : "noindex, nofollow, noarchive, nosnippet, noimageindex"
-    )
+    expect(headers["x-robots-tag"]).toBeUndefined()
   })
 
   test(`bounds an injection to this origin on ${path}`, async ({ request }) => {
@@ -98,7 +92,7 @@ for (const path of everyPath) {
     const policy =
       (await request.get(path)).headers()["content-security-policy"] ?? ""
     expect(policy.match(/https?:\/\/[^\s;]+/g)).toEqual([
-      "https://static.cloudflareinsights.com/beacon.min.js",
+      "https://static.cloudflareinsights.com/beacon.min.js/",
     ])
     expect(policy).not.toContain("*")
   })
@@ -244,6 +238,80 @@ test("serves each hashed share card as an immutable png", async ({
   )
 })
 
+test("links the home page to its agent summary, feed, and privacy policy", async ({
+  request,
+}) => {
+  const response = await request.get("/")
+  expect(response.headers()["link"]).toBe(
+    '</llms.txt>; rel="describedby"; type="text/plain", </feed.xml>; rel="alternate"; type="application/atom+xml", </privacy>; rel="privacy-policy"'
+  )
+
+  const llms = await request.get("/llms.txt")
+  expect(llms.headers()["content-type"]).toMatch(/^text\/plain\b/u)
+})
+
+test("links a post page to its plain-text article, which names the post canonical", async ({
+  request,
+}) => {
+  const post = await request.get("/blog/tickerbox-cli")
+  expect(post.headers()["link"]).toBe(
+    '</posts/tickerbox-cli.txt>; rel="alternate"; type="text/plain"'
+  )
+
+  const text = await request.get("/posts/tickerbox-cli.txt")
+  expect(text.headers()["link"]).toMatch(
+    /^<https?:\/\/[^/>]+\/blog\/tickerbox-cli>; rel="canonical"$/u
+  )
+
+  const verify = await request.get("/blog/verify-posts")
+  expect(verify.headers()["link"]).toBeUndefined()
+})
+
+test("lets other origins read the public machine-readable files", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/blog/tickerbox-cli")
+  const card = new URL(
+    (await page.locator('meta[property="og:image"]').getAttribute("content")) ??
+      ""
+  ).pathname
+  for (const path of [
+    "/fiona.asc",
+    "/canary.asc",
+    "/posts.asc",
+    "/feed.xml",
+    "/llms.txt",
+    "/robots.txt",
+    "/sitemap.xml",
+    "/posts/tickerbox-cli.txt",
+    iconUrls.png192,
+    card,
+  ]) {
+    const headers = (await request.get(path)).headers()
+    expect(headers["access-control-allow-origin"], path).toBe("*")
+    expect(headers["cross-origin-resource-policy"], path).toBe("cross-origin")
+    expect(headers["access-control-allow-credentials"], path).toBeUndefined()
+  }
+  for (const path of ["/", "/blog/tickerbox-cli", "/humans.txt"]) {
+    const headers = (await request.get(path)).headers()
+    expect(headers["access-control-allow-origin"], path).toBeUndefined()
+    expect(headers["cross-origin-resource-policy"], path).toBe("same-origin")
+  }
+})
+
+test("keeps the not-found page out of the index by its robots meta", async ({
+  page,
+}) => {
+  const response = await page.goto("/no-such-page")
+  expect(response?.status()).toBe(404)
+  const robots = await page
+    .locator('meta[name="robots"]')
+    .evaluateAll((tags) => tags.map((tag) => tag.getAttribute("content")))
+  expect(robots).toContain("noindex, nofollow")
+  expect(robots.filter((content) => content?.startsWith("index"))).toEqual([])
+})
+
 test("revalidates an unpublished post archive", async ({ request }) => {
   const response = await request.get("/posts/tickerbox-cli/missing.txt")
   expect(response.status()).toBe(404)
@@ -369,7 +437,7 @@ test("exposes the CV and homepage for recruitment search", async ({
 }) => {
   for (const path of ["/", "/cv"]) {
     const response = await request.get(path)
-    expect(response.headers()["x-robots-tag"]).toBe("index, follow")
+    expect(response.headers()["x-robots-tag"]).toBeUndefined()
   }
 
   const sitemap = await request.get("/sitemap.xml")
@@ -379,7 +447,11 @@ test("exposes the CV and homepage for recruitment search", async ({
   await page.goto("/cv")
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
     "content",
-    /index, follow/u
+    "index, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1"
+  )
+  await expect(page.locator('meta[name="googlebot"]')).toHaveAttribute(
+    "content",
+    "index, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1"
   )
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     "href",

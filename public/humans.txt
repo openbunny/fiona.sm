@@ -34,7 +34,7 @@ Doctype: HTML5
 Components: Next.js, shadcn/ui, Bun
 Type: Courier Prime, JetBrains Mono, self-hosted
 Colour: see app/globals.css
-Host: Vercel
+Host: Cloudflare
 Analytics: first-party only, no third-party hosts
 
 /* note */

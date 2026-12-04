@@ -325,7 +325,14 @@
     "yyyoryar",
     "Zaraz",
     "zizmor",
-    "zizmorcore"
+    "zizmorcore",
+    "isitagentready",
+    "llmstxt",
+    "contentsignals",
+    "datatracker",
+    "indexnow",
+    "webmcp",
+    "cachix"
   ],
   "useGitignore": true,
   "files": ["**"]

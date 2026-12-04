@@ -185,9 +185,11 @@ is the same mechanism, not a new one.
 ## `published-files.test.ts` has no `published-files.ts`
 
 `lib/publish/published-files.test.ts` predates the other generators in
-`lib/publish/` (`email-signature.ts`, `llms-txt.ts`, `readme-badge.ts`,
+`lib/publish/` (`email-signature.ts`, `readme-badge.ts`,
 `readme-proof-date.ts`, `security-policy.ts`, `security-txt.ts`, `wkd.ts`,
-each with its own matching `.test.ts`). The
+each with its own matching `.test.ts`). `llms-txt.ts` is not among them:
+`app/llms.txt/route.ts` renders it at build time, so no copy under
+`public/` exists to compare. The
 original `published-files.ts` generator it tested was deleted; the test
 file was kept and repointed to import each surviving generator directly and
 assert its output against the file committed under `public/`. A reader

@@ -12,8 +12,12 @@ claim, and tell the author which one and why.
 ## 1. Register the post
 
 Add an entry to the top of `posts` in `lib/blog/posts.ts`: `slug`, `title`,
-`date` (ISO `YYYY-MM-DD`), `href` (`/blog/<slug>`), and `artwork` if the
-post has a plate (step 2).
+`description` (one sentence), `date` (ISO `YYYY-MM-DD`), `href`
+(`/blog/<slug>`), and `artwork` if the post has a plate (step 2). The page
+metadata, the atom feed, `/llms.txt` and the structured data all read
+`description` from this entry. When a later edit changes the post, set
+`updated` (ISO `YYYY-MM-DD`); the sitemap, the feed and the structured data
+then report it as the modification date.
 
 Every image file is named by the SHA-512 of its content (`AGENTS.md` §10).
 Steps 2 and 4 rename each file they produce with:
@@ -61,7 +65,8 @@ declared.
 
 Create `app/blog/<slug>/` with:
 
-- `page.tsx`: `PostArticle` with a `references` array and a `body` built
+- `page.tsx`: `export const metadata = postMetadata(slug)`
+  (`lib/blog/post-metadata.ts`), and `PostArticle` with a `references` array and a `body` built
   from `Paragraph` (`components/blog/post-article.tsx`); `Cite`, `CiteGroup`
   for one claim with several sources, `Screenshot` for an in-body image, and
   the `Reference` type, all from `@openbunny/react`; and `CommandLine`

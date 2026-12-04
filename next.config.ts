@@ -3,12 +3,7 @@ import type { NextConfig } from "next"
 import { routeHeaders } from "@/lib/site/route-headers"
 
 const nextConfig: NextConfig = {
-  ...(process.env["VERCEL"]
-    ? {}
-    : {
-        output:
-          process.env["NEXT_OUTPUT"] === "standalone" ? "standalone" : "export",
-      }),
+  ...(process.env["VERCEL"] ? {} : { output: "export" }),
   agentRules: false,
   poweredByHeader: false,
   compress: true,
@@ -31,7 +26,7 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "8kb",
     },
   },
-  ...(process.env["VERCEL"] || process.env["NEXT_OUTPUT"] === "standalone"
+  ...(process.env["VERCEL"]
     ? {
         async headers() {
           return routeHeaders

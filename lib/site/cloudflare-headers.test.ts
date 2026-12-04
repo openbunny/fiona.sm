@@ -96,9 +96,11 @@ describe("cloudflareHeaders", () => {
       "Cache-Control: public, max-age=31536000, immutable"
     )
     expect(headers).toContain("Cross-Origin-Resource-Policy: cross-origin")
-    expect(headers).toContain(
-      "/opengraph-image/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n  ! Content-Type\n  Content-Type: image/png\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable"
-    )
+    const card = servedHeaders(headers, `/opengraph-image/${"a".repeat(128)}`)
+    expect(card.get("content-type")).toEqual(["image/png"])
+    expect(card.get("cache-control")).toEqual([
+      "public, max-age=31536000, immutable",
+    ])
     expect(headers).not.toContain("/opengraph-image\n")
     expect(headers).not.toContain("/posts/example/missing.txt")
   })
@@ -106,18 +108,99 @@ describe("cloudflareHeaders", () => {
   it("serves each route its own value of every overridden header", () => {
     const headers = cloudflareHeaders(["/index.html", "/cv.html", "/blog.html"])
 
-    expect(servedHeaders(headers, "/").get("x-robots-tag")).toEqual([
-      "index, follow",
-    ])
     expect(servedHeaders(headers, "/").get("cache-control")).toEqual([
       "public, max-age=0, s-maxage=60, must-revalidate",
     ])
-    expect(servedHeaders(headers, "/cv").get("x-robots-tag")).toEqual([
-      "index, follow",
+    expect(
+      servedHeaders(headers, "/cv").get("content-security-policy")
+    ).toEqual([expect.stringContaining("worker-src 'self'")])
+  })
+
+  it("sends no X-Robots-Tag on any page or file", () => {
+    const headers = cloudflareHeaders([
+      "/index.html",
+      "/cv.html",
+      "/blog.html",
+      "/404.html",
+      "/posts/tickerbox-cli.txt",
+      "/cv.pdf",
     ])
-    expect(servedHeaders(headers, "/blog").get("x-robots-tag")).toEqual([
-      "noindex, nofollow, noarchive, nosnippet, noimageindex",
+
+    expect(headers).not.toMatch(/x-robots-tag/iu)
+  })
+
+  it("links the home page to its agent summary, feed, and privacy policy once", () => {
+    const headers = cloudflareHeaders(["/index.html"])
+
+    expect(servedHeaders(headers, "/").get("link")).toEqual([
+      '</llms.txt>; rel="describedby"; type="text/plain", </feed.xml>; rel="alternate"; type="application/atom+xml", </privacy>; rel="privacy-policy"',
     ])
+  })
+
+  it("links a post page to its article text, and only a post page", () => {
+    const headers = cloudflareHeaders([
+      "/blog/tickerbox-cli.html",
+      "/blog/verify-posts.html",
+      "/blog.html",
+    ])
+
+    expect(servedHeaders(headers, "/blog/tickerbox-cli").get("link")).toEqual([
+      '</posts/tickerbox-cli.txt>; rel="alternate"; type="text/plain"',
+    ])
+    expect(servedHeaders(headers, "/blog/verify-posts").get("link")).toBe(
+      undefined
+    )
+    expect(servedHeaders(headers, "/blog").get("link")).toBe(undefined)
+  })
+
+  it("resolves each article text's canonical link to its own post", () => {
+    const digest = "b".repeat(64)
+    const headers = cloudflareHeaders([
+      "/posts/tickerbox-cli.txt",
+      `/posts/worms-wmd/${digest}.txt`,
+    ])
+
+    expect(
+      servedHeaders(headers, "/posts/tickerbox-cli.txt").get("link")
+    ).toEqual(['<https://fiona.sm/blog/tickerbox-cli>; rel="canonical"'])
+    expect(
+      servedHeaders(headers, `/posts/worms-wmd/${digest}.txt`).get("link")
+    ).toEqual(['<https://fiona.sm/blog/worms-wmd>; rel="canonical"'])
+    expect(headers).not.toContain(":slug")
+  })
+
+  it("lets other origins read the public machine-readable files", () => {
+    const card = `/blog/tickerbox-cli/opengraph-image/${"c".repeat(128)}`
+    const files = [
+      "/feed.xml",
+      "/llms.txt",
+      "/robots.txt",
+      "/sitemap.xml",
+      "/posts/tickerbox-cli.txt",
+      `/posts/tickerbox-cli/${"d".repeat(64)}.txt`,
+      `/img/${"e".repeat(128)}.png`,
+      card,
+      `/opengraph-image/${"f".repeat(128)}`,
+    ]
+    const headers = cloudflareHeaders(["/index.html", "/cv.html", ...files])
+
+    for (const file of files) {
+      const served = servedHeaders(headers, file)
+      expect(served.get("access-control-allow-origin"), file).toEqual(["*"])
+      expect(served.get("cross-origin-resource-policy"), file).toEqual([
+        "cross-origin",
+      ])
+      expect(served.get("access-control-allow-credentials"), file).toBe(
+        undefined
+      )
+    }
+    for (const page of ["/", "/cv", "/humans.txt", "/fiona.asc"]) {
+      const served = servedHeaders(headers, page)
+      expect(served.get("access-control-allow-origin"), page).toBe(undefined)
+      expect(served.get("cross-origin-resource-policy"), page).toEqual([
+        "same-origin",
+      ])
+    }
   })
 
   it("applies the security headers and revalidating default to every path", () => {
@@ -150,7 +233,7 @@ describe("cloudflareHeaders", () => {
         .get("content-security-policy")
         ?.map((csp) => /script-src ([^;]*)/u.exec(csp)?.[1])
     expect(scriptSrc("/")).toEqual([
-      "'self' 'sha256-root' 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js",
+      "'self' 'sha256-root' 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js/",
     ])
     expect(scriptSrc("/blog")?.[0]).toContain("'sha256-blog'")
     expect(scriptSrc("/cv")?.[0]).toContain("'sha256-cv'")
@@ -173,7 +256,7 @@ describe("cloudflareHeaders", () => {
     expect(
       servedHeaders(headers, "/static").get("content-security-policy")?.[0]
     ).toMatch(
-      /script-src 'self' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js;/u
+      /script-src 'self' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js\/;/u
     )
     expect(() =>
       cloudflareHeaders(

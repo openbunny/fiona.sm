@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest"
 
+import { posts } from "@/lib/blog/posts"
 import * as plates from "@/lib/images/plates"
 import { routeHeaders } from "@/lib/site/route-headers"
+import { site } from "@/lib/site/site"
 
 const cacheControlOf = (source: string): string =>
   routeHeaders
@@ -25,25 +27,51 @@ const iconAssets = "/:asset(favicon\\.ico|manifest\\.webmanifest)"
 
 const contentAddressed = ["/posts/:slug/:digest.txt", "/img/:name"]
 
-describe("recruitment indexing policy", () => {
-  it.each(["/", "/cv"])("permits indexing %s", (source) => {
-    const headers = routeHeaders.find(
-      (rule) =>
-        rule.source === source &&
-        rule.headers.some((header) => header.key === "X-Robots-Tag")
-    )?.headers
-    expect(
-      headers?.find((header) => header.key === "X-Robots-Tag")?.value
-    ).toBe("index, follow")
+describe("indexing policy", () => {
+  it("sets X-Robots-Tag on no route, leaving indexing to each page's robots meta", () => {
+    const tagged = routeHeaders.filter((rule) =>
+      rule.headers.some((header) => header.key === "X-Robots-Tag")
+    )
+
+    expect(tagged).toEqual([])
+  })
+})
+
+describe("link headers", () => {
+  const linkOf = (source: string): string =>
+    routeHeaders
+      .filter((rule) => rule.source === source)
+      .flatMap((rule) => rule.headers)
+      .find((header) => header.key === "Link")?.value ?? ""
+
+  it("points the home page at its agent summary, feed, and privacy policy", () => {
+    expect(linkOf("/")).toBe(
+      '</llms.txt>; rel="describedby"; type="text/plain", ' +
+        '</feed.xml>; rel="alternate"; type="application/atom+xml", ' +
+        '</privacy>; rel="privacy-policy"'
+    )
   })
 
-  it("keeps the default noindex policy for sensitive and other pages", () => {
-    expect(routeHeaders[0]?.source).toBe("/:path*")
-    expect(
-      routeHeaders[0]?.headers.find((header) => header.key === "X-Robots-Tag")
-        ?.value
-    ).toContain("noindex")
+  it("links every published post to its plain-text article", () => {
+    expect(posts.length).toBeGreaterThan(0)
+    for (const post of posts) {
+      expect(linkOf(post.href)).toBe(
+        `</posts/${post.slug}.txt>; rel="alternate"; type="text/plain"`
+      )
+    }
   })
+
+  it("names no post link on a blog route that is not a post", () => {
+    expect(linkOf("/blog")).toBe("")
+    expect(linkOf("/blog/verify-posts")).toBe("")
+  })
+
+  it.each(["/posts/:slug.txt", "/posts/:slug/:digest.txt"])(
+    "declares the post page canonical for %s",
+    (source) => {
+      expect(linkOf(source)).toBe(`<${site.url}/blog/:slug>; rel="canonical"`)
+    }
+  )
 })
 
 describe("route cache policy", () => {
@@ -172,8 +200,23 @@ describe("the feed route", () => {
   })
 })
 
-describe("cross-origin reads of the web key directory", () => {
-  it("relaxes the embed policy on the two web key directory paths only", () => {
+describe("cross-origin reads of public files", () => {
+  const publicFiles = [
+    "/fiona.asc",
+    "/canary.asc",
+    "/posts.asc",
+    "/posts/:slug/:digest.txt",
+    "/posts/:slug.txt",
+    "/img/:name",
+    "/.well-known/openpgpkey/hu/:hash",
+    "/.well-known/openpgpkey/policy",
+    "/canary/:date.asc",
+    "/feed.xml",
+    "/:file(llms\\.txt|robots\\.txt|sitemap\\.xml)",
+    "/:route*/opengraph-image/:digest",
+  ]
+
+  it("relaxes the embed policy on the public machine-readable files only", () => {
     const relaxed = routeHeaders
       .filter((rule) =>
         rule.headers.some(
@@ -184,10 +227,7 @@ describe("cross-origin reads of the web key directory", () => {
       )
       .map((rule) => rule.source)
 
-    expect(relaxed).toEqual([
-      "/.well-known/openpgpkey/hu/:hash",
-      "/.well-known/openpgpkey/policy",
-    ])
+    expect(relaxed).toEqual(publicFiles)
   })
 
   it("reads freely on exactly those paths, and nowhere else", () => {
@@ -200,10 +240,24 @@ describe("cross-origin reads of the web key directory", () => {
       )
       .map((rule) => rule.source)
 
-    expect(readable).toEqual([
-      "/.well-known/openpgpkey/hu/:hash",
-      "/.well-known/openpgpkey/policy",
-    ])
+    expect(readable).toEqual(publicFiles)
+  })
+
+  it("never allows credentials on a cross-origin read", () => {
+    const keys = routeHeaders.flatMap((rule) =>
+      rule.headers.map((header) => header.key)
+    )
+
+    expect(keys).not.toContain("Access-Control-Allow-Credentials")
+  })
+
+  it("keeps html routes same-origin for embedding", () => {
+    expect(routeHeaders[0]?.source).toBe("/:path*")
+    expect(
+      routeHeaders[0]?.headers.find(
+        (header) => header.key === "Cross-Origin-Resource-Policy"
+      )?.value
+    ).toBe("same-origin")
   })
 })
 

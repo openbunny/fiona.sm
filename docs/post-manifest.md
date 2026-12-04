@@ -243,7 +243,7 @@ them apart.
 
 ## This is enforced
 
-`bun run manifest verify` runs after `bun run build` in `bun run build:cloudflare` (against the exported site in `out/`), `vercel.json`'s `buildCommand`, and the `Dockerfile` — after, not before
+`bun run manifest verify` runs after `bun run build` in `bun run build:cloudflare` (against the exported site in `out/`), and `vercel.json`'s `buildCommand` — after, not before
 like `verify-asc`, because the manifest hashes the built `<article>` HTML,
 which the build has to produce first. `lib/manifest/manifest-policy.ts`'s
 `manifestEnforcementEnabled` is `true`, the single named place that decides
@@ -359,6 +359,9 @@ addressed routes.
 
 `lib/site/metadata.ts`'s `citationMetadata` emits the Highwire
 (`citation_*`) and Dublin Core (`DC.*`) `<meta>` tags that reference
-managers read. They are plain meta tags rather than JSON-LD because this
-site serves no `application/ld+json`, which `e2e/identity.spec.ts` and
-`app/not-found.test.tsx` both assert.
+managers read. Each post page also carries a schema.org `BlogPosting` in an
+`application/ld+json` block (`lib/site/structured-data.ts`), whose
+`encoding` names `/posts/<slug>.txt` as the post's plain text. `PostArticle`
+renders that block outside `<article>`, so it never enters the hashed text
+and adding or changing it needs no re-signing. The block is a data block,
+not a script: `lib/site/inline-script-hashes.ts` gives it no CSP hash.

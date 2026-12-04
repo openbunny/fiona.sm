@@ -1,9 +1,9 @@
 // cspell:ignore fionapesch
 import type { ReactElement, ReactNode } from "react"
-import type { Metadata } from "next"
 
 import Link from "next/link"
 
+import { JsonLd } from "@/components/json-ld"
 import { Logo } from "@/components/logo"
 import { MailLink } from "@/components/mail-link"
 import { PageShell } from "@openbunny/react"
@@ -15,11 +15,7 @@ import { fingerprintRows } from "@/lib/canary/fingerprint"
 import { formatLongDate } from "@/lib/iso-date"
 import { postsByNewest } from "@/lib/blog/posts"
 import { linkLabel } from "@/lib/site/navigation"
-import { publicRecruitmentRobots } from "@/lib/site/metadata"
-
-export const metadata: Metadata = {
-  robots: publicRecruitmentRobots,
-}
+import { homeJsonLd } from "@/lib/site/structured-data"
 
 export default function Page(): ReactElement {
   const rows = fingerprintRows(canary.fingerprint)
@@ -27,6 +23,7 @@ export default function Page(): ReactElement {
 
   return (
     <PageShell>
+      <JsonLd data={homeJsonLd()} />
       {newestPost !== undefined ? (
         <div className="chip bg-sprout-fill/18.33 mb-4 w-full justify-center gap-x-2">
           <span>newest post</span>

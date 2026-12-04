@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest"
+
+import type { BlogPost } from "@/lib/blog/posts"
+import { canary } from "@/lib/canary/canary"
+import {
+  blogJsonLd,
+  blogPostingJsonLd,
+  homeJsonLd,
+  personId,
+  personSameAs,
+  profilePageJsonLd,
+  serializeJsonLd,
+} from "@/lib/site/structured-data"
+
+const unedited: BlogPost = {
+  slug: "edited",
+  title: "an edited post",
+  description: "what the edited post covers.",
+  date: "2026-08-01",
+  href: "/blog/edited",
+}
+const post: BlogPost = { ...unedited, updated: "2026-09-30" }
+
+const isoWithZone = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u
+
+describe("serializeJsonLd", () => {
+  it("cannot close the script element it is rendered into", () => {
+    const serialized = serializeJsonLd({ name: "</script><script>x()" })
+
+    expect(serialized).not.toContain("<")
+    expect(JSON.parse(serialized)).toEqual({ name: "</script><script>x()" })
+  })
+})
+
+describe("homeJsonLd", () => {
+  it("describes the site and the person behind it under stable ids", () => {
+    const data = homeJsonLd()
+    const graph = data["@graph"] as readonly Record<string, unknown>[]
+
+    expect(data["@context"]).toBe("https://schema.org")
+    expect(graph.map((node) => node["@type"])).toEqual(["WebSite", "Person"])
+    expect(graph[0]).toMatchObject({
+      url: "https://fiona.sm/",
+      inLanguage: "en",
+      publisher: { "@id": personId },
+    })
+    expect(graph[1]).toEqual({
+      "@type": "Person",
+      "@id": "https://fiona.sm/#person",
+      name: "fiona",
+      url: "https://fiona.sm/",
+      email: `mailto:${canary.email}`,
+      sameAs: personSameAs,
+    })
+  })
+})
+
+describe("profilePageJsonLd", () => {
+  it("makes the person the page's main entity, adding what the cv states", () => {
+    const data = profilePageJsonLd({
+      name: "principal software engineer cv",
+      description: "a cv.",
+      jobTitle: "principal software engineer",
+      knowsAbout: ["go"],
+    })
+
+    expect(data).toMatchObject({
+      "@type": "ProfilePage",
+      url: "https://fiona.sm/cv",
+      mainEntity: {
+        "@type": "Person",
+        "@id": personId,
+        name: "fiona",
+        jobTitle: "principal software engineer",
+        knowsAbout: ["go"],
+      },
+    })
+  })
+})
+
+describe("blogJsonLd", () => {
+  it("lists every post it is given, authored by the same person", () => {
+    const data = blogJsonLd({ description: "posts.", posts: [post] })
+
+    expect(data).toMatchObject({
+      "@type": "Blog",
+      url: "https://fiona.sm/blog",
+      author: { "@id": personId },
+      blogPost: [
+        {
+          "@type": "BlogPosting",
+          headline: "an edited post",
+          url: "https://fiona.sm/blog/edited",
+          datePublished: "2026-08-01T00:00:00Z",
+        },
+      ],
+    })
+  })
+})
+
+describe("blogPostingJsonLd", () => {
+  it("states the post's headline, dates, author, language, blog and plain text", () => {
+    const data = blogPostingJsonLd({
+      post,
+      imageUrl: "https://fiona.sm/blog/edited/opengraph-image/abc",
+    })
+
+    expect(data).toEqual({
+      "@context": "https://schema.org",
+      "@type": "BlogPosting",
+      headline: "an edited post",
+      description: "what the edited post covers.",
+      url: "https://fiona.sm/blog/edited",
+      mainEntityOfPage: {
+        "@type": "WebPage",
+        "@id": "https://fiona.sm/blog/edited",
+      },
+      datePublished: "2026-08-01T00:00:00Z",
+      dateModified: "2026-09-30T00:00:00Z",
+      author: {
+        "@type": "Person",
+        "@id": personId,
+        name: "fiona",
+        url: "https://fiona.sm/cv",
+      },
+      image: "https://fiona.sm/blog/edited/opengraph-image/abc",
+      inLanguage: "en",
+      isPartOf: {
+        "@type": "Blog",
+        "@id": "https://fiona.sm/blog#blog",
+        url: "https://fiona.sm/blog",
+      },
+      encoding: {
+        "@type": "MediaObject",
+        encodingFormat: "text/plain",
+        contentUrl: "https://fiona.sm/posts/edited.txt",
+      },
+    })
+    expect(data["datePublished"]).toMatch(isoWithZone)
+    expect(data["dateModified"]).toMatch(isoWithZone)
+  })
+
+  it("reports the publication date as the modification date of a post never edited, and omits an unknown image", () => {
+    const data = blogPostingJsonLd({ post: unedited })
+
+    expect(data["dateModified"]).toBe("2026-08-01T00:00:00Z")
+    expect(data).not.toHaveProperty("image")
+  })
+})

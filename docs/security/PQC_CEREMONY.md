@@ -34,18 +34,36 @@ check it in production.
      dashboard and deploy only with `bun run deploy` from the Nix shell.
    - **Vercel**: disconnect its Git deployments, or retire the project once
      `docs/cloudflare-todo.md` is done.
-   - **`Dockerfile`**: it runs the same gate on `oven/bun`; stop building the
-     image, or add the three binaries to it.
-   - **GitHub CI**: the `e2e` job runs `just bun-e2e`, whose
-     `build:cloudflare` runs the gate. Install Nix in that job and run it in
-     `nix develop .#agent`, or it fails on every push after activation.
+   - **GitHub CI**: the `e2e` job builds `.#pqc-openpgp` with Nix and puts
+     the three binaries on its `PATH` before `just bun-e2e`, whose
+     `build:cloudflare` runs the gate. Confirm the job is green on `main`
+     before the activation commit.
 
    Also confirm that `https://fiona.sm` is served by the Cloudflare Worker
    (`docs/cloudflare-todo.md`); the last step verifies that origin.
 
-3. In the Cloudflare dashboard, confirm that Rocket Loader, HTML minification,
-   Polish and Zaraz are off for the zone. They rewrite bytes that the CSP
-   hashes and the image names cover (AGENTS.md §10).
+3. Set the zone in the Cloudflare dashboard. Features that rewrite HTML change
+   bytes the CSP hashes, the image names and the signed post text cover
+   (AGENTS.md §10); features that challenge bots contradict the site's
+   policy of blocking no crawler or agent. Turn off:
+   - Email Address Obfuscation (Security settings; on by default).
+   - Bot Fight Mode, AI Labyrinth and Browser Integrity Check (Security
+     settings).
+   - Rocket Loader, Polish and Cloudflare Fonts (Speed), Automatic HTTPS
+     Rewrites (SSL/TLS, Edge Certificates) and Zaraz.
+
+   Turn on or set:
+   - AI Crawl Control: Search, Agent and Training set to allow; Bot
+     Preference Sync and managed robots.txt off, so the site's own
+     `robots.txt` and its `Content-Signal` line are served unchanged.
+   - Always Use HTTPS, and Certificate Transparency Monitoring with an alert
+     address (SSL/TLS, Edge Certificates); minimum TLS version 1.2, TLS 1.3
+     on.
+   - Crawler Hints (Caching, Configuration), Early Hints and HTTP/3 (Speed).
+   - Web Analytics for `fiona.sm` with automatic setup
+     (`docs/cloudflare-todo.md`). It is the one accepted rewrite: it adds an
+     external script with an integrity attribute before `</body>`, outside
+     every `<article>`, and the CSP names its host and path.
 
 4. Check the YubiKey, without resetting it. It keeps its role: its Ed25519
    key is the classical identity epoch 0 names, it authorizes epoch 1, and it
@@ -290,7 +308,7 @@ does.
 ### Deploy paths
 
 The gate runs in every deploy path: `build:cloudflare` with `--site out`, and
-`vercel.json` and the `Dockerfile` with `--site public`. Before activation it
+`vercel.json` with `--site public`. Before activation it
 passes, but only while no `/crypto/` directory exists. After activation it
 requires both verifiers, and so does GitHub CI's `e2e` job, which builds the
 Cloudflare export. Step 2 lists what to change before an activated commit

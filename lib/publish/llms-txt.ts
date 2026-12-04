@@ -1,4 +1,4 @@
-import { posts } from "@/lib/blog/posts"
+import { type BlogPost, postTextHref, postsByNewest } from "@/lib/blog/posts"
 import { securityPolicyHref } from "@/lib/publish/security-policy"
 import { securityTxtHref } from "@/lib/publish/security-txt"
 import { joinOrigin } from "@/lib/publish/url"
@@ -14,10 +14,12 @@ export type LlmsTxtInput = {
   readonly publicKeyHref: string
   readonly statementHref: string
   readonly archiveHrefs: ReadonlyArray<string>
+  readonly posts: readonly BlogPost[]
 }
 
 export function buildLlmsTxt(input: LlmsTxtInput): string {
   const url = (href: string): string => joinOrigin(input.siteOrigin, href)
+  const { posts } = input
   const lines = [
     `# ${input.name}`,
     "",
@@ -25,14 +27,15 @@ export function buildLlmsTxt(input: LlmsTxtInput): string {
     "",
     `${input.name} publishes a clearsigned statement asserting sole control of one openpgp key. the live document is the signed statement, not this page: verify ${input.statementHref} against the public key at ${input.publicKeyHref}.`,
     "",
-    `- Name: ${input.name}`,
-    `- Email: ${input.email}`,
-    `- Fingerprint: ${input.fingerprint}`,
-    `- Key: ${input.algorithm}`,
+    `- name: ${input.name}`,
+    `- email: ${input.email}`,
+    `- fingerprint: ${input.fingerprint}`,
+    `- key: ${input.algorithm}`,
     "",
     "## pages",
     "",
     `- [home](${url("/")}): ${input.name}, with a link to the canary`,
+    `- [cv](${url("/cv")}): curriculum vitae, with a pdf copy at ${url("/cv.pdf")}`,
     ...(posts.length > 0
       ? [
           `- [blog](${url("/blog")}): posts, most recent first`,
@@ -45,7 +48,6 @@ export function buildLlmsTxt(input: LlmsTxtInput): string {
     ...(posts.length > 0
       ? [
           `- [feed](${url(site.feedPath)}): atom feed of posts, most recent first`,
-          `- [post content manifest](${url("/posts.asc")}): clearsigned sha-256 hashes of published post text`,
         ]
       : []),
     `- [public key](${url(input.publicKeyHref)}): openpgp public key (${input.algorithm})`,
@@ -56,9 +58,21 @@ export function buildLlmsTxt(input: LlmsTxtInput): string {
     `- [web key directory policy](${url(wkdPolicyHref)}): the policy flags file the direct method requires`,
   ]
 
+  if (posts.length > 0) {
+    lines.push("", "## posts", "")
+    for (const post of postsByNewest(posts)) {
+      lines.push(
+        `- [${post.title}](${url(post.href)}): ${post.description} published ${post.date}; plain text at ${url(postTextHref(post))}`
+      )
+    }
+  }
+
   if (input.archiveHrefs.length > 0) {
     lines.push("", "## previous statements", "")
-    for (const href of input.archiveHrefs) {
+    const newestFirst = [...input.archiveHrefs].sort((left, right) =>
+      right.localeCompare(left)
+    )
+    for (const href of newestFirst) {
       const date = href.replace("/canary/", "").replace(".asc", "")
       lines.push(`- [${date}](${url(href)}): statement signed on ${date}`)
     }

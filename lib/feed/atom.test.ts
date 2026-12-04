@@ -13,6 +13,21 @@ const baseInput = {
   authorEmail: "mail@fiona.sm",
 }
 
+const author = { name: "fiona", uri: "https://fiona.sm/cv" }
+
+function entry(slug: string, title: string, updated: string) {
+  return {
+    id: `https://fiona.sm/blog/${slug}`,
+    title,
+    summary: `about ${title}.`,
+    href: `https://fiona.sm/blog/${slug}`,
+    textHref: `https://fiona.sm/posts/${slug}.txt`,
+    published: updated,
+    updated,
+    author,
+  }
+}
+
 function parse(xml: string): Document {
   return new JSDOM(xml, { contentType: "application/xml" }).window.document
 }
@@ -36,18 +51,8 @@ describe("buildAtomFeed", () => {
 
   it("carries exactly one well-formed entry per input post, newest first order preserved", () => {
     const entries = [
-      {
-        id: "https://fiona.sm/blog/newer",
-        title: "the newer post",
-        href: "https://fiona.sm/blog/newer",
-        updated: "2026-09-30T00:00:00Z",
-      },
-      {
-        id: "https://fiona.sm/blog/older",
-        title: "the older post",
-        href: "https://fiona.sm/blog/older",
-        updated: "2026-08-01T00:00:00Z",
-      },
+      entry("newer", "the newer post", "2026-09-30T00:00:00Z"),
+      entry("older", "the older post", "2026-08-01T00:00:00Z"),
     ]
     const xml = buildAtomFeed({ ...baseInput, entries })
 
@@ -78,14 +83,7 @@ describe("buildAtomFeed", () => {
     const original = `a & b <c> "d" 'e' bayes' rule pkg@v1.2.3`
     const xml = buildAtomFeed({
       ...baseInput,
-      entries: [
-        {
-          id: "https://fiona.sm/blog/escaping",
-          title: original,
-          href: "https://fiona.sm/blog/escaping",
-          updated: "2026-09-30T00:00:00Z",
-        },
-      ],
+      entries: [entry("escaping", original, "2026-09-30T00:00:00Z")],
     })
 
     expect(() => parse(xml)).not.toThrow()
@@ -101,10 +99,8 @@ describe("buildAtomFeed", () => {
       ...baseInput,
       entries: [
         {
-          id: "https://fiona.sm/blog/quoted",
-          title: "quoted",
+          ...entry("quoted", "quoted", "2026-09-30T00:00:00Z"),
           href: 'https://fiona.sm/blog/quoted?q="x"',
-          updated: "2026-09-30T00:00:00Z",
         },
       ],
     })
@@ -116,6 +112,68 @@ describe("buildAtomFeed", () => {
       ?.getElementsByTagName("link")[0]
       ?.getAttribute("href")
     expect(href).toBe('https://fiona.sm/blog/quoted?q="x"')
+  })
+
+  it("gives each entry its summary, publication date, author and both representations", () => {
+    const xml = buildAtomFeed({
+      ...baseInput,
+      entries: [
+        {
+          ...entry("edited", "an edited post", "2026-09-30T00:00:00Z"),
+          summary: "what <the> post & its edit cover.",
+          published: "2026-08-01T00:00:00Z",
+        },
+      ],
+    })
+    const first = parse(xml).getElementsByTagName("entry")[0]
+    if (first === undefined) {
+      throw new Error("expected an entry")
+    }
+
+    expect(first.getElementsByTagName("summary")[0]?.textContent).toBe(
+      "what <the> post & its edit cover."
+    )
+    expect(first.getElementsByTagName("published")[0]?.textContent).toBe(
+      "2026-08-01T00:00:00Z"
+    )
+    expect(first.getElementsByTagName("updated")[0]?.textContent).toBe(
+      "2026-09-30T00:00:00Z"
+    )
+    const entryAuthor = first.getElementsByTagName("author")
+    expect(entryAuthor).toHaveLength(1)
+    expect(entryAuthor[0]?.getElementsByTagName("name")[0]?.textContent).toBe(
+      "fiona"
+    )
+    expect(entryAuthor[0]?.getElementsByTagName("uri")[0]?.textContent).toBe(
+      "https://fiona.sm/cv"
+    )
+    const alternates = Array.from(first.getElementsByTagName("link")).map(
+      (link) => [
+        link.getAttribute("rel"),
+        link.getAttribute("type"),
+        link.getAttribute("href"),
+      ]
+    )
+    expect(alternates).toEqual([
+      ["alternate", "text/html", "https://fiona.sm/blog/edited"],
+      ["alternate", "text/plain", "https://fiona.sm/posts/edited.txt"],
+    ])
+  })
+
+  it("carries exactly one of each single-valued rfc 4287 entry element, in the atom namespace", () => {
+    const xml = buildAtomFeed({
+      ...baseInput,
+      entries: [entry("one", "one", "2026-09-30T00:00:00Z")],
+    })
+    const first = parse(xml).getElementsByTagName("entry")[0]
+    const children = Array.from(first?.children ?? []).map(
+      (child) => child.localName
+    )
+
+    for (const required of ["id", "title", "updated", "published", "summary"]) {
+      expect(children.filter((name) => name === required)).toHaveLength(1)
+    }
+    expect(first?.namespaceURI).toBe("http://www.w3.org/2005/Atom")
   })
 
   it("throws on malformed xml, proving the parse check is live", () => {

@@ -8,10 +8,7 @@ import { postMetadata } from "@/lib/blog/post-metadata"
 
 const slug = "openbunny-bulk-release"
 
-export const metadata: Metadata = postMetadata({
-  slug,
-  description: "seven repositories published under the openbunny organisation.",
-})
+export const metadata: Metadata = postMetadata(slug)
 
 const references: readonly Reference[] = [
   {

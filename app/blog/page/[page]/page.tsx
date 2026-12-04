@@ -5,6 +5,7 @@ import { notFound } from "next/navigation"
 
 import { BlogIndex } from "@/components/blog/blog-index"
 import { blogPageCount, blogPageHref, blogPostsForPage } from "@/lib/blog/posts"
+import { ogCardImage } from "@/lib/images/og-cards"
 import { routeSocialMetadata } from "@/lib/site/metadata"
 import { site } from "@/lib/site/site"
 
@@ -28,12 +29,21 @@ export async function generateMetadata({
   const title = `blog — page ${page}`
   const description = "posts, newest first."
   const path = blogPageHref(Number(page))
+  const social = routeSocialMetadata({
+    title,
+    description,
+    path,
+    type: "website",
+    twitterCard: "summary_large_image",
+  })
+  const images = [await ogCardImage("blog", "/blog")]
 
   return {
     title: { absolute: `${site.possessive} ${title}` },
     description,
     alternates: { canonical: path },
-    ...routeSocialMetadata({ title, description, path, type: "website" }),
+    openGraph: { ...social.openGraph, images },
+    twitter: { ...social.twitter, images },
   }
 }
 

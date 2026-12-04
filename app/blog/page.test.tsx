@@ -14,6 +14,7 @@ function makePosts(count: number): BlogPost[] {
   return Array.from({ length: count }, (_, index) => ({
     slug: `post-${index}`,
     title: `Post ${index}`,
+    description: "a fixture post.",
     date: `2026-01-${String(index + 1).padStart(2, "0")}`,
     href: `/blog/post-${index}`,
   }))
@@ -67,12 +68,14 @@ describe("BlogPage", () => {
       {
         slug: "first",
         title: "First post",
+        description: "a fixture post.",
         date: "2026-01-05",
         href: "/blog/first",
       },
       {
         slug: "second",
         title: "Second post",
+        description: "a fixture post.",
         date: "2026-06-15",
         href: "/blog/second",
       },
@@ -187,5 +190,21 @@ describe("BlogPage", () => {
     expect(svg).toHaveAttribute("aria-hidden", "true")
     expect(svg).toHaveAttribute("focusable", "false")
     expect(next.textContent).not.toMatch(/[‹›]/)
+  })
+
+  it("describes the blog and every post in one structured data block", async () => {
+    mockPosts.current = makePosts(BLOG_POSTS_PER_PAGE + 1)
+    await renderBlogPage()
+
+    const blocks = document.querySelectorAll(
+      'script[type="application/ld+json"]'
+    )
+    expect(blocks).toHaveLength(1)
+    const data = JSON.parse(blocks[0]?.textContent ?? "") as {
+      readonly "@type": string
+      readonly blogPost: readonly { readonly url: string }[]
+    }
+    expect(data["@type"]).toBe("Blog")
+    expect(data.blogPost).toHaveLength(BLOG_POSTS_PER_PAGE + 1)
   })
 })

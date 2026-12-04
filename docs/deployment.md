@@ -23,11 +23,11 @@ Connect this repository with `main` as production and the repository root as the
 
 Workers Builds supplies `WORKERS_CI_COMMIT_SHA` to the page footer. Local builds read the checked-out commit. The build writes `_headers` from the route policy and copies `_redirects` from `public/`. The header generator enumerates published files for route-specific caching; its default rules keep missing signed archives revalidating. Workers Static Assets applies `_headers` rules in the byte order of their paths, so `/` precedes every splat rule and cannot detach a default a splat sets (`orderHeaderRulesForAssetWorker` in wrangler 4.171.0's `wrangler-dist/cli.js`). The defaults therefore live in `/*/` and `/*:rest`, which match every path except `/`, and the `/` rule carries the full set itself.
 
-[Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/get-started/) uses automatic edge injection after the site is registered. The export contains no analytics script tag. The production CSP permits only Cloudflare's beacon script; beacon reports use the same-origin `/cdn-cgi/rum` endpoint. Local Wrangler does not inject it, so verify the script, its integrity attribute, and the reporting request on the public site after activation.
+[Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/get-started/) uses automatic edge injection after the site is registered. The export contains no analytics script tag. The production CSP permits only Cloudflare's beacon path, `https://static.cloudflareinsights.com/beacon.min.js/`, under which the injected script's versioned URL lies; beacon reports use the same-origin `/cdn-cgi/rum` endpoint. Local Wrangler does not inject it, so verify the script, its integrity attribute, and the reporting request on the public site after activation.
 
 The canonical address is `https://fiona.sm`; `www.fiona.sm` redirects to it. The Worker custom domain is declared in `wrangler.jsonc`, and Cloudflare DNS holds the site and Proton mail records. The registrar's nameservers determine when Cloudflare becomes authoritative. Keep `workers_dev` and `preview_urls` disabled. The cutover steps and verification commands are in [cloudflare-todo.md](cloudflare-todo.md).
 
-`vercel.json` remains available during cutover. A Vercel build uses its original Next.js deployment path when `VERCEL` is set. The Dockerfile uses `NEXT_OUTPUT=standalone` and retains its signed-artifact checks.
+`vercel.json` remains available during cutover. A Vercel build uses its original Next.js deployment path when `VERCEL` is set.
 
 ## CV PDF publication
 
@@ -49,14 +49,3 @@ Command+S save the original PDF from the viewer; the save button does the
 same. A pinned PDF.js worker is copied to `out/vendor` after the static
 export. The viewer loads no cross-origin code or private content.
 Keep the actual PDF out of any future source or build configuration changes.
-
-## Docker build
-
-Build from the repository root with the commit hash and committer date from the same checkout:
-
-```sh
-docker build --build-arg COMMIT_SHA="$(git rev-parse HEAD)" \
-  --build-arg COMMIT_DATE="$(git log -1 --format=%cI HEAD)" .
-```
-
-The Docker context excludes Git history. The build receives the date explicitly.

@@ -1,4 +1,5 @@
 import { canary } from "@/lib/canary/canary"
+import { feedPath } from "@/lib/site/site-constants"
 
 export const site = {
   name: canary.displayName,
@@ -10,7 +11,7 @@ export const site = {
   url: canary.siteOrigin,
   locale: "en_GB",
   language: "en",
-  feedPath: "/feed.xml",
+  feedPath,
 } as const
 
 export function absoluteUrl(path = "/"): string {

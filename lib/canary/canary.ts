@@ -1,6 +1,8 @@
 import { readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 
+import { siteOrigin } from "../site/site-constants"
+
 const publicDir = join(process.cwd(), "public")
 const statementPath = join(publicDir, "canary.asc")
 const publicKeyPath = join(publicDir, "fiona.asc")
@@ -49,7 +51,7 @@ export const canary = {
   moneroBlockHeight: 3773944,
   moneroBlockHash:
     "c09507ace9368fe976addaedcd30680b736f66d6e70fbe9c652d789d06c45a96",
-  siteOrigin: "https://fiona.sm",
+  siteOrigin,
   publicKeyHref: "/fiona.asc",
   statementHref: "/canary.asc",
   get publicKey(): string {

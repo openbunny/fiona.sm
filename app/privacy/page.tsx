@@ -27,6 +27,7 @@ export const metadata: Metadata = {
     description,
     path: "/privacy",
     type: "website",
+    twitterCard: "summary_large_image",
   }),
 }
 

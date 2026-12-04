@@ -1,47 +1,48 @@
 import { describe, expect, it } from "vitest"
 
 import { canary } from "@/lib/canary/canary"
-import {
-  metadata,
-  publicRecruitmentRobots,
-  routeSocialMetadata,
-} from "@/lib/site/metadata"
+import { metadata, routeSocialMetadata } from "@/lib/site/metadata"
 import { site } from "@/lib/site/site"
 
 describe("metadata robots", () => {
-  it("refuses indexing and following, and is not restated loosely", () => {
+  it("lets every route be indexed and followed, with unrestricted previews", () => {
     expect(metadata.robots).toEqual({
-      index: false,
-      follow: false,
-      nocache: true,
+      index: true,
+      follow: true,
+      "max-snippet": -1,
+      "max-image-preview": "large",
+      "max-video-preview": -1,
       googleBot: {
-        index: false,
-        follow: false,
-        noimageindex: true,
+        index: true,
+        follow: true,
         "max-snippet": -1,
-        "max-image-preview": "none",
+        "max-image-preview": "large",
         "max-video-preview": -1,
       },
     })
   })
 
-  it("is not indexable, tested so that index cannot satisfy the test", () => {
-    const robots = metadata.robots
-    expect(robots).not.toBeNull()
-    expect(typeof robots).toBe("object")
-    const directives = robots as Extract<typeof robots, { index?: unknown }>
-    expect(directives.index).toBe(false)
-    expect(directives.follow).toBe(false)
+  it("carries no restricting directive a route would inherit", () => {
+    const serialized = JSON.stringify(metadata.robots)
+
+    for (const directive of [
+      "noindex",
+      "nofollow",
+      "nocache",
+      "noarchive",
+      "nosnippet",
+      "noimageindex",
+    ]) {
+      expect(serialized).not.toContain(directive)
+    }
   })
 })
 
-describe("recruitment metadata", () => {
-  it("allows search indexing for explicitly public recruitment routes", () => {
-    expect(publicRecruitmentRobots).toMatchObject({
-      index: true,
-      follow: true,
-      googleBot: { index: true, follow: true },
-    })
+describe("metadata author", () => {
+  it("links rel=author to the cv page rather than a mail address", () => {
+    expect(metadata.authors).toEqual([
+      { name: site.name, url: `${site.url}/cv` },
+    ])
   })
 })
 
@@ -144,5 +145,54 @@ describe("routeSocialMetadata", () => {
 
     expect(result.openGraph?.siteName).toBe(site.name)
     expect(result.openGraph?.locale).toBe(site.locale)
+  })
+
+  it("carries an article's dates and authors into its open graph tags", () => {
+    const result = routeSocialMetadata({
+      title: "tickerbox-cli",
+      description: "a post.",
+      path: "/blog/tickerbox-cli",
+      type: "article",
+      publishedTime: "2026-10-01",
+      modifiedTime: "2026-10-05",
+      authors: [`${site.url}/cv`],
+    })
+
+    expect(result.openGraph).toMatchObject({
+      type: "article",
+      publishedTime: "2026-10-01",
+      modifiedTime: "2026-10-05",
+      authors: [`${site.url}/cv`],
+    })
+  })
+
+  it("gives an article the large card, since every post renders its own share image", () => {
+    const result = routeSocialMetadata({
+      title: "tickerbox-cli",
+      description: "a post.",
+      path: "/blog/tickerbox-cli",
+      type: "article",
+    })
+
+    expect(result.twitter).toMatchObject({ card: "summary_large_image" })
+  })
+
+  it("keeps the small card on a website route unless it declares a share image", () => {
+    const plain = routeSocialMetadata({
+      title: "privacy",
+      description: "a page.",
+      path: "/privacy",
+      type: "website",
+    })
+    const carded = routeSocialMetadata({
+      title: "canary",
+      description: "a page.",
+      path: "/canary",
+      type: "website",
+      twitterCard: "summary_large_image",
+    })
+
+    expect(plain.twitter).toMatchObject({ card: "summary" })
+    expect(carded.twitter).toMatchObject({ card: "summary_large_image" })
   })
 })

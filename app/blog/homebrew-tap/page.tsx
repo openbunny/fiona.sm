@@ -9,10 +9,7 @@ import { postMetadata } from "@/lib/blog/post-metadata"
 
 const slug = "homebrew-tap"
 
-export const metadata: Metadata = postMetadata({
-  slug,
-  description: "a curated homebrew tap for tools the default taps omit.",
-})
+export const metadata: Metadata = postMetadata(slug)
 
 const references: readonly Reference[] = [
   {

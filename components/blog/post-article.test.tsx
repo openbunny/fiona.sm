@@ -1,0 +1,46 @@
+/** @vitest-environment jsdom */
+
+import type { ReactElement } from "react"
+import { renderToReadableStream } from "react-dom/server"
+import { describe, expect, it } from "vitest"
+
+import { posts } from "@/lib/blog/posts"
+import { isOgCardKey, ogCardImage } from "@/lib/images/og-cards"
+import { blogPostingJsonLd } from "@/lib/site/structured-data"
+
+async function renderPost(slug: string): Promise<Document> {
+  const { default: Page } = (await import(`@/app/blog/${slug}/page`)) as {
+    readonly default: () => Promise<ReactElement>
+  }
+  const stream = await renderToReadableStream(await Page())
+  await stream.allReady
+  return new DOMParser().parseFromString(
+    await new Response(stream).text(),
+    "text/html"
+  )
+}
+
+describe("PostArticle structured data", () => {
+  it.each(posts)(
+    "describes $slug in one BlogPosting block outside the signed article",
+    async (post) => {
+      if (!isOgCardKey(post.slug)) {
+        throw new Error(`${post.slug} has no share card to name as its image`)
+      }
+      const document = await renderPost(post.slug)
+      const blocks = document.querySelectorAll(
+        'script[type="application/ld+json"]'
+      )
+
+      expect(blocks).toHaveLength(1)
+      expect(blocks[0]?.closest("article")).toBeNull()
+      expect(document.querySelector("article script")).toBeNull()
+      expect(JSON.parse(blocks[0]?.textContent ?? "")).toEqual(
+        blogPostingJsonLd({
+          post,
+          imageUrl: (await ogCardImage(post.slug, post.href)).url,
+        })
+      )
+    }
+  )
+})

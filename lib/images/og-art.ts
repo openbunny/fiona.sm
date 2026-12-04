@@ -6,7 +6,9 @@ import {
   CANARY_PLATE,
   HOMEBREW_TAP_PLATE,
   OPENBUNNY_BULK_RELEASE_PLATE,
+  PRIVACY_PLATE,
   TICKERBOX_CLI_PLATE,
+  VERIFY_PLATE,
   WORMS_WMD_PLATE,
 } from "@/lib/images/plates"
 
@@ -19,6 +21,8 @@ export const ogArtFiles = {
   ),
   canary: publicFile(CANARY_PLATE.staticSrc),
   blog: publicFile(BLOG_PLATE.staticSrc),
+  privacy: publicFile(PRIVACY_PLATE.staticSrc),
+  verifyPosts: publicFile(VERIFY_PLATE.staticSrc),
   openbunnyBulkRelease: publicFile(OPENBUNNY_BULK_RELEASE_PLATE.staticSrc),
   homebrewTap: publicFile(HOMEBREW_TAP_PLATE.staticSrc),
   tickerboxCli: publicFile(TICKERBOX_CLI_PLATE.staticSrc),

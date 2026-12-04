@@ -4,7 +4,6 @@ import { readSignature } from "openpgp"
 import { describe, expect, it } from "vitest"
 
 import { canary } from "@/lib/canary/canary"
-import { listCanaryArchives } from "@/lib/canary/canary-history"
 import {
   buildEmailSignatureHtml,
   buildEmailSignatureText,
@@ -13,7 +12,6 @@ import {
 } from "@/lib/publish/email-signature"
 import { fingerprintRows } from "@/lib/canary/fingerprint"
 import { formatLongDateTime } from "@/lib/iso-date"
-import { buildLlmsTxt } from "@/lib/publish/llms-txt"
 import {
   binaryFromPublicKey,
   verifiedClearsignedArmor,
@@ -119,22 +117,6 @@ describe("published files track lib/canary/canary.ts", () => {
     )
   })
 
-  it("llms.txt matches the canary and the archive list", () => {
-    const served = readFileSync(join(root, "public/llms.txt"), "utf8")
-    expect(served.trimEnd()).toBe(
-      buildLlmsTxt({
-        name: canary.displayName,
-        email: canary.email,
-        fingerprint: canary.fingerprint,
-        algorithm: canary.algorithm,
-        siteOrigin: canary.siteOrigin,
-        publicKeyHref: canary.publicKeyHref,
-        statementHref: canary.statementHref,
-        archiveHrefs: listCanaryArchives().map((archive) => archive.href),
-      }).trimEnd()
-    )
-  })
-
   it("the pasteable signature files match the canary", () => {
     const input = {
       fingerprint: canary.fingerprint,
@@ -160,6 +142,13 @@ describe("published files track lib/canary/canary.ts", () => {
     expect(served).toContain(canary.publicKeyHref)
     expect(served).toContain(securityPolicyHref)
     expect(served).toContain(`gpg --locate-keys ${canary.email}`)
+  })
+
+  it("humans.txt names the host the site deploys to", () => {
+    const served = readFileSync(join(root, "public/humans.txt"), "utf8")
+
+    expect(served).toMatch(/^Host: Cloudflare$/m)
+    expect(served).not.toMatch(/vercel/i)
   })
 
   it("humans.txt stays free of the fingerprint and dates nothing tests", () => {

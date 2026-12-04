@@ -4,7 +4,7 @@ import { formatLongDate } from "@/lib/iso-date"
 import { ogArtFiles } from "@/lib/images/og-art"
 import { ogCard, ogContentType, ogSize } from "@/lib/images/og-card"
 import { contentHash } from "@/lib/images/content-name"
-import { site } from "@/lib/site/site"
+import { absoluteUrl, site } from "@/lib/site/site"
 
 type OgCardSpec = {
   readonly artwork: string
@@ -27,6 +27,21 @@ export const ogCards = {
     artwork: ogArtFiles.blog,
     title: "blog",
     alt: 'a white cat dozing under a pink heart, captioned "blog".',
+  },
+  cv: {
+    artwork: ogArtFiles.home,
+    title: "principal software engineer cv",
+    alt: 'a white rabbit with its ears flopped over its eyes, captioned "principal software engineer cv".',
+  },
+  privacy: {
+    artwork: ogArtFiles.privacy,
+    title: "privacy",
+    alt: 'a white rabbit lying flat with its eyes closed, captioned "privacy".',
+  },
+  "verify-posts": {
+    artwork: ogArtFiles.verifyPosts,
+    title: "verify blog posts",
+    alt: 'a line-drawn rabbit with small wings, laughing with its eyes shut, captioned "verify blog posts".',
   },
   canary: {
     artwork: ogArtFiles.canary,
@@ -98,4 +113,28 @@ export async function ogCardResponse(key: OgCardKey): Promise<Response> {
   return new Response(bytes.slice().buffer, {
     headers: { "Content-Type": ogContentType },
   })
+}
+
+export async function ogCardImage(
+  key: OgCardKey,
+  routePath: string
+): Promise<{
+  readonly url: string
+  readonly alt: string
+  readonly width: number
+  readonly height: number
+  readonly type: typeof ogContentType
+}> {
+  const [card] = await ogCardImageMetadata(key)
+  if (card === undefined) {
+    throw new Error(`lib/images/og-cards.ts rendered no "${key}" card.`)
+  }
+  const prefix = routePath === "/" ? "" : routePath
+  return {
+    url: absoluteUrl(`${prefix}/opengraph-image/${card.id}`),
+    alt: card.alt,
+    width: card.size.width,
+    height: card.size.height,
+    type: card.contentType,
+  }
 }

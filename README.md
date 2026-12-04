@@ -112,8 +112,7 @@ public policy is `https://fiona.sm/security-policy.txt`.
 
 ### Signed artifacts gate the build
 
-Every deploy command (`bun run build:cloudflare`, `vercel.json` and the
-`Dockerfile`) runs `bun run verify-asc` before `next build` and
+Every deploy command (`bun run build:cloudflare` and `vercel.json`) runs `bun run verify-asc` before `next build` and
 `bun run manifest verify` after it. Both check artifacts signed by the key on
 the owner's YubiKey. A change to the canary's claims or to a published post's
 text therefore cannot pass until the owner signs the regenerated artifact; that

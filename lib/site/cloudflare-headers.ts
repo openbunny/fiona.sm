@@ -19,7 +19,7 @@ export function cloudflareHeaders(
   }
 
   const rules = routeHeaders.slice(1).map((rule) => ({
-    matches: match(rule.source),
+    matches: match<Record<string, string | string[]>>(rule.source),
     headers: rule.headers,
   }))
   const globalHeaders = [
@@ -31,9 +31,18 @@ export function cloudflareHeaders(
   ]
   const routeHeadersFor = (path: string): Map<string, string> => {
     const headers = new Map<string, string>()
-    for (const rule of rules.filter((rule) => rule.matches(path))) {
+    for (const rule of rules) {
+      const matched = rule.matches(path)
+      if (!matched) continue
+      const params = new Map(Object.entries(matched.params))
+      const resolve = (value: string): string =>
+        value.replaceAll(/:([A-Za-z_]\w*)/gu, (placeholder, name: string) => {
+          const param = params.get(name)
+          if (param === undefined) return placeholder
+          return Array.isArray(param) ? param.join("/") : param
+        })
       for (const { key, value } of rule.headers) {
-        headers.set(key, value)
+        headers.set(key, resolve(value))
       }
     }
     return headers

@@ -6,13 +6,21 @@ import { ink } from "@/lib/images/icon-files"
 import { iconUrls } from "@/lib/images/icon-urls"
 import { absoluteUrl, site } from "@/lib/site/site"
 
+export type ArticleSocialMetadata = {
+  readonly publishedTime?: string
+  readonly modifiedTime?: string
+  readonly authors?: readonly string[]
+}
+
 type RouteSocialMetadata = {
   readonly title: string
   readonly description: string
   readonly path: string
-  readonly type: "website" | "article"
   readonly twitterCard?: "summary" | "summary_large_image"
-}
+} & (
+  | { readonly type: "website" }
+  | ({ readonly type: "article" } & ArticleSocialMetadata)
+)
 
 export function citationMetadata({
   title,
@@ -42,40 +50,37 @@ export function citationMetadata({
   }
 }
 
-export function routeSocialMetadata({
-  title,
-  description,
-  path,
-  type,
-  twitterCard = "summary",
-}: RouteSocialMetadata): Pick<Metadata, "openGraph" | "twitter"> {
+export function routeSocialMetadata(
+  route: RouteSocialMetadata
+): Pick<Metadata, "openGraph" | "twitter"> {
+  const { title, description, path } = route
+  const shared = {
+    locale: site.locale,
+    url: absoluteUrl(path),
+    siteName: site.name,
+    title,
+    description,
+  }
+
   return {
-    openGraph: {
-      type,
-      locale: site.locale,
-      url: absoluteUrl(path),
-      siteName: site.name,
-      title,
-      description,
-    },
+    openGraph:
+      route.type === "article"
+        ? {
+            ...shared,
+            type: "article",
+            publishedTime: route.publishedTime,
+            modifiedTime: route.modifiedTime,
+            authors: route.authors && [...route.authors],
+          }
+        : { ...shared, type: "website" },
     twitter: {
-      card: twitterCard,
+      card:
+        route.twitterCard ??
+        (route.type === "article" ? "summary_large_image" : "summary"),
       title,
       description,
     },
   }
-}
-
-export const publicRecruitmentRobots: Metadata["robots"] = {
-  index: true,
-  follow: true,
-  googleBot: {
-    index: true,
-    follow: true,
-    "max-snippet": -1,
-    "max-image-preview": "large",
-    "max-video-preview": -1,
-  },
 }
 
 export const metadata: Metadata = {
@@ -86,7 +91,7 @@ export const metadata: Metadata = {
   },
   description: site.description,
   applicationName: site.name,
-  authors: [{ name: site.name, url: `mailto:${canary.email}` }],
+  authors: [{ name: site.name, url: absoluteUrl("/cv") }],
   creator: site.name,
   publisher: site.name,
   keywords: [
@@ -112,15 +117,16 @@ export const metadata: Metadata = {
     },
   },
   robots: {
-    index: false,
-    follow: false,
-    nocache: true,
+    index: true,
+    follow: true,
+    "max-snippet": -1,
+    "max-image-preview": "large",
+    "max-video-preview": -1,
     googleBot: {
-      index: false,
-      follow: false,
-      noimageindex: true,
+      index: true,
+      follow: true,
       "max-snippet": -1,
-      "max-image-preview": "none",
+      "max-image-preview": "large",
       "max-video-preview": -1,
     },
   },

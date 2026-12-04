@@ -1,20 +1,38 @@
 import type { MetadataRoute } from "next"
 
+import {
+  blogPageCount,
+  blogPageHref,
+  postModifiedOn,
+  posts,
+  postsByNewest,
+} from "@/lib/blog/posts"
+import { canary } from "@/lib/canary/canary"
 import { absoluteUrl } from "@/lib/site/site"
 
 export const dynamic = "force-static"
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  const newest = postsByNewest(posts)[0]
+  const laterBlogPages = Array.from(
+    { length: blogPageCount(posts) - 1 },
+    (_, index) => ({ url: absoluteUrl(blogPageHref(index + 2)) })
+  )
+
   return [
+    { url: absoluteUrl("/") },
+    { url: absoluteUrl("/cv") },
     {
-      url: absoluteUrl("/"),
-      changeFrequency: "monthly",
-      priority: 1,
+      url: absoluteUrl("/blog"),
+      ...(newest === undefined ? {} : { lastModified: newest.date }),
     },
-    {
-      url: absoluteUrl("/cv"),
-      changeFrequency: "monthly",
-      priority: 0.9,
-    },
+    ...laterBlogPages,
+    ...postsByNewest(posts).map((post) => ({
+      url: absoluteUrl(post.href),
+      lastModified: postModifiedOn(post),
+    })),
+    { url: absoluteUrl("/blog/verify-posts") },
+    { url: absoluteUrl("/canary"), lastModified: canary.signedAt },
+    { url: absoluteUrl("/privacy") },
   ]
 }

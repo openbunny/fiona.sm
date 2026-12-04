@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { BLOG_POSTS_PER_PAGE } from "@/lib/blog/posts"
 import type * as blogPosts from "@/lib/blog/posts"
+import { ogCardImage } from "@/lib/images/og-cards"
 
 import BlogPageByNumber, {
   generateMetadata,
@@ -20,6 +21,7 @@ function makePosts(count: number): blogPosts.BlogPost[] {
   return Array.from({ length: count }, (_, index) => ({
     slug: `post-${index}`,
     title: `Post ${index}`,
+    description: "a fixture post.",
     date: `2026-01-${String(index + 1).padStart(2, "0")}`,
     href: `/blog/post-${index}`,
   }))
@@ -179,5 +181,23 @@ describe("generateMetadata", () => {
 
     expect(metadata.title).toEqual({ absolute: "fiona's blog — page 2" })
     expect(metadata.alternates).toMatchObject({ canonical: "/blog/page/2" })
+  })
+
+  it("shares the blog's card, which a child segment would otherwise drop", async () => {
+    mockPosts.current = makePosts(BLOG_POSTS_PER_PAGE + 1)
+
+    const metadata = await generateMetadata({
+      params: Promise.resolve({ page: "2" }),
+    })
+    const card = await ogCardImage("blog", "/blog")
+
+    expect(card.url).toMatch(
+      /^https:\/\/fiona\.sm\/blog\/opengraph-image\/[0-9a-f]{128}$/u
+    )
+    expect(metadata.openGraph?.images).toEqual([card])
+    expect(metadata.twitter).toMatchObject({
+      card: "summary_large_image",
+      images: [card],
+    })
   })
 })

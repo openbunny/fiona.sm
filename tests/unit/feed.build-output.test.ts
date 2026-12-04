@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { JSDOM } from "jsdom"
 import { describe, expect, it } from "vitest"
 
-import { posts, postsByNewest } from "@/lib/blog/posts"
+import { postModifiedOn, posts, postsByNewest } from "@/lib/blog/posts"
 
 const BUILT_FEED = join(process.cwd(), ".next/server/app/feed.xml.body")
 
@@ -46,15 +46,42 @@ describe("the built /feed.xml artifact", () => {
     expect(doc.getElementsByTagName("id")[0]?.textContent).toBe(
       "https://fiona.sm/"
     )
-    expect(doc.getElementsByTagName("author").length).toBe(1)
-    expect(
-      doc.getElementsByTagName("author")[0]?.getElementsByTagName("email")[0]
-        ?.textContent
-    ).toBe("mail@fiona.sm")
+    const feedAuthors = Array.from(doc.documentElement.children).filter(
+      (child) => child.localName === "author"
+    )
+    expect(feedAuthors).toHaveLength(1)
+    expect(feedAuthors[0]?.getElementsByTagName("email")[0]?.textContent).toBe(
+      "mail@fiona.sm"
+    )
 
     const selfLink = Array.from(doc.getElementsByTagName("link")).find(
       (link) => link.getAttribute("rel") === "self"
     )
     expect(selfLink?.getAttribute("href")).toBe("https://fiona.sm/feed.xml")
+  })
+
+  it("gives each entry the post's summary, dates, author and plain-text alternate", () => {
+    const doc = parse(readBuiltFeed())
+    const entries = Array.from(doc.getElementsByTagName("entry"))
+
+    expect(
+      entries.map((entry) => ({
+        summary: entry.getElementsByTagName("summary")[0]?.textContent,
+        published: entry.getElementsByTagName("published")[0]?.textContent,
+        updated: entry.getElementsByTagName("updated")[0]?.textContent,
+        author: entry.getElementsByTagName("uri")[0]?.textContent,
+        text: Array.from(entry.getElementsByTagName("link"))
+          .find((link) => link.getAttribute("type") === "text/plain")
+          ?.getAttribute("href"),
+      }))
+    ).toEqual(
+      postsByNewest(posts).map((post) => ({
+        summary: post.description,
+        published: `${post.date}T00:00:00Z`,
+        updated: `${postModifiedOn(post)}T00:00:00Z`,
+        author: "https://fiona.sm/cv",
+        text: `https://fiona.sm/posts/${post.slug}.txt`,
+      }))
+    )
   })
 })

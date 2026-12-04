@@ -1,3 +1,4 @@
+import { resolveRobots } from "next/dist/build/webpack/loaders/metadata/resolve-route-data"
 import { describe, expect, it } from "vitest"
 
 import robots from "@/app/robots"
@@ -7,49 +8,34 @@ const result = robots()
 const rules = Array.isArray(result.rules) ? result.rules : [result.rules]
 
 describe("robots", () => {
-  it("lets permitted crawlers read the site and its indexing directives", () => {
-    expect(rules).toContainEqual({ userAgent: "*", allow: "/" })
+  it("grants every crawler the whole site in a single group", () => {
+    expect(rules).toEqual([
+      {
+        userAgent: "*",
+        allow: "/",
+        other: { "Content-Signal": "search=yes, ai-input=yes, ai-train=yes" },
+      },
+    ])
   })
 
-  it("disallows the AI-training, scraper, and archiver bots by name", () => {
-    const botRule = rules.find(
-      (rule) => rule.userAgent !== "*" && rule.disallow === "/"
+  it("renders no Disallow line and no named user agent", () => {
+    expect(resolveRobots(result)).toBe(
+      [
+        "User-Agent: *",
+        "Allow: /",
+        "Content-Signal: search=yes, ai-input=yes, ai-train=yes",
+        "",
+        `Sitemap: ${site.url}/sitemap.xml`,
+        "",
+      ].join("\n")
     )
-
-    expect(botRule).toBeDefined()
-    const userAgents = botRule?.userAgent
-    expect(Array.isArray(userAgents)).toBe(true)
-
-    for (const bot of [
-      "GPTBot",
-      "OAI-SearchBot",
-      "ChatGPT-User",
-      "ClaudeBot",
-      "anthropic-ai",
-      "Claude-Web",
-      "CCBot",
-      "Google-Extended",
-      "Applebot-Extended",
-      "PerplexityBot",
-      "Amazonbot",
-      "Bytespider",
-      "Diffbot",
-      "Timpibot",
-      "Omgilibot",
-      "cohere-ai",
-      "ImagesiftBot",
-      "ia_archiver",
-      "archive.org_bot",
-    ]) {
-      expect(userAgents).toContain(bot)
-    }
   })
 
-  it("advertises the recruitment sitemap", () => {
+  it("advertises the sitemap", () => {
     expect(result.sitemap).toBe(`${site.url}/sitemap.xml`)
   })
 
-  it("still names this site's own host", () => {
-    expect(result.host).toBe(site.url)
+  it("omits the Host line, which only names a mirror preference", () => {
+    expect(result.host).toBeUndefined()
   })
 })

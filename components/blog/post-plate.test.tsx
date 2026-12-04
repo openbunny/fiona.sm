@@ -17,6 +17,7 @@ const fixturePosts: readonly BlogPost[] = [
   {
     slug: "with-art",
     title: "With art",
+    description: "a fixture post.",
     date: "2026-01-01",
     href: "/blog/with-art",
     artwork: fixtureArtwork,
@@ -24,6 +25,7 @@ const fixturePosts: readonly BlogPost[] = [
   {
     slug: "without-art",
     title: "Without art",
+    description: "a fixture post.",
     date: "2026-01-02",
     href: "/blog/without-art",
   },

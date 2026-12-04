@@ -9,11 +9,7 @@ import { postMetadata } from "@/lib/blog/post-metadata"
 
 const slug = "worms-wmd"
 
-export const metadata: Metadata = postMetadata({
-  slug,
-  description:
-    "getting worms wmd past a black screen on macos 26 and later with a cli tool.",
-})
+export const metadata: Metadata = postMetadata(slug)
 
 const references: readonly Reference[] = [
   {

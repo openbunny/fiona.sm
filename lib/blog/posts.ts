@@ -4,12 +4,14 @@ import {
   type PlateAsset,
   TICKERBOX_CLI_PLATE,
   WORMS_WMD_PLATE,
-} from "@/lib/images/plates"
+} from "../images/plates"
 
 export type BlogPost = {
   readonly slug: string
   readonly title: string
+  readonly description: string
   readonly date: string
+  readonly updated?: string
   readonly href: string
   readonly artwork?: PlateAsset
 }
@@ -18,6 +20,8 @@ export const posts: readonly BlogPost[] = [
   {
     slug: "worms-wmd",
     title: "playing worms on my macbook",
+    description:
+      "getting worms wmd past a black screen on macos 26 and later with a cli tool.",
     date: "2026-10-06",
     href: "/blog/worms-wmd",
     artwork: WORMS_WMD_PLATE,
@@ -25,6 +29,8 @@ export const posts: readonly BlogPost[] = [
   {
     slug: "openbunny-bulk-release",
     title: "safari extensions, component libraries and this site's source",
+    description:
+      "seven repositories published under the openbunny organisation.",
     date: "2026-10-02",
     href: "/blog/openbunny-bulk-release",
     artwork: OPENBUNNY_BULK_RELEASE_PLATE,
@@ -32,6 +38,7 @@ export const posts: readonly BlogPost[] = [
   {
     slug: "homebrew-tap",
     title: "custom homebrew tap",
+    description: "a curated homebrew tap for tools the default taps omit.",
     date: "2026-10-02",
     href: "/blog/homebrew-tap",
     artwork: HOMEBREW_TAP_PLATE,
@@ -39,6 +46,7 @@ export const posts: readonly BlogPost[] = [
   {
     slug: "tickerbox-cli",
     title: "tickerbox-cli",
+    description: "a cli tool for the tickerbox.",
     date: "2026-10-01",
     href: "/blog/tickerbox-cli",
     artwork: TICKERBOX_CLI_PLATE,
@@ -49,6 +57,14 @@ export function postsByNewest(
   source: readonly BlogPost[] = posts
 ): readonly BlogPost[] {
   return [...source].sort((a, b) => b.date.localeCompare(a.date))
+}
+
+export function postModifiedOn(post: BlogPost): string {
+  return post.updated ?? post.date
+}
+
+export function postTextHref(post: BlogPost): string {
+  return `/posts/${post.slug}.txt`
 }
 
 export function requirePostBySlug(slug: string): BlogPost {

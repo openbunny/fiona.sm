@@ -13,6 +13,7 @@ import { site } from "@/lib/site/site"
 const post: BlogPost = {
   slug: "tickerbox-cli",
   title: "tickerbox-cli",
+  description: "a fixture post.",
   date: "2026-10-01",
   href: "/blog/tickerbox-cli",
 }

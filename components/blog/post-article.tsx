@@ -11,15 +11,18 @@ import {
   type CitationRegistry,
   type Reference,
 } from "@openbunny/react"
+import { JsonLd } from "@/components/json-ld"
 import { SiteBar } from "@/components/site-bar"
 import { SiteFooter } from "@/components/site-footer"
 import { requirePostBySlug } from "@/lib/blog/posts"
 import { formatLongDate } from "@/lib/iso-date"
+import { isOgCardKey, ogCardImage } from "@/lib/images/og-cards"
 import {
   manifestEntryForSlug,
   readManifestLookup,
 } from "@/lib/manifest/manifest-lookup"
 import { manifestSignedAt } from "@/lib/manifest/manifest-signed-at"
+import { blogPostingJsonLd } from "@/lib/site/structured-data"
 
 const backLinkLabel: BackLinkLabel = (number, occurrence, occurrences) =>
   occurrences > 1
@@ -50,9 +53,13 @@ export async function PostArticle({
   const post = requirePostBySlug(slug)
   const citations = createCitationRegistry()
   const article = body(citations)
+  const imageUrl = isOgCardKey(slug)
+    ? (await ogCardImage(slug, post.href)).url
+    : undefined
 
   return (
     <PageShell>
+      <JsonLd data={blogPostingJsonLd({ post, imageUrl })} />
       <SiteBar route={post.href} />
       <main id="main" className="mt-8">
         <div>

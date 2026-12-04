@@ -40,14 +40,14 @@
     },
     {
       "description": [
-        "One bun version lives in six places: packageManager and engines.bun in package.json,",
-        "the setup-bun bun-version input in ci.yml (twice) and canary-renewal-reminder.yml, and",
-        "both oven/bun stages in the Dockerfile. Renovate reaches them through three managers",
-        "(npm, github-actions, dockerfile) under three package names. Before this rule each one",
+        "One bun version lives in five places: packageManager and engines.bun in package.json",
+        "and the setup-bun bun-version input in ci.yml (twice) and canary-renewal-reminder.yml.",
+        "Renovate reaches them through two managers (npm, github-actions) under two package",
+        "names; the Dockerfile that added oven/bun was retired. Before this rule each one",
         "opened its own branch against the same package.json lines, which produced the duplicate",
         "renovate/bun and renovate/bun-1.x pair and the 'Detected empty commit' warning."
       ],
-      "matchPackageNames": ["bun", "oven-sh/bun", "oven/bun"],
+      "matchPackageNames": ["bun", "oven-sh/bun"],
       "groupName": "bun"
     },
     {

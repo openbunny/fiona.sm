@@ -9,12 +9,15 @@ const routes = readdirSync("app", { recursive: true, encoding: "utf8" })
   .sort()
 
 describe("share card routes", () => {
-  it("finds a route for the home page, the blog, the canary and the posts", () => {
+  it("finds a route for every page and the posts", () => {
     expect(routes).toEqual(
       expect.arrayContaining([
         "opengraph-image.tsx",
         "blog/opengraph-image.tsx",
+        "blog/verify-posts/opengraph-image.tsx",
         "canary/opengraph-image.tsx",
+        "cv/opengraph-image.tsx",
+        "privacy/opengraph-image.tsx",
       ])
     )
   })

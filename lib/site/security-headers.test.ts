@@ -36,9 +36,9 @@ describe("securityHeaders", () => {
 })
 
 describe("X-Robots-Tag", () => {
-  it("marks every route noindex, so search engines drop each one once they crawl it", () => {
-    expect(headerValue("X-Robots-Tag")).toBe(
-      "noindex, nofollow, noarchive, nosnippet, noimageindex"
+  it("sends none, so no response is kept out of search or ai indexes by header", () => {
+    expect(securityHeaders.map((header) => header.key)).not.toContain(
+      "X-Robots-Tag"
     )
   })
 })
@@ -47,7 +47,7 @@ describe("content security policy", () => {
   it("is exactly the assessed directive set", () => {
     expect(directives(csp)).toEqual([
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js",
+      "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js/",
       "script-src-attr 'none'",
       "style-src 'self'",
       "style-src-attr 'none'",
@@ -77,7 +77,7 @@ describe("content security policy", () => {
 
   it("permits only the Cloudflare analytics beacon off origin", () => {
     expect(csp.match(/https?:\/\/[^\s;]+/g)).toEqual([
-      "https://static.cloudflareinsights.com/beacon.min.js",
+      "https://static.cloudflareinsights.com/beacon.min.js/",
     ])
     expect(csp).not.toContain("*")
   })

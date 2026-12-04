@@ -3,23 +3,30 @@ import type { Metadata } from "next"
 import type { ReactElement, ReactNode } from "react"
 
 import { CvViewer } from "@/components/cv-viewer"
+import { JsonLd } from "@/components/json-ld"
 import { SiteBar } from "@/components/site-bar"
 import { SiteFooter } from "@/components/site-footer"
-import {
-  publicRecruitmentRobots,
-  routeSocialMetadata,
-} from "@/lib/site/metadata"
+import { routeSocialMetadata } from "@/lib/site/metadata"
 import { PageShell } from "@openbunny/react"
-import { absoluteUrl } from "@/lib/site/site"
+import { profilePageJsonLd } from "@/lib/site/structured-data"
 
 const title = "principal software engineer cv"
 const description =
   "principal software engineer with eight years of production experience in go, rust, aws and kubernetes. explore platform engineering, security, and quantitative trading work."
 
+const knowsAbout = [
+  "distributed systems",
+  "platform engineering",
+  "go",
+  "rust",
+  "kubernetes",
+  "cloud infrastructure",
+  "security engineering",
+]
+
 export const metadata: Metadata = {
   title,
   description,
-  robots: publicRecruitmentRobots,
   keywords: [
     "principal software engineer",
     "platform engineering",
@@ -37,6 +44,7 @@ export const metadata: Metadata = {
     description,
     path: "/cv",
     type: "website",
+    twitterCard: "summary_large_image",
   }),
 }
 
@@ -109,31 +117,15 @@ function Entry({
 }
 
 export default function CvPage(): ReactElement {
-  const personSchema = {
-    "@context": "https://schema.org",
-    "@type": "Person",
-    name: "fiona",
-    url: absoluteUrl("/"),
-    mainEntityOfPage: absoluteUrl("/cv"),
-    jobTitle: "principal software engineer",
-    email: "mailto:mail@fiona.sm",
-    sameAs: ["https://www.linkedin.com/in/fionapesch/"],
-    knowsAbout: [
-      "distributed systems",
-      "platform engineering",
-      "go",
-      "rust",
-      "kubernetes",
-      "cloud infrastructure",
-      "security engineering",
-    ],
-  }
-
   return (
     <PageShell>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(personSchema) }}
+      <JsonLd
+        data={profilePageJsonLd({
+          name: title,
+          description,
+          jobTitle: "principal software engineer",
+          knowsAbout,
+        })}
       />
       <SiteBar route="/cv" />
       <main id="main" className="mt-8">

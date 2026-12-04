@@ -29,7 +29,6 @@ import {
   emailSignatureHtmlPath,
   emailSignatureTextPath,
 } from "@/lib/publish/email-signature"
-import { buildLlmsTxt } from "@/lib/publish/llms-txt"
 import {
   buildSecurityPolicy,
   securityPolicyHref,
@@ -87,7 +86,6 @@ type OutputPaths = {
   readonly securityPolicy: string
   readonly wkdKey: string
   readonly wkdPolicy: string
-  readonly llmsTxt: string
   readonly signatureText: string
   readonly signatureHtml: string
   readonly readme: string
@@ -110,7 +108,6 @@ function outputPaths(root: string): OutputPaths {
     securityPolicy: join(root, `public${securityPolicyHref}`),
     wkdKey: join(root, `public${wkdKeyHref(canary.email)}`),
     wkdPolicy: join(root, `public${wkdPolicyHref}`),
-    llmsTxt: join(root, "public/llms.txt"),
     signatureText: join(root, emailSignatureTextPath),
     signatureHtml: join(root, emailSignatureHtmlPath),
     readme: join(root, "README.md"),
@@ -328,7 +325,6 @@ export async function renewCanary(
     `Wrote public${securityPolicyHref}`,
     `Wrote public${wkdKeyHref(canary.email)} (binary, WKD)`,
     `Wrote public${wkdPolicyHref}`,
-    "Wrote public/llms.txt",
     `Wrote ${emailSignatureTextPath}`,
     `Wrote ${emailSignatureHtmlPath}`,
     archiveLine,
@@ -734,23 +730,6 @@ async function commitWrites(writes: readonly PendingWrite[]): Promise<void> {
   )
 }
 
-function archiveHrefs(
-  archiveDir: string,
-  archive: readonly PendingWrite[]
-): string[] {
-  const hrefs = listCanaryArchives(archiveDir).map((entry) => entry.href)
-  const pending = archive[0]?.path
-
-  if (
-    pending !== undefined &&
-    !hrefs.includes(`/canary/${basename(pending)}`)
-  ) {
-    hrefs.push(`/canary/${basename(pending)}`)
-  }
-
-  return hrefs.sort((left, right) => right.localeCompare(left))
-}
-
 async function writeCanaryFiles(fields: {
   readonly paths: OutputPaths
   readonly rehearsed: RehearsedOutputs
@@ -768,7 +747,6 @@ async function writeCanaryFiles(fields: {
   readonly archive: readonly PendingWrite[]
 }): Promise<void> {
   const paths = fields.paths
-  const archiveDir = dirname(paths.archiveStatement)
   const algorithm = fields.rehearsed.algorithm
 
   await assertArchivable(fields.archive)
@@ -821,19 +799,6 @@ async function writeCanaryFiles(fields: {
     },
     { path: paths.wkdKey, data: fields.rehearsed.wkdKey },
     { path: paths.wkdPolicy, data: buildWkdPolicy(canary.email) },
-    {
-      path: paths.llmsTxt,
-      data: buildLlmsTxt({
-        name: canary.displayName,
-        email: canary.email,
-        fingerprint: fields.fingerprint,
-        algorithm,
-        siteOrigin: canary.siteOrigin,
-        publicKeyHref: canary.publicKeyHref,
-        statementHref: canary.statementHref,
-        archiveHrefs: archiveHrefs(archiveDir, fields.archive),
-      }),
-    },
     {
       path: paths.signatureText,
       data: buildEmailSignatureText({

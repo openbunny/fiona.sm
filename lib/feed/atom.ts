@@ -1,8 +1,17 @@
+type AtomPerson = {
+  readonly name: string
+  readonly uri: string
+}
+
 type AtomFeedEntry = {
   readonly id: string
   readonly title: string
+  readonly summary: string
   readonly href: string
+  readonly textHref: string
+  readonly published: string
   readonly updated: string
+  readonly author: AtomPerson
 }
 
 export type AtomFeedInput = {
@@ -32,8 +41,15 @@ function buildEntry(entry: AtomFeedEntry): string {
     "  <entry>",
     `    <id>${escapeXmlText(entry.id)}</id>`,
     `    <title>${escapeXmlText(entry.title)}</title>`,
-    `    <link rel="alternate" href="${escapeXmlAttr(entry.href)}" />`,
+    `    <summary>${escapeXmlText(entry.summary)}</summary>`,
+    `    <link rel="alternate" type="text/html" href="${escapeXmlAttr(entry.href)}" />`,
+    `    <link rel="alternate" type="text/plain" href="${escapeXmlAttr(entry.textHref)}" />`,
+    `    <published>${entry.published}</published>`,
     `    <updated>${entry.updated}</updated>`,
+    "    <author>",
+    `      <name>${escapeXmlText(entry.author.name)}</name>`,
+    `      <uri>${escapeXmlText(entry.author.uri)}</uri>`,
+    "    </author>",
     "  </entry>",
   ].join("\n")
 }

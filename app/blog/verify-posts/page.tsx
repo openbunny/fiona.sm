@@ -40,6 +40,7 @@ export const metadata: Metadata = {
     description,
     path: "/blog/verify-posts",
     type: "website",
+    twitterCard: "summary_large_image",
   }),
 }
 

@@ -41,11 +41,15 @@ test("serves identity, key material, and SEO landmarks", async ({ page }) => {
   )
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
     "content",
-    "noindex, nofollow, nocache"
+    "index, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1"
   )
   await expect(page.locator('meta[name="googlebot"]')).toHaveAttribute(
     "content",
-    /^noindex, nofollow,/
+    "index, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1"
+  )
+  await expect(page.locator('link[rel="author"]')).toHaveAttribute(
+    "href",
+    `${canary.siteOrigin}/cv`
   )
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
     "href",

@@ -449,9 +449,7 @@ describe("renewCanary", () => {
       true
     )
     expect(read(root, `public${wkdPolicyHref}`)).toBeTruthy()
-    expect(read(root, "public/llms.txt")).toContain(
-      `/canary/${canary.signedOn}.asc`
-    )
+    expect(existsSync(join(root, "public/llms.txt"))).toBe(false)
     expect(read(root, `public/canary/${canary.signedOn}.asc`)).toBe(
       outgoingStatement
     )
@@ -510,7 +508,6 @@ describe("renewCanary", () => {
     expect(read(root, "public/canary.asc")).toContain("i am fiona")
     expect(read(root, "public/canary.asc")).not.toContain("previous statement:")
     expect(existsSync(join(root, "public/canary"))).toBe(false)
-    expect(read(root, "public/llms.txt")).not.toContain("/canary/")
     expect(read(root, "lib/canary/canary.ts")).toContain(
       `signedOn: "${todayIsoUtc()}"`
     )
@@ -784,7 +781,7 @@ describe("renewCanary", () => {
     expect(read(root, "public/canary.asc")).toBe(outgoingStatement)
     expect(read(root, "public/fiona.asc")).toBe(outgoingKey)
     expect(existsSync(join(root, "public/canary"))).toBe(false)
-    expect(existsSync(join(root, "public/llms.txt"))).toBe(false)
+    expect(existsSync(join(root, "signature.txt"))).toBe(false)
     expect(stagedFiles(root)).toEqual([])
   })
 
@@ -849,13 +846,13 @@ describe("renewCanary", () => {
 
   it("rolls every replaced file back when a write fails midway", async () => {
     const root = fixtureRoot()
-    mkdirSync(join(root, "public/llms.txt"), { recursive: true })
+    mkdirSync(join(root, "signature.txt"), { recursive: true })
     const { deps } = stubDeps(root)
 
     const message = await rejectionMessage(renewCanary(live, deps))
 
     expect(message).toContain("Renewal failed while replacing")
-    expect(message).toContain("public/llms.txt")
+    expect(message).toContain("signature.txt")
     expect(message).toContain("public/canary.asc")
     expect(message).toContain("Nothing is half-published")
     expect(read(root, "public/canary.asc")).toBe(outgoingStatement)
@@ -874,14 +871,14 @@ describe("renewCanary", () => {
 
   it("renews cleanly on the next run once the failed write is fixed", async () => {
     const root = fixtureRoot()
-    mkdirSync(join(root, "public/llms.txt"), { recursive: true })
+    mkdirSync(join(root, "signature.txt"), { recursive: true })
     const first = stubDeps(root)
 
     await expect(renewCanary(live, first.deps)).rejects.toThrow(
       /Renewal failed while replacing/
     )
 
-    rmSync(join(root, "public/llms.txt"), { recursive: true })
+    rmSync(join(root, "signature.txt"), { recursive: true })
     const second = stubDeps(root)
 
     const output = await renewCanary(live, second.deps)
@@ -901,7 +898,7 @@ describe("renewCanary", () => {
 
   it("names the same failure on a re-run instead of refusing the archive", async () => {
     const root = fixtureRoot()
-    mkdirSync(join(root, "public/llms.txt"), { recursive: true })
+    mkdirSync(join(root, "signature.txt"), { recursive: true })
     const first = stubDeps(root)
 
     await expect(renewCanary(live, first.deps)).rejects.toThrow(
@@ -912,7 +909,7 @@ describe("renewCanary", () => {
     const message = await rejectionMessage(renewCanary(live, second.deps))
 
     expect(message).toContain("Renewal failed while replacing")
-    expect(message).toContain("public/llms.txt")
+    expect(message).toContain("signature.txt")
     expect(message).not.toContain("refusing to overwrite archived history")
   })
 

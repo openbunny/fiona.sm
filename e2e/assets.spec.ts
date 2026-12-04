@@ -10,11 +10,16 @@ test("exposes robots, key, and security files, and the recruitment sitemap", asy
 }) => {
   const robots = await request.get("/robots.txt")
   expect(robots.ok()).toBe(true)
-  const robotsText = await robots.text()
-  expect(robotsText).toContain("User-Agent: *\nAllow: /")
-  expect(robotsText).toContain("User-Agent: GPTBot")
-  expect(robotsText).toContain("Disallow: /")
-  expect(robotsText).toContain("Sitemap: https://fiona.sm/sitemap.xml")
+  expect(await robots.text()).toBe(
+    [
+      "User-Agent: *",
+      "Allow: /",
+      "Content-Signal: search=yes, ai-input=yes, ai-train=yes",
+      "",
+      "Sitemap: https://fiona.sm/sitemap.xml",
+      "",
+    ].join("\n")
+  )
 
   const sitemap = await request.get("/sitemap.xml")
   expect(sitemap.status()).toBe(200)

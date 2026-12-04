@@ -251,6 +251,11 @@ change below is uncommitted. Network requests are in
   re-encodes a real ML-DSA-87 signature with a repeated hint: rPGP accepts it,
   Sequoia on OpenSSL rejects it, so the pair refuses it. AGENTS.md §9 gained
   the contained-verifier case for both entries.
+- **Deploy paths after landing.** The changeset landed as `03b00bd` with CI
+  green. The owner retired the standalone `Dockerfile`, which nothing built,
+  rather than add the verifiers to its image; `next.config.ts` lost its
+  standalone output. GitHub CI's `e2e` job now builds `.#pqc-openpgp` with
+  Nix and puts the three binaries on its `PATH`.
 - **Not done.** No production key, ceremony or signature exists. The
   real-crypto suite is not in GitHub CI. No external witness exists. No
   whole-site release inventory exists. Live TLS and header checks were not

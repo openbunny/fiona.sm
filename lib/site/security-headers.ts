@@ -5,10 +5,6 @@ export const securityHeaders: ReadonlyArray<{
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "no-referrer" },
-  {
-    key: "X-Robots-Tag",
-    value: "noindex, nofollow, noarchive, nosnippet, noimageindex",
-  },
   { key: "X-DNS-Prefetch-Control", value: "off" },
   { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
   { key: "Origin-Agent-Cluster", value: "?1" },
@@ -52,7 +48,7 @@ export const securityHeaders: ReadonlyArray<{
       "default-src 'self'",
       process.env["NODE_ENV"] === "development"
         ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
-        : "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js",
+        : "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js/",
       "script-src-attr 'none'",
       "style-src 'self'",
       "style-src-attr 'none'",

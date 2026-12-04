@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import Page from "@/app/page"
 import { canary } from "@/lib/canary/canary"
 import { formatLongDate } from "@/lib/iso-date"
+import { homeJsonLd, personSameAs } from "@/lib/site/structured-data"
 
 afterEach(() => {
   document.body.innerHTML = ""
@@ -132,5 +133,25 @@ describe("Page (personal home)", () => {
     expect(entries[1]).toHaveAttribute("href", "/blog")
     expect(entries[2]).toHaveAttribute("href", "/canary")
     expect(entries).toHaveLength(3)
+  })
+
+  it("describes the site and its owner in one structured data block", async () => {
+    await renderPage()
+
+    const blocks = document.querySelectorAll(
+      'script[type="application/ld+json"]'
+    )
+    expect(blocks).toHaveLength(1)
+    expect(JSON.parse(blocks[0]?.textContent ?? "")).toEqual(homeJsonLd())
+  })
+
+  it("claims in sameAs only profiles the page itself links", async () => {
+    await renderPage()
+
+    for (const profile of personSameAs) {
+      expect(
+        document.querySelector(`a[rel="me"][href="${profile}"]`)
+      ).not.toBeNull()
+    }
   })
 })

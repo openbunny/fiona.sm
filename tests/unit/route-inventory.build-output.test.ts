@@ -22,6 +22,7 @@ const ROUTES_INDEPENDENT_OF_POST_COUNT: readonly string[] = [
   "/cv",
   "/favicon.ico",
   "/feed.xml",
+  "/llms.txt",
   "/manifest.webmanifest",
   "/privacy",
   "/robots.txt",
@@ -34,6 +35,9 @@ const CARD_ROUTES: readonly (readonly [string, OgCardKey])[] = [
   ["", "home"],
   ["/blog", "blog"],
   ["/canary", "canary"],
+  ["/cv", "cv"],
+  ["/privacy", "privacy"],
+  ["/blog/verify-posts", "verify-posts"],
   ...posts.map((post): readonly [string, OgCardKey] => {
     if (!isOgCardKey(post.slug)) {
       throw new Error(

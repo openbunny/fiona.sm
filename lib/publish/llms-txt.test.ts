@@ -11,6 +11,22 @@ const input = {
   publicKeyHref: "/fiona.asc",
   statementHref: "/canary.asc",
   archiveHrefs: [],
+  posts: [
+    {
+      slug: "older",
+      title: "the older post",
+      description: "what the older post covers.",
+      date: "2026-08-01",
+      href: "/blog/older",
+    },
+    {
+      slug: "newer",
+      title: "the newer post",
+      description: "what the newer post covers.",
+      date: "2026-09-30",
+      href: "/blog/newer",
+    },
+  ],
 }
 
 function pages(text: string): string {
@@ -67,6 +83,61 @@ describe("buildLlmsTxt", () => {
     expect(listed).toContain("## previous statements")
     expect(listed).toContain(
       "- [2026-05-27](https://fiona.sm/canary/2026-05-27.asc): statement signed on 2026-05-27"
+    )
+  })
+
+  it("lists the post content manifest once", () => {
+    const listed = buildLlmsTxt(input)
+
+    expect(listed.split("(https://fiona.sm/posts.asc)")).toHaveLength(2)
+  })
+
+  it("lists the cv beside the other pages", () => {
+    expect(pages(buildLlmsTxt(input))).toContain(
+      "- [cv](https://fiona.sm/cv): "
+    )
+  })
+
+  it("lowercases the identity labels and keeps the fingerprint value as published", () => {
+    const listed = buildLlmsTxt(input)
+
+    expect(listed).toContain(
+      "- fingerprint: 4820FA938BA2573DE08E4FAD45B4B5460D72A034"
+    )
+    expect(listed).toContain("- name: fiona")
+    expect(listed).toContain("- email: mail@fiona.sm")
+    expect(listed).toContain("- key: Ed25519")
+    expect(listed).not.toMatch(/^- (?:Name|Email|Fingerprint|Key):/m)
+  })
+
+  it("lists each post newest first, with its description, date and plain text", () => {
+    const listed = buildLlmsTxt(input)
+    const section = listed.slice(listed.indexOf("## posts"))
+
+    expect(
+      section.split("\n").filter((line) => line.startsWith("- ["))
+    ).toEqual([
+      "- [the newer post](https://fiona.sm/blog/newer): what the newer post covers. published 2026-09-30; plain text at https://fiona.sm/posts/newer.txt",
+      "- [the older post](https://fiona.sm/blog/older): what the older post covers. published 2026-08-01; plain text at https://fiona.sm/posts/older.txt",
+    ])
+  })
+
+  it("omits the posts section and every post link when nothing is published", () => {
+    const listed = buildLlmsTxt({ ...input, posts: [] })
+
+    expect(listed).not.toContain("## posts")
+    expect(listed).not.toContain("/posts.asc")
+    expect(listed).not.toContain("/feed.xml")
+  })
+
+  it("lists previous statements newest first", () => {
+    const listed = buildLlmsTxt({
+      ...input,
+      archiveHrefs: ["/canary/2026-05-27.asc", "/canary/2026-06-26.asc"],
+    })
+
+    expect(listed.indexOf("2026-06-26")).toBeLessThan(
+      listed.indexOf("2026-05-27")
     )
   })
 

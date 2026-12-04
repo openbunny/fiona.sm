@@ -10,10 +10,7 @@ import { absoluteUrl, site } from "@/lib/site/site"
 
 const slug = "tickerbox-cli"
 
-export const metadata: Metadata = postMetadata({
-  slug,
-  description: "a cli tool for the tickerbox.",
-})
+export const metadata: Metadata = postMetadata(slug)
 
 const references: readonly Reference[] = [
   {

@@ -6,16 +6,20 @@ import {
   blogPageHref,
   blogPostsForPage,
   postBySlug,
+  postModifiedOn,
+  postTextHref,
   postsByNewest,
   posts,
   type BlogPost,
 } from "@/lib/blog/posts"
+import { parseIsoDate } from "@/lib/iso-date"
 import { TICKERBOX_CLI_PLATE } from "@/lib/images/plates"
 
 function makePosts(count: number): readonly BlogPost[] {
   return Array.from({ length: count }, (_, index) => ({
     slug: `post-${index}`,
     title: `Post ${index}`,
+    description: "a fixture post.",
     date: `2026-01-${String(index + 1).padStart(2, "0")}`,
     href: `/blog/post-${index}`,
   }))
@@ -26,6 +30,7 @@ describe("posts", () => {
     expect(posts).toContainEqual({
       slug: "tickerbox-cli",
       title: "tickerbox-cli",
+      description: "a cli tool for the tickerbox.",
       date: "2026-10-01",
       href: "/blog/tickerbox-cli",
       artwork: TICKERBOX_CLI_PLATE,
@@ -33,16 +38,70 @@ describe("posts", () => {
   })
 })
 
+describe("post entries", () => {
+  it.each(posts)(
+    "gives $slug a lowercase one-sentence description",
+    ({ description }) => {
+      expect(description).toMatch(/^\S.*\.$/)
+      expect(description).toBe(description.toLowerCase())
+    }
+  )
+
+  it.each(posts)(
+    "dates any edit to $slug on or after its publication",
+    (post) => {
+      expect(() => parseIsoDate(postModifiedOn(post))).not.toThrow()
+      expect(postModifiedOn(post) >= post.date).toBe(true)
+    }
+  )
+})
+
+describe("postModifiedOn", () => {
+  const base: BlogPost = {
+    slug: "edited",
+    title: "edited",
+    description: "a fixture post.",
+    date: "2026-01-01",
+    href: "/blog/edited",
+  }
+
+  it("falls back to the publication date for a post never edited", () => {
+    expect(postModifiedOn(base)).toBe("2026-01-01")
+  })
+
+  it("reports the edit date once a post declares one", () => {
+    expect(postModifiedOn({ ...base, updated: "2026-03-04" })).toBe(
+      "2026-03-04"
+    )
+  })
+})
+
+describe("postTextHref", () => {
+  it("names the plain-text copy the manifest publishes for the slug", () => {
+    expect(
+      postTextHref({
+        slug: "worms-wmd",
+        title: "playing worms on my macbook",
+        description: "a fixture post.",
+        date: "2026-10-06",
+        href: "/blog/worms-wmd",
+      })
+    ).toBe("/posts/worms-wmd.txt")
+  })
+})
+
 describe("postBySlug", () => {
   const first: BlogPost = {
     slug: "first",
     title: "First",
+    description: "a fixture post.",
     date: "2026-01-01",
     href: "/blog/first",
   }
   const second: BlogPost = {
     slug: "second",
     title: "Second",
+    description: "a fixture post.",
     date: "2026-02-01",
     href: "/blog/second",
     artwork: TICKERBOX_CLI_PLATE,
@@ -73,18 +132,21 @@ describe("postsByNewest", () => {
     const oldest: BlogPost = {
       slug: "oldest",
       title: "Oldest",
+      description: "a fixture post.",
       date: "2026-01-01",
       href: "/blog/oldest",
     }
     const middle: BlogPost = {
       slug: "middle",
       title: "Middle",
+      description: "a fixture post.",
       date: "2026-06-15",
       href: "/blog/middle",
     }
     const newest: BlogPost = {
       slug: "newest",
       title: "Newest",
+      description: "a fixture post.",
       date: "2026-09-01",
       href: "/blog/newest",
     }
@@ -100,12 +162,14 @@ describe("postsByNewest", () => {
     const first: BlogPost = {
       slug: "first",
       title: "First",
+      description: "a fixture post.",
       date: "2026-01-01",
       href: "/blog/first",
     }
     const second: BlogPost = {
       slug: "second",
       title: "Second",
+      description: "a fixture post.",
       date: "2026-02-01",
       href: "/blog/second",
     }
