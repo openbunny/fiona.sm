@@ -43,28 +43,36 @@ check it in production.
    Also confirm that `https://fiona.sm` is served by the Cloudflare Worker
    (`docs/cloudflare-todo.md`); the last step verifies that origin.
 
-3. Set the zone in the Cloudflare dashboard. Features that rewrite HTML change
-   bytes the CSP hashes, the image names and the signed post text cover
-   (AGENTS.md §10); features that challenge bots contradict the site's
-   policy of blocking no crawler or agent. Turn off:
-   - Email Address Obfuscation (Security settings; on by default).
-   - Bot Fight Mode, AI Labyrinth and Browser Integrity Check (Security
-     settings).
-   - Rocket Loader, Polish and Cloudflare Fonts (Speed), Automatic HTTPS
-     Rewrites (SSL/TLS, Edge Certificates) and Zaraz.
+3. Set the zone. `cf`, Cloudflare's CLI in the Nix shell, reads and changes
+   every setting below except Crawler Hints and Web Analytics, which are
+   dashboard switches. Features that rewrite HTML change bytes the CSP
+   hashes, the image names and the signed post text cover (AGENTS.md §10);
+   features that challenge clients contradict the site's policy of blocking
+   no crawler or agent. Off:
+   - `email_obfuscation`, `browser_check`, `automatic_https_rewrites`,
+     `server_side_exclude`, `rocket_loader`, `fonts` and `polish`
+     (`cf zones settings get <id> -z fiona.sm`).
+   - Bot Fight Mode and its JavaScript detections, AI Labyrinth, managed
+     robots.txt, Bot Preference Sync and the Cloudflare robots policy
+     variant: `fight_mode` and `enable_js` false, `crawler_protection`
+     `disabled`, `is_robots_txt_managed` and `bot_preference_sync_enabled`
+     false, `cf_robots_variant` `off`; every AI crawler and agent category
+     `disabled`, which allows it (`cf bot-management get -z fiona.sm`).
+   - Zaraz, which has no tools.
 
-   Turn on or set:
-   - AI Crawl Control: Search, Agent and Training set to allow; Bot
-     Preference Sync and managed robots.txt off, so the site's own
-     `robots.txt` and its `Content-Signal` line are served unchanged.
-   - Always Use HTTPS, and Certificate Transparency Monitoring with an alert
-     address (SSL/TLS, Edge Certificates); minimum TLS version 1.2, TLS 1.3
-     on.
-   - Crawler Hints (Caching, Configuration), Early Hints and HTTP/3 (Speed).
-   - Web Analytics for `fiona.sm` with automatic setup
-     (`docs/cloudflare-todo.md`). It is the one accepted rewrite: it adds an
+   On or set:
+   - `security_level` `essentially_off`, `always_use_https` on,
+     `min_tls_version` 1.2, `tls_1_3` on, `early_hints` and `http3` on.
+   - Certificate Transparency alerts to `mail@fiona.sm`
+     (`cf ssl ct-alerting get -z fiona.sm`).
+   - Crawler Hints (dashboard: Caching, Configuration).
+   - Web Analytics for `fiona.sm` with automatic setup (dashboard; see
+     `docs/cloudflare-todo.md`). It is the one accepted rewrite: it adds an
      external script with an integrity attribute before `</body>`, outside
      every `<article>`, and the CSP names its host and path.
+
+   These were applied on 2026-12-04, except Crawler Hints and Web
+   Analytics; re-read them with the commands named before activation.
 
 4. Check the YubiKey, without resetting it. It keeps its role: its Ed25519
    key is the classical identity epoch 0 names, it authorizes epoch 1, and it

@@ -74,6 +74,10 @@
         pkgs.docker-client
       ];
 
+      # Cloudflare's CLI for zone, bot and certificate settings, which
+      # wrangler and cloudflared do not cover (docs/cloudflare-todo.md).
+      opsTools = pkgs: [ pkgs.cf ];
+
       # Commands docs/adding-a-post.md and docs/architecture.md run.
       authoringTools = pkgs: [
         pkgs.imagemagick
@@ -182,7 +186,12 @@
         pkgs:
         pkgs.mkShell {
           packages =
-            gateTools pkgs ++ authoringTools pkgs ++ pqcTools pkgs ++ languageServers pkgs ++ nixTools pkgs;
+            gateTools pkgs
+            ++ opsTools pkgs
+            ++ authoringTools pkgs
+            ++ pqcTools pkgs
+            ++ languageServers pkgs
+            ++ nixTools pkgs;
           # mise.toml's [env]: browsers live under node_modules, not a
           # machine-wide cache.
           PLAYWRIGHT_BROWSERS_PATH = "0";
