@@ -55,10 +55,31 @@ describe("post-quantum migration draft", () => {
     expect(text).toContain("nothing is activated")
     const articleElement = document.querySelector("article")
     const formulas = articleElement?.querySelectorAll("math") ?? []
-    expect(formulas.length).toBeGreaterThan(0)
+    expect(formulas.length).toBeGreaterThan(40)
+    expect(
+      articleElement?.querySelectorAll('math[display="block"]').length
+    ).toBeGreaterThanOrEqual(14)
     for (const formula of formulas) formula.remove()
     const article = articleElement?.textContent ?? ""
-    expect(article.length).toBeGreaterThan(3000)
+    expect(article.length).toBeGreaterThan(9000)
     expect(article).toBe(article.toLowerCase())
+    expect(article).toContain("commit 03b00bd")
+    expect(article.trimEnd().endsWith("-f")).toBe(true)
+    for (const id of [
+      "rainbow",
+      "sike",
+      "fips204",
+      "fips205",
+      "nist-categories",
+      "rfc9980",
+      "rfc8032",
+      "mldsa-malleability",
+      "mldsa-usehint",
+      "rfc9580",
+      "rfc9106",
+      "rfc8785",
+    ]) {
+      expect(document.getElementById(`ref-${id}`)).not.toBeNull()
+    }
   })
 })

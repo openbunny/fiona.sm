@@ -1,6 +1,6 @@
 import type { ReactElement } from "react"
 
-import { Cite, type Reference } from "@openbunny/react"
+import { Cite, CiteGroup, type Reference } from "@openbunny/react"
 
 import { MathFormula } from "@/components/blog/math-formula"
 import { Paragraph, PostArticle } from "@/components/blog/post-article"
@@ -93,12 +93,29 @@ const references: readonly Reference[] = [
     url: "https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities",
   },
   {
+    id: "nist-categories",
+    authors: "nist",
+    year: 2016,
+    title:
+      "post-quantum cryptography standardization: security (evaluation criteria)",
+    venue: "csrc.nist.gov",
+    url: "https://csrc.nist.gov/projects/post-quantum-cryptography/post-quantum-cryptography-standardization/evaluation-criteria/security-(evaluation-criteria)",
+  },
+  {
     id: "rfc9980",
     authors: "kousidis, roth, strenzke, wussler",
     year: 2026,
     title: "rfc 9980: post-quantum cryptography in openpgp",
     venue: "rfc-editor.org",
     url: "https://www.rfc-editor.org/rfc/rfc9980.html",
+  },
+  {
+    id: "rfc8032",
+    authors: "josefsson, liusvaara",
+    year: 2017,
+    title: "rfc 8032: edwards-curve digital signature algorithm (eddsa)",
+    venue: "rfc-editor.org",
+    url: "https://www.rfc-editor.org/rfc/rfc8032.html",
   },
   {
     id: "rpgp",
@@ -117,6 +134,14 @@ const references: readonly Reference[] = [
     url: "https://gitlab.com/sequoia-pgp/sequoia/-/raw/openpgp/v2.5.1/openpgp/NEWS",
   },
   {
+    id: "mldsa-advisory",
+    authors: "rustsec",
+    year: 2025,
+    title: "rustsec-2025-0144: timing side-channel in ml-dsa decomposition",
+    venue: "github.com/rustsec/advisory-db",
+    url: "https://github.com/rustsec/advisory-db/blob/main/crates/ml-dsa/RUSTSEC-2025-0144.md",
+  },
+  {
     id: "yubico-pgp",
     authors: "yubico",
     year: 2026,
@@ -128,7 +153,7 @@ const references: readonly Reference[] = [
     id: "rfc9580",
     authors: "wouters, huigens, winter, niibe",
     year: 2024,
-    title: "rfc 9580: openpgp, section 3.7.2",
+    title: "rfc 9580: openpgp, section 3.7",
     venue: "rfc-editor.org",
     url: "https://www.rfc-editor.org/rfc/rfc9580.html#section-3.7.2",
   },
@@ -147,14 +172,6 @@ const references: readonly Reference[] = [
     title: "rfc 8785: json canonicalization scheme (jcs)",
     venue: "rfc-editor.org",
     url: "https://www.rfc-editor.org/rfc/rfc8785.html",
-  },
-  {
-    id: "mldsa-advisory",
-    authors: "rustsec",
-    year: 2025,
-    title: "rustsec-2025-0144: timing side-channel in ml-dsa decomposition",
-    venue: "github.com/rustsec/advisory-db",
-    url: "https://github.com/rustsec/advisory-db/blob/main/crates/ml-dsa/RUSTSEC-2025-0144.md",
   },
   {
     id: "anyhow-advisory",
@@ -176,11 +193,11 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           a migration is only as sound as what it migrates to. two schemes that
           reached the late rounds of nist&apos;s post-quantum competition fell
           to classical attacks in 2022. rainbow, a signature finalist, gave up
-          its secret key after 53 hours on a laptop{" "}
+          the secret key of its level 1 parameters after 53 hours on a laptop{" "}
           <Cite id="rainbow" registry={citations} />. sike, which had just
-          advanced to the fourth round, broke in about ten minutes on a single
-          core <Cite id="sike" registry={citations} />. a key moved early to
-          either would have been weaker than the classical key it replaced.
+          advanced to the fourth round, lost sikep434 in about ten minutes on a
+          single core <Cite id="sike" registry={citations} />. a key moved early
+          to either would have been weaker than the classical key it replaced.
           popularity and novelty are not evidence of security. years of public
           cryptanalysis followed by standardisation are the closest thing to it,
           and even they bound the risk rather than remove it.
@@ -188,13 +205,12 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         <Paragraph>
           this migration therefore uses only ml-dsa and slh-dsa, which nist
           standardised as fips 204 and fips 205{" "}
-          <Cite id="fips204" registry={citations} />{" "}
-          <Cite id="fips205" registry={citations} />, and keeps classical
-          cryptography beside them: the composite key also signs with ed448, and
-          the yubikey&apos;s ed25519 key keeps signing too, so breaking one
-          family does not forge a signature. the implementation matters as much
-          as the mathematics. the rust ml-dsa crate behind one of my two
-          verifiers accepts a re-encoded signature{" "}
+          <CiteGroup ids={["fips204", "fips205"]} registry={citations} />, and
+          keeps classical cryptography beside them: the composite key also signs
+          with ed448, and the yubikey&apos;s ed25519 key keeps signing too, so
+          breaking one family does not forge a signature. the implementation
+          matters as much as the mathematics. the rust ml-dsa crate behind one
+          of my two verifiers accepts a re-encoded signature{" "}
           <Cite id="mldsa-malleability" registry={citations} /> and can reject a
           valid one <Cite id="mldsa-usehint" registry={citations} />, and as of
           december 2026 no release of the openpgp library above it carries the
@@ -229,102 +245,312 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           upgrade first.
         </Paragraph>
         <Paragraph>
-          today the canary is a clearsigned statement from one ed25519 openpgp
-          key held on a yubikey. a monero block hash bounds its signing time
-          from below, each statement names the previous one&apos;s sha-256, and
-          a second signed file lists the sha-256 of every post&apos;s text. the
-          site does not build unless both verify.
+          today the canary is a clearsigned statement from one v4 ed25519
+          openpgp key held on a yubikey. a monero block hash bounds its signing
+          time from below, each statement names the previous one&apos;s sha-256,
+          and a second signed file lists the sha-256 of every post&apos;s text.
+          the site does not build unless both verify.
         </Paragraph>
         <Paragraph>
-          the standard for this is rfc 9980, which adds post-quantum keys to
-          openpgp <Cite id="rfc9980" registry={citations} />. i chose two new
-          identities rather than one. the first uses ml-dsa-87+ed448, a
-          composite that the rfc counts as valid only if both halves verify:
+          ml-dsa is a fiat–shamir with aborts signature over the polynomial ring{" "}
+          <MathFormula tex="R_q = \mathbb{Z}_q[X]/(X^{256}+1)" />. fips 204
+          bases its security on module-lwe and selftargetmsis, a non-standard
+          variant of module-sis, and designs it to be strongly unforgeable under
+          chosen-message attack: a signer&apos;s signatures do not help forge
+          another one, not even a second signature on a message already signed{" "}
+          <Cite id="fips204" registry={citations} />. the public key hides short
+          secrets behind a module-lwe sample:
         </Paragraph>
         <MathFormula
           display
-          tex="\mathrm{valid}(\sigma) \iff \mathrm{valid}_{\text{ML-DSA-87}}(\sigma_1) \land \mathrm{valid}_{\text{Ed448}}(\sigma_2)"
+          tex="R_q = \mathbb{Z}_q[X]/(X^{256}+1), \quad \mathbf{A} \in R_q^{k \times \ell}, \quad \mathbf{t} = \mathbf{A}\mathbf{s}_1 + \mathbf{s}_2, \quad \lVert \mathbf{s}_1 \rVert_\infty, \lVert \mathbf{s}_2 \rVert_\infty \le \eta"
         />
         <Paragraph>
-          the second uses slh-dsa-shake-256s, whose security rests on hash
-          functions alone. either family could fail without the other failing.
-          the rfc requires every implementation to support the smaller
-          ml-dsa-65+ed25519, and slh-dsa is optional. a verifier for this policy
+          the key carries the high part <MathFormula tex="\mathbf{t}_1" /> of{" "}
+          <MathFormula tex="\mathbf{t}" /> and drops its <MathFormula tex="d" />{" "}
+          low bits <MathFormula tex="\mathbf{t}_0" />. ml-dsa-87, nist&apos;s
+          category 5 parameter set, fixes
+        </Paragraph>
+        <MathFormula
+          display
+          tex="q = 2^{23} - 2^{13} + 1 = 8380417, \; (k, \ell) = (8, 7), \; \eta = 2, \; \tau = 60, \; \beta = \tau\eta = 120, \; \gamma_1 = 2^{19}, \; \gamma_2 = \tfrac{q-1}{32} = 261888, \; \omega = 75, \; d = 13"
+        />
+        <Paragraph>
+          where <MathFormula tex="\tau" /> is the number of nonzero{" "}
+          <MathFormula tex="\pm 1" /> coefficients of the challenge{" "}
+          <MathFormula tex="c" /> and <MathFormula tex="\omega" /> bounds the
+          number of ones in the hint <MathFormula tex="\mathbf{h}" />. the
+          signer samples a mask <MathFormula tex="\mathbf{y}" />, commits to the
+          high bits of <MathFormula tex="\mathbf{w} = \mathbf{A}\mathbf{y}" />,
+          derives <MathFormula tex="c" /> from a hash of that commitment and the
+          message, and answers{" "}
+          <MathFormula tex="\mathbf{z} = \mathbf{y} + c\mathbf{s}_1" />. it
+          aborts and starts again unless
+        </Paragraph>
+        <MathFormula
+          display
+          tex="\lVert \mathbf{z} \rVert_\infty < \gamma_1 - \beta, \quad \lVert \mathbf{r}_0 \rVert_\infty < \gamma_2 - \beta, \quad \lVert c\mathbf{t}_0 \rVert_\infty < \gamma_2, \quad \lvert \{ j : h_j = 1 \} \rvert \le \omega"
+        />
+        <Paragraph>
+          with <MathFormula tex="\mathbf{r}_0" /> the low bits of{" "}
+          <MathFormula tex="\mathbf{w} - c\mathbf{s}_2" />; the first two
+          conditions keep <MathFormula tex="\mathbf{z}" /> and the rounding from
+          leaking the secret, and for ml-dsa-87 the loop runs 3.85 times on
+          average. the sizes follow from the parameters, in bytes{" "}
+          <Cite id="fips204" registry={citations} />:
+        </Paragraph>
+        <MathFormula
+          display
+          tex="\lvert pk \rvert = 32 + 32k\bigl(\operatorname{bitlen}(q-1) - d\bigr) = 2592, \quad \lvert \sigma \rvert = \tfrac{\lambda}{4} + 32\ell\bigl(1 + \operatorname{bitlen}(\gamma_1 - 1)\bigr) + \omega + k = 4627"
+        />
+        <Paragraph>
+          slh-dsa needs no algebraic structure. fips 205 rests its security on
+          the difficulty of finding preimages for hash functions and related
+          properties of the same functions{" "}
+          <Cite id="fips205" registry={citations} />. a signature is a random
+          value, a fors few-time signature on the message digest, and a path
+          through a hypertree of <MathFormula tex="d" /> layers of xmss trees,
+          each layer a wots+ one-time signature and an authentication path.
+          slh-dsa-shake-256s uses shake256 throughout, with
+        </Paragraph>
+        <MathFormula
+          display
+          tex="n = 32, \; h = 64, \; d = 8, \; h' = h/d = 8, \; a = 14, \; k = 22, \; \lg w = 4, \; m = 47"
+        />
+        <Paragraph>
+          and its signature length is the sum of those parts:
+        </Paragraph>
+        <MathFormula
+          display
+          tex="\lvert \sigma \rvert = n\bigl(1 + k(a+1) + d(\mathrm{len} + h')\bigr) = 32\,(1 + 330 + 600) = 29792, \quad \mathrm{len} = 2n + 3 = 67"
+        />
+        <Paragraph>
+          the public key is 64 bytes. nist places it in category 5 for
+          existential unforgeability under chosen-message attack, as long as
+          each key signs at most <MathFormula tex="2^{64}" /> messages{" "}
+          <Cite id="fips205" registry={citations} />. category 5 means that any
+          attack needs resources comparable to or greater than key search on a
+          block cipher with a 256-bit key; nist&apos;s estimate for aes-256 is{" "}
+          <MathFormula tex="2^{298}/\mathrm{MAXDEPTH}" /> quantum gates, where
+          maxdepth bounds the depth of the quantum circuit, or{" "}
+          <MathFormula tex="2^{272}" /> classical gates{" "}
+          <Cite id="nist-categories" registry={citations} />. fips 204 and fips
+          205 state these categories as claims, not proofs.
+        </Paragraph>
+        <Paragraph>
+          rfc 9980 adds both families to openpgp{" "}
+          <Cite id="rfc9980" registry={citations} />. it pairs ml-dsa with a
+          classical eddsa key so that security is retained even if all schemes
+          but one in the combination are broken. ml-dsa-87 is paired with ed448,
+          which runs on the edwards curve{" "}
+          <MathFormula tex="x^2 + y^2 = 1 - 39081\,x^2 y^2" /> over{" "}
+          <MathFormula tex="\mathbb{F}_p" />,{" "}
+          <MathFormula tex="p = 2^{448} - 2^{224} - 1" />, at about the 224-bit
+          classical security level <Cite id="rfc8032" registry={citations} />. a
+          composite signature consists of two independent signatures, and the
+          rfc counts it as valid only if both verify:
+        </Paragraph>
+        <MathFormula
+          display
+          tex="\mathrm{Vrfy}_{31}(m, \sigma) \iff \mathrm{Vrfy}_{\text{ML-DSA-87}}(m, \sigma_1) \land \mathrm{Vrfy}_{\text{Ed448}}(m, \sigma_2)"
+        />
+        <Paragraph>
+          a component taken out of its composite is not a valid openpgp
+          signature on its own, so the rfc rules out stripping one half{" "}
+          <Cite id="rfc9980" registry={citations} />. i chose two new identities
+          rather than one: ml-dsa-87+ed448, algorithm 31, and
+          slh-dsa-shake-256s, algorithm 34. the rfc requires every
+          implementation to support the smaller ml-dsa-65+ed25519, algorithm 30;
+          algorithm 31 is a should and slh-dsa a may. a verifier for this policy
           already needs slh-dsa, so the larger composite costs no compatibility.
-          it adds about 2 kb per signature. measured on my macbook, signatures
-          come to 6.6 kb and 40.5 kb, keys to 17 kb and 81 kb, and signing takes
-          at most 1.5 seconds.
+          its raw signature is 114 + 4627 = 4741 bytes against 64 + 3309 = 3373
+          for algorithm 30{" "}
+          <CiteGroup
+            ids={["fips204", "rfc8032", "rfc9980"]}
+            registry={citations}
+          />
+          . measured on apple silicon, the signature files come to 6.6 and 40.5
+          kilobytes and the certificates to 17 and 81 kilobytes; signing takes
+          about 57 ms with algorithm 31 and 0.9 to 1.5 s with algorithm 34, and
+          verifying 50 to 57 ms with either.
+        </Paragraph>
+        <Paragraph>
+          once the policy is active, every published file carries three
+          signatures, and in the dual phase it counts only if all three verify:
+        </Paragraph>
+        <MathFormula
+          display
+          tex="\mathrm{accept}_{\text{dual}}(a) \iff \mathrm{Vrfy}_{\text{Ed25519}}(a) \land \mathrm{Vrfy}_{31}(a) \land \mathrm{Vrfy}_{34}(a)"
+        />
+        <Paragraph>
+          a forgery therefore needs valid signatures under four schemes from
+          three families: elliptic curves, module lattices and hash functions. a
+          quantum computer that breaks both curves still leaves ml-dsa-87 and
+          slh-dsa, and a break of module lattices still leaves slh-dsa.
         </Paragraph>
         <Paragraph>
           the libraries this site already uses could not do it. openpgp.js 6.3.3
           contains no post-quantum code, and the installed gnupg 2.4.9 has none
-          either. two independent implementations can. one is rpgp 0.21, whose
-          post-quantum code depends on the ml-dsa and slh-dsa crates{" "}
-          <Cite id="rpgp" registry={citations} />. the other is sequoia from
-          2.4.0, on its openssl or rustcrypto backend{" "}
-          <Cite id="sequoia" registry={citations} />, which i build against
-          openssl 3.5.9. the packaged sequoia command was built against nettle,
-          which has no ml-dsa, and rejected valid signatures as unacceptable.
-          built on openssl from the same lockfile as the tests, each
+          either. two independent implementations can. one is rpgp 0.21.1, whose
+          post-quantum code depends on the rustcrypto ml-dsa and slh-dsa crates{" "}
+          <Cite id="rpgp" registry={citations} />. the other is sequoia, which
+          supports rfc 9980 from 2.4.0 on its openssl or rustcrypto backend{" "}
+          <Cite id="sequoia" registry={citations} />; i build 2.5.1 against
+          openssl 3.5.9, so the two share neither parser nor lattice arithmetic.
+          the packaged sequoia command was built against nettle, which has no
+          ml-dsa, and rejected valid signatures as unacceptable. built from one
+          lockfile and driven through the same programming interface, each
           implementation verifies the other&apos;s signatures for all five rfc
-          9980 signing algorithms. the tests drive both libraries through the
-          same programming interface and check that both reject a changed
-          message, a truncated signature, and a corrupted half of a composite
-          signature. rpgp only ever verifies here: its ml-dsa signing code has a
-          known timing side channel{" "}
-          <Cite id="mldsa-advisory" registry={citations} />, so the rpgp tool i
-          build has no signing command at all, and every signature is made with
-          sequoia.
+          9980 signing algorithms, and both reject a changed message, a
+          signature truncated by 16 bytes, a signature checked against another
+          key, and a single flipped bit inside either half of a composite. the
+          site&apos;s checker counts a post-quantum signature only when both
+          tools accept exactly one binary signature, from the same key, made at
+          the same time:
+        </Paragraph>
+        <MathFormula
+          display
+          tex="\mathrm{Vrfy}_k(m, \sigma) \iff \mathrm{V}^{\text{rpgp}}_k(m, \sigma) \land \mathrm{V}^{\text{sequoia}}_k(m, \sigma) \land (\mathrm{fpr}, t)^{\text{rpgp}} = (\mathrm{fpr}, t)^{\text{sequoia}}"
+        />
+        <Paragraph>
+          a missing tool, a version below rpgp 0.21.1 or sequoia 2.5.1, or a
+          sequoia backend other than openssl 3.5 or later fails closed. rpgp
+          only ever verifies here: its ml-dsa signing code has a known timing
+          side channel <Cite id="mldsa-advisory" registry={citations} />, so the
+          rpgp tool i build has no signing command at all, and every signature
+          is made with sequoia.
+        </Paragraph>
+        <Paragraph>
+          the two ml-dsa defects sit in the hint. the verifier recomputes the
+          commitment from public values, and the hint restores the high bits the
+          dropped <MathFormula tex="\mathbf{t}_0" /> would otherwise blur{" "}
+          <Cite id="fips204" registry={citations} />:
+        </Paragraph>
+        <MathFormula
+          display
+          tex="\mathbf{w}' = \mathbf{A}\mathbf{z} - c\,\mathbf{t}_1 2^d = \mathbf{w} - c\mathbf{s}_2 + c\mathbf{t}_0, \quad \tilde{c} \overset{?}{=} H\bigl(\mu \,\|\, \mathrm{w1Encode}(\mathrm{UseHint}(\mathbf{h}, \mathbf{w}'))\bigr)"
+        />
+        <MathFormula
+          display
+          tex="h_j = \bigl[\mathrm{HighBits}(w'_j) \ne \mathrm{HighBits}(w'_j - (c\mathbf{t}_0)_j)\bigr]"
+        />
+        <Paragraph>
+          the signature encodes <MathFormula tex="\mathbf{h}" /> in{" "}
+          <MathFormula tex="\omega + k = 83" /> bytes: the indices of its ones,
+          then a running count per polynomial. fips 204 decodes a hint only if
+          the indices within each polynomial strictly increase, which makes the
+          encoding unique. ml-dsa 0.0.4 checks the inequality non-strictly{" "}
+          <Cite id="mldsa-malleability" registry={citations} />:
+        </Paragraph>
+        <MathFormula
+          display
+          tex="\text{fips 204: } y[i-1] < y[i], \qquad \text{ml-dsa 0.0.4: } y[i-1] \le y[i]"
+        />
+        <Paragraph>
+          so a repeated index decodes to the same{" "}
+          <MathFormula tex="\mathbf{h}" />, and one signature gains a second
+          byte string. the advisory classes this as malleability, not forgery.
+          my interop suite takes a real ml-dsa-87+ed448 signature, writes the
+          last hint index into a spare slot, raises the count, and requires rpgp
+          to accept the result and sequoia to reject it, so the pair refuses it;
+          the test also fails once rpgp stops accepting, which marks the
+          advisory fixed. the second defect makes usehint add one where fips 204
+          subtracts one when the low bits <MathFormula tex="r_0" /> of{" "}
+          <MathFormula tex="w'_j" /> are zero and <MathFormula tex="h_j = 1" />.
+          the advisory says this can reject real signatures{" "}
+          <Cite id="mldsa-usehint" registry={citations} />. for a signer that
+          runs fips 204&apos;s signing algorithm, the case cannot arise: the
+          signer rejects any attempt with{" "}
+          <MathFormula tex="\lVert c\mathbf{t}_0 \rVert_\infty \ge \gamma_2" />,
+          and decompose then keeps both values in one rounding interval of width{" "}
+          <MathFormula tex="2\gamma_2" />
+        </Paragraph>
+        <MathFormula
+          display
+          tex="\mathrm{LowBits}(w'_j) = 0 \land \lvert (c\mathbf{t}_0)_j \rvert < \gamma_2 \implies \mathrm{HighBits}(w'_j - (c\mathbf{t}_0)_j) = \mathrm{HighBits}(w'_j) \implies h_j = 0"
+        />
+        <Paragraph>
+          that derivation is mine, from algorithms 7, 36, 39 and 40 of fips 204{" "}
+          <Cite id="fips204" registry={citations} />, not the advisory&apos;s.
+          either way the defect can only turn an acceptance into a rejection,
+          and the checker reports a rejection by one tool as a disagreement,
+          which fails the build. rpgp 0.21.1, the newest release, still requires
+          ml-dsa 0.0.4; the fixes are in 0.1.0-rc.4 and 0.1.0-rc.5{" "}
+          <CiteGroup
+            ids={["mldsa-malleability", "mldsa-usehint"]}
+            registry={citations}
+          />
+          .
         </Paragraph>
         <Paragraph>
           the new private keys cannot move onto the yubikey: yubico documents
           its openpgp support as rsa and ecc keys{" "}
-          <Cite id="yubico-pgp" registry={citations} />. they are files,
+          <Cite id="yubico-pgp" registry={citations} />. the yubikey keeps its
+          role instead: its ed25519 key authorises the first post-quantum policy
+          and co-signs every later one, so the key files alone cannot change who
+          the site trusts. the files store the ml-dsa secret as the 32-byte seed
+          rfc 9980 specifies <Cite id="rfc9980" registry={citations} />,
           encrypted under a password with argon2id, which rfc 9580 recommends
-          for the job <Cite id="rfc9580" registry={citations} />, at the first
-          parameter set rfc 9106 recommends{" "}
+          for the job and permits only with authenticated encryption{" "}
+          <Cite id="rfc9580" registry={citations} />, here aes-256-ocb, at the
+          first parameter set rfc 9106 recommends{" "}
           <Cite id="rfc9106" registry={citations} />:{" "}
-          <MathFormula tex="(t, p, m) = (1, 4, 2^{21}\,\mathrm{KiB})" />, that
-          is one pass, four lanes and 2 gib of memory per guess. the yubikey
-          keeps its role: it signs every new policy alongside the post-quantum
-          keys, so the files alone cannot change who the site trusts.
+          <MathFormula tex="(t, p, m) = (1, 4, 2^{21}\,\mathrm{KiB})" />, one
+          pass, four lanes and 2 gib of memory per guess. it is also the most
+          both implementations accept, and both decrypt the keys. the password
+          must be at least 16 bytes.
         </Paragraph>
         <Paragraph>
-          the signatures live under a trust policy: a small json file in
-          canonical form that names each identity and its algorithm, and pins
-          each certificate by its hash. it also says which files each identity
-          must sign. write <MathFormula tex="P_n" /> for the policy of epoch{" "}
-          <MathFormula tex="n" />, <MathFormula tex="S_n" /> for the keys that
-          must sign its successor and <MathFormula tex="K_n" /> for its
-          identities. the verifier accepts the next epoch only if it names the
-          previous one&apos;s hash, the previous signers sign it, and every new
-          key signs it too, proving it holds the private half:
+          the signatures live under a trust policy: a json file that names each
+          identity and its algorithm, pins each certificate by its sha-256, and
+          says which files each identity must sign. its bytes must be exactly
+          the rfc 8785 serialisation plus a newline{" "}
+          <Cite id="rfc8785" registry={citations} />, at most 64 kib, and valid
+          for at most 400 days:
         </Paragraph>
         <MathFormula
           display
-          tex="\mathrm{accept}(P_{n+1}) \iff \mathrm{pred}(P_{n+1}) = \mathrm{SHA256}(P_n) \land \forall k \in S_n \cup (K_{n+1} \setminus K_n) : \mathrm{Vrfy}_k(P_{n+1})"
+          tex="\mathrm{bytes}(P_n) = \mathrm{JCS}(P_n) \,\|\, \mathtt{0x0A}, \quad \lvert \mathrm{bytes}(P_n) \rvert \le 2^{16}\,\mathrm{B}, \quad 0 < t_{\mathrm{exp}} - t_{\mathrm{iss}} \le 400\,\mathrm{d}"
         />
         <Paragraph>
-          it also refuses to go back a phase or drop a file or signer, and
-          reports each failure under its own code. every signature must be a
-          binary signature over the exact published bytes. for each signer{" "}
-          <MathFormula tex="r" />, the verifier remembers the last signature
-          time <MathFormula tex="\hat{t}_r" /> it accepted and requires
+          write <MathFormula tex="P_n" /> for the policy of epoch{" "}
+          <MathFormula tex="n" />, <MathFormula tex="S_n" /> for the keys that
+          must sign its successor and <MathFormula tex="K_n" /> for its
+          identities, and <MathFormula tex="P_n \preceq P_{n+1}" /> for a
+          successor that weakens nothing: its phase does not go back, no
+          role&apos;s algorithm drops to a weaker one, and no file, artifact
+          signer or policy signer disappears, except the classical signature on
+          files when the phase moves from dual to pq. the verifier accepts the
+          next epoch only if it names the previous one&apos;s hash, weakens
+          nothing, is signed by the previous signers, and is signed by every new
+          key too, which proves that its holder has the private half:
+        </Paragraph>
+        <MathFormula
+          display
+          tex="\mathrm{accept}(P_{n+1}) \iff \mathrm{pred}(P_{n+1}) = \bigl(n, \mathrm{SHA256}(P_n)\bigr) \land P_n \preceq P_{n+1} \land \forall k \in S_n \cup (K_{n+1} \setminus K_n) : \mathrm{Vrfy}_k(P_{n+1})"
+        />
+        <Paragraph>
+          epoch 0 names only the yubikey, so epoch 1 needs all three keys. the
+          classical key stays in <MathFormula tex="S_n" /> in every phase. each
+          failure has its own code. every signature must be a binary signature
+          over the exact published bytes. a verifier that keeps state remembers,
+          for each file and signer <MathFormula tex="r" />, the last signature
+          time <MathFormula tex="\hat{t}_r" /> it accepted, and requires
         </Paragraph>
         <MathFormula
           display
           tex="\hat{t}_r \le t_r \le t_{\mathrm{now}} + 5\,\mathrm{min}"
         />
         <Paragraph>
-          so an old signature replayed next to a fresh one is caught. until
-          activation, the build fails if anything exists under /crypto, where
-          the post-quantum files live, so a half-done migration cannot reach the
-          site.
+          so an old signature replayed next to a fresh one is caught. the signer
+          sets <MathFormula tex="t_r" />, so a stolen key can still backdate.
+          until activation, the build fails if anything exists under /crypto,
+          where the post-quantum files live, so a half-done migration cannot
+          reach the site.
         </Paragraph>
         <Paragraph>
           i reused libraries wherever one existed: zod for the policy schema, an
-          rfc 8785 serializer for its canonical form{" "}
-          <Cite id="rfc8785" registry={citations} />, and clap in place of an
+          rfc 8785 serializer for its canonical form, and clap in place of an
           argument parser i had first written by hand. the new rust code
           generates and inspects certificates through sequoia and wraps each
           library&apos;s own command-line front end in a few lines; it
@@ -337,22 +563,47 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           blocked.
         </Paragraph>
         <Paragraph>
+          once a policy is pinned, every build that deploys the site needs both
+          verifiers. github ci now builds them and the key tool from the
+          repository&apos;s nix flake, at the versions the interop suite tests,
+          in its end-to-end job, and a new deploy job publishes main only after
+          the check and end-to-end jobs pass. cloudflare&apos;s own build
+          service deployed every push to main within minutes, whether or not ci
+          passed, and its image cannot run the post-quantum gate; i disconnected
+          it after the first deploy from ci, and removed vercel&apos;s git
+          deployments too. the interop suite and the real-cryptography
+          integration tests still run only locally, through just pqc and nix
+          flake check, not in github ci.
+        </Paragraph>
+        <Paragraph>
           some limits remain. a signature authenticates a statement, not its
           truth, and the monero block proves only that the statement was not
           signed earlier. a first-time visitor cannot tell a current site from
           an older copy that is fully signed. only a verifier that remembers
           what it saw last, or one holding the current policy&apos;s sha-256
-          from another channel, can. https to this site is a separate layer: its
+          from another channel, can; no external witness or transparency log
+          exists. whoever controls the repository and ci controls the pinned
+          policy and the verifier code together. key generation and signing both
+          run on sequoia and openssl, so two verifiers would not catch weak key
+          generation. the policy logic, the certificate inspector and the
+          classical verifier each have one implementation. i found no published
+          audit of the rfc 9980 code in rpgp or sequoia, and have not assessed
+          its side channels. https to this site is a separate layer: its
           certificates are classical, and i have not tested which key exchange
           it negotiates.
         </Paragraph>
         <Paragraph>
-          as of this draft, nothing is activated. no post-quantum key exists
-          yet. generating the keys, signing with the yubikey and the new keys
-          together, and publishing the result is a ceremony i will run myself,
-          and this post will be updated with what that run shows before it goes
-          out.
+          as of this draft, nothing is activated. the changeset is on main as
+          commit 03b00bd, and the pinned policy is still epoch 0 in the legacy
+          phase, sha-256
+          b085a92d24722850e6481300e608012a11717d75e26edb0670bc74223bcbb138,
+          which names the yubikey&apos;s key alone. no post-quantum key or
+          signature exists yet. generating the keys, signing the first policy
+          with the yubikey and the new keys together, and publishing the result
+          is a ceremony i will run myself, and this post will be updated with
+          what that run shows before it goes out.
         </Paragraph>
+        <Paragraph>-f</Paragraph>
       </>
     ),
   })
