@@ -6,7 +6,7 @@ import { renderToReadableStream } from "react-dom/server"
 import { afterEach, describe, expect, it } from "vitest"
 
 import Page from "@/app/page"
-import { posts } from "@/lib/blog/posts"
+import { posts, requirePostBySlug } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { formatLongDate } from "@/lib/iso-date"
 import { homeJsonLd, personSameAs } from "@/lib/site/structured-data"
@@ -48,13 +48,13 @@ describe("Page (personal home)", () => {
       "href",
       "/blog"
     )
-    const newest = posts[0]
-    expect(screen.getByRole("link", { name: newest?.slug })).toHaveAttribute(
+    const newest = requirePostBySlug(posts[0]?.slug ?? "")
+    expect(screen.getByRole("link", { name: newest.slug })).toHaveAttribute(
       "href",
-      newest?.href
+      newest.href
     )
     expect(
-      screen.getByText(`· ${formatLongDate(newest?.date ?? "")}`)
+      screen.getByText(`· ${formatLongDate(newest.date)}`)
     ).toBeInTheDocument()
   })
 
