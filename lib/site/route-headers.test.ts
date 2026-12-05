@@ -23,7 +23,7 @@ const everyCacheRule = routeHeaders
   )
   .filter(({ header }) => header.key === "Cache-Control")
 
-const iconAssets = "/:asset(favicon\\.ico|manifest\\.webmanifest)"
+const iconAssets = ["/favicon.ico", "/manifest.webmanifest"]
 
 const contentAddressed = ["/posts/:slug/:digest.txt", "/img/:name"]
 
@@ -90,12 +90,12 @@ describe("route cache policy", () => {
       .filter(({ header }) => header.value.includes("stale-while-revalidate"))
       .map(({ source }) => source)
 
-    expect(stale).toEqual([iconAssets])
+    expect(stale).toEqual(iconAssets)
   })
 
   it("requires revalidation on every rule but the icons and the content-addressed one", () => {
     const withoutRevalidation = everyCacheRule
-      .filter(({ source }) => source !== iconAssets)
+      .filter(({ source }) => !iconAssets.includes(source))
       .filter(({ header }) => !header.value.includes("must-revalidate"))
       .map(({ source }) => source)
 
@@ -212,10 +212,12 @@ describe("cross-origin reads of public files", () => {
     "/.well-known/openpgpkey/policy",
     "/canary/:date.asc",
     "/feed.xml",
-    "/:file(llms\\.txt|robots\\.txt|sitemap\\.xml)",
-    "/:route*/opengraph-image/:digest",
+    "/llms.txt",
+    "/robots.txt",
+    "/sitemap.xml",
+    "{/*route}/opengraph-image/:digest",
     "/.well-known/security.txt",
-    "/crypto/:path*",
+    "/crypto{/*path}",
   ]
 
   it("relaxes the embed policy on the public machine-readable files only", () => {
@@ -254,7 +256,7 @@ describe("cross-origin reads of public files", () => {
   })
 
   it("keeps html routes same-origin for embedding", () => {
-    expect(routeHeaders[0]?.source).toBe("/:path*")
+    expect(routeHeaders[0]?.source).toBe("{/*path}")
     expect(
       routeHeaders[0]?.headers.find(
         (header) => header.key === "Cross-Origin-Resource-Policy"

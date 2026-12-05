@@ -21,7 +21,7 @@ const postCanonical = {
 
 export const routeHeaders = [
   {
-    source: "/:path*",
+    source: "{/*path}",
     headers: [...securityHeaders],
   },
   {
@@ -150,15 +150,15 @@ export const routeHeaders = [
       },
     ],
   },
-  {
-    source: "/:asset(favicon\\.ico|manifest\\.webmanifest)",
+  ...["/favicon.ico", "/manifest.webmanifest"].map((source) => ({
+    source,
     headers: [
       {
         key: "Cache-Control",
         value: "public, max-age=86400, stale-while-revalidate=2592000",
       },
     ],
-  },
+  })),
   {
     source: "/img/:name",
     headers: [
@@ -225,12 +225,12 @@ export const routeHeaders = [
       },
     ],
   },
-  {
-    source: "/:file(llms\\.txt|robots\\.txt|sitemap\\.xml)",
+  ...["/llms.txt", "/robots.txt", "/sitemap.xml"].map((source) => ({
+    source,
     headers: crossOriginRead,
-  },
+  })),
   {
-    source: "/:route*/opengraph-image/:digest",
+    source: "{/*route}/opengraph-image/:digest",
     headers: crossOriginRead,
   },
   {
@@ -238,7 +238,7 @@ export const routeHeaders = [
     headers: crossOriginRead,
   },
   {
-    source: "/crypto/:path*",
+    source: "/crypto{/*path}",
     headers: crossOriginRead,
   },
 ]

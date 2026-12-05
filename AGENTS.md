@@ -204,7 +204,10 @@ this forbids, anywhere in the app:
   that never executes, so it needs no hash
   (`lib/site/inline-script-hashes.ts`, written into `_headers` by
   `scripts/build-cloudflare-headers.ts`); missing paths inherit the
-  hashes of `404.html`, and the build fails without it. `'unsafe-inline'`
+  hashes of `404.html`, and the build fails without it. Each hash lengthens that
+  page's CSP line, and Cloudflare caps a `_headers` line at 2000
+  characters; Next 16.5 inlines ten times as many scripts, which is why
+  `renovate.json` holds Next at 16.4 (HB-2026-006). `'unsafe-inline'`
   stays only as the CSP1 fallback, which browsers ignore once a hash is
   present, so an injected inline script does not run; a page with no
   inline script gets no `'unsafe-inline'` at all. Development also allows
@@ -422,24 +425,17 @@ consumer reads as a real one. That blind spot applies to a dependency
 exactly as it applies to a module — closing it is the same reading task
 §8 names, not a new flag here either.
 
-`eslint-plugin-unicorn` is held at the last release that accepts eslint 9,
-which is a pin against a peer range rather than a soft version, so
-`check-pinned-deps` passes it. Later releases declare `eslint: ">=10.4"`, and
-eslint 10 is itself held back by
-[eslint-plugin-react#4022](https://github.com/jsx-eslint/eslint-plugin-react/issues/4022).
-Taking the newer unicorn alone would mean an unsatisfied peer range, not a
-working upgrade. The hold is enforced in `renovate.json` as HOLDBACK
-HB-2026-005 (`allowedVersions: "<66.0.0"`), alongside the typescript and
-eslint holdbacks it depends on; until that rule existed this paragraph was
-the only thing recording the hold, and Renovate went on proposing the major.
-
-Holding it costs nothing measurable here: this repository never extends
-unicorn's recommended config, so only the rules `eslint.config.mjs` names
-are active, and every one of them exists in the pinned release. Confirm that
-by counting the active unicorn rules rather than assuming it, since the cost
-changes the moment a future config extends the recommended set. Both the pin
-and the eslint 9 constraint lift together when that issue closes; neither
-lifts alone.
+ESLint 10 runs with three plugins that `eslint-config-next` brings in
+outside their declared peer range: `eslint-plugin-react`,
+`eslint-plugin-jsx-a11y` and `eslint-plugin-import` still declare eslint 9
+at most, and ESLint 9 is end-of-life. Their rules were checked on ESLint 10
+by linting the tree and by planting a `react/jsx-key` and a
+`jsx-a11y/alt-text` violation, both reported. A rule that calls an API
+ESLint 10 removed crashes the lint run, so this gap fails loudly rather
+than passing a file unchecked. It closes when
+[eslint-plugin-react#4022](https://github.com/jsx-eslint/eslint-plugin-react/issues/4022)
+ships; re-run the planted check after any `eslint-config-next` bump until
+then.
 
 `package.json`'s `overrides` field pins a transitive dependency past a
 published advisory when the parent package still pins the vulnerable
@@ -504,13 +500,29 @@ correctly — it renamed the directory and recomputed the digest when
 `npm:renovate` went to 44.216.5 — but for the pypi backend it deletes the
 old directory and drops the `uv` line instead of generating the new one,
 which silently unpins semgrep's own Python dependencies while leaving
-`mise.lock` valid. That is why semgrep is still at 1.178.0 here. Bump it
+`mise.lock` valid. Bump semgrep
 by editing `mise.toml` and running `mise install` so mise writes
 `.mise/locks/semgrep/<version>/` and the matching digest, then commit
 both; do not merge a semgrep bump whose diff removes the `uv` line.
 `renovate.json`'s `ignorePaths` keeps Renovate from reading anything in
 that tree as a manifest, which is a separate matter from its inability to
 regenerate one.
+
+Renovate reaches every other version this repository pins: `package.json`
+(with the `minimatch@>=7` override through a custom manager, since the bun
+manager skips a selector key), `mise.toml`, the
+workflows (including `renovate-version`, grouped with `npm:renovate`),
+`tools/pqc-openpgp/Cargo.toml`, and `flake.lock` through the `nix` manager,
+which is off by default and enabled in `renovate.json`. Run
+`renovate --platform=local --dry-run=extract` to confirm after adding a
+manifest. Three pins stay outside it on purpose. `mise.toml`'s
+`min_version` is a floor for local mise, which dotden installs, not a pin;
+raising it to each release would refuse a lagging local mise. `wrangler.jsonc`'s
+`compatibility_date` opts the Worker into new runtime behaviour, so it moves
+only by a deliberate edit. `flake.nix`'s `bunReleases` holds a release hash
+for each `engines.bun`; a bun bump from Renovate leaves `nix develop`
+throwing for the missing hash until someone adds it, while CI, which builds
+only `.#pqc-openpgp`, stays green.
 
 ## 10. Every image file is named by the SHA-512 of its content
 

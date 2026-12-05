@@ -8,7 +8,7 @@
   ],
   "extends": ["github>openbunny/.github"],
   "labels": ["dependencies"],
-  "minimumReleaseAge": "7 days",
+  "minimumReleaseAge": "2 days",
   "internalChecksFilter": "strict",
   "platformAutomerge": true,
   "automergeType": "pr",
@@ -52,18 +52,15 @@
     },
     {
       "description": [
-        "jdx/mise and oven-sh/bun reach Renovate through the github-actions manager as the",
-        "version INPUTS of jdx/mise-action and oven-sh/setup-bun, not as action refs, so the",
-        "preset's github-actions digest pinning applied to them and the lookup failed: both",
-        "projects tag releases with a prefix (v2026.9.15, bun-v1.4.2), so no git object exists",
-        "for the bare version. That was the 'Could not determine new digest for update ... did",
-        "you maybe mean the suggestedValue, with a v prefix?' dashboard warning. A digest would",
-        "say nothing here anyway: the action resolves the version against the upstream release",
-        "at run time, not against a git object pinned in this repository."
+        "jdx/mise reaches Renovate through the github-actions manager as the version INPUT of",
+        "jdx/mise-action, not as an action ref, and Renovate 45 extracts it with the",
+        "github-release-attachments datasource. A digest there would be appended to the input and",
+        "break it: the action resolves the version against the upstream release at run time.",
+        "oven-sh/setup-bun's bun-version input is extracted as the npm package bun, which has no",
+        "digest, so it needs no rule."
       ],
-      "matchManagers": ["github-actions"],
-      "matchDatasources": ["github-releases"],
-      "matchPackageNames": ["jdx/mise", "oven-sh/bun"],
+      "matchDatasources": ["github-release-attachments", "github-releases"],
+      "matchPackageNames": ["jdx/mise"],
       "pinDigests": false
     },
     {
@@ -94,27 +91,56 @@
     },
     {
       "description": [
-        "HOLDBACK HB-2026-004: ESLint is held at 9.39.5.",
-        "eslint-plugin-react calls a rule-context API that ESLint 10 removed.",
-        "Closes when: eslint-plugin-react releases compatible with ESLint 10."
+        "One Renovate version lives in two places: npm:renovate in mise.toml, which runs",
+        "`just renovate`'s config validator, and renovate-version in renovate.yml, the bot itself.",
+        "Grouped so the validator always checks the config against the release that runs it."
       ],
-      "matchPackageNames": ["eslint"],
-      "allowedVersions": "<10.0.0",
-      "groupName": "eslint holdback",
+      "matchPackageNames": ["renovate", "ghcr.io/renovatebot/renovate"],
+      "groupName": "renovate"
+    },
+    {
+      "description": [
+        "One mise version lives in four places: the version input of jdx/mise-action in ci.yml (three jobs) and workflow-policy.yml. mise.toml's min_version is a floor for local installs, not a pin, and stays where the features it needs arrived."
+      ],
+      "matchPackageNames": ["jdx/mise"],
+      "groupName": "mise"
+    },
+    {
+      "description": [
+        "flake.lock pins nixpkgs, which builds rsopv, sqop and their OpenSSL for the post-quantum",
+        "gate (AGENTS.md section 11). A refresh changes the verifier toolchain, so it is reviewed."
+      ],
+      "matchManagers": ["nix"],
       "automerge": false
     },
     {
       "description": [
-        "HOLDBACK HB-2026-005: eslint-plugin-unicorn is held at 65.x.",
-        "66.0.0 and later declare `eslint: \">=10.4\"`, and ESLint is held at 9 by HB-2026-004,",
-        "so taking unicorn alone would leave an unsatisfied peer range rather than an upgrade.",
-        "AGENTS.md section 9 documented this hold in prose before this rule enforced it.",
-        "Closes when: HB-2026-004 closes."
+        "HOLDBACK HB-2026-006: Next.js is held at 16.4.",
+        "16.5 splits each page's inline Flight payload into many ~20 KB scripts (the post-quantum post",
+        "goes from 13 inline scripts to 129). Every inline script needs its own sha-256 in that page's",
+        "CSP (AGENTS.md section 5), and the hashed CSP line then exceeds Cloudflare's 2000-character",
+        "_headers line limit, so build:cloudflare fails. 16.5's experimental.externalBrowserRuntime",
+        "needs react@experimental and still inlines the Flight payload.",
+        "Closes when: a stable Next release carries the Flight payload without inline scripts",
+        "(the no-unsafe-inline series, vercel/next.js#97573), or the page CSP fits under the limit."
       ],
-      "matchPackageNames": ["eslint-plugin-unicorn"],
-      "allowedVersions": "<66.0.0",
-      "groupName": "eslint-plugin-unicorn holdback",
+      "matchPackageNames": ["next", "eslint-config-next", "@next/**"],
+      "allowedVersions": "<16.5.0",
+      "groupName": "next holdback",
       "automerge": false
+    }
+  ],
+  "nix": {
+    "enabled": true
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The minimatch@>=7 override in package.json: the bun manager skips a selector key as invalid-name, so the security pin would never move.",
+      "managerFilePatterns": ["/^package\\.json$/"],
+      "matchStrings": ["\"minimatch@>=7\": \"(?<currentValue>[^\"]+)\""],
+      "datasourceTemplate": "npm",
+      "depNameTemplate": "minimatch"
     }
   ]
 }
