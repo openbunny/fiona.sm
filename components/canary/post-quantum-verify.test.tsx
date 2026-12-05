@@ -94,6 +94,12 @@ describe("postQuantumSteps for the pinned policy", () => {
           spawnSync("/bin/bash", ["-c", command], {
             cwd: dir,
             encoding: "utf8",
+            env: {
+              ...process.env,
+              PATH: [process.env.PATH, "/usr/bin", "/bin", "/opt/homebrew/bin"]
+                .filter((entry) => entry)
+                .join(":"),
+            },
           })
         expect(shell(step?.command ?? "false").status).toBe(0)
         writeFileSync(join(dir, "composite.asc"), "tampered")

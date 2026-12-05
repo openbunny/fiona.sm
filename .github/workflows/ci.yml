@@ -92,7 +92,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
           if [[ -n "$BASE_SHA" ]] && git rev-parse --verify --quiet "${BASE_SHA}^{commit}" >/dev/null &&
-             git diff --quiet "$BASE_SHA" HEAD -- flake.nix flake.lock package.json scripts/project-environment.sh tools/pqc-openpgp; then
+            git diff --quiet "$BASE_SHA" HEAD -- flake.nix flake.lock package.json scripts/project-environment.sh tools/pqc-openpgp; then
             exit 0
           fi
           nix eval --raw .#devShells.aarch64-darwin.agent.drvPath
