@@ -11,4 +11,3 @@ three digits, allocated monotonically and never reused.
 
 - [fiona-002](open/fiona-002-key-transition.md): Verify the signing transition and follow-up article
 - [fiona-003](open/fiona-003-migration-references.md): Restore the migration article’s bibliography targets
-- [fiona-004](open/fiona-004-ci-runtime.md): Reduce CI setup time
