@@ -22,4 +22,4 @@ jobs:
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       # No install step: the script imports no package, reads the pinned policy
       # as plain JSON, and bun resolves the tsconfig "@/*" path itself.
-      - run: nix develop .#agent -c fiona-run bun run scripts/canary-renewal-check.ts
+      - run: nix run .#bun -- run scripts/canary-renewal-check.ts

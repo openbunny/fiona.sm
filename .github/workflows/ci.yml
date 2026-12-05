@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: write # cache the source-check runner; pull requests only restore it
     steps:
       # secrets-history scans the full log (gitleaks --log-opts=--all), which
       # a shallow checkout cannot provide.
@@ -26,23 +27,84 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-      - run: nix develop .#agent -c fiona-run bun install --frozen-lockfile --ignore-scripts
-      - run: nix develop .#agent -c fiona-run just quality
+      - name: Identify the source-check runner
+        id: quality
+        shell: bash
+        run: |
+          drv=$(nix eval --raw .#quality-runner.drvPath)
+          echo "key=quality-v1-${RUNNER_ARCH}-${drv##*/}" >> "$GITHUB_OUTPUT"
+      - name: Restore the source-check runner
+        id: quality-cache
+        uses: nix-community/cache-nix-action/restore@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        with:
+          primary-key: ${{ steps.quality.outputs.key }}
+          save: false
+      - name: Build the source-check runner
+        run: nix build .#quality-runner --out-link "$RUNNER_TEMP/quality-runner"
+      - name: Save the source-check runner
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.quality-cache.outputs.hit-primary-key != 'true'
+        uses: nix-community/cache-nix-action/save@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        with:
+          primary-key: ${{ steps.quality.outputs.key }}
+          gc-max-store-size-linux: "0"
+      - run: |
+          "$RUNNER_TEMP/quality-runner/bin/fiona-run" bun install --frozen-lockfile --ignore-scripts
+      - run: |
+          "$RUNNER_TEMP/quality-runner/bin/fiona-run" just ci-quality
   e2e:
     name: e2e
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: write # cache the browser and release runners; pull requests only restore them
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-      - run: nix develop .#agent -c fiona-run bun install --frozen-lockfile --ignore-scripts
-      - run: nix eval --raw .#devShells.aarch64-darwin.agent.drvPath
-      - run: nix develop .#agent -c fiona-run --preflight
-      - run: nix develop .#agent -c fiona-run just pqc-fixtures
-      - run: nix develop .#agent -c fiona-run just bun-e2e
+      - name: Identify the browser and release runners
+        id: native
+        shell: bash
+        run: |
+          browser=$(nix eval --raw .#browser-runner.drvPath)
+          release=$(nix eval --raw .#release-runner.drvPath)
+          echo "key=e2e-v1-${RUNNER_ARCH}-${browser##*/}-${release##*/}" >> "$GITHUB_OUTPUT"
+      - name: Restore the browser and release runners
+        id: cache
+        uses: nix-community/cache-nix-action/restore@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        with:
+          primary-key: ${{ steps.native.outputs.key }}
+          save: false
+      - name: Build the browser and release runners
+        run: |
+          nix build .#browser-runner --out-link "$RUNNER_TEMP/browser-runner"
+          nix build .#release-runner --out-link "$RUNNER_TEMP/release-runner"
+      - name: Save the browser and release runners
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.hit-primary-key != 'true'
+        uses: nix-community/cache-nix-action/save@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        with:
+          primary-key: ${{ steps.native.outputs.key }}
+          gc-max-store-size-linux: "0"
+      - name: Check the development shell when its inputs change
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if [[ -n "$BASE_SHA" ]] && git rev-parse --verify --quiet "${BASE_SHA}^{commit}" >/dev/null &&
+             git diff --quiet "$BASE_SHA" HEAD -- flake.nix flake.lock package.json scripts/project-environment.sh tools/pqc-openpgp; then
+            exit 0
+          fi
+          nix eval --raw .#devShells.aarch64-darwin.agent.drvPath
+          nix develop .#agent -c fiona-run --preflight
+      - run: |
+          "$RUNNER_TEMP/browser-runner/bin/fiona-run" bun install --frozen-lockfile --ignore-scripts
+      - run: |
+          "$RUNNER_TEMP/browser-runner/bin/fiona-run" just pqc-fixtures
+      - run: |
+          "$RUNNER_TEMP/release-runner/bin/fiona-run" bun run build:cloudflare
+      - run: |
+          "$RUNNER_TEMP/browser-runner/bin/fiona-run" bun run test:e2e:export
   # A rerun keeps its original commit. Refuse a commit main has moved past
   # before it joins deploy-production; deploy runs only on this attempt's
   # admission, never one reused from an earlier attempt.
@@ -59,14 +121,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+          sparse-checkout: .github/scripts
       - name: Refuse a commit that is not main's head
         id: head
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          nix develop .#agent -c fiona-run --ci-admit bash .github/scripts/assert-main-head.sh
+          PATH=/usr/bin:/bin HOME="$RUNNER_TEMP" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
+            /bin/bash .github/scripts/assert-main-head.sh
           echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
   deploy:
     name: deploy
@@ -84,22 +147,26 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-      - run: nix develop .#agent -c fiona-run bun install --frozen-lockfile --ignore-scripts
+      - name: Build the release runner
+        run: |
+          nix build .#release-runner --out-link "$RUNNER_TEMP/release-runner"
+          echo "$RUNNER_TEMP/release-runner/bin" >> "$GITHUB_PATH"
+      - run: fiona-run bun install --frozen-lockfile --ignore-scripts
       # Every signed and post-quantum gate runs here, before any step holds
       # the token.
-      - run: nix develop .#agent -c fiona-run bun run build:cloudflare
+      - run: fiona-run bun run build:cloudflare
       # main can move during the build; check again before the upload.
       - name: Refuse a commit that is not main's head
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: nix develop .#agent -c fiona-run --ci-admit bash .github/scripts/assert-main-head.sh
-      - run: nix develop .#agent -c fiona-run --ci-deploy bun x --no-install wrangler deploy
+        run: fiona-run --ci-admit bash .github/scripts/assert-main-head.sh
+      - run: fiona-run --ci-deploy bun x --no-install wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Verify the released policy, artifacts and signature bytes
-        run: nix develop .#agent -c fiona-run timeout 6m bun run scripts/verify-release.ts
+        run: fiona-run timeout 6m bun run scripts/verify-release.ts
       - name: Verify the published CV
         shell: bash
         run: |
-          nix develop .#agent -c fiona-run bash .github/scripts/verify-published-cv.sh
+          fiona-run bash .github/scripts/verify-published-cv.sh

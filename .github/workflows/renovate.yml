@@ -20,6 +20,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-      - run: nix develop .#agent -c fiona-run --ci-renovate renovate
+      - run: nix run .#renovate-runner -- --ci-renovate renovate
         env:
           RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN || secrets.GITHUB_TOKEN }}

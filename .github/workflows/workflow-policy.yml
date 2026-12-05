@@ -3,10 +3,18 @@ on:
   pull_request:
     paths:
       - ".github/**"
+      - "flake.nix"
+      - "flake.lock"
+      - "justfile"
+      - "scripts/project-environment.sh"
   push:
     branches: [main]
     paths:
       - ".github/**"
+      - "flake.nix"
+      - "flake.lock"
+      - "justfile"
+      - "scripts/project-environment.sh"
   merge_group:
   workflow_dispatch:
 concurrency:
@@ -24,7 +32,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-      - run: nix develop .#agent -c fiona-run just actions-check
-      - run: nix develop .#agent -c fiona-run --ci-pin-review just actions-pin-verify
+      - run: nix run .#policy-runner -- just actions-check
+      - run: nix run .#policy-runner -- --ci-pin-review just actions-pin-verify
         env:
           GITHUB_TOKEN: ${{ github.token }}

@@ -1,8 +1,9 @@
 set shell := ["bash", "-uc"]
 
 check_gates := "bun spelling renovate semgrep"
-quality_gates := "bun mobile-layout spelling renovate semgrep osv secrets-history"
-exhaustive_gates := "bun mobile-layout spelling renovate semgrep osv secrets-history bun-e2e pqc"
+ci_quality_gates := check_gates + " osv secrets-history"
+quality_gates := ci_quality_gates + " mobile-layout"
+exhaustive_gates := quality_gates + " bun-e2e pqc"
 
 _default:
     @just --list
@@ -12,6 +13,9 @@ check: (_all check_gates)
 
 # The merge gate: adds the history scan and the dependency scan.
 quality: (_all quality_gates)
+
+# The e2e job runs mobile-layout against the signed export.
+ci-quality: (_all ci_quality_gates)
 
 # quality + the end-to-end browser suite. Not a merge gate.
 exhaustive: (_all exhaustive_gates)

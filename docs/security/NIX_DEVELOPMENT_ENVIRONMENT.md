@@ -47,16 +47,19 @@ each invocation with a separate GnuPG home.
 
 The runner uses packages from `flake.lock`, the Cargo lockfile for the two SOP
 implementations and the inspector, and `package.json` for the Bun version.
-`bun.lock` supplies the application tools. CI executes the runner directly.
+`bun.lock` supplies the application tools. GitHub jobs use the runners named
+in [deployment](../deployment.md). This shell is the local entry point.
 The justfile inherits its PATH. The Nix runner also supplies the scheduled dependency updater.
 
 The default mode disables scdaemon and automatic key retrieval, removes the
-SSH agent socket, and removes its private GnuPG home on exit. The owner mode
+SSH agent socket, and removes its private GnuPG home on exit. A runner that
+does not call GnuPG skips that home. The owner mode
 requires a new directory so an existing agent cannot already own its socket.
 The runner starts children with a separate temporary HOME, an offline
 Cargo vendor directory and a temporary Bun cache. It forwards a short list
-of build variables. Each privileged CI step names its one credential.
-Both modes stop only daemons addressed through that home. Other programs
+of build variables, including `CI` and `GITHUB_ACTIONS` when the caller set
+them. Each privileged CI step names its one credential.
+Both GnuPG modes stop only daemons addressed through that home. Other programs
 still have the local user's filesystem privileges. Keep ceremony media and
 test data outside flake sources. Run flakes from the Git checkout so Nix
 includes only indexed files. A path flake requires a separate directory of

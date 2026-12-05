@@ -270,38 +270,133 @@
           pkgs.taplo
         ];
 
+      # `quality` matches `just ci-quality`. `gateTools` also carries the
+      # workflow-policy programs, so the source job must not reuse it.
       runnerFor =
         pkgs:
+        { mode }:
+        let
+          core = [
+            (bashFor pkgs)
+            pkgs.coreutils
+            pkgs.gnugrep
+            pkgs.gnused
+            pkgs.findutils
+          ];
+          bun = [
+            (bunFor pkgs)
+            pkgs.nodejs
+          ];
+          crypto = [
+            (gnupgFor pkgs)
+            (pqcOpenpgpFor pkgs)
+          ];
+          tools = {
+            development = projectTools pkgs ++ languageServers pkgs ++ nixTools pkgs;
+            quality =
+              bun
+              ++ core
+              ++ [
+                pkgs.just
+                pkgs.git
+                pkgs.typos
+                pkgs.renovate
+                pkgs.semgrep
+                pkgs.osv-scanner
+                pkgs.gitleaks
+                pkgs.editorconfig-checker
+                pkgs.taplo
+              ];
+            browser =
+              bun
+              ++ core
+              ++ crypto
+              ++ [
+                pkgs.just
+                pkgs.git
+                pkgs.curl
+                pkgs.openssl
+                pkgs.gawk
+                pkgs.expect
+              ];
+            release =
+              bun
+              ++ core
+              ++ crypto
+              ++ [
+                pkgs.git
+                pkgs.curl
+              ];
+            policy = core ++ [
+              pkgs.just
+              pkgs.git
+              pkgs.actionlint
+              pkgs.pinact
+              pkgs.zizmor
+              pkgs.act
+              pkgs.shellcheck
+              pkgs.docker-client
+            ];
+            renovate = core ++ [
+              pkgs.git
+              pkgs.renovate
+            ];
+          };
+          modeTools = tools.${mode} or (throw "flake.nix: unknown runner mode ${mode}");
+          callsGnupg = mode == "development" || mode == "browser" || mode == "release";
+          prelude =
+            if mode == "development" then
+              ''
+                export FIONA_GNUPG=1
+                export FIONA_PINENTRY=${
+                  if pkgs.stdenv.hostPlatform.isDarwin then
+                    "${pkgs.pinentry_mac}/bin/pinentry-mac"
+                  else
+                    "${pkgs.pinentry-curses}/bin/pinentry"
+                }
+                export FIONA_CARGO_VENDOR=${
+                  pkgs.rustPlatform.importCargoLock { lockFile = ./tools/pqc-openpgp/Cargo.lock; }
+                }
+                export PLAYWRIGHT_BROWSERS_PATH=${browserFor pkgs}
+                export GIT_SSH=${pkgs.openssh}/bin/ssh
+              ''
+            else if mode == "browser" then
+              ''
+                export FIONA_GNUPG=1
+                export PLAYWRIGHT_BROWSERS_PATH=${browserFor pkgs}
+                unset FIONA_PINENTRY FIONA_CARGO_VENDOR GIT_SSH
+              ''
+            else if callsGnupg then
+              ''
+                export FIONA_GNUPG=1
+                unset FIONA_PINENTRY FIONA_CARGO_VENDOR PLAYWRIGHT_BROWSERS_PATH GIT_SSH
+              ''
+            else
+              "unset FIONA_GNUPG FIONA_PINENTRY FIONA_CARGO_VENDOR PLAYWRIGHT_BROWSERS_PATH GIT_SSH";
+        in
         pkgs.writeTextFile {
           name = "fiona-run";
           destination = "/bin/fiona-run";
           executable = true;
+          meta.mainProgram = "fiona-run";
           text = ''
             #!${pkgs.bash}/bin/bash -p
-                        set -euo pipefail
-                        export PATH=${
-                          pkgs.lib.makeBinPath (projectTools pkgs ++ languageServers pkgs ++ nixTools pkgs)
-                        }
-                        export FIONA_PINENTRY=${
-                          if pkgs.stdenv.hostPlatform.isDarwin then
-                            "${pkgs.pinentry_mac}/bin/pinentry-mac"
-                          else
-                            "${pkgs.pinentry-curses}/bin/pinentry"
-                        }
-                        export FIONA_CARGO_VENDOR=${
-                          pkgs.rustPlatform.importCargoLock { lockFile = ./tools/pqc-openpgp/Cargo.lock; }
-                        }
-                        export PLAYWRIGHT_BROWSERS_PATH=${browserFor pkgs}
-                        export SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt
-                        export GIT_SSH=${pkgs.openssh}/bin/ssh
-                        ${builtins.readFile ./scripts/project-environment.sh}
+            set -euo pipefail
+            export PATH=${pkgs.lib.makeBinPath modeTools}
+            export SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt
+            ${prelude}
+            ${builtins.readFile ./scripts/project-environment.sh}
           '';
         };
 
       shellFor =
         pkgs:
         pkgs.mkShell {
-          packages = projectTools pkgs ++ languageServers pkgs ++ nixTools pkgs ++ [ (runnerFor pkgs) ];
+          packages =
+            projectTools pkgs
+            ++ languageServers pkgs
+            ++ nixTools pkgs
+            ++ [ (runnerFor pkgs { mode = "development"; }) ];
           PLAYWRIGHT_BROWSERS_PATH = browserFor pkgs;
           OPENSSL_NO_VENDOR = "1";
         };
@@ -313,6 +408,12 @@
       });
 
       packages = forEachSystem (pkgs: {
+        bun = bunFor pkgs;
+        quality-runner = runnerFor pkgs { mode = "quality"; };
+        browser-runner = runnerFor pkgs { mode = "browser"; };
+        release-runner = runnerFor pkgs { mode = "release"; };
+        policy-runner = runnerFor pkgs { mode = "policy"; };
+        renovate-runner = runnerFor pkgs { mode = "renovate"; };
         pqc-openpgp = pqcOpenpgpFor pkgs;
         gnupg = gnupgFor pkgs;
       });

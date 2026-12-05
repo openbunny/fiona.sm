@@ -223,10 +223,10 @@ Launch Zed from the shell with `zed .` so it resolves the language servers.
 Read [AGENTS.md](AGENTS.md) before changing visitor-facing text,
 `app/globals.css` or the canary pipeline. Its
 [gates section](AGENTS.md#6-gates) owns the checks: `just check` is the
-offline pre-push gate, `just quality` is the merge gate, CI runs
-`just quality` and `just bun-e2e`, and `just actions-check` gates the
-workflow files. [Adding a post](docs/adding-a-post.md) owns publishing a post,
-[deployment](docs/deployment.md) owns the build and deployment, and
+offline pre-push gate, `just quality` is the merge gate, and
+`just actions-check` gates the workflow files.
+[Adding a post](docs/adding-a-post.md) owns publishing a post,
+[deployment](docs/deployment.md) owns the build, deployment and the GitHub jobs, and
 [architecture notes](docs/architecture.md) record component decisions. The
 owner renews the canary with the YubiKey through `bun run canary renew`.
 

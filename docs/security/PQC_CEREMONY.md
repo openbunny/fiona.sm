@@ -27,8 +27,9 @@ Steps 1 to 5 prepare the repository, the deploy paths, the YubiKey and the
 signed files; 6 to 15 are the ceremony; 16 to 21 publish the result; 22 and 23
 check it in production.
 
-1. Land the post-quantum changeset. Review it, run `just quality` (GitHub CI
-   runs it too), commit and push. Until a policy is activated, the gate only
+1. Land the post-quantum changeset. Review it, run `just quality`, commit
+   and push. GitHub CI runs `just ci-quality` and the e2e suite
+   (`docs/deployment.md`). Until a policy is activated, the gate only
    checks that `/crypto/` is absent, so every build path works as before.
 
 2. Make every path that builds `main` able to run the gate once a policy is
@@ -263,7 +264,7 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
 
 21. Push `main`; that push is the release. Do not run `bun run deploy`: CI
     deploys the push, and a local upload would publish the commit twice and
-    skip the CI-only gates. CI's `check` (`just quality`) and `e2e` jobs run
+    skip the CI-only gates. CI's `check` (`just ci-quality`) and `e2e` jobs run
     on the pushed commit, the `admit` job and the `deploy` job refuse it once
     `main` has moved past it, and `deploy` repeats the `build:cloudflare`
     gates before the token is used. Wait for the `deploy` job to pass. If a
