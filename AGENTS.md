@@ -67,6 +67,13 @@ display-name change rather than assuming the two stay in sync on their own.
   the voice (`--font-display`, `--font-sc`, body copy, headings, prose)
   and JetBrains Mono is the machine (`--font-mono`, code, commands,
   fingerprints, anything quoting a literal value).
+  Formulas are the one exception: `<math>` uses STIX Two Math from
+  `@fontsource/stix-two-math` (OFL-1.1), also self-hosted, because MathML
+  layout needs an OpenType `MATH` table neither family has. Browsers
+  download it only on a page that renders a formula. `MathFormula` writes
+  bold, double-struck and monospace letters as Unicode mathematical
+  alphanumerics, since MathML Core, which Chromium implements, honours only
+  `mathvariant="normal"`.
 - `PageShell` from `@openbunny/react` fixes the content measure at
   `max-w-[65ch]`. Build new pages inside it rather than setting a
   competing max-width.

@@ -294,7 +294,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="R_q = \mathbb{Z}_q[X]/(X^{256}+1), \quad \mathbf{A} \in R_q^{k \times \ell}, \quad \mathbf{t} = \mathbf{A}\mathbf{s}_1 + \mathbf{s}_2, \quad \lVert \mathbf{s}_1 \rVert_\infty, \lVert \mathbf{s}_2 \rVert_\infty \le \eta"
+          tex="\begin{gathered} R_q = \mathbb{Z}_q[X]/(X^{256}+1), \quad \mathbf{A} \in R_q^{k \times \ell}, \\ \mathbf{t} = \mathbf{A}\mathbf{s}_1 + \mathbf{s}_2, \quad \lVert \mathbf{s}_1 \rVert_\infty, \lVert \mathbf{s}_2 \rVert_\infty \le \eta \end{gathered}"
         />
         <Paragraph>
           the key carries the high part <MathFormula tex="\mathbf{t}_1" /> of{" "}
@@ -304,7 +304,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="q = 2^{23} - 2^{13} + 1 = 8380417, \; (k, \ell) = (8, 7), \; \eta = 2, \; \tau = 60, \; \beta = \tau\eta = 120, \; \gamma_1 = 2^{19}, \; \gamma_2 = \tfrac{q-1}{32} = 261888, \; \omega = 75, \; d = 13"
+          tex="\begin{gathered} q = 2^{23} - 2^{13} + 1 = 8380417, \quad (k, \ell) = (8, 7), \quad d = 13, \\ \eta = 2, \quad \tau = 60, \quad \beta = \tau\eta = 120, \quad \omega = 75, \\ \gamma_1 = 2^{19}, \quad \gamma_2 = \tfrac{q-1}{32} = 261888 \end{gathered}"
         />
         <Paragraph>
           where <MathFormula tex="\tau" /> is the number of nonzero{" "}
@@ -320,7 +320,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="\lVert \mathbf{z} \rVert_\infty < \gamma_1 - \beta, \quad \lVert \mathbf{r}_0 \rVert_\infty < \gamma_2 - \beta, \quad \lVert c\mathbf{t}_0 \rVert_\infty < \gamma_2, \quad \lvert \{ j : h_j = 1 \} \rvert \le \omega"
+          tex="\begin{gathered} \lVert \mathbf{z} \rVert_\infty < \gamma_1 - \beta, \quad \lVert \mathbf{r}_0 \rVert_\infty < \gamma_2 - \beta, \\ \lVert c\mathbf{t}_0 \rVert_\infty < \gamma_2, \quad \lvert \{ j : h_j = 1 \} \rvert \le \omega \end{gathered}"
         />
         <Paragraph>
           with <MathFormula tex="\mathbf{r}_0" /> the low bits of{" "}
@@ -332,7 +332,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="\lvert pk \rvert = 32 + 32k\bigl(\operatorname{bitlen}(q-1) - d\bigr) = 2592, \quad \lvert \sigma \rvert = \tfrac{\lambda}{4} + 32\ell\bigl(1 + \operatorname{bitlen}(\gamma_1 - 1)\bigr) + \omega + k = 4627"
+          tex="\begin{aligned} \lvert pk \rvert &= 32 + 32k\bigl(\operatorname{bitlen}(q-1) - d\bigr) = 2592, \\ \lvert \sigma \rvert &= \tfrac{\lambda}{4} + 32\ell\bigl(1 + \operatorname{bitlen}(\gamma_1 - 1)\bigr) + \omega + k = 4627 \end{aligned}"
         />
         <Paragraph>
           slh-dsa needs no algebraic structure. fips 205 rests its security on
@@ -346,14 +346,14 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="n = 32, \; h = 64, \; d = 8, \; h' = h/d = 8, \; a = 14, \; k = 22, \; \lg w = 4, \; m = 47"
+          tex="\begin{gathered} n = 32, \quad h = 64, \quad d = 8, \quad h' = h/d = 8, \\ a = 14, \quad k = 22, \quad \lg w = 4, \quad m = 47 \end{gathered}"
         />
         <Paragraph>
           and its signature length is the sum of those parts:
         </Paragraph>
         <MathFormula
           display
-          tex="\lvert \sigma \rvert = n\bigl(1 + k(a+1) + d(\mathrm{len} + h')\bigr) = 32\,(1 + 330 + 600) = 29792, \quad \mathrm{len} = 2n + 3 = 67"
+          tex="\begin{aligned} \lvert \sigma \rvert &= n\bigl(1 + k(a+1) + d(\mathrm{len} + h')\bigr) \\ &= 32\,(1 + 330 + 600) = 29792, \\ \mathrm{len} &= 2n + 3 = 67 \end{aligned}"
         />
         <Paragraph>
           the public key is 64 bytes. nist places it in category 5 for
@@ -383,7 +383,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="\mathrm{Vrfy}_{31}(m, \sigma) \iff \mathrm{Vrfy}_{\text{ML-DSA-87}}(m, \sigma_1) \land \mathrm{Vrfy}_{\text{Ed448}}(m, \sigma_2)"
+          tex="\begin{aligned} \mathrm{Vrfy}_{31}(m, \sigma) \iff{} & \mathrm{Vrfy}_{\text{ML-DSA-87}}(m, \sigma_1) \\ & \land \mathrm{Vrfy}_{\text{Ed448}}(m, \sigma_2) \end{aligned}"
         />
         <Paragraph>
           a component taken out of its composite is not a valid openpgp
@@ -443,7 +443,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="\mathrm{Vrfy}_k(m, \sigma) \iff \mathrm{V}^{\text{rpgp}}_k(m, \sigma) \land \mathrm{V}^{\text{sequoia}}_k(m, \sigma) \land (\mathrm{fpr}, t)^{\text{rpgp}} = (\mathrm{fpr}, t)^{\text{sequoia}}"
+          tex="\begin{aligned} \mathrm{Vrfy}_k(m, \sigma) \iff{} & \mathrm{V}^{\text{rpgp}}_k(m, \sigma) \land \mathrm{V}^{\text{sequoia}}_k(m, \sigma) \\ & \land (\mathrm{fpr}, t)^{\text{rpgp}} = (\mathrm{fpr}, t)^{\text{sequoia}} \end{aligned}"
         />
         <Paragraph>
           a missing tool, a version below rpgp 0.21.1 or sequoia 2.5.1, or a
@@ -461,7 +461,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="\mathbf{w}' = \mathbf{A}\mathbf{z} - c\,\mathbf{t}_1 2^d = \mathbf{w} - c\mathbf{s}_2 + c\mathbf{t}_0, \quad \tilde{c} \overset{?}{=} H\bigl(\mu \,\|\, \mathrm{w1Encode}(\mathrm{UseHint}(\mathbf{h}, \mathbf{w}'))\bigr)"
+          tex="\begin{gathered} \mathbf{w}' = \mathbf{A}\mathbf{z} - c\,\mathbf{t}_1 2^d = \mathbf{w} - c\mathbf{s}_2 + c\mathbf{t}_0, \\ \tilde{c} \overset{?}{=} H\bigl(\mu \,\|\, \mathrm{w1Encode}(\mathrm{UseHint}(\mathbf{h}, \mathbf{w}'))\bigr) \end{gathered}"
         />
         <MathFormula
           display
@@ -500,7 +500,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="\mathrm{LowBits}(w'_j) = 0 \land \lvert (c\mathbf{t}_0)_j \rvert < \gamma_2 \implies \mathrm{HighBits}(w'_j - (c\mathbf{t}_0)_j) = \mathrm{HighBits}(w'_j) \implies h_j = 0"
+          tex="\begin{aligned} & \mathrm{LowBits}(w'_j) = 0 \land \lvert (c\mathbf{t}_0)_j \rvert < \gamma_2 \\ \implies{} & \mathrm{HighBits}(w'_j - (c\mathbf{t}_0)_j) = \mathrm{HighBits}(w'_j) \\ \implies{} & h_j = 0 \end{aligned}"
         />
         <Paragraph>
           that derivation is mine, from algorithms 7, 36, 39 and 40 of fips 204{" "}
@@ -543,7 +543,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="\mathrm{bytes}(P_n) = \mathrm{JCS}(P_n) \,\|\, \mathtt{0x0A}, \quad \lvert \mathrm{bytes}(P_n) \rvert \le 2^{16}\,\mathrm{B}, \quad 0 < t_{\mathrm{exp}} - t_{\mathrm{iss}} \le 400\,\mathrm{d}"
+          tex="\begin{gathered} \mathrm{bytes}(P_n) = \mathrm{JCS}(P_n) \,\|\, \mathtt{0x0A}, \quad \lvert \mathrm{bytes}(P_n) \rvert \le 2^{16}\,\mathrm{B}, \\ 0 < t_{\mathrm{exp}} - t_{\mathrm{iss}} \le 400\,\mathrm{d} \end{gathered}"
         />
         <Paragraph>
           write <MathFormula tex="P_n" /> for the policy of epoch{" "}
@@ -560,7 +560,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="\mathrm{accept}(P_{n+1}) \iff \mathrm{pred}(P_{n+1}) = \bigl(n, \mathrm{SHA256}(P_n)\bigr) \land P_n \preceq P_{n+1} \land \forall k \in S_n \cup (K_{n+1} \setminus K_n) : \mathrm{Vrfy}_k(P_{n+1})"
+          tex="\begin{aligned} \mathrm{accept}(P_{n+1}) \iff{} & \mathrm{pred}(P_{n+1}) = \bigl(n, \mathrm{SHA256}(P_n)\bigr) \\ & \land P_n \preceq P_{n+1} \\ & \land \forall k \in S_n \cup (K_{n+1} \setminus K_n) : \mathrm{Vrfy}_k(P_{n+1}) \end{aligned}"
         />
         <Paragraph>
           epoch 0 names only the yubikey, so epoch 1 needs all three keys. the

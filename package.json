@@ -49,6 +49,7 @@
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
+    "@fontsource/stix-two-math": "5.3.0",
     "@openbunny/react": "0.3.1",
     "@openbunny/theme": "0.1.1",
     "canonicalize": "5.1.0",

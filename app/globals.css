@@ -5,6 +5,7 @@
 @import "@openbunny/theme/css/tokens.css";
 @import "@openbunny/theme/css/tailwind.css";
 @import "@openbunny/react/styles.css";
+@import "@fontsource/stix-two-math/400.css";
 
 @source "../node_modules/@openbunny/react/dist";
 
@@ -21,6 +22,14 @@
 
   body {
     @apply bg-background text-foreground;
+  }
+
+  math {
+    font-family: "STIX Two Math", math;
+  }
+
+  math mtd {
+    padding-block: 0.3em;
   }
 
   ::selection {
