@@ -9,7 +9,7 @@ export const postQuantumLead =
   "these steps check the post-quantum signatures without this site's code. they need curl, shasum, jq, gpg and two independent sop verifiers: sqop (sequoia-sop, on openssl 3.5 or later) and rsopv (rpgpie-sop, on rpgp 0.21.1 or later). a post-quantum signature counts only when both accept it."
 
 export const postQuantumNote =
-  "passing every step shows that each listed file carries valid signatures from every key the policy names, checked by two independent openpgp implementations. it proves no more than the sha-256 comparison in the second step: the policy, the certificates, the signatures and this page share one origin, and whoever controls that origin controls all of them unless the digest came from elsewhere. the steps keep no record between runs, so they cannot detect a rollback to an older policy or a replayed older signature; pqc verify --state can, from its second run on."
+  "passing every step shows that each listed file carries valid signatures from every key the policy names, checked by two independent openpgp implementations. it proves no more than the policy.json sha-256 comparison: the policy, the certificates, the signatures and this page share one origin, and whoever controls that origin controls all of them unless the digest came from elsewhere. the steps keep no record between runs, so they cannot detect a rollback to an older policy or a replayed older signature; pqc verify --state can, from its second run on."
 
 const continued = " \\\n  "
 const chained = " &&\n"
@@ -46,11 +46,6 @@ export function postQuantumSteps(
   if (new Set(names).size !== names.length) {
     throw new Error(`policy artifacts share a file name: ${names.join(", ")}`)
   }
-  const pinned = policy.identities.flatMap((identity) =>
-    identity.certificateSha256 === null
-      ? []
-      : [`${identity.certificateSha256}  ${certificate(identity.role)}`]
-  )
   const detached = artifacts.map((artifact) => ({
     artifact,
     signatures: Object.entries(artifact.signatures).map(([role, path]) => ({
@@ -63,10 +58,6 @@ export function postQuantumSteps(
     artifact.signers.includes("classical")
   )
 
-  const classicalFingerprint = (
-    policy.identities.find((identity) => identity.role === "classical")
-      ?.fingerprint ?? ""
-  ).toUpperCase()
   return [
     freshWorkspaceStep,
     {
@@ -76,7 +67,7 @@ export function postQuantumSteps(
     {
       command: "shasum -a 256 policy.json",
       comment:
-        "compare the digest with the sha-256 published outside this site. the copy above comes from this origin and proves nothing on its own. stop on any difference.",
+        "compare the digest with the sha-256 fiona publishes outside this site, in the signature of every email from mail@fiona.sm, or ask over a channel that is not this site. the copy above comes from this origin and proves nothing on its own. stop on any difference.",
     },
     {
       command: "jq . policy.json",
@@ -94,9 +85,9 @@ export function postQuantumSteps(
       comment: "fetch the certificates the policy names.",
     },
     {
-      command: `shasum -a 256 -c <<'EOF'\n${pinned.join("\n")}\nEOF`,
+      command: `jq -r '.identities[] | select(.certificateSha256 != null) | "\\(.certificateSha256)  \\(.role).asc"' policy.json | shasum -a 256 -c`,
       comment:
-        "check each certificate against its certificateSha256. every line must end in OK.",
+        "check each certificate against the certificateSha256 policy.json gives it, so the check rests on the digest compared above. every line must end in OK.",
     },
     {
       command: fetchAll(
@@ -127,7 +118,7 @@ export function postQuantumSteps(
               `gpg --import ${certificate("classical")}`,
               ...clearsigned.map(
                 (artifact) =>
-                  `gpg --assert-signer ${classicalFingerprint} --verify ${artifact.name}`
+                  `gpg --assert-signer "$(jq -r '.identities[] | select(.role == "classical") | .fingerprint' policy.json | tr a-f A-F)" --verify ${artifact.name}`
               ),
             ].join(chained),
             comment:
@@ -137,7 +128,7 @@ export function postQuantumSteps(
     {
       command: `: "\${POLICY_SHA256:?set POLICY_SHA256 to the digest published outside this site}" && bun run pqc verify --remote ${origin} --trust-anchor policy.json --trust-anchor-sha256 "$POLICY_SHA256" --state pqc-state.json`,
       comment:
-        "optional, from a clone of this site's repository with policy.json copied in and sqop and rsopv on the path: run every check above at once. first set POLICY_SHA256 to the digest published outside this site, and keep pqc-state.json between runs.",
+        "optional, from a clone of this site's public repository with policy.json copied in and sqop and rsopv on the path: run every check above at once. first set POLICY_SHA256 to the digest fiona publishes outside this site, and keep pqc-state.json between runs.",
     },
   ]
 }

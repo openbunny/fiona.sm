@@ -190,7 +190,7 @@ Reference date: 2026-12-03. The coding agent fetched every source below on 2026-
 ## consequences for this migration
 
 - No retrieved source reports a practical break of ML-KEM, ML-DSA or Ed25519 at standardized parameters. Sources 1–3 call the lattice result asymptotic or galactic, and source 7 assesses "no immediate and widespread threat".
-- Proceed with RFC 9980 additively: fresh v6 keys (a composite ML-DSA+EdDSA identity and an SLH-DSA identity), with the Ed25519 signature retained alongside them for backward compatibility (§8.2, §8.4). The chosen profile and its rationale are in `PQC_MIGRATION_ENGINEERING_LOG.md`.
+- Proceed with RFC 9980 additively: fresh v6 keys (a composite ML-DSA+EdDSA identity and an SLH-DSA identity), with the Ed25519 signature retained alongside them for backward compatibility (§8.2, §8.4). The chosen profile and its rationale are in `CRYPTO_BOM.md` (Profile choice).
 - Following CIRG, weigh ML-DSA-87+Ed448 or an extra SLH-DSA signature for algebraic diversity, against signature size and tool support.
 - Keep crypto agility: the canary pipeline should accept more than one signature and allow a scheme to be replaced without a format change.
 - Do not rotate or revoke the Ed25519 key on rumour; act on a primary disclosure or an independent assessment.

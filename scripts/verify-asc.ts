@@ -4,6 +4,10 @@ import { join } from "node:path"
 
 import { canary } from "@/lib/canary/canary"
 import { listCanaryArchives } from "@/lib/canary/canary-history"
+import {
+  RENEWAL_WARNING_LEAD_DAYS,
+  releaseAdmits,
+} from "@/lib/canary/renewal-reminder"
 import { formatLongDate, formatLongDateTime } from "@/lib/iso-date"
 import {
   algorithmFromPublicKey,
@@ -432,6 +436,12 @@ for (const archive of archives) {
 }
 
 walkChain(chain)
+
+if (!releaseAdmits(canary.renewBy)) {
+  fail(
+    `the canary must be renewed before release: ${String(RENEWAL_WARNING_LEAD_DAYS)} or fewer days (UTC dates) remain before its renew-by date ${canary.renewBy}. Run \`bun run canary renew\` and re-sign it as docs/security/PQC_CEREMONY.md describes`
+  )
+}
 
 if (failures.length > 0) {
   for (const failure of failures) {

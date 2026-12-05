@@ -1,13 +1,12 @@
 # Post-quantum migration readiness
 
-Status on 2026-12-04, from the local working copy: **the owner ran the
-ceremony locally; nothing of it is published.** Committed `main` (`7a9c681`)
-pins epoch 0, `legacy`. The working copy pins epoch 1, `dual`
-(`dbfb7a75…cc42`), holds both post-quantum certificates and the detached
-signatures on the canary, the manifest and `security.txt`, and authenticates
-with `rsopv` and `sqop` (`ceremony verify`, `pqc gate`). Live publication, the
-out-of-band digest and the backup copy are the owner's next steps and are not
-evidenced here.
+Status on 2026-12-05: **`main` pins epoch 1, `dual` (`dbfb7a75…cc42`),
+activated in commit `5828a6d`.** It holds both post-quantum certificates and
+the detached signatures on the canary, the manifest and `security.txt`, and
+authenticates with `rsopv` and `sqop` (`ceremony verify`, `pqc gate`). The
+policy digest is published outside the site in the signature of mail from
+`mail@fiona.sm`. The live deploy and its `pqc verify --remote` check, and the
+backup copy of the key volume, are still to be evidenced.
 [PQC_CEREMONY.md](PQC_CEREMONY.md) is the activation procedure.
 
 ## Tier A: implemented and enforced locally
@@ -22,7 +21,7 @@ evidenced here.
 | Argon2 and AES-256-OCB protection of PQ secret keys                        | `tools/pqc-openpgp/src/lib.rs`; `encrypted_keys_use_argon2_and_aes256_ocb` in `tests/interop.rs`                                                     |
 | Per-signer replay detection, future-dated signature rejection              | `lib/pqc/evaluate.ts`; `tests/unit/pqc-scenarios.test.ts`                                                                                            |
 | Real-crypto activation, stripping, tampering and rogue-signer rejection    | `lib/pqc/pqc.integration.test.ts` (`just pqc`)                                                                                                       |
-| Pre-activation publication gate in every deploy path                       | `lib/pqc/gate.ts`; `package.json`, `vercel.json`                                                                                                     |
+| Pre-activation publication gate in every deploy path                       | `lib/pqc/gate.ts`; `package.json` `build:cloudflare`                                                                                                 |
 | Offline verifier CLI (local and remote, trust anchor, state)               | `cli/pqc.ts`; `cli/pqc.test.ts`; remote reader tested against loopback only                                                                          |
 | Ceremony tooling that never signs                                          | `lib/pqc/ceremony.ts`; `lib/pqc/ceremony.test.ts`; printed signing commands run verbatim at a pseudo-terminal (`expect`) with encrypted fixture keys |
 | Honest canary status                                                       | `lib/pqc/summary.ts`; canary facts and intro tests                                                                                                   |
@@ -35,7 +34,7 @@ evidenced here.
 | Item                                                 | Gate before activation                                                                                                                                                   | State                                                                                                                                                                                                                                                              |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Production PQ keys and custody                       | Encrypted storage, second copy, recovery drill (ceremony steps 7 to 11)                                                                                                  | Keys generated on the encrypted volume (2026-12-04). The owner reported reopening the original volume and a passing drill on it; recovery from an independent backup copy has not been tested, and this review did not execute either. Second copy pending (owner) |
-| Epoch 1 policy authorized by the YubiKey key         | Signed by all three identities, `ceremony verify` authenticated                                                                                                          | Done locally: signed by all three identities, `ceremony verify` authenticated, pinned in the working copy; not committed or published                                                                                                                              |
+| Epoch 1 policy authorized by the YubiKey key         | Signed by all three identities, `ceremony verify` authenticated                                                                                                          | Done locally: signed by all three identities, `ceremony verify` authenticated, pinned on `main` in `5828a6d`                                                                                                                                                       |
 | PQ signatures on canary, manifest and `security.txt` | Verified by rsopv and sqop                                                                                                                                               | Done locally, verified by rsopv and sqop; not published                                                                                                                                                                                                            |
 | Deploy path with verifiers                           | GitHub CI `admit` and `deploy` jobs: Nix-built rsopv, sqop and pqc-openpgp, deploy after `check` and `e2e` only for the current `main` head; Workers Builds disconnected | Done: the account token is the `production` environment secret, CI deployed `0653ef7`, Workers Builds disconnected (2026-12-04)                                                                                                                                    |
 | GitHub CI `e2e` job after activation                 | Runs the gate through `build:cloudflare`; needs Nix and the verifiers (ceremony step 2)                                                                                  | Done in code: the job builds the verifiers with Nix; not yet run on an activated commit                                                                                                                                                                            |

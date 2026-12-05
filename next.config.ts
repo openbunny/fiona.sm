@@ -1,9 +1,7 @@
 import type { NextConfig } from "next"
 
-import { routeHeaders } from "@/lib/site/route-headers"
-
 const nextConfig: NextConfig = {
-  ...(process.env["VERCEL"] ? {} : { output: "export" }),
+  output: "export",
   agentRules: false,
   poweredByHeader: false,
   compress: true,
@@ -26,25 +24,6 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "8kb",
     },
   },
-  ...(process.env["VERCEL"]
-    ? {
-        async headers() {
-          return routeHeaders
-        },
-        async redirects() {
-          return [
-            { source: "/plain", destination: "/", permanent: true },
-            { source: "/resume", destination: "/cv", permanent: true },
-            { source: "/CV", destination: "/cv", permanent: true },
-            {
-              source: "/blog/page/1",
-              destination: "/blog",
-              permanent: true,
-            },
-          ]
-        },
-      }
-    : {}),
 }
 
 export default nextConfig

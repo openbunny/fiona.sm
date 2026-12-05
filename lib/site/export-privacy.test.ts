@@ -73,6 +73,20 @@ describe("exportPrivacyProblems", () => {
     }
   )
 
+  it("finds a marker deep in a large file and across a read boundary", async () => {
+    const marker = armorHeader(["PGP", "PRIVATE", "KEY", "BLOCK"].join(" "))
+    const deep = Buffer.alloc(9 * 1024 * 1024, 0x61)
+    deep.write(marker, deep.length - marker.length - 1, "latin1")
+    await writeFile(join(root, "deep.pdf"), deep)
+    const boundary = Buffer.alloc(2 * 1024 * 1024, 0x61)
+    boundary.write(marker, 1024 * 1024 - 10, "latin1")
+    await writeFile(join(root, "boundary.webp"), boundary)
+    expect(await exportPrivacyProblems(root)).toEqual([
+      { path: "boundary.webp", reason: "an OpenPGP private key" },
+      { path: "deep.pdf", reason: "an OpenPGP private key" },
+    ])
+  })
+
   it("refuses a FIFO without waiting for a writer", async () => {
     expect(spawnSync("/usr/bin/mkfifo", [join(root, "feed.xml")]).status).toBe(
       0
@@ -84,6 +98,10 @@ describe("exportPrivacyProblems", () => {
 
   it.each([
     ["composite.key", "a key, certificate store or database file"],
+    ["backup/private.gpg", "a key, certificate store or database file"],
+    ["pubring.kbx", "a key, certificate store or database file"],
+    ["old/secring.gpg", "a key, certificate store or database file"],
+    ["key.sec", "a key, certificate store or database file"],
     [".env.production", "an environment file"],
     ["blog/page.html~", "an editor, backup or temporary file"],
     ["blog/page.html.bak", "an editor, backup or temporary file"],

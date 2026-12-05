@@ -33,6 +33,7 @@ const stubs = vi.hoisted(() => ({
   requireClassicallySigned: vi.fn(),
   freezeInputs: vi.fn<() => Promise<Map<string, string>>>(),
   freezePin: vi.fn<() => Promise<{ frozen: string; live: string }>>(),
+  checkedPin: vi.fn<() => Promise<{ live: string; bytes: Uint8Array }>>(),
   mkdir: vi.fn(),
   mkdtemp: vi.fn<() => Promise<string>>(),
   activeAnchor: vi.fn<() => ParsedPolicy | undefined>(),
@@ -68,6 +69,7 @@ vi.mock("@/lib/pqc/ceremony", () => ({
   requireClassicallySigned: stubs.requireClassicallySigned,
   freezeInputs: stubs.freezeInputs,
   freezePin: stubs.freezePin,
+  checkedPin: stubs.checkedPin,
   overlaySite: () => ({ read: async () => undefined }),
 }))
 vi.mock("node:fs/promises", () => ({
@@ -88,6 +90,7 @@ vi.mock("node:fs", async (original) => {
 const verifiedInputs = new Map([["/canary.asc", new Uint8Array([1])]])
 const frozenInputs = new Map([["/canary.asc", "/tmp/s.work/inputs/0.asc"]])
 const frozenPin = { frozen: "/tmp/s.work/pin.json", live: "/anchor/pin.json" }
+const checkedPinValue = { live: "/anchor/pin.json", bytes: new Uint8Array([1]) }
 
 function evaluation(overrides: Partial<Evaluation> = {}): Evaluation {
   return {
@@ -156,6 +159,36 @@ describe("pqc status", () => {
       activated: false,
     })
     expect((await runCli(["status"])).exitCode).toBe(0)
+  })
+
+  it("reports the activated epoch 1 pin and checks each post-quantum key's expiry", async () => {
+    const activated = parsePolicy(
+      actualFs.readFileSync("lib/pqc/anchor/1.json")
+    )
+    stubs.activeAnchor.mockReturnValue(activated)
+    const run = await runCli(["status", "--json"])
+    expect(JSON.parse(run.stdout)).toMatchObject({
+      epoch: 1,
+      phase: "dual",
+      activated: true,
+      policySha256: activated.sha256,
+    })
+    stubs.siteRead.mockResolvedValue(new Uint8Array([1]))
+    stubs.inspectCertificate.mockResolvedValue({
+      fingerprint: "f".repeat(64),
+      keys: [
+        {
+          fingerprint: "f".repeat(64),
+          expires: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+        },
+      ],
+    } as never)
+    expect((await runCli(["status"])).exitCode).toBe(0)
+    expect(stubs.inspectCertificate).toHaveBeenCalledTimes(
+      activated.policy.identities.filter(
+        (identity) => identity.certificateSha256 !== null
+      ).length
+    )
   })
 })
 
@@ -312,6 +345,7 @@ describe("pqc ceremony", () => {
     stubs.requireClassicallySigned.mockResolvedValue(verifiedInputs)
     stubs.freezeInputs.mockResolvedValue(frozenInputs)
     stubs.freezePin.mockResolvedValue(frozenPin)
+    stubs.checkedPin.mockResolvedValue(checkedPinValue)
     const run = await runCli([
       ...planArgs,
       "--outgoing-composite-key",
@@ -335,10 +369,13 @@ describe("pqc ceremony", () => {
       expect.objectContaining({ epoch: 0 }),
       { lockRoot: checkoutRoot, pin: frozenPin }
     )
-    expect(stubs.freezePin).toHaveBeenCalledWith(
-      "/tmp/s.work",
+    expect(stubs.checkedPin).toHaveBeenCalledWith(
       anchorDir,
       expect.objectContaining({ sha256: expect.any(String) })
+    )
+    expect(stubs.freezePin).toHaveBeenCalledWith("/tmp/s.work", checkedPinValue)
+    expect(stubs.checkedPin.mock.invocationCallOrder[0]).toBeLessThan(
+      stubs.mkdir.mock.invocationCallOrder[0] ?? 0
     )
     expect(stubs.freezeInputs).toHaveBeenCalledWith(
       "/tmp/s.work",
@@ -423,6 +460,7 @@ describe("pqc resign", () => {
     stubs.mkdtemp.mockResolvedValue("/tmp/work")
     stubs.freezeInputs.mockResolvedValue(frozenInputs)
     stubs.freezePin.mockResolvedValue(frozenPin)
+    stubs.checkedPin.mockResolvedValue(checkedPinValue)
     stubs.resignCommands.mockReturnValue(["sqop sign ..."])
     const run = await runCli(["resign", "--artifact", "/canary.asc"])
     expect(run.exitCode).toBe(0)
@@ -444,11 +482,8 @@ describe("pqc resign", () => {
       "/canary.asc",
       { lockRoot: checkoutRoot, pin: frozenPin }
     )
-    expect(stubs.freezePin).toHaveBeenCalledWith(
-      "/tmp/work",
-      anchorDir,
-      activated
-    )
+    expect(stubs.checkedPin).toHaveBeenCalledWith(anchorDir, activated)
+    expect(stubs.freezePin).toHaveBeenCalledWith("/tmp/work", checkedPinValue)
   })
 
   it("refuses a classical certificate whose bytes differ from the pinned digest", async () => {

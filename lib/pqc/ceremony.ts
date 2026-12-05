@@ -252,9 +252,13 @@ function keyFor(
   const chosen = outgoing
     ? keys.outgoing?.[signer.role]
     : keys.incoming[signer.role]
-  return resolve(
-    chosen ?? `/path/to/${outgoing ? "outgoing-" : ""}${signer.role}.key`
-  )
+  if (!chosen) {
+    const flag = `--${outgoing ? "outgoing-" : ""}${signer.role === "composite" ? "composite" : "hash"}-key`
+    throw new Error(
+      `the ${outgoing ? "outgoing " : ""}${signer.role} key ${signer.fingerprint.slice(0, 16)} must sign; pass its file with ${flag}`
+    )
+  }
+  return resolve(chosen)
 }
 
 export type FrozenInputs = ReadonlyMap<string, string>
@@ -264,6 +268,7 @@ type ScriptStep = {
   readonly output: string
   readonly live?: string | undefined
   readonly frozen?: string | undefined
+  readonly certificate?: string | undefined
 }
 
 function passwordVariable(signer: PolicyIdentity): string {
@@ -283,11 +288,12 @@ export type ScriptOptions = {
 
 export type FrozenPin = { readonly frozen: string; readonly live: string }
 
-export async function freezePin(
-  work: string,
+export type CheckedPin = { readonly live: string; readonly bytes: Uint8Array }
+
+export async function checkedPin(
   anchorDirectory: string,
   loaded: ParsedPolicy
-): Promise<FrozenPin> {
+): Promise<CheckedPin> {
   const live = join(resolve(anchorDirectory), "pin.json")
   const bytes = await readFile(live)
   let pin: unknown
@@ -302,9 +308,16 @@ export async function freezePin(
       `${live} no longer names epoch ${loaded.policy.epoch} (${loaded.sha256}), the policy these commands were derived from; nothing was printed, run the command again`
     )
   }
+  return { live, bytes }
+}
+
+export async function freezePin(
+  work: string,
+  pin: CheckedPin
+): Promise<FrozenPin> {
   const frozen = join(resolve(work), "pin.json")
-  await writeFile(frozen, bytes, { flag: "wx", mode: 0o400 })
-  return { frozen, live }
+  await writeFile(frozen, pin.bytes, { flag: "wx", mode: 0o400 })
+  return { frozen, live: pin.live }
 }
 
 function unchanged(frozen: string, live: string, consequence: string) {
@@ -322,12 +335,16 @@ function signingScript(
     ...new Map(signers.map((signer) => [signer.fingerprint, signer])).values(),
   ]
   const lock = join(resolve(options.lockRoot), signingLockName)
+  const removeWork = removeWorkWhenDone ? ' "$pqc_work"' : ""
   const lines = [
+    ...(removeWorkWhenDone
+      ? [`pqc_work=${quote(work)}`, `trap 'rm -rf -- "$pqc_work"' EXIT`]
+      : []),
     `pqc_lock=${quote(lock)}`,
     `( set -o noclobber; echo $$ > "$pqc_lock" ) 2>/dev/null || { echo ${quote(`${lock} exists: a renewal, signing or finalize is running, or one was interrupted; nothing was signed`)} >&2; exit 1; }`,
-    `trap 'rm -f -- "$pqc_lock"' EXIT`,
+    `trap '${removeWorkWhenDone ? 'rm -rf -- "$pqc_work"; ' : ""}rm -f -- "$pqc_lock"' EXIT`,
     `pqc_run="$(mktemp -d ${quote(`${work}/run.XXXXXX`)})" || exit 1`,
-    `trap 'rm -rf -- "$pqc_run"; rm -f -- "$pqc_lock"' EXIT`,
+    `trap 'rm -rf -- "$pqc_run"${removeWork}; rm -f -- "$pqc_lock"' EXIT`,
   ]
   const inputs = new Map<string, string>()
   if (options.pin) inputs.set(options.pin.live, options.pin.frozen)
@@ -348,6 +365,11 @@ function signingScript(
     const target = `"$pqc_run/${index}.sig"`
     const output = quote(step.output)
     lines.push(`${step.command(target)} || exit 1`)
+    if (step.certificate && step.frozen) {
+      lines.push(
+        `sqop verify ${target} ${quote(step.certificate)} < ${quote(step.frozen)} > /dev/null || { echo ${quote(`the new signature for ${step.output} does not verify against ${step.certificate}, the certificate the pinned policy names; it and the outputs after it were not replaced`)} >&2; exit 1; }`
+      )
+    }
     if (step.live && step.frozen) {
       lines.push(
         unchanged(
@@ -366,7 +388,6 @@ function signingScript(
       `unset ${unique.map((signer) => passwordVariable(signer)).join(" ")}`
     )
   }
-  if (removeWorkWhenDone) lines.push(`rm -rf -- ${quote(work)}`)
   return lines
 }
 
@@ -455,6 +476,7 @@ export function resignCommands(
         output: join(siteDir, output),
         live: join(siteDir, artifact.path),
         frozen: frozenInput,
+        certificate: join(siteDir, signer.certificate),
       })
     }
   }
@@ -575,6 +597,7 @@ export type FinalizeInput = {
   readonly lockRoot: string
   readonly checker: Checker
   readonly now: Date
+  readonly onPinned?: ((pinned: ParsedPolicy) => Promise<void>) | undefined
 }
 
 export type FinalizeDeps = {
@@ -723,6 +746,7 @@ export async function finalizeStaging(
       )
     }
     await writePin(input.anchorDir, parsed)
+    await input.onPinned?.(parsed)
     return { kind: "promoted", epoch: target, files }
   })
 }

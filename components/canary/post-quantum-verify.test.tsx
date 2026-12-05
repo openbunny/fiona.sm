@@ -1,5 +1,11 @@
 /** @vitest-environment jsdom */
 
+import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
 import { cleanup, render } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 
@@ -14,10 +20,6 @@ import type { TrustPolicy } from "@/lib/pqc/policy"
 import { policyPath } from "@/lib/pqc/policy"
 
 const { policy } = loadAnchor()
-const classicalFingerprint = (
-  policy.identities.find((identity) => identity.role === "classical")
-    ?.fingerprint ?? ""
-).toUpperCase()
 
 const literals = ["OK", "certificateSha256", "POLICY_SHA256"]
 
@@ -50,17 +52,57 @@ describe("postQuantumSteps for the pinned policy", () => {
     )
   })
 
-  it("fetches every certificate the policy names and checks its pinned digest", () => {
+  it("fetches every certificate the policy names and checks it against policy.json, not a digest baked into the page", () => {
     const commands = commandsOf(policy)
     for (const identity of policy.identities) {
       expect(commands).toContain(
         `-o ${identity.role}.asc ${policy.origin}${identity.certificate}`
       )
-      expect(commands).toContain(
+      expect(commands).not.toContain(
         `${String(identity.certificateSha256)}  ${identity.role}.asc`
       )
     }
+    expect(commands).toContain(
+      `jq -r '.identities[] | select(.certificateSha256 != null) | "\\(.certificateSha256)  \\(.role).asc"' policy.json | shasum -a 256 -c`
+    )
   })
+
+  it.skipIf(!existsSync("/usr/bin/jq") && !existsSync("/opt/homebrew/bin/jq"))(
+    "accepts certificates that match policy.json and rejects one that does not",
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), "pq-recipe-"))
+      try {
+        writeFileSync(join(dir, "composite.asc"), "composite")
+        writeFileSync(
+          join(dir, "policy.json"),
+          JSON.stringify({
+            identities: [
+              {
+                role: "composite",
+                certificateSha256: createHash("sha256")
+                  .update("composite")
+                  .digest("hex"),
+              },
+              { role: "classical", certificateSha256: null },
+            ],
+          })
+        )
+        const step = postQuantumSteps(policy).find((candidate) =>
+          candidate.command.startsWith("jq -r '.identities[]")
+        )
+        const shell = (command: string) =>
+          spawnSync("/bin/bash", ["-c", command], {
+            cwd: dir,
+            encoding: "utf8",
+          })
+        expect(shell(step?.command ?? "false").status).toBe(0)
+        writeFileSync(join(dir, "composite.asc"), "tampered")
+        expect(shell(step?.command ?? "false").status).not.toBe(0)
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    }
+  )
 
   it("stops every multi-file download at its first failure", () => {
     const downloads = postQuantumSteps(policy)
@@ -94,7 +136,7 @@ describe("postQuantumSteps for the pinned policy", () => {
     for (const artifact of policy.artifacts) {
       if (artifact.signers.includes("classical")) {
         expect(commands).toContain(
-          `gpg --assert-signer ${classicalFingerprint} --verify ${baseName(artifact.path)}`
+          `gpg --assert-signer "$(jq -r '.identities[] | select(.role == "classical") | .fingerprint' policy.json | tr a-f A-F)" --verify ${baseName(artifact.path)}`
         )
       }
     }

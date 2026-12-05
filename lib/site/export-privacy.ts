@@ -2,11 +2,11 @@ import { constants } from "node:fs"
 import { lstat, open, readdir } from "node:fs/promises"
 import { join, relative, resolve } from "node:path"
 
-const scanLimitBytes = 8 * 1024 * 1024
+const chunkBytes = 1024 * 1024
 
 const refusedNames: ReadonlyArray<readonly [RegExp, string]> = [
   [
-    /\.(?:key|pem|p12|pfx|kdbx|sqlite|db)$/iu,
+    /(?:\.(?:key|pem|p12|pfx|kdbx|sqlite|db|gpg|kbx|sec)|(?:^|\/)secring\.[^/]*)$/iu,
     "a key, certificate store or database file",
   ],
   [/(?:^|\/)\.env(?:\..*)?$/u, "an environment file"],
@@ -59,7 +59,10 @@ async function entries(root: string, dir = root): Promise<Entry[]> {
   return found.sort((a, b) => (a.path < b.path ? -1 : 1))
 }
 
-async function head(path: string): Promise<string | undefined> {
+async function contains(
+  path: string,
+  markers: readonly string[]
+): Promise<string | undefined | false> {
   let handle
   try {
     handle = await open(
@@ -72,9 +75,17 @@ async function head(path: string): Promise<string | undefined> {
   }
   try {
     if (!(await handle.stat()).isFile()) return undefined
-    const buffer = Buffer.alloc(scanLimitBytes)
-    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
-    return buffer.subarray(0, bytesRead).toString("latin1")
+    const overlap = Math.max(...markers.map((marker) => marker.length)) - 1
+    const buffer = Buffer.alloc(chunkBytes)
+    let carried = ""
+    for (;;) {
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, null)
+      if (bytesRead === 0) return false
+      const window = carried + buffer.subarray(0, bytesRead).toString("latin1")
+      const found = markers.find((marker) => window.includes(marker))
+      if (found !== undefined) return found
+      carried = window.slice(-overlap)
+    }
   } finally {
     await handle.close()
   }
@@ -98,12 +109,18 @@ export async function exportPrivacyProblems(
       problems.push({ path, reason: "a symbolic link" })
       continue
     }
-    const content = kind === "file" ? await head(join(root, path)) : undefined
-    if (content === undefined) {
+    const found =
+      kind === "file"
+        ? await contains(
+            join(root, path),
+            refusedContent.map(([marker]) => marker)
+          )
+        : undefined
+    if (found === undefined) {
       problems.push({ path, reason: "not a regular file" })
       continue
     }
-    const marked = refusedContent.find(([marker]) => content.includes(marker))
+    const marked = refusedContent.find(([marker]) => marker === found)
     if (marked) problems.push({ path, reason: marked[1] })
   }
   return problems

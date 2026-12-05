@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   RENEWAL_WARNING_LEAD_DAYS,
+  policyExpiryMessage,
   releaseAdmits,
   canaryRenewalCheck,
   canaryRenewalMessage,
@@ -68,6 +69,32 @@ describe("canaryRenewalCheck", () => {
   it("throws a clear error on a malformed today argument", () => {
     expect(() => canaryRenewalCheck(renewBy, "not-a-date")).toThrow(
       "Invalid ISO date: not-a-date"
+    )
+  })
+})
+
+describe("policyExpiryMessage", () => {
+  const expires = "2027-12-04T16:20:00Z"
+
+  it("stays silent while more than the lead remains", () => {
+    expect(
+      policyExpiryMessage(1, expires, addIsoDays("2027-12-04", -61))
+    ).toBeUndefined()
+  })
+
+  it("warns from the lead on, naming the epoch, date and procedure", () => {
+    const message = policyExpiryMessage(
+      1,
+      expires,
+      addIsoDays("2027-12-04", -60)
+    )
+    expect(message).toContain("epoch 1 expires 4 december 2027 (60 day(s))")
+    expect(message).toContain("PQC_CEREMONY.md")
+  })
+
+  it("keeps warning after the policy has expired", () => {
+    expect(policyExpiryMessage(1, expires, "2027-12-10")).toContain(
+      "(-6 day(s))"
     )
   })
 })

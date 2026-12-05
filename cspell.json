@@ -357,6 +357,8 @@
     "clearsignatures",
     "GNUPGHOME",
     "mkfifo",
+    "pubring",
+    "secring",
     "kdbx",
     "scriptless",
     "workerd"

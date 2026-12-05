@@ -684,14 +684,20 @@ describe("renewCanary", () => {
     expect(existsSync(join(root, "public/canary"))).toBe(false)
   })
 
-  it("refuses --rotate when the pinned policy cannot be read", async () => {
-    const root = fixtureRoot()
-    writeFileSync(join(root, "lib/pqc/anchor/pin.json"), "not json")
-    const { deps, cardQueries } = stubDeps(root)
+  it.each([true, false])(
+    "refuses a renewal (rotate %s) when the pinned policy cannot be read, before the card",
+    async (rotate) => {
+      const root = fixtureRoot()
+      writeFileSync(join(root, "lib/pqc/anchor/pin.json"), "not json")
+      const { deps, cardQueries, signed } = stubDeps(root)
 
-    await expect(renewCanary({ ...live, rotate: true }, deps)).rejects.toThrow()
-    expect(cardQueries).toEqual([])
-  })
+      await expect(renewCanary({ ...live, rotate }, deps)).rejects.toThrow(
+        /JSON/u
+      )
+      expect(cardQueries).toEqual([])
+      expect(signed).toEqual([])
+    }
+  )
 
   it("refuses a rotation to a key that certifies another address, before any touch", async () => {
     const root = fixtureRoot()

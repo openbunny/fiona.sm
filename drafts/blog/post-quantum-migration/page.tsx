@@ -60,7 +60,7 @@ const references: readonly Reference[] = [
   },
   {
     id: "cloudflare-safe",
-    authors: "aumasson, galicer, patton, westerbaan",
+    authors: "aumasson, galicer, westerbaan",
     year: 2026,
     title: "post-quantum cryptography is still safe",
     venue: "blog.cloudflare.com",
@@ -174,6 +174,31 @@ const references: readonly Reference[] = [
     url: "https://www.rfc-editor.org/rfc/rfc8785.html",
   },
   {
+    id: "commit-policy",
+    authors: "fiona",
+    year: 2026,
+    title: "feat(pqc): add rfc 9980 trust policy, not activated (03b00bd)",
+    venue: "github.com/openbunny/fiona.sm",
+    url: "https://github.com/openbunny/fiona.sm/commit/03b00bd",
+  },
+  {
+    id: "commit-ci",
+    authors: "fiona",
+    year: 2026,
+    title: "ci: deploy production from ci after every gate passes (0653ef7)",
+    venue: "github.com/openbunny/fiona.sm",
+    url: "https://github.com/openbunny/fiona.sm/commit/0653ef7",
+  },
+  {
+    id: "commit-activation",
+    authors: "fiona",
+    year: 2026,
+    title:
+      "feat(pqc): activate the post-quantum trust policy at epoch 1 (5828a6d)",
+    venue: "github.com/openbunny/fiona.sm",
+    url: "https://github.com/openbunny/fiona.sm/commit/5828a6d",
+  },
+  {
     id: "anyhow-advisory",
     authors: "rustsec",
     year: 2026,
@@ -193,12 +218,13 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           a migration is only as sound as what it migrates to. two schemes that
           reached the late rounds of nist&apos;s post-quantum competition fell
           to classical attacks in 2022. rainbow, a signature finalist, gave up
-          the secret key of its level 1 parameters after 53 hours on a laptop{" "}
-          <Cite id="rainbow" registry={citations} />. sike, which had just
-          advanced to the fourth round, lost sikep434 in about ten minutes on a
-          single core <Cite id="sike" registry={citations} />. a key moved early
-          to either would have been weaker than the classical key it replaced.
-          popularity and novelty are not evidence of security. years of public
+          the secret key of its second-round level 1 parameters after 53 hours
+          on average on a laptop <Cite id="rainbow" registry={citations} />.
+          sike, which had just advanced to the fourth round, lost sikep434 in
+          about ten minutes on a single core{" "}
+          <Cite id="sike" registry={citations} />. a key moved early to either
+          would have been weaker than the classical key it replaced. popularity
+          and novelty are not evidence of security. years of public
           cryptanalysis followed by standardisation are the closest thing to it,
           and even they bound the risk rather than remove it.
         </Paragraph>
@@ -245,12 +271,12 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           upgrade first.
         </Paragraph>
         <Paragraph>
-          today the canary is a clearsigned statement from one v4 ed25519
-          openpgp key held on a yubikey. a monero block hash, once checked
-          against monero, bounds its signing time from below, each statement
-          names the previous one&apos;s sha-256, and a second signed file lists
-          the sha-256 of every post&apos;s text. the site does not build unless
-          both verify.
+          before this migration the canary was a clearsigned statement from one
+          v4 ed25519 openpgp key held on a yubikey, and it still is one. a
+          monero block hash, once checked against monero, bounds its signing
+          time from below, each statement names the previous one&apos;s sha-256,
+          and a second signed file lists the sha-256 of every post&apos;s text.
+          the site does not build unless both verify.
         </Paragraph>
         <Paragraph>
           ml-dsa is a fiat–shamir with aborts signature over the polynomial ring{" "}
@@ -376,10 +402,10 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           verifying 50 to 57 ms with either.
         </Paragraph>
         <Paragraph>
-          once the policy is active, three files carry three signatures each:
-          the canary, the post manifest and security.txt. in the dual phase such
-          a file counts only if all three verify, the ed25519 clearsignature
-          with openpgp.js and each post-quantum signature with both sop tools:
+          with epoch 1 pinned, three files carry three signatures each: the
+          canary, the post manifest and security.txt. in the dual phase such a
+          file counts only if all three verify, the ed25519 clearsignature with
+          openpgp.js and each post-quantum signature with both sop tools:
         </Paragraph>
         <MathFormula
           display
@@ -452,10 +478,10 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         <Paragraph>
           so a repeated index decodes to the same{" "}
           <MathFormula tex="\mathbf{h}" />, and one signature gains a second
-          byte string. the advisory classes this as malleability, not forgery.
-          my interop suite takes a real ml-dsa-87+ed448 signature, writes the
-          last hint index into a spare slot, raises the count, and requires rpgp
-          to accept the result and sequoia to reject it, so the pair refuses it;
+          byte string. the advisory classes this as signature malleability. my
+          interop suite takes a real ml-dsa-87+ed448 signature, writes the last
+          hint index into a spare slot, raises the count, and requires rpgp to
+          accept the result and sequoia to reject it, so the pair refuses it;
           the test also fails once rpgp stops accepting, which marks the
           advisory fixed. the second defect makes usehint add one where fips 204
           subtracts one when the low bits <MathFormula tex="r_0" /> of{" "}
@@ -487,7 +513,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <Paragraph>
           the new private keys cannot move onto the yubikey: yubico documents
-          its openpgp support as rsa and ecc keys{" "}
+          its openpgp support as rsa and ecc operations{" "}
           <Cite id="yubico-pgp" registry={citations} />. the yubikey keeps its
           role instead: its ed25519 key authorises the first post-quantum policy
           and co-signs every later one, so the key files alone cannot change who
@@ -548,9 +574,9 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         <Paragraph>
           so an old signature replayed next to a fresh one is caught. the signer
           sets <MathFormula tex="t_r" />, so a stolen key can still backdate.
-          until activation, the build fails if anything exists under /crypto,
-          where the post-quantum files live, so a half-done migration cannot
-          reach the site.
+          while a legacy policy is pinned, the build fails if anything exists
+          under /crypto, where the post-quantum files live, so a half-done
+          migration cannot reach the site.
         </Paragraph>
         <Paragraph>
           i reused libraries wherever one existed: zod for the policy schema, an
@@ -567,51 +593,60 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           blocked.
         </Paragraph>
         <Paragraph>
-          once a policy is pinned, every build that deploys the site needs both
-          verifiers. github ci now builds them and the key tool from the
+          with a policy pinned, every build that deploys the site needs both
+          verifiers. github ci builds them and the key tool from the
           repository&apos;s nix flake, at the versions the interop suite tests,
-          in its end-to-end job, and a new deploy job publishes main only after
-          the check and end-to-end jobs pass. cloudflare&apos;s own build
-          service deployed every push to main within minutes, whether or not ci
-          passed, and its image cannot run the post-quantum gate; i disconnected
-          it after the first deploy from ci, and removed vercel&apos;s git
-          deployments too. the interop suite and the real-cryptography
-          integration tests still run only locally, through just pqc and nix
-          flake check, not in github ci.
+          and its deploy job publishes main only after the check and end-to-end
+          jobs pass <Cite id="commit-ci" registry={citations} />. before the
+          upload it refuses a commit that main has moved past, so rerunning an
+          old run cannot republish it, and it refuses any release once 7 or
+          fewer days remain before the canary&apos;s renew-by date.
+          cloudflare&apos;s own build service deployed every push to main within
+          minutes, whether or not ci passed, and its image cannot run the
+          post-quantum gate; i disconnected it after the first deploy from ci,
+          and the repository no longer carries the former vercel build path. the
+          interop suite and the real-cryptography integration tests still run
+          only locally, through just pqc and nix flake check, not in github ci.
         </Paragraph>
         <Paragraph>
-          some limits remain. a signature authenticates a statement, not its
-          truth. the offline checks do not authenticate the monero chain: a
-          block reference verified against monero gives a lower bound, showing
-          the statement was not signed before that block existed, and nothing
-          more. a first-time visitor cannot tell a current site from an older
-          copy that is fully signed. a policy sha-256 held from another channel
-          identifies a trusted policy, but a statement replaced by an older one
-          signed under that same policy still verifies; only a verifier that
-          remembers the signature times it accepted per file rejects that
-          rollback. no external witness or transparency log exists, and nothing
-          attests the export as a whole: the signatures cover three named files,
-          not the pages around them. whoever controls the repository and ci
-          controls the pinned policy and the verifier code together. key
-          generation and signing both run on sequoia and openssl, so two
-          verifiers would not catch weak key generation. the policy logic, the
-          certificate inspector and the classical verifier each have one
-          implementation. i found no published audit of the rfc 9980 code in
-          rpgp or sequoia, and have not assessed its side channels. https to
-          this site is a separate layer: its certificates are classical, and i
-          have not tested which key exchange it negotiates.
+          the policy digest is published outside this site, in the signature of
+          every email from mail@fiona.sm, and the reader commands on /canary
+          take every certificate digest and the classical fingerprint from
+          policy.json itself, so that one comparison covers them. some limits
+          remain. a signature authenticates a statement, not its truth. the
+          offline checks do not authenticate the monero chain: a block reference
+          verified against monero gives a lower bound, showing the statement was
+          not signed before that block existed, and nothing more. a first-time
+          visitor cannot tell a current site from an older copy that is fully
+          signed. a policy sha-256 held from another channel identifies a
+          trusted policy, but a statement replaced by an older one signed under
+          that same policy still verifies; only a verifier that remembers the
+          signature times it accepted per file rejects that rollback. no
+          external witness or transparency log exists, and nothing attests the
+          export as a whole: the signatures cover three named files, not the
+          pages around them. whoever controls the repository and ci controls the
+          pinned policy and the verifier code together. key generation and
+          signing both run on sequoia and openssl, so two verifiers would not
+          catch weak key generation. the policy logic, the certificate inspector
+          and the classical verifier each have one implementation. i found no
+          published audit of the rfc 9980 code in rpgp or sequoia, and have not
+          assessed its side channels. https to this site is a separate layer:
+          its certificates are classical, and i have not tested which key
+          exchange it negotiates.
         </Paragraph>
         <Paragraph>
-          as of this draft, the ceremony has run on my machine but nothing of it
-          is published. the code is on main as commit 03b00bd; epoch 0, sha-256
+          epoch 0, sha-256
           b085a92d24722850e6481300e608012a11717d75e26edb0670bc74223bcbb138,
-          names the yubikey&apos;s key alone. the two post-quantum keys exist,
-          and epoch 1, sha-256
+          names the yubikey&apos;s key alone and landed, not activated, with the
+          code in commit 03b00bd{" "}
+          <Cite id="commit-policy" registry={citations} />. the ceremony ran on
+          4 december 2026. epoch 1, sha-256
           dbfb7a75c394e71622225f0d650ebc261f621cd16e4d1904776be62ed576cc42,
-          signed by all three keys, is pinned in my working copy and verifies
-          with both sop tools there. publishing it, with its digest on a channel
-          this site does not control, is the next step, and this post will be
-          updated with what that shows before it goes out.
+          signed by all three keys and verified with both sop tools, is pinned
+          on main in commit 5828a6d{" "}
+          <Cite id="commit-activation" registry={citations} />. this post will
+          be updated with the first check of the deployed site against that
+          digest before it goes out.
         </Paragraph>
         <Paragraph>-f</Paragraph>
       </>

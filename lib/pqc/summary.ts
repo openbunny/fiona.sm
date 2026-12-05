@@ -29,7 +29,7 @@ export function postQuantumSummary(
     .join(" and ")
   return {
     state: `${policy.phase} policy, epoch ${policy.epoch}`,
-    note: `this statement also carries ${algorithms} signatures under the published trust policy. a key and a signature served by this site prove nothing on their own: compare the policy sha-256 above with one you obtained elsewhere before trusting it.`,
+    note: `this statement also carries ${algorithms} signatures under the published trust policy. a key and a signature served by this site prove nothing on their own: compare the policy sha-256 above with the one fiona publishes outside this site, in the signature of every email from mail@fiona.sm, before trusting it.`,
     policyHref: policyPath(policy.epoch),
     policySha256: sha256,
   }

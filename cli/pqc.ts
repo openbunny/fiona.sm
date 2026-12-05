@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs"
-import { mkdir, mkdtemp } from "node:fs/promises"
+import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 
 import { Command, Option } from "commander"
@@ -8,6 +8,7 @@ import { consola } from "consola"
 import { anchorDir, checkoutRoot, loadAnchor, loadRoot } from "@/lib/pqc/anchor"
 import {
   type KeyPaths,
+  checkedPin,
   finalizeStaging,
   freezeInputs,
   freezePin,
@@ -24,6 +25,10 @@ import { runGate } from "@/lib/pqc/gate"
 import { algorithmNames, parsePolicy, sha256Hex } from "@/lib/pqc/policy"
 import { localSite, remoteSite } from "@/lib/pqc/site"
 import { lockState } from "@/lib/pqc/state"
+import {
+  signaturePolicy,
+  writeEmailSignatures,
+} from "@/lib/publish/email-signature"
 
 const log = consola
   .create({ stdout: process.stderr, stderr: process.stderr })
@@ -362,21 +367,28 @@ program
           certificate,
           checker
         )
+        const pin = await checkedPin(anchorDir, pinned)
         const work = await mkdtemp(
           join(dirname(resolve(options.site)), ".pqc-resign-")
         )
-        const commands = resignCommands(
-          policy,
-          options.site,
-          keyPaths(options),
-          work,
-          await freezeInputs(work, verified),
-          options.artifact,
-          {
-            lockRoot: checkoutRoot,
-            pin: await freezePin(work, anchorDir, pinned),
-          }
-        )
+        let commands: string[]
+        try {
+          commands = resignCommands(
+            policy,
+            options.site,
+            keyPaths(options),
+            work,
+            await freezeInputs(work, verified),
+            options.artifact,
+            { lockRoot: checkoutRoot, pin: await freezePin(work, pin) }
+          )
+        } catch (error) {
+          await rm(work, { recursive: true, force: true })
+          throw error
+        }
+        if (commands.length === 0) {
+          await rm(work, { recursive: true, force: true })
+        }
         for (const command of commands) process.stdout.write(`${command}\n`)
         return 0
       })
@@ -457,6 +469,7 @@ ceremony
           classicalCertificate,
           sopChecker()
         )
+        const pin = await checkedPin(anchorDir, anchor)
         const work = `${resolve(options.staging)}.work`
         try {
           await mkdir(options.staging, { mode: 0o700 })
@@ -468,8 +481,24 @@ ceremony
             { cause: error }
           )
         }
-        await writeStaging(options.staging, plan)
-        const frozen = await freezeInputs(work, verified)
+        let commands: string[]
+        try {
+          await writeStaging(options.staging, plan)
+          commands = signingCommands(
+            plan,
+            options.staging,
+            options.site,
+            keyPaths(options),
+            work,
+            await freezeInputs(work, verified),
+            anchor.policy,
+            { lockRoot: checkoutRoot, pin: await freezePin(work, pin) }
+          )
+        } catch (error) {
+          await rm(options.staging, { recursive: true, force: true })
+          await rm(work, { recursive: true, force: true })
+          throw error
+        }
         log.info(
           `staged policy epoch ${plan.policy.policy.epoch}, sha256 ${plan.policy.sha256}`
         )
@@ -479,19 +508,7 @@ ceremony
         log.info(
           "run each command yourself, then `bun run pqc ceremony verify`:"
         )
-        for (const command of signingCommands(
-          plan,
-          options.staging,
-          options.site,
-          keyPaths(options),
-          work,
-          frozen,
-          anchor.policy,
-          {
-            lockRoot: checkoutRoot,
-            pin: await freezePin(work, anchorDir, anchor),
-          }
-        )) {
+        for (const command of commands) {
           process.stdout.write(`${command}\n`)
         }
         return 0
@@ -542,6 +559,14 @@ ceremony
         lockRoot: checkoutRoot,
         checker: sopChecker(),
         now: new Date(),
+        onPinned: async (pinned) => {
+          const { canary } = await import("@/lib/canary/canary")
+          await writeEmailSignatures(checkoutRoot, {
+            fingerprint: canary.fingerprint,
+            siteOrigin: canary.siteOrigin,
+            policy: signaturePolicy(pinned),
+          })
+        },
       })
       log.success(
         result.kind === "promoted"

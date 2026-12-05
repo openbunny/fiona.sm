@@ -67,7 +67,7 @@ describe("PostQuantumSection", () => {
       ).toHaveAttribute("href", policyPath(policy.epoch))
       expect(screen.getByRole("link", { name: "/canary" })).toHaveAttribute(
         "href",
-        "/canary"
+        "/canary#post-quantum"
       )
       expect(screen.queryByText(/no post-quantum key signs it/u)).toBeNull()
     }

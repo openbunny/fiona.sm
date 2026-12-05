@@ -255,7 +255,7 @@ them apart.
 
 ## This is enforced
 
-`bun run manifest verify` runs after `bun run build` in `bun run build:cloudflare` (against the exported site in `out/`), and `vercel.json`'s `buildCommand` — after, not before
+`bun run manifest verify` runs after `bun run build` in `bun run build:cloudflare` (against the exported site in `out/`) — after, not before
 like `verify-asc`, because the manifest hashes the built `<article>` HTML,
 which the build has to produce first. `lib/manifest/manifest-policy.ts`'s
 `manifestEnforcementEnabled` is `true`, the single named place that decides

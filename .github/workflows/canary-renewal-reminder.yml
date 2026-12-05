@@ -1,9 +1,8 @@
 name: canary renewal reminder
 on:
   schedule:
-    # 08:37 UTC: off the top of the hour, avoiding GitHub's scheduler load spike.
-    # Exits 0 and silent while canary.renewBy is outside RENEWAL_WARNING_LEAD_DAYS;
-    # inside that window, or past expiry, every run fails and sends a notification.
+    # 08:37 UTC, off the hour. Fails, and notifies, within RENEWAL_WARNING_LEAD_DAYS
+    # of canary.renewBy or 60 days of the pinned post-quantum policy's expiry.
     - cron: "37 8 * * *"
   workflow_dispatch:
 concurrency:
@@ -23,7 +22,6 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
-      # lib/iso-date.ts and lib/canary/*.ts pull in no package, and bun
-      # resolves the tsconfig "@/*" path itself, so this runs straight off
-      # the checkout with no install step.
+      # No install step: the script imports no package, reads the pinned policy
+      # as plain JSON, and bun resolves the tsconfig "@/*" path itself.
       - run: bun run scripts/canary-renewal-check.ts

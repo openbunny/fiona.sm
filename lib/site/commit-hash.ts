@@ -29,10 +29,7 @@ const missingShaMessage =
   "A local or CI build needs a git checkout `git rev-parse HEAD` can read."
 
 export function deployedCommitSha(): string {
-  const sha =
-    asSha(process.env["VERCEL_GIT_COMMIT_SHA"]) ??
-    asSha(process.env["COMMIT_SHA"]) ??
-    shaFromGit()
+  const sha = asSha(process.env["COMMIT_SHA"]) ?? shaFromGit()
 
   if (sha === undefined) {
     throw new Error(missingShaMessage)

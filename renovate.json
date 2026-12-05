@@ -116,21 +116,5 @@
       "groupName": "eslint-plugin-unicorn holdback",
       "automerge": false
     }
-  ],
-  "customManagers": [
-    {
-      "customType": "regex",
-      "description": [
-        "The bun version in vercel.json's commands. package.json needs no custom manager:",
-        "the npm manager already extracts packageManager and engines.bun, and matching them",
-        "here as well created a second dep for the same lines and a second branch for it.",
-        "mise.toml needs none either; Renovate's mise manager reads it and mise.lock."
-      ],
-      "managerFilePatterns": ["/(^|/)vercel\\.json$/"],
-      "matchStrings": ["bunx bun@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
-      "depNameTemplate": "oven-sh/bun",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^bun-v(?<version>.+)$"
-    }
   ]
 }

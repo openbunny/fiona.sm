@@ -126,8 +126,8 @@ display-name change rather than assuming the two stay in sync on their own.
 
 The site does not build without a signed statement at `public/canary.asc`,
 deliberately. `bun run verify-asc` (`scripts/verify-asc.ts`) runs before
-`next build` in `bun run build:cloudflare` and `vercel.json`'s
-`buildCommand`, and it fails the pipeline if `public/canary.asc` is missing, malformed, or
+`next build` in `bun run build:cloudflare`, the one deploy build, and it
+fails the pipeline if `public/canary.asc` is missing, malformed, or
 does not clearsign-verify against `public/fiona.asc`, or if the statement's
 claims (origin, key location, fingerprint, dates, chained hash) disagree
 with the constants in `lib/canary/canary.ts`.
@@ -185,8 +185,8 @@ this forbids, anywhere in the app:
   hashes of `404.html`, and the build fails without it. `'unsafe-inline'`
   stays only as the CSP1 fallback, which browsers ignore once a hash is
   present, so an injected inline script does not run; a page with no
-  inline script gets no `'unsafe-inline'` at all. The Vercel path serves the
-  source policy without hashes. Development also allows `'unsafe-eval'`.
+  inline script gets no `'unsafe-inline'` at all. Development also allows
+  `'unsafe-eval'`.
   `script-src-attr` allows nothing — no `onclick="..."` or other inline
   event-handler attribute.
 
@@ -255,8 +255,8 @@ document depends on.
 
 The site does not build without a manifest that verifies, the same
 invariant §4 states for the canary. `bun run manifest verify` runs after
-`next build` in `bun run build:cloudflare` and `vercel.json`'s
-`buildCommand` — after, not before like `verify-asc`, because the manifest hashes the built
+`next build` in `bun run build:cloudflare` — after, not before like
+`verify-asc`, because the manifest hashes the built
 `<article>` HTML, which does not exist until `next build` has produced it.
 It fails the pipeline on any of, each a distinct state in
 `lib/manifest/manifest-gate.ts` and a distinct exit code in
@@ -320,8 +320,8 @@ This is not duplicated in `just check`, `just quality`, or `just
 exhaustive`. Those gates build the site (via `bun run check`, see §6) but
 never run `verify-asc` either, so neither of this repository's two
 signed-artifact invariants is re-checked there: the deploy command
-sequences — `bun run build:cloudflare` and `vercel.json` —
-are where a built artifact's signature is the thing
+sequence — `bun run build:cloudflare` —
+is where a built artifact's signature is the thing
 under test, and `just`'s gates are where the source is. Leaving both
 invariants out of `just` is the consistent choice; wiring one in without
 the other would be the inconsistency.
@@ -547,8 +547,8 @@ adding pages, and never drop per-page hashes to make room.
 
 `lib/pqc/` verifies the post-quantum OpenPGP trust policy (RFC 9980).
 `lib/pqc/anchor/pin.json` pins the policy epoch the site must satisfy, and
-`bun run pqc gate` enforces it in every deploy path: `build:cloudflare`
-and `vercel.json`. While the pinned phase is `legacy`, the
+`bun run pqc gate` enforces it in the deploy build, `build:cloudflare`.
+While the pinned phase is `legacy`, the
 gate fails if anything exists under `/crypto/`. After activation it requires
 the chain from `lib/pqc/anchor/0.json` to end at the pinned policy, every
 post-quantum signature to verify as a binary signature with both `rsopv`

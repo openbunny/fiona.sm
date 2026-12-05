@@ -123,7 +123,7 @@ public policy is `https://fiona.sm/security-policy.txt`.
 
 ### Signed artifacts gate the build
 
-Every deploy command (`bun run build:cloudflare` and `vercel.json`) runs `bun run verify-asc` before `next build` and
+The deploy command (`bun run build:cloudflare`) runs `bun run verify-asc` before `next build` and
 `bun run manifest verify` after it. Both check artifacts signed by the key on
 the owner's YubiKey. A change to the canary's claims or to a published post's
 text therefore cannot pass until the owner signs the regenerated artifact; that
@@ -163,14 +163,17 @@ rules stay in the site.
 
 ### Post-quantum trust policy
 
-The site's signatures are classical today. `bun run pqc status` reports the
-pinned post-quantum policy, which is not activated. Every deploy path runs
-`bun run pqc gate`: before the owner's ceremony it fails if anything exists
-under `/crypto/`, and after it, it requires each pinned post-quantum signature
-to verify with both `rsopv` (rPGP) and `sqop` (Sequoia on OpenSSL). Once
-activated, each `canary renew` and `manifest sign` is followed by
-`bun run pqc resign`, which prints the post-quantum signing commands for the
-changed files.
+`main` pins post-quantum trust policy epoch 1, phase `dual` (sha-256
+`dbfb7a75…cc42`, activated in commit `5828a6d`), and `bun run pqc status`
+reports it. `canary.asc`, `posts.asc` and `security.txt` carry the Ed25519
+clearsignature plus ML-DSA-87+Ed448 and SLH-DSA-SHAKE-256s detached signatures
+under `/crypto/signatures/`. The deploy build runs `bun run pqc gate`, which
+requires each pinned post-quantum signature to verify with both `rsopv` (rPGP)
+and `sqop` (Sequoia on OpenSSL). Each `canary renew` and `manifest sign` is
+followed, in the Nix shell with the key volume attached, by `just pqc-resign`,
+which re-signs the changed files with both post-quantum keys. The policy
+digest is also published outside the site, in the signature of mail from
+`mail@fiona.sm`.
 [docs/security/](docs/security/MIGRATION_READINESS_MATRIX.md) holds the
 readiness matrix, threat model, ceremony and evidence records.
 

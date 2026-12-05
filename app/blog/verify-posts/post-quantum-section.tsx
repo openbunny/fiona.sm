@@ -69,7 +69,7 @@ export function PostQuantumSection(props: {
             certificate matches this site&apos;s policy. to check the policy
             itself against a digest from elsewhere, follow the trust-policy
             check on{" "}
-            <Link href="/canary" className="link">
+            <Link href="/canary#post-quantum" className="link">
               /canary
             </Link>
             .

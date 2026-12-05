@@ -33,7 +33,6 @@ describe("siteLastChangedAt", () => {
   )
 
   it("returns the checked-out HEAD commit's own committer date", () => {
-    vi.stubEnv("VERCEL_GIT_COMMIT_SHA", "")
     vi.stubEnv("COMMIT_SHA", "")
 
     const raw = execFileSync("git", ["log", "-1", "--format=%cI", "HEAD"], {
@@ -46,8 +45,7 @@ describe("siteLastChangedAt", () => {
 
   it("fails loudly, naming the commit, for a sha git has never seen", () => {
     const unknownSha = "f".repeat(40)
-    vi.stubEnv("VERCEL_GIT_COMMIT_SHA", unknownSha)
-    vi.stubEnv("COMMIT_SHA", "")
+    vi.stubEnv("COMMIT_SHA", unknownSha)
 
     expect(() => siteLastChangedAt()).toThrow(
       `No committer date is available for commit ${unknownSha}`
@@ -62,7 +60,6 @@ describe("siteLastChangedAt when no commit is resolvable at all", () => {
   })
 
   it("fails loudly rather than rendering a placeholder", async () => {
-    vi.stubEnv("VERCEL_GIT_COMMIT_SHA", "")
     vi.stubEnv("COMMIT_SHA", "")
     vi.resetModules()
     vi.doMock("node:child_process", () => ({
@@ -80,8 +77,7 @@ describe("siteLastChangedAt when no commit is resolvable at all", () => {
 
   it("asks git for the selected commit's committer date and reports it in UTC", async () => {
     const selected = "b".repeat(40)
-    vi.stubEnv("VERCEL_GIT_COMMIT_SHA", selected)
-    vi.stubEnv("COMMIT_SHA", "")
+    vi.stubEnv("COMMIT_SHA", selected)
     const calls: unknown[][] = []
     vi.resetModules()
     vi.doMock("node:child_process", () => ({
@@ -105,8 +101,7 @@ describe("siteLastChangedAt when no commit is resolvable at all", () => {
 
   it("fails loudly on committer-date output git itself could not have produced", async () => {
     const knownSha = "a".repeat(40)
-    vi.stubEnv("VERCEL_GIT_COMMIT_SHA", knownSha)
-    vi.stubEnv("COMMIT_SHA", "")
+    vi.stubEnv("COMMIT_SHA", knownSha)
     vi.resetModules()
     vi.doMock("node:child_process", () => ({
       execFileSync: () => "%cI",

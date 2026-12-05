@@ -34,8 +34,6 @@ check it in production.
      deploys `main` after every gate passes (`docs/deployment.md`). Create
      its Cloudflare API token and the `production` environment secret first,
      and confirm one deploy from CI before disconnecting.
-   - **Vercel**: disconnect its Git deployments, or retire the project once
-     `docs/cloudflare-todo.md` is done.
    - **GitHub CI**: the `e2e` and `deploy` jobs build `.#pqc-openpgp` with
      Nix and put the three binaries on their `PATH` before
      `build:cloudflare`, which runs the gate.
@@ -144,13 +142,13 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
    fingerprint prints right after the password prompt:
 
    ```bash
-   pqc-openpgp generate --profile mldsa87-ed448 --userid "fiona (fiona.sm signing, composite) <mail@fiona.sm>" --key-out /Volumes/fiona-pqc/composite.key --cert-out /Volumes/fiona-pqc/composite.asc --password-file /dev/fd/3 3< <(read -rs -p "composite key password: " p < /dev/tty; printf %s "$p")
+   pqc-openpgp generate --profile mldsa87-ed448 --userid "fiona (fiona.sm signing, composite) <mail@fiona.sm>" --key-out /Volumes/fiona-pqc/composite.key --cert-out /Volumes/fiona-pqc/composite.asc --password-file /dev/fd/3 3< <(IFS= read -rs -p "composite key password: " p < /dev/tty; printf %s "$p")
    ```
 
 9. Generate the hash-based key the same way:
 
    ```bash
-   pqc-openpgp generate --profile slhdsa-shake256s --userid "fiona (fiona.sm signing, hash-based) <mail@fiona.sm>" --key-out /Volumes/fiona-pqc/hash-based.key --cert-out /Volumes/fiona-pqc/hash-based.asc --password-file /dev/fd/3 3< <(read -rs -p "hash-based key password: " p < /dev/tty; printf %s "$p")
+   pqc-openpgp generate --profile slhdsa-shake256s --userid "fiona (fiona.sm signing, hash-based) <mail@fiona.sm>" --key-out /Volumes/fiona-pqc/hash-based.key --cert-out /Volumes/fiona-pqc/hash-based.asc --password-file /dev/fd/3 3< <(IFS= read -rs -p "hash-based key password: " p < /dev/tty; printf %s "$p")
    ```
 
 10. Confirm both fingerprints from the certificates and keep a record of them
@@ -170,7 +168,7 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
     ```
 
     ```bash
-    sqop sign --with-key-password=@FD:3 /Volumes/<backup>/composite.key < /tmp/drill.txt > /tmp/drill.sig 3< <(read -rs -p "composite key password: " p < /dev/tty; printf %s "$p") && rsopv verify /tmp/drill.sig /Volumes/<backup>/composite.asc < /tmp/drill.txt && sqop verify /tmp/drill.sig /Volumes/<backup>/composite.asc < /tmp/drill.txt
+    sqop sign --with-key-password=@FD:3 /Volumes/<backup>/composite.key < /tmp/drill.txt > /tmp/drill.sig 3< <(IFS= read -rs -p "composite key password: " p < /dev/tty; printf %s "$p") && rsopv verify /tmp/drill.sig /Volumes/<backup>/composite.asc < /tmp/drill.txt && sqop verify /tmp/drill.sig /Volumes/<backup>/composite.asc < /tmp/drill.txt
     ```
 
     Repeat with `hash-based.key` and `hash-based.asc`, detach the backup, and
@@ -300,8 +298,7 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
     ```
 
 23. Update the state column of
-    [MIGRATION_READINESS_MATRIX.md](MIGRATION_READINESS_MATRIX.md) and add the
-    run to [PQC_MIGRATION_ENGINEERING_LOG.md](PQC_MIGRATION_ENGINEERING_LOG.md).
+    [MIGRATION_READINESS_MATRIX.md](MIGRATION_READINESS_MATRIX.md).
 
 ## Concepts
 
@@ -313,8 +310,12 @@ SLH-DSA-SHAKE-256s signatures over the exact published bytes of
 `bun run canary renew` rewrites `canary.asc` and `security.txt`, and
 `bun run manifest sign` rewrites `posts.asc`, so each needs two new signatures
 per changed file. The build gate fails until they exist, and its error says
-so. Print the commands, which replace the files at
-`public/crypto/signatures/<artifact>.<fingerprint>.sig`, with:
+so. Make them, replacing the files at
+`public/crypto/signatures/<artifact>.<fingerprint>.sig`, with the command
+below; it runs the printed script, which checks each new signature against
+the certificate the pinned policy names before it replaces a published file
+(`bun run pqc resign --composite-key <file> --hash-key <file>` only prints
+the script, for review):
 
 ```bash
 just pqc-volume-attach && just pqc-resign
@@ -364,8 +365,24 @@ epoch with newly generated keys well before that, while the old keys can still
 sign it: a rotation needs signatures from both the outgoing and the incoming
 key. Pass the new certificates and keys as in step 12, and the replaced keys as
 `--outgoing-composite-key` and `--outgoing-hash-key`; each printed prompt names
-the fingerprint it expects. Artifact signatures move to paths that name the
-new fingerprints, so the old epoch's files stay as they were.
+the fingerprint it expects. With the recipe, generate the new keys under
+their own names on the volume, for example `composite-2.key` and
+`composite-2.asc` (steps 8 and 9 with those paths), then plan with the
+incoming names and the outgoing ones:
+
+```bash
+just pqc-plan <epoch> composite=composite-2 outgoing_composite=composite
+```
+
+`hash` and `outgoing_hash` name the hash-based files the same way; a key
+that is not rotated keeps its current name and needs no outgoing name. A
+signer whose key file is not given is refused at planning time, before
+anything is staged. Sign, verify and finalize as in steps 13 to 15, then pass
+the new names to `just pqc-resign` (`composite=composite-2`) for every later
+re-signing. Artifact signatures move to paths that name the new fingerprints,
+so the old epoch's files stay as they were. `finalize` also rewrites
+`signature.txt` and `signature.html` with the new policy digest; paste them
+into the mail signature again.
 
 In the post-quantum evaluator, the `pq` phase stops requiring the YubiKey's
 signature on the artifacts; the build's classical gates (`verify-asc` and
@@ -381,8 +398,8 @@ and an owner decision first.
 
 ### Deploy paths
 
-The gate runs in every deploy path: `build:cloudflare` with `--site out`, and
-`vercel.json` with `--site public`. Before activation it
+The gate runs in the deploy build, `build:cloudflare`, with `--site out`.
+Before activation it
 passes, but only while no `/crypto/` directory exists. After activation it
 requires both verifiers, and so do GitHub CI's `e2e` and `deploy` jobs, which
 build the Cloudflare export. Step 2 lists what to change before an activated
@@ -401,6 +418,9 @@ writes every signature there first. Each signature moves into place only after
 its input is compared again, and only if no directory sits at the output path;
 the script stops at the first failure and removes the run directory on exit.
 Signatures moved before a failure stay in place, so rerun the whole script.
+A re-signing script also checks each new signature against the certificate
+the pinned policy names before replacing a published one, and removes its
+work directory however it exits.
 Passwords are read from `/dev/tty` byte for byte, including leading and
 trailing spaces. `verify` changes nothing and fails unless the staging advances
 the pinned epoch by exactly one.
@@ -413,7 +433,8 @@ refuses `.partial` and `.tmp-*` leftovers in the staging, `public/crypto/` and
 `lib/pqc/anchor/`, a staging that is not the pinned epoch's successor,
 symbolic links and files with different content. It writes the site files
 first, then the anchor, verifies the site again as the new epoch, and writes
-the pin last; if that check fails, the pin still names the previous epoch and
+the pin last, then rewrites `signature.txt` and `signature.html` with the new
+policy digest; if that check fails, the pin still names the previous epoch and
 `finalize` can be rerun once the cause is fixed. Identical files and an
 identical anchor are accepted on a rerun, and a staging that is already pinned
 is reported as finalized only if the published site still verifies.
@@ -430,6 +451,19 @@ the SOP verification subset: it has no `sign` command and never holds a
 production key.
 
 ### Lost or compromised keys
+
+Recovering on a new machine from the step 11 backup:
+
+1. Copy the backed-up `fiona-pqc.sparsebundle` to `~/fiona-pqc.sparsebundle`,
+   then `just pqc-volume-attach`; it mounts at `/Volumes/fiona-pqc` with the
+   same file names, so every recipe works unchanged.
+2. In the Nix shell, rerun the step 11 drill against `/Volumes/fiona-pqc`
+   for both keys, and compare both fingerprints (step 10) with the pinned
+   policy (`bun run pqc status`).
+3. Import `public/fiona.asc`, insert the YubiKey and check
+   `gpg --card-status`, so `canary renew` can sign.
+4. `just check` and `bun run build:cloudflare` must pass before the next
+   renewal.
 
 A lost PQ key cannot be replaced without the old policy signers. A policy
 update needs signatures from the previous epoch's signers, and a role cannot be

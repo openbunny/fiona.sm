@@ -2,7 +2,11 @@ import {
   canaryRenewalCheck,
   canaryRenewalMessage,
   type CanaryRenewalState,
+  policyExpiryMessage,
 } from "@/lib/canary/renewal-reminder"
+import { readFile } from "node:fs/promises"
+import { join } from "node:path"
+
 import { todayIsoUtc } from "@/lib/iso-date"
 
 const EXIT_CURRENT = 0
@@ -49,6 +53,18 @@ async function renewByFromCanaryModule(): Promise<string> {
   }
 }
 
+async function pinnedPolicyWarning(today: string): Promise<string | undefined> {
+  const anchor = join(process.cwd(), "lib", "pqc", "anchor")
+  const pin = JSON.parse(await readFile(join(anchor, "pin.json"), "utf8")) as {
+    epoch: number
+  }
+  const policy = JSON.parse(
+    await readFile(join(anchor, `${String(pin.epoch)}.json`), "utf8")
+  ) as { phase: string; expires: string }
+  if (policy.phase === "legacy") return undefined
+  return policyExpiryMessage(pin.epoch, policy.expires, today)
+}
+
 async function main(): Promise<number> {
   const asOf = asOfArgument(process.argv.slice(2))
   const today = asOf ?? todayIsoUtc()
@@ -73,6 +89,20 @@ async function main(): Promise<number> {
   const message = canaryRenewalMessage(check)
   const stream = check.state === "current" ? process.stdout : process.stderr
   stream.write(`${message}\n`)
+
+  let policyWarning: string | undefined
+  try {
+    policyWarning = await pinnedPolicyWarning(today)
+  } catch (cause) {
+    process.stderr.write(
+      `could not read the pinned post-quantum policy from lib/pqc/anchor: ${messageOf(cause)}\n`
+    )
+    return EXIT_CHECK_FAILED
+  }
+  if (policyWarning !== undefined) {
+    process.stderr.write(`${policyWarning}\n`)
+    return Math.max(exitCodeFor(check.state), EXIT_APPROACHING)
+  }
   return exitCodeFor(check.state)
 }
 

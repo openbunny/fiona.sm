@@ -24,9 +24,12 @@ export async function withSigningLock<T>(
   }
   try {
     await handle.writeFile(`${String(process.pid)}\n`)
-  } finally {
-    await handle.close()
+  } catch (error) {
+    await handle.close().catch(() => undefined)
+    await rm(lockPath, { force: true })
+    throw error
   }
+  await handle.close()
   try {
     return await work()
   } finally {

@@ -10,13 +10,14 @@ import {
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
   type FinalizeDeps,
   resignCommands,
   certificatePath,
   finalizeStaging,
+  checkedPin,
   freezeInputs,
   freezePin,
   overlaySite,
@@ -27,7 +28,11 @@ import {
 } from "@/lib/pqc/ceremony"
 import type { CertificateFacts, Checker, Evaluation } from "@/lib/pqc/evaluate"
 import { loadRoot } from "@/lib/pqc/anchor"
-import { artifactSignaturePath, sha256Hex } from "@/lib/pqc/policy"
+import {
+  type ParsedPolicy,
+  artifactSignaturePath,
+  sha256Hex,
+} from "@/lib/pqc/policy"
 
 const encoder = new TextEncoder()
 const composite = "b".repeat(64)
@@ -126,17 +131,27 @@ const authenticated = (epoch: number, sha256: string): Evaluation => ({
 
 type FakeDeps = Pick<FinalizeDeps, "evaluate" | "runGate">
 
-function finalizeDeps(gateOk = true): FakeDeps & { seen: Uint8Array[] } {
+function finalizeDeps(gateOk = true): FakeDeps & {
+  seen: Uint8Array[]
+  anchors: string[]
+  gates: { pinned: string; root: string | undefined }[]
+} {
   const seen: Uint8Array[] = []
+  const anchors: string[] = []
+  const gates: { pinned: string; root: string | undefined }[] = []
   return {
     seen,
-    async evaluate({ reader }) {
+    anchors,
+    gates,
+    async evaluate({ anchor, reader }) {
+      anchors.push(anchor.sha256)
       const bytes =
         (await reader.read("/crypto/policy/1.json")) ?? new Uint8Array()
       seen.push(bytes)
       return authenticated(1, sha256Hex(bytes))
     },
-    async runGate() {
+    async runGate(_site, pinned, _checker, _now, root) {
+      gates.push({ pinned: pinned.sha256, root: root?.sha256 })
       return {
         ok: gateOk,
         phase: "dual",
@@ -161,10 +176,11 @@ function finalizeAt(
   site: string,
   anchorDir: string,
   deps: FakeDeps,
-  anchor = loadRoot()
+  anchor = loadRoot(),
+  onPinned?: (pinned: ParsedPolicy) => Promise<void>
 ) {
   return finalizeStaging(
-    { staging, site, anchorDir, lockRoot: anchorDir, checker, now },
+    { staging, site, anchorDir, lockRoot: anchorDir, checker, now, onPinned },
     { ...deps, loadAnchor: () => anchor, loadRoot: () => loadRoot() }
   )
 }
@@ -224,7 +240,7 @@ describe("signingCommands", () => {
       await plan(),
       "/s",
       "/site",
-      { incoming: { composite: "/k/c" } },
+      { incoming: { composite: "/k/c", "hash-based": "/k/h" } },
       "/w",
       frozen,
       undefined,
@@ -269,9 +285,7 @@ describe("signingCommands", () => {
     expect(pq.some((line) => line.includes("'/k/c' < '/w/inputs/0.asc'"))).toBe(
       true
     )
-    expect(pq.some((line) => line.includes("/path/to/hash-based.key"))).toBe(
-      true
-    )
+    expect(pq.some((line) => line.includes("'/k/h' < "))).toBe(true)
     expect(lines).toContain(
       `cmp -s '/w/inputs/0.asc' '/site/canary.asc' || { echo '/site/canary.asc changed after it was verified; nothing was signed' >&2; exit 1; }`
     )
@@ -295,13 +309,31 @@ describe("signingCommands", () => {
         result,
         "/s",
         "/site",
-        { incoming: {} },
+        { incoming: { composite: "/k/c", "hash-based": "/k/h" } },
         "/w",
         new Map(),
         undefined,
         { lockRoot: "/checkout" }
       )
     ).toThrow(/no verified copy/u)
+  })
+
+  it("refuses to print a command for a key whose file was not given", async () => {
+    const result = await plan()
+    expect(() =>
+      signingCommands(
+        result,
+        "/s",
+        "/site",
+        { incoming: { composite: "/k/c" } },
+        "/w",
+        frozen,
+        undefined,
+        { lockRoot: "/checkout" }
+      )
+    ).toThrow(
+      /hash-based key [0-9a-f]{16} must sign; pass its file with --hash-key/u
+    )
   })
 
   it("takes the checkout's lock whatever site directory it signs for", async () => {
@@ -315,7 +347,7 @@ describe("signingCommands", () => {
         frozen,
         undefined,
         { lockRoot: "/checkout" }
-      )[0]
+      ).find((line) => line.startsWith("pqc_lock="))
     expect(lockLine("/checkout/public")).toBe(
       `pqc_lock='/checkout/.signing.lock'`
     )
@@ -342,6 +374,8 @@ describe("generated signing scripts, run with stub signers", () => {
       join(bin, "sqop"),
       [
         "#!/bin/bash",
+        'if [[ "$1" == verify ]]; then echo "$2 $3" >> "$STUB_COUNT.verified"; exit "${STUB_VERIFY_FAIL:-0}"; fi',
+        '[[ -n "${STUB_EDIT:-}" ]] && echo edited > "$STUB_EDIT"',
         'count=$(( $(cat "$STUB_COUNT" 2>/dev/null || echo 0) + 1 ))',
         'echo "$count" > "$STUB_COUNT"',
         'IFS= read -r password <&3 || [[ -n "$password" ]]',
@@ -359,7 +393,10 @@ describe("generated signing scripts, run with stub signers", () => {
       join(root, "anchor", "pin.json"),
       `${JSON.stringify({ epoch: pinned.policy.epoch, sha256: pinned.sha256 })}\n`
     )
-    const pin = await freezePin(work, join(root, "anchor"), pinned)
+    const pin = await freezePin(
+      work,
+      await checkedPin(join(root, "anchor"), pinned)
+    )
     return { root, bin, site, work, password, pin }
   }
 
@@ -394,7 +431,8 @@ describe("generated signing scripts, run with stub signers", () => {
   function run(
     f: Awaited<ReturnType<typeof fixture>>,
     file: string,
-    failOn = 0
+    failOn = 0,
+    extra: Record<string, string> = {}
   ) {
     return spawnSync("/bin/bash", ["-euo", "pipefail", file], {
       env: {
@@ -403,6 +441,7 @@ describe("generated signing scripts, run with stub signers", () => {
         STUB_COUNT: join(f.root, "count"),
         STUB_FAIL_ON: String(failOn),
         STUB_PASSWORD: f.password,
+        ...extra,
       },
       encoding: "utf8",
     })
@@ -448,7 +487,47 @@ describe("generated signing scripts, run with stub signers", () => {
     expect(
       everything.some((name) => /partial|tmp|\.sig\.|run\./u.test(String(name)))
     ).toBe(false)
-    expect((await readdir(f.work)).sort()).toEqual(["inputs", "pin.json"])
+    await expect(readdir(f.work)).rejects.toThrow(/ENOENT/u)
+  })
+
+  it("checks each new signature against the pinned certificate before it replaces the published one", async () => {
+    const f = await fixture()
+    const ok = run(f, await script(f, "/canary.asc"))
+    expect(ok.status).toBe(0)
+    const verified = (
+      await readFile(join(f.root, "count.verified"), "utf8")
+    ).trim()
+    expect(verified.split("\n")).toHaveLength(2)
+    for (const line of verified.split("\n")) {
+      expect(line).toMatch(
+        new RegExp(
+          `^\\S+\\.sig ${f.site}/crypto/keys/[0-9a-f]+/[0-9a-f]{64}\\.asc$`,
+          "u"
+        )
+      )
+    }
+  })
+
+  it("replaces nothing when a new signature does not verify against the pinned certificate", async () => {
+    const f = await fixture()
+    const result = run(f, await script(f, "/canary.asc"), 0, {
+      STUB_VERIFY_FAIL: "1",
+    })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toMatch(
+      /does not verify against .+, the certificate the pinned policy names/u
+    )
+    expect(await signatures(f.site)).toEqual([])
+  })
+
+  it("replaces nothing when the artifact changes while it is being signed", async () => {
+    const f = await fixture()
+    const result = run(f, await script(f, "/canary.asc"), 0, {
+      STUB_EDIT: join(f.site, "canary.asc"),
+    })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toMatch(/were not replaced; rerun the whole script/u)
+    expect(await signatures(f.site)).toEqual([])
   })
 
   it("stops before any signature when the password cannot be read", async () => {
@@ -509,19 +588,16 @@ describe("generated signing scripts, run with stub signers", () => {
     )
   })
 
-  it("refuses to freeze a pin that advanced after the policy was loaded", async () => {
+  it("refuses a pin that advanced after the policy was loaded", async () => {
     const root = await scratch()
-    const work = join(root, "work")
-    await mkdir(work)
     const loaded = (await plan()).policy
     await writeFile(
       join(root, "pin.json"),
       `${JSON.stringify({ epoch: loaded.policy.epoch + 1, sha256: "e".repeat(64) })}\n`
     )
-    await expect(freezePin(work, root, loaded)).rejects.toThrow(
+    await expect(checkedPin(root, loaded)).rejects.toThrow(
       /no longer names epoch 1/u
     )
-    await expect(readdir(work)).resolves.toEqual([])
   })
 
   it("refuses to move a signature onto a directory", async () => {
@@ -763,6 +839,75 @@ describe("ceremony hardening", () => {
     ).toEqual({ epoch: 1, sha256: result.policy.sha256 })
   })
 
+  it("evaluates from the epoch 0 root and gates the prospective pin before writing it", async () => {
+    const staging = await scratch()
+    const result = await plan()
+    await writeStaging(staging, result)
+    const deps = finalizeDeps()
+    const pinnedAtCallback: unknown[] = []
+    const anchors = await scratch()
+    await finalizeAt(
+      staging,
+      await scratch(),
+      anchors,
+      deps,
+      loadRoot(),
+      async (pinned) => {
+        pinnedAtCallback.push(
+          pinned.sha256,
+          JSON.parse(await readFile(join(anchors, "pin.json"), "utf8"))
+        )
+      }
+    )
+    expect(deps.anchors).toEqual([loadRoot().sha256])
+    expect(deps.gates).toEqual([
+      { pinned: result.policy.sha256, root: loadRoot().sha256 },
+    ])
+    expect(pinnedAtCallback).toEqual([
+      result.policy.sha256,
+      { epoch: 1, sha256: result.policy.sha256 },
+    ])
+  })
+
+  it("does not run the pinned callback when the promoted files fail the gate", async () => {
+    const staging = await scratch()
+    await writeStaging(staging, await plan())
+    const onPinned = vi.fn(async () => undefined)
+    await expect(
+      finalizeAt(
+        staging,
+        await scratch(),
+        await scratch(),
+        finalizeDeps(false),
+        loadRoot(),
+        onPinned
+      )
+    ).rejects.toThrow(/the pin still names epoch 0/u)
+    expect(onPinned).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["another epoch", 2, undefined],
+    ["another policy digest", 1, "f".repeat(64)],
+  ])(
+    "refuses an evaluation that authenticates %s than the staged one",
+    async (_label, epoch, digest) => {
+      const staging = await scratch()
+      const result = await plan()
+      await writeStaging(staging, result)
+      const anchors = await scratch()
+      await expect(
+        finalizeAt(staging, await scratch(), anchors, {
+          ...finalizeDeps(),
+          async evaluate() {
+            return authenticated(epoch, digest ?? result.policy.sha256)
+          },
+        })
+      ).rejects.toThrow(/nothing was promoted/u)
+      expect(await readdir(anchors)).toEqual([])
+    }
+  )
+
   it("refuses a plan that is not the pinned epoch's successor", async () => {
     const staging = await scratch()
     const result = await plan()
@@ -873,7 +1018,7 @@ describe("ceremony hardening", () => {
     const lines = resignCommands(
       result.policy.policy,
       "/srv/it's",
-      { incoming: { composite: "/k/c.key" } },
+      { incoming: { composite: "/k/c.key", "hash-based": "/k/h.key" } },
       "/w",
       new Map([["/canary.asc", "/w/inputs/0.asc"]]),
       "/canary.asc",
@@ -887,11 +1032,11 @@ describe("ceremony hardening", () => {
       `cmp -s '/w/inputs/0.asc' '/srv/it'\\''s/canary.asc' || { echo '/srv/it'\\''s/canary.asc changed after it was verified; nothing was signed' >&2; exit 1; }`
     )
     expect(lines.filter((line) => line.startsWith("sqop sign"))).toHaveLength(2)
-    expect(
-      lines.some((line) => line.includes("'/path/to/hash-based.key'"))
-    ).toBe(true)
-    expect(lines.at(-2)).toMatch(/^unset pqc_password_/u)
-    expect(lines.at(-1)).toBe("rm -r" + "f -- '/w'")
+    expect(lines.some((line) => line.includes("'/k/h.key'"))).toBe(true)
+    expect(lines.at(-1)).toMatch(/^unset pqc_password_/u)
+    expect(lines).toContain(
+      `trap 'rm -rf -- "$pqc_run" "$pqc_work"; rm -f -- "$pqc_lock"' EXIT`
+    )
   })
 
   it("names the outgoing key for a rotation's policy signature", async () => {
@@ -915,7 +1060,7 @@ describe("ceremony hardening", () => {
       "/s",
       "/site",
       {
-        incoming: { composite: "/k/new" },
+        incoming: { composite: "/k/new", "hash-based": "/k/h" },
         outgoing: { composite: "/k/old" },
       },
       "/w",

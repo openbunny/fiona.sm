@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process"
+import { existsSync } from "node:fs"
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -121,13 +122,25 @@ describe("the copied verification sequence", () => {
     })
   }
 
-  it.each(["/bin/bash", "/bin/zsh"])(
+  it.each(["/bin/bash", "/bin/zsh"].filter((shell) => existsSync(shell)))(
     "stops in %s before any download when mktemp fails",
     async (shell) => {
       const f = await stubs(true)
-      expect(run(shell, f).status).not.toBe(0)
-      await expect(readFile(f.log, "utf8")).rejects.toThrow(/ENOENT/u)
-      await rm(f.root, { recursive: true, force: true })
+      try {
+        const result = run(shell, f)
+        expect(result.error).toBeUndefined()
+        expect(result.status).toBe(1)
+        await expect(readFile(f.log, "utf8")).rejects.toThrow(/ENOENT/u)
+      } finally {
+        await rm(f.root, { recursive: true, force: true })
+      }
+    }
+  )
+
+  it.skipIf(!existsSync("/bin/zsh"))(
+    "runs the zsh case on a host that has zsh",
+    () => {
+      expect(existsSync("/bin/zsh")).toBe(true)
     }
   )
 

@@ -93,20 +93,22 @@ jobs:
     needs: [check, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    permissions: {}
+    permissions:
+      contents: read
     outputs:
       attempt: ${{ steps.head.outputs.attempt }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
       - name: Refuse a commit that is not main's head
         id: head
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          heads="$(GIT_TERMINAL_PROMPT=0 timeout 60 git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/heads/main)" || heads=""
-          if [[ "$heads" != "$GITHUB_SHA"$'\t'refs/heads/main ]]; then
-            echo "::error::refusing to publish $GITHUB_SHA: main is at ${heads:-an unknown commit}" >&2
-            exit 1
-          fi
+          .github/scripts/assert-main-head.sh
           echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
   deploy:
     name: deploy
@@ -154,13 +156,9 @@ jobs:
       # main can move during the build; check again before the upload.
       - name: Refuse a commit that is not main's head
         shell: bash
-        run: |
-          set -euo pipefail
-          heads="$(GIT_TERMINAL_PROMPT=0 timeout 60 git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/heads/main)" || heads=""
-          if [[ "$heads" != "$GITHUB_SHA"$'\t'refs/heads/main ]]; then
-            echo "::error::refusing to publish $GITHUB_SHA: main is at ${heads:-an unknown commit}" >&2
-            exit 1
-          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/assert-main-head.sh
       - run: bun x --no-install wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -81,12 +81,12 @@ pqc-volume-eject:
     diskutil eject {{pqc_volume}}
 
 # After each canary renewal or post change: re-sign the changed artifacts with both post-quantum keys.
-pqc-resign artifact="":
+pqc-resign artifact="" composite="composite" hash="hash-based":
     #!/usr/bin/env bash
     set -euo pipefail
     commands="$(mktemp)"
     trap 'rm -f "$commands"' EXIT
-    bun run --silent pqc resign {{ if artifact == "" { "" } else { "--artifact " + artifact } }} --composite-key {{pqc_volume}}/composite.key --hash-key {{pqc_volume}}/hash-based.key > "$commands"
+    bun run --silent pqc resign {{ if artifact == "" { "" } else { "--artifact " + artifact } }} --composite-key {{pqc_volume}}/{{composite}}.key --hash-key {{pqc_volume}}/{{hash}}.key > "$commands"
     if [[ ! -s "$commands" ]]; then
         echo "pqc resign printed no signing commands; nothing was signed" >&2
         exit 1
@@ -94,7 +94,7 @@ pqc-resign artifact="":
     bash -euo pipefail "$commands"
 
 # Stage a policy epoch (activation, rotation, renewal) and save its signing commands beside the staging directory.
-pqc-plan epoch issued=`date -u +%Y-%m-%dT%H:%M:00Z` expires=`date -u -v+365d +%Y-%m-%dT%H:%M:00Z`:
+pqc-plan epoch issued=`bun -e 'console.log(new Date().toISOString().slice(0, 16) + ":00Z")'` expires=`bun -e 'console.log(new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 16) + ":00Z")'` composite="composite" hash="hash-based" outgoing_composite="" outgoing_hash="":
     #!/usr/bin/env bash
     set -euo pipefail
     accepted={{pqc_volume}}/staging-{{epoch}}.commands
@@ -104,7 +104,7 @@ pqc-plan epoch issued=`date -u +%Y-%m-%dT%H:%M:00Z` expires=`date -u -v+365d +%Y
     fi
     pending="$(mktemp {{pqc_volume}}/.staging-{{epoch}}.commands.XXXXXX)"
     trap 'rm -f "$pending"' EXIT
-    bun run --silent pqc ceremony plan --staging {{pqc_volume}}/staging-{{epoch}} --composite-cert {{pqc_volume}}/composite.asc --hash-cert {{pqc_volume}}/hash-based.asc --composite-key {{pqc_volume}}/composite.key --hash-key {{pqc_volume}}/hash-based.key --issued {{issued}} --expires {{expires}} > "$pending"
+    bun run --silent pqc ceremony plan --staging {{pqc_volume}}/staging-{{epoch}} --composite-cert {{pqc_volume}}/{{composite}}.asc --hash-cert {{pqc_volume}}/{{hash}}.asc --composite-key {{pqc_volume}}/{{composite}}.key --hash-key {{pqc_volume}}/{{hash}}.key {{ if outgoing_composite == "" { "" } else { "--outgoing-composite-key " + pqc_volume + "/" + outgoing_composite + ".key" } }} {{ if outgoing_hash == "" { "" } else { "--outgoing-hash-key " + pqc_volume + "/" + outgoing_hash + ".key" } }} --issued {{issued}} --expires {{expires}} > "$pending"
     if [[ ! -s "$pending" ]]; then
         echo "the planner printed no signing commands; nothing was saved" >&2
         exit 1

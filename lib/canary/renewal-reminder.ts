@@ -2,6 +2,23 @@ import { daysUntil, formatLongDate, todayIsoUtc } from "@/lib/iso-date"
 
 export const RENEWAL_WARNING_LEAD_DAYS = 7
 
+const POLICY_WARNING_LEAD_DAYS = 60
+
+export function policyExpiryMessage(
+  epoch: number,
+  expires: string,
+  today = todayIsoUtc()
+): string | undefined {
+  const day = expires.slice(0, 10)
+  const remaining = daysUntil(day, today)
+  if (remaining > POLICY_WARNING_LEAD_DAYS) return undefined
+  return (
+    `post-quantum trust policy epoch ${String(epoch)} expires ${formatLongDate(day)} ` +
+    `(${String(remaining)} day(s)). Every deploy, a canary renewal included, fails ` +
+    `once it has expired. Plan the next epoch as docs/security/PQC_CEREMONY.md describes.`
+  )
+}
+
 export function releaseAdmits(renewBy: string, today = todayIsoUtc()): boolean {
   return daysUntil(renewBy, today) > RENEWAL_WARNING_LEAD_DAYS
 }

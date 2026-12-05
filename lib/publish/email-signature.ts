@@ -1,3 +1,6 @@
+import { writeFile } from "node:fs/promises"
+import { join } from "node:path"
+
 import { fingerprintRows } from "@/lib/canary/fingerprint"
 import { type ParsedPolicy, policyPath } from "@/lib/pqc/policy"
 
@@ -13,6 +16,20 @@ export type EmailSignatureInput = {
   readonly fingerprint: string
   readonly siteOrigin: string
   readonly policy?: SignaturePolicy | undefined
+}
+
+export async function writeEmailSignatures(
+  root: string,
+  input: EmailSignatureInput
+): Promise<void> {
+  await writeFile(
+    join(root, emailSignatureTextPath),
+    buildEmailSignatureText(input)
+  )
+  await writeFile(
+    join(root, emailSignatureHtmlPath),
+    buildEmailSignatureHtml(input)
+  )
 }
 
 export function signaturePolicy(

@@ -52,7 +52,7 @@ describe("post-quantum migration draft", () => {
       "post-quantum"
     )
     const text = document.body.textContent ?? ""
-    expect(text).toContain("nothing of it is published")
+    expect(text).toContain("is pinned on main in commit 5828a6d")
     expect(text).toContain("three files carry three signatures each")
     const articleElement = document.querySelector("article")
     const formulas = articleElement?.querySelectorAll("math") ?? []
@@ -65,6 +65,7 @@ describe("post-quantum migration draft", () => {
     expect(article.length).toBeGreaterThan(9000)
     expect(article).toBe(article.toLowerCase())
     expect(article).toContain("commit 03b00bd")
+    expect(article).toContain("commit 5828a6d")
     expect(article.trimEnd().endsWith("-f")).toBe(true)
     for (const id of [
       "rainbow",
@@ -79,6 +80,9 @@ describe("post-quantum migration draft", () => {
       "rfc9580",
       "rfc9106",
       "rfc8785",
+      "commit-policy",
+      "commit-ci",
+      "commit-activation",
     ]) {
       expect(document.getElementById(`ref-${id}`)).not.toBeNull()
     }

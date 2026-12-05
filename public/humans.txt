@@ -35,7 +35,7 @@ Components: Next.js, shadcn/ui, Bun
 Type: Courier Prime, JetBrains Mono, self-hosted
 Colour: see app/globals.css
 Host: Cloudflare
-Analytics: Cloudflare Web Analytics, beacon script from static.cloudflareinsights.com, no cookies
+Analytics: cloudflare web analytics, beacon script from static.cloudflareinsights.com, no cookies
 
 /* note */
 this file is hand-written and nothing signs or tests it, so it deliberately
