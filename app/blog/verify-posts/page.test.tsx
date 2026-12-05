@@ -216,4 +216,8 @@ describe("verify metadata", () => {
     expect(metadata.openGraph?.siteName).toBe(site.name)
     expect(metadata.openGraph?.locale).toBe(site.locale)
   })
+
+  it("advertises the signed manifest it explains as a plain-text alternate", () => {
+    expect(metadata.alternates?.types).toEqual({ "text/plain": "/posts.asc" })
+  })
 })

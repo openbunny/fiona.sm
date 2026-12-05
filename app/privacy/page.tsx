@@ -19,7 +19,7 @@ const title = "privacy"
 const description = "what this site records about a visit."
 
 export const metadata: Metadata = {
-  title: { absolute: title },
+  title,
   description,
   alternates: { canonical: "/privacy" },
   ...routeSocialMetadata({

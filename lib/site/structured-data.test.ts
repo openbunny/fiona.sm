@@ -5,6 +5,7 @@ import { canary } from "@/lib/canary/canary"
 import {
   blogJsonLd,
   blogPostingJsonLd,
+  breadcrumbJsonLd,
   homeJsonLd,
   personId,
   personSameAs,
@@ -41,6 +42,8 @@ describe("homeJsonLd", () => {
     expect(graph.map((node) => node["@type"])).toEqual(["WebSite", "Person"])
     expect(graph[0]).toMatchObject({
       url: "https://fiona.sm/",
+      name: "fiona",
+      alternateName: ["fiona.sm"],
       inLanguage: "en",
       publisher: { "@id": personId },
     })
@@ -48,7 +51,7 @@ describe("homeJsonLd", () => {
       "@type": "Person",
       "@id": "https://fiona.sm/#person",
       name: "fiona",
-      url: "https://fiona.sm/",
+      url: "https://fiona.sm/cv",
       email: `mailto:${canary.email}`,
       sameAs: personSameAs,
     })
@@ -145,5 +148,59 @@ describe("blogPostingJsonLd", () => {
 
     expect(data["dateModified"]).toBe("2026-08-01T00:00:00Z")
     expect(data).not.toHaveProperty("image")
+  })
+})
+
+describe("breadcrumbJsonLd", () => {
+  it("gives the home page no trail, since one crumb is no hierarchy", () => {
+    expect(breadcrumbJsonLd("/")).toBeNull()
+  })
+
+  it("mirrors the visible path trail, leaving the current page unlinked", () => {
+    expect(breadcrumbJsonLd("/blog/worms-wmd")).toEqual({
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: "~/fiona.sm",
+          item: "https://fiona.sm/",
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: "blog",
+          item: "https://fiona.sm/blog",
+        },
+        { "@type": "ListItem", position: 3, name: "worms-wmd" },
+      ],
+    })
+  })
+
+  it("names a numbered blog page the way the bar shows it", () => {
+    const data = breadcrumbJsonLd("/blog/page/2")
+    const items = data?.["itemListElement"] as readonly { name: string }[]
+
+    expect(items.map((item) => item.name)).toEqual(["~/fiona.sm", "blog", "p2"])
+  })
+})
+
+describe("blogPostingJsonLd citation digest", () => {
+  it("names the signed digest and its immutable archived revision", () => {
+    const sha256 = "a".repeat(64)
+    const data = blogPostingJsonLd({ post, sha256 })
+
+    expect(data["archivedAt"]).toBe(
+      `https://fiona.sm/posts/edited/${sha256}.txt`
+    )
+    expect(data["encoding"]).toMatchObject({ sha256 })
+  })
+
+  it("claims no digest for a post the manifest does not list", () => {
+    const data = blogPostingJsonLd({ post })
+
+    expect(data).not.toHaveProperty("archivedAt")
+    expect(data["encoding"]).not.toHaveProperty("sha256")
   })
 })

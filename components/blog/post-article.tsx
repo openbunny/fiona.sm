@@ -56,10 +56,11 @@ export async function PostArticle({
   const imageUrl = isOgCardKey(slug)
     ? (await ogCardImage(slug, post.href)).url
     : undefined
+  const sha256 = manifestEntryForSlug(slug, readManifestLookup())?.sha256
 
   return (
     <PageShell>
-      <JsonLd data={blogPostingJsonLd({ post, imageUrl })} />
+      <JsonLd data={blogPostingJsonLd({ post, imageUrl, sha256 })} />
       <SiteBar route={post.href} />
       <main id="main" className="mt-8">
         <div>
@@ -92,7 +93,7 @@ export async function PostArticle({
           id="cite"
           citation={{
             post,
-            sha256: manifestEntryForSlug(slug, readManifestLookup())?.sha256,
+            sha256,
             manifestSignedOn: (await manifestSignedAt()).slice(0, 10),
           }}
         />

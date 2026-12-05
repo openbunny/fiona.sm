@@ -6,6 +6,10 @@ import { describe, expect, it } from "vitest"
 
 import { posts } from "@/lib/blog/posts"
 import { isOgCardKey, ogCardImage } from "@/lib/images/og-cards"
+import {
+  manifestEntryForSlug,
+  readManifestLookup,
+} from "@/lib/manifest/manifest-lookup"
 import { blogPostingJsonLd } from "@/lib/site/structured-data"
 
 async function renderPost(slug: string): Promise<Document> {
@@ -22,7 +26,7 @@ async function renderPost(slug: string): Promise<Document> {
 
 describe("PostArticle structured data", () => {
   it.each(posts)(
-    "describes $slug in one BlogPosting block outside the signed article",
+    "describes $slug in a BlogPosting block and a BreadcrumbList outside the signed article",
     async (post) => {
       if (!isOgCardKey(post.slug)) {
         throw new Error(`${post.slug} has no share card to name as its image`)
@@ -32,13 +36,18 @@ describe("PostArticle structured data", () => {
         'script[type="application/ld+json"]'
       )
 
-      expect(blocks).toHaveLength(1)
+      expect(blocks).toHaveLength(2)
+      expect(document.querySelector("article script")).toBeNull()
+      expect(JSON.parse(blocks[1]?.textContent ?? "")).toMatchObject({
+        "@type": "BreadcrumbList",
+      })
       expect(blocks[0]?.closest("article")).toBeNull()
       expect(document.querySelector("article script")).toBeNull()
       expect(JSON.parse(blocks[0]?.textContent ?? "")).toEqual(
         blogPostingJsonLd({
           post,
           imageUrl: (await ogCardImage(post.slug, post.href)).url,
+          sha256: manifestEntryForSlug(post.slug, readManifestLookup())?.sha256,
         })
       )
     }

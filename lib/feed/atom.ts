@@ -7,6 +7,7 @@ type AtomFeedEntry = {
   readonly id: string
   readonly title: string
   readonly summary: string
+  readonly content?: string | undefined
   readonly href: string
   readonly textHref: string
   readonly published: string
@@ -42,6 +43,9 @@ function buildEntry(entry: AtomFeedEntry): string {
     `    <id>${escapeXmlText(entry.id)}</id>`,
     `    <title>${escapeXmlText(entry.title)}</title>`,
     `    <summary>${escapeXmlText(entry.summary)}</summary>`,
+    ...(entry.content === undefined
+      ? []
+      : [`    <content type="text">${escapeXmlText(entry.content)}</content>`]),
     `    <link rel="alternate" type="text/html" href="${escapeXmlAttr(entry.href)}" />`,
     `    <link rel="alternate" type="text/plain" href="${escapeXmlAttr(entry.textHref)}" />`,
     `    <published>${entry.published}</published>`,

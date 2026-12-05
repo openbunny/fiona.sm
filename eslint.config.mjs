@@ -298,6 +298,7 @@ export default defineConfig([
           "tests/**/": "KEBAB_CASE",
           "e2e/**/": "KEBAB_CASE",
         },
+        { ignoreWords: ["llms-full.txt"] },
       ],
     },
   },

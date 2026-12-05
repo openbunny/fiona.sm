@@ -13,7 +13,8 @@ import { site } from "@/lib/site/site"
 import { blogJsonLd } from "@/lib/site/structured-data"
 
 const title = "blog"
-const description = "posts, newest first."
+const description =
+  "fiona's notes on platform engineering, openpgp, post-quantum signatures and macos tooling, newest first."
 
 export const metadata: Metadata = {
   title: { absolute: `${site.possessive} ${title}` },

@@ -176,6 +176,19 @@ describe("buildAtomFeed", () => {
     expect(first?.namespaceURI).toBe("http://www.w3.org/2005/Atom")
   })
 
+  it("carries an entry's full text as escaped text content beside its summary", () => {
+    const xml = buildAtomFeed({
+      ...baseInput,
+      entries: [
+        { ...entry("one", "one", "2026-09-30T00:00:00Z"), content: "a < b" },
+      ],
+    })
+    const content = parse(xml).getElementsByTagName("content")[0]
+
+    expect(content?.getAttribute("type")).toBe("text")
+    expect(content?.textContent).toBe("a < b")
+  })
+
   it("throws on malformed xml, proving the parse check is live", () => {
     expect(() => parse("<feed><unclosed></feed>")).toThrow()
   })

@@ -25,9 +25,9 @@ test("serves identity, key material, and SEO landmarks", async ({ page }) => {
   await expect(page.locator(`time[datetime='${canary.renewBy}']`)).toHaveCount(
     1
   )
-  await expect(page.locator("script[type='application/ld+json']")).toHaveCount(
-    0
-  )
+  const structured = page.locator("script[type='application/ld+json']")
+  await expect(structured).toHaveCount(1)
+  expect(await structured.textContent()).toContain('"@type":"BreadcrumbList"')
 
   const description = page.locator('meta[name="description"]')
   await expect(description).toHaveAttribute("content", /\S/)

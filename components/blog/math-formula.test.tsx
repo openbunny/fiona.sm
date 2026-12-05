@@ -55,6 +55,16 @@ describe("MathFormula", () => {
     expect(renderMathSvg("y + x", false)).toContain("<defs>")
   })
 
+  it("drops mathjax's debug data attributes, which duplicate the title's TeX", () => {
+    const html = renderToStaticMarkup(
+      <MathFormula tex="R_q = \mathbb{Z}_q[X]/(X^{256}+1)" display />
+    )
+    expect(html).not.toMatch(/\sdata-(?:latex|mml-node|c|mjx-[a-z]+)=/u)
+    expect(html).toContain(
+      String.raw`<title>R_q = \mathbb{Z}_q[X]/(X^{256}+1)</title>`
+    )
+  })
+
   it("refuses invalid TeX instead of rendering an error", () => {
     expect(() => renderMathSvg("\\frac{1}{", false)).toThrow()
   })

@@ -2,13 +2,16 @@ import { ChevronIcon, cn } from "@openbunny/react"
 import Link from "next/link"
 import type { ReactElement } from "react"
 
-import { barSpecFor, entryLabel } from "@/lib/site/navigation"
+import { JsonLd } from "@/components/json-ld"
 import { PathTrail } from "@/components/path-link"
+import { barSpecFor, entryLabel } from "@/lib/site/navigation"
+import { breadcrumbJsonLd } from "@/lib/site/structured-data"
 
 const ENTRY_COLUMNS = 3
 
 export function SiteBar({ route }: { readonly route: string }): ReactElement {
   const spec = barSpecFor(route)
+  const breadcrumbs = breadcrumbJsonLd(route)
   const parentHref = spec.parentHref
   const wrapsToRows = spec.entries.length > ENTRY_COLUMNS
   const parentLabel = spec.segments
@@ -50,28 +53,31 @@ export function SiteBar({ route }: { readonly route: string }): ReactElement {
     )
 
   return (
-    <nav
-      aria-label="path and directory listing"
-      className={cn(
-        "no-print relative flex flex-wrap items-center justify-between gap-x-6 gap-y-2 font-mono text-[0.72rem] text-muted",
-        wrapsToRows && parentHref !== null && "pr-14 sm:pr-16"
-      )}
-    >
-      <p className="chip">
-        <PathTrail
-          segments={spec.segments}
-          linkClassName="no-underline hover:text-ink hover:underline"
-        />
-      </p>
-      {wrapsToRows ? (
-        entries
-      ) : (
-        <div className="flex items-center gap-x-6">
-          {entries}
-          {back}
-        </div>
-      )}
-      {wrapsToRows ? back : null}
-    </nav>
+    <>
+      {breadcrumbs === null ? null : <JsonLd data={breadcrumbs} />}
+      <nav
+        aria-label="path and directory listing"
+        className={cn(
+          "no-print relative flex flex-wrap items-center justify-between gap-x-6 gap-y-2 font-mono text-[0.72rem] text-muted",
+          wrapsToRows && parentHref !== null && "pr-14 sm:pr-16"
+        )}
+      >
+        <p className="chip">
+          <PathTrail
+            segments={spec.segments}
+            linkClassName="no-underline hover:text-ink hover:underline"
+          />
+        </p>
+        {wrapsToRows ? (
+          entries
+        ) : (
+          <div className="flex items-center gap-x-6">
+            {entries}
+            {back}
+          </div>
+        )}
+        {wrapsToRows ? back : null}
+      </nav>
+    </>
   )
 }

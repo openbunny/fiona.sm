@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { posts } from "@/lib/blog/posts"
 import * as plates from "@/lib/images/plates"
-import { routeHeaders } from "@/lib/site/route-headers"
+import { htmlDocumentRoutes, routeHeaders } from "@/lib/site/route-headers"
 import { site } from "@/lib/site/site"
 
 const cacheControlOf = (source: string): string =>
@@ -75,7 +75,13 @@ describe("link headers", () => {
 })
 
 describe("route cache policy", () => {
-  it.each(["/", "/privacy", "/canary", "/blog", "/blog/tickerbox-cli"])(
+  it("gives every published post the same document policy", () => {
+    for (const post of posts) {
+      expect(htmlDocumentRoutes).toContain(post.href)
+    }
+  })
+
+  it.each([...htmlDocumentRoutes, "/cv"])(
     "never serves the %s document from a stale cache",
     (source) => {
       const document = cacheControlOf(source)
@@ -185,6 +191,17 @@ describe("route cache policy", () => {
   })
 })
 
+describe("the cv pdf", () => {
+  it("names the cv page as its canonical, so the pdf does not compete with it", () => {
+    const link = routeHeaders
+      .filter((rule) => rule.source === "/cv.pdf")
+      .flatMap((rule) => rule.headers)
+      .find((header) => header.key === "Link")?.value
+
+    expect(link).toBe(`<${site.url}/cv>; rel="canonical"`)
+  })
+})
+
 describe("the feed route", () => {
   it("declares an atom content type, since next infers none for a route handler", () => {
     expect(contentTypeOf("/feed.xml")).toBe(
@@ -213,8 +230,11 @@ describe("cross-origin reads of public files", () => {
     "/canary/:date.asc",
     "/feed.xml",
     "/llms.txt",
+    "/llms-full.txt",
     "/robots.txt",
     "/sitemap.xml",
+    "/humans.txt",
+    "/security-policy.txt",
     "{/*route}/opengraph-image/:digest",
     "/.well-known/security.txt",
     "/crypto{/*path}",

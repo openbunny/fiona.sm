@@ -1,11 +1,17 @@
 import { posts } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { listCanaryArchives } from "@/lib/canary/canary-history"
+import { readManifestLookup } from "@/lib/manifest/manifest-lookup"
+import { loadAnchor } from "@/lib/pqc/anchor"
+import { policyPath } from "@/lib/pqc/policy"
 import { buildLlmsTxt } from "@/lib/publish/llms-txt"
 
 export const dynamic = "force-static"
 
 export function GET(): Response {
+  const lookup = readManifestLookup()
+  const { policy } = loadAnchor()
+
   return new Response(
     buildLlmsTxt({
       name: canary.displayName,
@@ -17,6 +23,13 @@ export function GET(): Response {
       statementHref: canary.statementHref,
       archiveHrefs: listCanaryArchives().map((archive) => archive.href),
       posts,
+      digests: new Map(
+        lookup.kind === "present"
+          ? lookup.entries.map((entry) => [entry.slug, entry.sha256])
+          : []
+      ),
+      policyHref:
+        policy.phase === "legacy" ? undefined : policyPath(policy.epoch),
     }),
     { headers: { "Content-Type": "text/plain; charset=utf-8" } }
   )

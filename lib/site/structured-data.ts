@@ -1,6 +1,7 @@
 import { type BlogPost, postModifiedOn, postTextHref } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { isoDateMidnightUtc } from "@/lib/iso-date"
+import { barSpecFor } from "@/lib/site/navigation"
 import { absoluteUrl, site } from "@/lib/site/site"
 
 export type JsonLdNode = Readonly<Record<string, unknown>>
@@ -19,16 +20,16 @@ const person = {
   "@type": "Person",
   "@id": personId,
   name: site.name,
-  url: absoluteUrl("/"),
+  url: absoluteUrl("/cv"),
   email: `mailto:${canary.email}`,
   sameAs: personSameAs,
 } as const
 
 const author = {
-  "@type": "Person",
-  "@id": personId,
-  name: site.name,
-  url: absoluteUrl("/cv"),
+  "@type": person["@type"],
+  "@id": person["@id"],
+  name: person.name,
+  url: person.url,
 } as const
 
 const blogReference = {
@@ -49,7 +50,8 @@ export function homeJsonLd(): JsonLdNode {
         "@type": "WebSite",
         "@id": websiteId,
         url: absoluteUrl("/"),
-        name: site.homeTitle,
+        name: site.name,
+        alternateName: [new URL(site.url).host],
         description: site.description,
         inLanguage: site.language,
         publisher: { "@id": personId },
@@ -109,9 +111,11 @@ export function blogJsonLd({
 export function blogPostingJsonLd({
   post,
   imageUrl,
+  sha256,
 }: {
   readonly post: BlogPost
   readonly imageUrl?: string | undefined
+  readonly sha256?: string | undefined
 }): JsonLdNode {
   const url = absoluteUrl(post.href)
 
@@ -128,10 +132,32 @@ export function blogPostingJsonLd({
     ...(imageUrl === undefined ? {} : { image: imageUrl }),
     inLanguage: site.language,
     isPartOf: blogReference,
+    ...(sha256 === undefined
+      ? {}
+      : { archivedAt: absoluteUrl(`/posts/${post.slug}/${sha256}.txt`) }),
     encoding: {
       "@type": "MediaObject",
       encodingFormat: "text/plain",
       contentUrl: absoluteUrl(postTextHref(post)),
+      ...(sha256 === undefined ? {} : { sha256 }),
     },
+  }
+}
+
+export function breadcrumbJsonLd(route: string): JsonLdNode | null {
+  const { segments } = barSpecFor(route)
+  if (segments.length < 2) {
+    return null
+  }
+
+  return {
+    "@context": context,
+    "@type": "BreadcrumbList",
+    itemListElement: segments.map((segment, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: segment.label,
+      ...(segment.href === null ? {} : { item: absoluteUrl(segment.href) }),
+    })),
   }
 }

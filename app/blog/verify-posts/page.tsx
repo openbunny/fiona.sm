@@ -36,7 +36,10 @@ const description = "how to check a post against the signed manifest."
 export const metadata: Metadata = {
   title,
   description,
-  alternates: { canonical: "/blog/verify-posts" },
+  alternates: {
+    canonical: "/blog/verify-posts",
+    types: { "text/plain": "/posts.asc" },
+  },
   ...routeSocialMetadata({
     title,
     description,

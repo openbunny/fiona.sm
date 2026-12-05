@@ -1,4 +1,4 @@
-import { posts } from "../blog/posts"
+import { blogPageCount, blogPageHref, posts } from "../blog/posts"
 import { feedPath, siteOrigin } from "./site-constants"
 
 import { securityHeaders } from "./security-headers"
@@ -19,6 +19,18 @@ const postCanonical = {
   value: `<${siteOrigin}/blog/:slug>; rel="canonical"`,
 }
 
+export const htmlDocumentRoutes: readonly string[] = [
+  "/",
+  "/privacy",
+  "/canary",
+  "/blog",
+  "/blog/verify-posts",
+  ...Array.from({ length: blogPageCount() - 1 }, (_, index) =>
+    blogPageHref(index + 2)
+  ),
+  ...posts.map((post) => post.href),
+]
+
 export const routeHeaders = [
   {
     source: "{/*path}",
@@ -32,6 +44,7 @@ export const routeHeaders = [
         key: "Content-Disposition",
         value: 'inline; filename="fiona-cv.pdf"',
       },
+      { key: "Link", value: `<${siteOrigin}/cv>; rel="canonical"` },
       { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
     ],
   },
@@ -67,17 +80,15 @@ export const routeHeaders = [
       },
     ],
   })),
-  ...["/", "/privacy", "/canary", "/blog", "/blog/tickerbox-cli"].map(
-    (source) => ({
-      source,
-      headers: [
-        {
-          key: "Cache-Control",
-          value: "public, max-age=0, s-maxage=60, must-revalidate",
-        },
-      ],
-    })
-  ),
+  ...htmlDocumentRoutes.map((source) => ({
+    source,
+    headers: [
+      {
+        key: "Cache-Control",
+        value: "public, max-age=0, s-maxage=60, must-revalidate",
+      },
+    ],
+  })),
   {
     source: "/fiona.asc",
     headers: [
@@ -225,7 +236,14 @@ export const routeHeaders = [
       },
     ],
   },
-  ...["/llms.txt", "/robots.txt", "/sitemap.xml"].map((source) => ({
+  ...[
+    "/llms.txt",
+    "/llms-full.txt",
+    "/robots.txt",
+    "/sitemap.xml",
+    "/humans.txt",
+    "/security-policy.txt",
+  ].map((source) => ({
     source,
     headers: crossOriginRead,
   })),

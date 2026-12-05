@@ -316,6 +316,9 @@ test("lets other origins read the public machine-readable files", async ({
     "/posts.asc",
     "/feed.xml",
     "/llms.txt",
+    "/llms-full.txt",
+    "/humans.txt",
+    "/security-policy.txt",
     "/robots.txt",
     "/sitemap.xml",
     "/posts/tickerbox-cli.txt",
@@ -327,7 +330,7 @@ test("lets other origins read the public machine-readable files", async ({
     expect(headers["cross-origin-resource-policy"], path).toBe("cross-origin")
     expect(headers["access-control-allow-credentials"], path).toBeUndefined()
   }
-  for (const path of ["/", "/blog/tickerbox-cli", "/humans.txt"]) {
+  for (const path of ["/", "/blog/tickerbox-cli", "/cv"]) {
     const headers = (await request.get(path)).headers()
     expect(headers["access-control-allow-origin"], path).toBeUndefined()
     expect(headers["cross-origin-resource-policy"], path).toBe("same-origin")
@@ -342,7 +345,7 @@ test("keeps the not-found page out of the index by its robots meta", async ({
   const robots = await page
     .locator('meta[name="robots"]')
     .evaluateAll((tags) => tags.map((tag) => tag.getAttribute("content")))
-  expect(robots).toContain("noindex, nofollow")
+  expect(robots).toContain("noindex, follow")
   expect(robots.filter((content) => content?.startsWith("index"))).toEqual([])
 })
 
@@ -491,9 +494,9 @@ test("exposes the CV and homepage for recruitment search", async ({
     "href",
     /\/cv$/u
   )
-  const structured = await page
-    .locator('script[type="application/ld+json"]')
-    .textContent()
+  const structured = (
+    await page.locator('script[type="application/ld+json"]').allTextContents()
+  ).find((block) => block.includes('"@type":"ProfilePage"'))
   expect(structured).toContain('"@type":"Person"')
   expect(structured).toContain('"jobTitle":"principal software engineer"')
 })

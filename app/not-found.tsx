@@ -19,7 +19,7 @@ const social = routeSocialMetadata({
 export const metadata: Metadata = {
   title,
   description,
-  robots: { index: false, follow: false },
+  robots: { index: false, follow: true },
   alternates: { canonical: null },
   openGraph: { ...social.openGraph, images: [] },
   twitter: { ...social.twitter, images: [] },

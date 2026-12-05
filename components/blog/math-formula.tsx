@@ -140,7 +140,10 @@ export function renderMathSvg(
   const element = svg as LiteElement
   if (display) adaptor.removeAttribute(element, "style")
   else baselineAligned(adaptor, element, tex)
-  const rendered = adaptor.outerHTML(element)
+  // cspell:ignore texclass
+  const rendered = adaptor
+    .outerHTML(element)
+    .replaceAll(/ data-(?:latex|mml-node|c|mjx-texclass)="[^"]*"/gu, "")
   const defs = glyphDefinitions(
     rendered,
     document.outputJax.fontCache.cache,

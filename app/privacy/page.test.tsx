@@ -145,6 +145,10 @@ describe("PrivacyPage", () => {
 })
 
 describe("privacy metadata", () => {
+  it("takes the site template, so its title link names whose policy it is", () => {
+    expect(metadata.title).toBe("privacy")
+  })
+
   it("previews as its own page, not the site root", () => {
     expect(metadata.openGraph).toMatchObject({
       type: "website",

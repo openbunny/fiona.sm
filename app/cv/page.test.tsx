@@ -20,11 +20,16 @@ describe("CvPage structured data", () => {
   it("renders one ProfilePage whose main entity is the site's person", async () => {
     await renderPage()
 
-    const blocks = document.querySelectorAll(
-      'script[type="application/ld+json"]'
-    )
-    expect(blocks).toHaveLength(1)
-    expect(JSON.parse(blocks[0]?.textContent ?? "")).toMatchObject({
+    const blocks = [
+      ...document.querySelectorAll('script[type="application/ld+json"]'),
+    ].map((block) => JSON.parse(block.textContent) as Record<string, unknown>)
+    expect(blocks.map((block) => block["@type"]).sort()).toEqual([
+      "BreadcrumbList",
+      "ProfilePage",
+    ])
+    expect(
+      blocks.find((block) => block["@type"] === "ProfilePage")
+    ).toMatchObject({
       "@type": "ProfilePage",
       url: "https://fiona.sm/cv",
       mainEntity: {

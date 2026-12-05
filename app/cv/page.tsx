@@ -38,7 +38,10 @@ export const metadata: Metadata = {
     "security engineering",
     "quantitative trading",
   ],
-  alternates: { canonical: "/cv" },
+  alternates: {
+    canonical: "/cv",
+    types: { "application/pdf": "/cv.pdf" },
+  },
   ...routeSocialMetadata({
     title,
     description,

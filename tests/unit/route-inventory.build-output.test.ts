@@ -22,6 +22,7 @@ const ROUTES_INDEPENDENT_OF_POST_COUNT: readonly string[] = [
   "/cv",
   "/favicon.ico",
   "/feed.xml",
+  "/llms-full.txt",
   "/llms.txt",
   "/manifest.webmanifest",
   "/privacy",

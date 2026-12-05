@@ -5,6 +5,7 @@ import { renderToReadableStream } from "react-dom/server"
 import { afterEach, describe, expect, it } from "vitest"
 
 import Page, { metadata } from "@/app/canary/page"
+import { canary } from "@/lib/canary/canary"
 import { site } from "@/lib/site/site"
 
 afterEach(() => {
@@ -146,5 +147,12 @@ describe("canary metadata", () => {
   it("keeps the site-wide fields that an openGraph override must not drop", () => {
     expect(metadata.openGraph?.siteName).toBe(site.name)
     expect(metadata.openGraph?.locale).toBe(site.locale)
+  })
+
+  it("advertises the signed statement and the key, since its alternates replace the root's", () => {
+    expect(metadata.alternates?.types).toEqual({
+      "text/plain": canary.statementHref,
+      "application/pgp-keys": canary.publicKeyHref,
+    })
   })
 })

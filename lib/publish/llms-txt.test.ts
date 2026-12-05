@@ -141,6 +141,26 @@ describe("buildLlmsTxt", () => {
     )
   })
 
+  it("gives each manifested post its digest and archived revision", () => {
+    const sha256 = "b".repeat(64)
+    const listed = buildLlmsTxt({
+      ...input,
+      digests: new Map([["newer", sha256]]),
+    })
+
+    expect(listed).toContain(
+      `plain text at https://fiona.sm/posts/newer.txt; sha-256 ${sha256}, archived revision at https://fiona.sm/posts/newer/${sha256}.txt`
+    )
+    expect(listed).toContain("plain text at https://fiona.sm/posts/older.txt\n")
+  })
+
+  it("links the post-quantum policy only when one is active", () => {
+    expect(buildLlmsTxt(input)).not.toContain("/crypto/policy/")
+    expect(
+      buildLlmsTxt({ ...input, policyHref: "/crypto/policy/1.json" })
+    ).toContain("(https://fiona.sm/crypto/policy/1.json)")
+  })
+
   it("ends with a single trailing newline", () => {
     const listed = buildLlmsTxt(input)
 

@@ -62,12 +62,9 @@ describe("metadata title", () => {
 })
 
 describe("metadata icons", () => {
-  it("declares favicon, apple-touch, and safari mask icons", () => {
+  it("declares svg, apple-touch, and safari mask icons, leaving the ico to app/favicon.ico", () => {
     expect(metadata.icons).toEqual({
-      icon: [
-        { url: "/favicon.ico", sizes: "any" },
-        { url: iconUrls.svg, type: "image/svg+xml" },
-      ],
+      icon: [{ url: iconUrls.svg, type: "image/svg+xml" }],
       apple: [{ url: iconUrls.apple, sizes: "180x180" }],
       other: [
         {

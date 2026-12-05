@@ -4,6 +4,7 @@ import {
   posts,
   postsByNewest,
 } from "@/lib/blog/posts"
+import { readPostText } from "@/lib/blog/post-text"
 import { canary } from "@/lib/canary/canary"
 import { buildAtomFeed } from "@/lib/feed/atom"
 import { isoDateMidnightUtc, nowIsoUtc } from "@/lib/iso-date"
@@ -17,6 +18,7 @@ export function GET(): Response {
     id: absoluteUrl(post.href),
     title: post.title,
     summary: post.description,
+    content: readPostText(post),
     href: absoluteUrl(post.href),
     textHref: absoluteUrl(postTextHref(post)),
     published: isoDateMidnightUtc(post.date),

@@ -192,15 +192,17 @@ describe("BlogPage", () => {
     expect(next.textContent).not.toMatch(/[‹›]/)
   })
 
-  it("describes the blog and every post in one structured data block", async () => {
+  it("describes the blog and every post in one Blog block beside its breadcrumbs", async () => {
     mockPosts.current = makePosts(BLOG_POSTS_PER_PAGE + 1)
     await renderBlogPage()
 
-    const blocks = document.querySelectorAll(
-      'script[type="application/ld+json"]'
-    )
-    expect(blocks).toHaveLength(1)
-    const data = JSON.parse(blocks[0]?.textContent ?? "") as {
+    const blocks = [
+      ...document.querySelectorAll('script[type="application/ld+json"]'),
+    ].map((block) => block.textContent)
+    expect(blocks).toHaveLength(2)
+    const data = JSON.parse(
+      blocks.find((text) => text.includes('"@type":"Blog"')) ?? ""
+    ) as {
       readonly "@type": string
       readonly blogPost: readonly { readonly url: string }[]
     }

@@ -9,8 +9,8 @@ describe("not found metadata", () => {
     expect(metadata.title).not.toBe(site.title)
   })
 
-  it("stays out of the index", () => {
-    expect(metadata.robots).toEqual({ index: false, follow: false })
+  it("stays out of the index but lets crawlers follow its link home", () => {
+    expect(metadata.robots).toEqual({ index: false, follow: true })
   })
 
   it("claims no canonical, so a missing path is not declared a copy of the canary", () => {

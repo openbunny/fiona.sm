@@ -15,6 +15,8 @@ export type LlmsTxtInput = {
   readonly statementHref: string
   readonly archiveHrefs: ReadonlyArray<string>
   readonly posts: readonly BlogPost[]
+  readonly digests?: ReadonlyMap<string, string>
+  readonly policyHref?: string | undefined
 }
 
 export function buildLlmsTxt(input: LlmsTxtInput): string {
@@ -41,6 +43,7 @@ export function buildLlmsTxt(input: LlmsTxtInput): string {
           `- [blog](${url("/blog")}): posts, most recent first`,
           `- [post verification](${url("/blog/verify-posts")}): what the post content manifest attests, and how to check it`,
           `- [post content manifest](${url("/posts.asc")}): sha-256 of each published post's normalised article text, paired with its slug`,
+          `- [every post in full](${url("/llms-full.txt")}): each post's url, date, sha-256 and article text in one file`,
         ]
       : []),
     `- [canary](${url("/canary")}): key canary, fingerprint, signed statement, public key`,
@@ -56,13 +59,23 @@ export function buildLlmsTxt(input: LlmsTxtInput): string {
     `- [security.txt](${url(securityTxtHref)}): clearsigned RFC 9116 contact file, naming the disclosure policy above`,
     `- [web key directory key](${url(wkdKeyHref(input.email))}): the public key in binary form, for gpg --locate-keys ${input.email}`,
     `- [web key directory policy](${url(wkdPolicyHref)}): the policy flags file the direct method requires`,
+    ...(input.policyHref === undefined
+      ? []
+      : [
+          `- [post-quantum trust policy](${url(input.policyHref)}): the pinned rfc 9980 policy naming the keys that sign the canary and the post manifest`,
+        ]),
   ]
 
   if (posts.length > 0) {
     lines.push("", "## posts", "")
     for (const post of postsByNewest(posts)) {
+      const sha256 = input.digests?.get(post.slug)
+      const citation =
+        sha256 === undefined
+          ? ""
+          : `; sha-256 ${sha256}, archived revision at ${url(`/posts/${post.slug}/${sha256}.txt`)}`
       lines.push(
-        `- [${post.title}](${url(post.href)}): ${post.description} published ${post.date}; plain text at ${url(postTextHref(post))}`
+        `- [${post.title}](${url(post.href)}): ${post.description} published ${post.date}; plain text at ${url(postTextHref(post))}${citation}`
       )
     }
   }

@@ -56,7 +56,8 @@ export const posts: readonly BlogPost[] = [
   {
     slug: "tickerbox-cli",
     title: "tickerbox-cli",
-    description: "a cli tool for the tickerbox.",
+    description:
+      "a go cli for linux and macos that drives a tickerbox display from the terminal, installed with homebrew.",
     date: "2026-10-01",
     href: "/blog/tickerbox-cli",
     artwork: TICKERBOX_CLI_PLATE,
