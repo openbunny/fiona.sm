@@ -1,48 +1,67 @@
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 
-import {
-  MathFormula,
-  renderMathMl,
-  withMathAlphanumerics,
-} from "@/components/blog/math-formula"
+import { MathFormula, renderMathSvg } from "@/components/blog/math-formula"
 
 describe("MathFormula", () => {
-  it("renders TeX to MathML with no inline style or script", () => {
+  it("typesets TeX to inline svg paths that need no font, mathml or inline style", () => {
     const html = renderToStaticMarkup(
-      <MathFormula tex="m = 2^{21}\,\mathrm{KiB},\ t = 1,\ p = 4" display />
+      <MathFormula tex="\mathbf{A} \in \mathbb{Z}_q^{k \times \ell}" display />
     )
-    expect(html).toContain("<math")
-    expect(html).toContain('display="block"')
-    expect(html).not.toMatch(/\sstyle=|<script/u)
+    expect(html).toContain("<svg")
+    expect(html).toContain("<path")
+    expect(html).not.toMatch(/\sstyle=|<math|<text|<script|@font-face/u)
   })
 
-  it("writes bold, double-struck and monospace as unicode math letters, which mathml core renders", () => {
-    const html = renderMathMl(
-      String.raw`\mathbf{A}\mathbf{s}_1 \in \mathbb{Z}_q, \mathbb{F}_p, \mathtt{0x0A}`,
-      false
+  it("keeps an inline formula in one piece and attaches the punctuation after it", () => {
+    const html = renderToStaticMarkup(
+      <MathFormula
+        tex={Array.from({ length: 30 }, (_, i) => `x_{${String(i)}}`).join(
+          " + "
+        )}
+        after="."
+      />
     )
-    expect(html).not.toMatch(/mathvariant="(?:bold|double-struck|monospace)"/u)
-    expect(html).toContain('<mi mathvariant="normal">\u{1D400}</mi>')
-    expect(html).toContain('<mi mathvariant="normal">\u{1D42C}</mi>')
-    expect(html).toContain('<mi mathvariant="normal">\u2124</mi>')
-    expect(html).toContain('<mi mathvariant="normal">\u{1D53D}</mi>')
-    expect(html).toContain("<mn>\u{1D7F6}</mn>")
-    expect(html).toContain('<mi mathvariant="normal">\u{1D6A1}</mi>')
+    expect(html.match(/<svg/gu) ?? []).toHaveLength(1)
+    expect(html).toContain('overflow="visible"')
+    expect(html).toMatch(
+      /^<span class="whitespace-nowrap">.*<\/span>\.<\/span>$/u
+    )
   })
 
-  it("leaves normal and italic identifiers untouched", () => {
-    const markup = '<mi>x</mi><mi mathvariant="normal">len</mi>'
-    expect(withMathAlphanumerics(markup)).toBe(markup)
+  it("names the formula by its TeX source, which the signed article text carries", () => {
+    const html = renderMathSvg(String.raw`a < b \land c > d`, false)
+    expect(html).toMatch(
+      /^<svg[^>]*role="img"[^>]*><title>a &lt; b \\land c &gt; d<\/title>/u
+    )
+  })
+
+  it("aligns each piece to the baseline through its box, not a style", () => {
+    const html = renderMathSvg(String.raw`\sum_{i=0}^{n} y_i`, false)
+    const height = Number(/height="([\d.]+)ex"/u.exec(html)?.[1])
+    const box = /viewBox="[^"]+"/u.exec(html)?.[0] ?? ""
+    expect(height).toBeGreaterThan(0)
+    expect(box.split(" ")).toHaveLength(4)
+    expect(html).not.toContain("vertical-align")
+  })
+
+  it("defines each glyph once per page and references it from later formulas", () => {
+    const emitted = new Set<string>()
+    const first = renderMathSvg("x + y", false, emitted)
+    const second = renderMathSvg("y + x", false, emitted)
+    expect(first).toContain("<defs>")
+    expect(second).not.toContain("<defs>")
+    expect(second).toMatch(/xlink:href="#MJX-[^"]+"/u)
+    expect(renderMathSvg("y + x", false)).toContain("<defs>")
   })
 
   it("refuses invalid TeX instead of rendering an error", () => {
-    expect(() => renderMathMl("\\frac{1}{", false)).toThrow()
+    expect(() => renderMathSvg("\\frac{1}{", false)).toThrow()
   })
 
-  it("refuses commands that need trust", () => {
+  it("refuses commands outside the base and ams packages, such as links", () => {
     expect(() =>
-      renderMathMl("\\href{https://example.invalid}{x}", false)
+      renderMathSvg("\\href{https://example.invalid}{x}", false)
     ).toThrow()
   })
 })

@@ -25,7 +25,7 @@ async function renderPost(): Promise<void> {
 function articleText(): string {
   const article = document.querySelector("article")
   const copy = article?.cloneNode(true) as HTMLElement | undefined
-  for (const formula of copy?.querySelectorAll("math") ?? []) formula.remove()
+  for (const formula of copy?.querySelectorAll(".math") ?? []) formula.remove()
   return copy?.textContent ?? ""
 }
 
@@ -95,13 +95,18 @@ describe("PostQuantumMigrationPage", () => {
     expect(text).toContain("is pinned on main in commit 5828a6d")
   })
 
-  it("renders its mathematics as mathml and keeps the prose lowercase", async () => {
+  it("typesets its mathematics as svg named by its tex and keeps the prose lowercase", async () => {
     await renderPost()
     const article = document.querySelector("article")
-    expect(article?.querySelectorAll("math").length).toBeGreaterThan(40)
-    expect(
-      article?.querySelectorAll('math[display="block"]').length
-    ).toBeGreaterThanOrEqual(14)
+    const formulas = article?.querySelectorAll(".math") ?? []
+    expect(formulas.length).toBeGreaterThan(40)
+    expect(article?.querySelectorAll("div.math").length).toBeGreaterThanOrEqual(
+      14
+    )
+    for (const formula of formulas) {
+      expect(formula.querySelector("svg > title")?.textContent).toBeTruthy()
+    }
+    expect(article?.querySelector("math")).toBeNull()
     const text = articleText()
     expect(text).toBe(text.toLowerCase())
     expect(text.trimEnd().endsWith("-f")).toBe(true)

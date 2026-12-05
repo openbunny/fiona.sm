@@ -37,6 +37,16 @@ const references: readonly Reference[] = [
     url: "https://csrc.nist.gov/pubs/fips/204/final",
   },
   {
+    id: "dilithium",
+    authors:
+      "bai, ducas, kiltz, lepoint, lyubashevsky, schwabe, seiler, stehlé",
+    year: 2021,
+    title:
+      "crystals-dilithium: algorithm specifications and supporting documentation, version 3.1, section 3.4",
+    venue: "pq-crystals.org",
+    url: "https://pq-crystals.org/dilithium/data/dilithium-specification-round3-20210208.pdf",
+  },
+  {
     id: "fips205",
     authors: "nist",
     year: 2024,
@@ -238,17 +248,14 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           <CiteGroup ids={["fips204", "fips205"]} registry={citations} />, and
           keeps classical cryptography beside them: the composite key also signs
           with ed448, and the yubikey&apos;s ed25519 key keeps signing too, so
-          breaking one family does not forge a signature. the implementation
-          matters as much as the mathematics. the rust ml-dsa crate behind one
-          of my two verifiers accepts a re-encoded signature{" "}
+          breaking one family does not forge a signature. the rust ml-dsa crate
+          behind one of my two verifiers accepts a re-encoded signature{" "}
           <Cite id="mldsa-malleability" registry={citations} /> and can reject a
           valid one <Cite id="mldsa-usehint" registry={citations} />, and as of
           december 2026 no release of the openpgp library above it carries the
-          fix. a migration that inherits such defects unchecked is no better
-          than none: once the underlying mathematics or its implementation
-          fails, it fails as completely. here every post-quantum signature must
-          verify in two independent implementations, so either defect ends in a
-          refusal, never in an acceptance.
+          fix. here every post-quantum signature must verify in two independent
+          implementations, so either defect ends in a refusal, never in an
+          acceptance.
         </Paragraph>
         <Paragraph>
           on 30 november, anthropic published four papers about lattice
@@ -284,11 +291,10 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <Paragraph>
           ml-dsa is a fiat–shamir with aborts signature over the polynomial ring{" "}
-          <MathFormula tex="R_q = \mathbb{Z}_q[X]/(X^{256}+1)" />. fips 204
-          bases its security on module-lwe and selftargetmsis, a non-standard
-          variant of module-sis, and designs it to be strongly unforgeable under
-          chosen-message attack: a signer&apos;s signatures do not help forge
-          another one, not even a second signature on a message already signed{" "}
+          <MathFormula tex="R_q = \mathbb{Z}_q[X]/(X^{256}+1)" after="." /> fips
+          204 bases its security on module-lwe and selftargetmsis, a
+          non-standard variant of module-sis, and designs it to be strongly
+          unforgeable under chosen-message attack (suf-cma){" "}
           <Cite id="fips204" registry={citations} />. the public key hides short
           secrets behind a module-lwe sample:
         </Paragraph>
@@ -299,24 +305,39 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         <Paragraph>
           the key carries the high part <MathFormula tex="\mathbf{t}_1" /> of{" "}
           <MathFormula tex="\mathbf{t}" /> and drops its <MathFormula tex="d" />{" "}
-          low bits <MathFormula tex="\mathbf{t}_0" />. ml-dsa-87, nist&apos;s
-          category 5 parameter set, fixes
+          low bits <MathFormula tex="\mathbf{t}_0" after="." /> ml-dsa-87,
+          nist&apos;s category 5 parameter set, fixes
         </Paragraph>
         <MathFormula
           display
           tex="\begin{gathered} q = 2^{23} - 2^{13} + 1 = 8380417, \quad (k, \ell) = (8, 7), \quad d = 13, \\ \eta = 2, \quad \tau = 60, \quad \beta = \tau\eta = 120, \quad \omega = 75, \\ \gamma_1 = 2^{19}, \quad \gamma_2 = \tfrac{q-1}{32} = 261888 \end{gathered}"
         />
         <Paragraph>
-          where <MathFormula tex="\tau" /> is the number of nonzero{" "}
-          <MathFormula tex="\pm 1" /> coefficients of the challenge{" "}
-          <MathFormula tex="c" /> and <MathFormula tex="\omega" /> bounds the
-          number of ones in the hint <MathFormula tex="\mathbf{h}" />. the
-          signer samples a mask <MathFormula tex="\mathbf{y}" />, commits to the
-          high bits of <MathFormula tex="\mathbf{w} = \mathbf{A}\mathbf{y}" />,
+          where the challenge <MathFormula tex="c" /> lies in{" "}
+          <MathFormula tex="B_\tau" after="," /> the polynomials with exactly{" "}
+          <MathFormula tex="\tau" /> coefficients in{" "}
+          <MathFormula tex="\{\pm 1\}" /> and the rest zero, and{" "}
+          <MathFormula tex="\omega" /> bounds the weight of the hint{" "}
+          <MathFormula tex="\mathbf{h}" after="." /> each coefficient of{" "}
+          <MathFormula tex="c\mathbf{s}_i" /> sums <MathFormula tex="\tau" />{" "}
+          terms of absolute value at most <MathFormula tex="\eta" />{" "}
+          <Cite id="fips204" registry={citations} />, so
+        </Paragraph>
+        <MathFormula
+          display
+          tex="\begin{gathered} \lvert B_{60} \rvert = 2^{60}\tbinom{256}{60}, \quad \log_2 \lvert B_{60} \rvert \approx 257, \\ \lVert c\mathbf{s}_i \rVert_\infty \le \lVert c \rVert_1 \lVert \mathbf{s}_i \rVert_\infty = \tau\eta = \beta \end{gathered}"
+        />
+        <Paragraph>
+          the signer samples a mask <MathFormula tex="\mathbf{y}" after="," />{" "}
+          commits to the high bits of{" "}
+          <MathFormula tex="\mathbf{w} = \mathbf{A}\mathbf{y}" after="," />{" "}
           derives <MathFormula tex="c" /> from a hash of that commitment and the
           message, and answers{" "}
-          <MathFormula tex="\mathbf{z} = \mathbf{y} + c\mathbf{s}_1" />. it
-          aborts and starts again unless
+          <MathFormula
+            tex="\mathbf{z} = \mathbf{y} + c\mathbf{s}_1"
+            after="."
+          />{" "}
+          it aborts and starts again unless
         </Paragraph>
         <MathFormula
           display
@@ -324,10 +345,29 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         />
         <Paragraph>
           with <MathFormula tex="\mathbf{r}_0" /> the low bits of{" "}
-          <MathFormula tex="\mathbf{w} - c\mathbf{s}_2" />; the first two
-          conditions keep <MathFormula tex="\mathbf{z}" /> and the rounding from
-          leaking the secret, and for ml-dsa-87 the loop runs 3.85 times on
-          average. the sizes follow from the parameters, in bytes{" "}
+          <MathFormula tex="\mathbf{w} - c\mathbf{s}_2" after=";" /> the first
+          two conditions keep <MathFormula tex="\mathbf{z}" /> and the rounding
+          from leaking the secret. each of the <MathFormula tex="n\ell" />{" "}
+          coefficients of <MathFormula tex="\mathbf{z}" /> passes with
+          probability{" "}
+          <MathFormula tex="\bigl(2(\gamma_1 - \beta) - 1\bigr)/(2\gamma_1 - 1)" />{" "}
+          and each of the <MathFormula tex="nk" /> coefficients of{" "}
+          <MathFormula tex="\mathbf{r}_0" /> with about{" "}
+          <MathFormula tex="1 - \beta/\gamma_2" after="," /> so an attempt
+          passes both with probability <MathFormula tex="p" />{" "}
+          <Cite id="dilithium" registry={citations} />, and the expected number
+          of attempts is
+        </Paragraph>
+        <MathFormula
+          display
+          tex="\begin{aligned} p &\approx e^{-n\beta(\ell/\gamma_1 + k/\gamma_2)}, \\ 1/p &\approx e^{256 \cdot 120\,(7/2^{19} + 8/261888)} = e^{1.349} \approx 3.85 \end{aligned}"
+        />
+        <Paragraph>
+          the figure fips 204 lists for ml-dsa-87; the last two checks reject a
+          further 1 to 2 percent of attempts, set heuristically{" "}
+          <CiteGroup ids={["fips204", "dilithium"]} registry={citations} />. the
+          repetition count depends only on the parameters, not on the secret.
+          the sizes follow from the parameters, in bytes{" "}
           <Cite id="fips204" registry={citations} />:
         </Paragraph>
         <MathFormula
@@ -356,6 +396,20 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           tex="\begin{aligned} \lvert \sigma \rvert &= n\bigl(1 + k(a+1) + d(\mathrm{len} + h')\bigr) \\ &= 32\,(1 + 330 + 600) = 29792, \\ \mathrm{len} &= 2n + 3 = 67 \end{aligned}"
         />
         <Paragraph>
+          with <MathFormula tex="w = 2^{\lg w} = 16" after="," /> a wots+ key is{" "}
+          <MathFormula tex="\mathrm{len}" /> hash chains of length{" "}
+          <MathFormula tex="w" after="," /> enough for the{" "}
+          <MathFormula tex="8n" />
+          -bit message in base <MathFormula tex="w" /> plus its checksum, and
+          the <MathFormula tex="m" />
+          -byte message digest splits into the fors digest, the tree index and
+          the leaf index <Cite id="fips205" registry={citations} />:
+        </Paragraph>
+        <MathFormula
+          display
+          tex="\begin{aligned} \mathrm{len}_1 &= \lceil 8n/\lg w \rceil = 64, \\ \mathrm{len}_2 &= \bigl\lfloor \log_2\bigl(\mathrm{len}_1 (w-1)\bigr)/\lg w \bigr\rfloor + 1 = 3, \\ m &= \lceil ka/8 \rceil + \lceil (h - h')/8 \rceil + \lceil h'/8 \rceil \\ &= 39 + 7 + 1 = 47 \end{aligned}"
+        />
+        <Paragraph>
           the public key is 64 bytes. nist places it in category 5 for
           existential unforgeability under chosen-message attack, as long as
           each key signs at most <MathFormula tex="2^{64}" /> messages{" "}
@@ -375,15 +429,25 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           but one in the combination are broken. ml-dsa-87 is paired with ed448,
           which runs on the edwards curve{" "}
           <MathFormula tex="x^2 + y^2 = 1 - 39081\,x^2 y^2" /> over{" "}
-          <MathFormula tex="\mathbb{F}_p" />,{" "}
-          <MathFormula tex="p = 2^{448} - 2^{224} - 1" />, at about the 224-bit
-          classical security level <Cite id="rfc8032" registry={citations} />. a
-          composite signature consists of two independent signatures, and the
-          rfc counts it as valid only if both verify:
+          <MathFormula tex="\mathbb{F}_p" after="," />{" "}
+          <MathFormula tex="p = 2^{448} - 2^{224} - 1" after="," /> at about the
+          224-bit classical security level{" "}
+          <Cite id="rfc8032" registry={citations} />. a composite signature
+          consists of two independent signatures, and the rfc counts it as valid
+          only if both verify:
         </Paragraph>
         <MathFormula
           display
           tex="\begin{aligned} \mathrm{Vrfy}_{31}(m, \sigma) \iff{} & \mathrm{Vrfy}_{\text{ML-DSA-87}}(m, \sigma_1) \\ & \land \mathrm{Vrfy}_{\text{Ed448}}(m, \sigma_2) \end{aligned}"
+        />
+        <Paragraph>
+          a valid composite carries a valid signature under each component key
+          on the same message, so an adversary that forges a composite forges
+          both components. this reduction is mine, not the rfc&apos;s:
+        </Paragraph>
+        <MathFormula
+          display
+          tex="\mathrm{Adv}^{\text{euf-cma}}_{31}(\mathcal{A}) \le \min\bigl(\mathrm{Adv}^{\text{euf-cma}}_{\text{ML-DSA-87}}(\mathcal{B}_1),\, \mathrm{Adv}^{\text{euf-cma}}_{\text{Ed448}}(\mathcal{B}_2)\bigr)"
         />
         <Paragraph>
           a component taken out of its composite is not a valid openpgp
@@ -422,24 +486,23 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           slh-dsa, and a break of module lattices still leaves slh-dsa.
         </Paragraph>
         <Paragraph>
-          the libraries this site already uses could not do it. openpgp.js 6.3.3
-          contains no post-quantum code, and the installed gnupg 2.4.9 has none
-          either. two independent implementations can. one is rpgp 0.21.1, whose
-          post-quantum code depends on the rustcrypto ml-dsa and slh-dsa crates{" "}
-          <Cite id="rpgp" registry={citations} />. the other is sequoia, which
-          supports rfc 9980 from 2.4.0 on its openssl or rustcrypto backend{" "}
-          <Cite id="sequoia" registry={citations} />; i build 2.5.1 against
-          openssl 3.5.9, so the two share neither parser nor lattice arithmetic.
-          the packaged sequoia command was built against nettle, which has no
-          ml-dsa, and rejected valid signatures as unacceptable. built from one
-          lockfile and driven through the same programming interface, each
-          implementation verifies the other&apos;s signatures for all five rfc
-          9980 signing algorithms, and both reject a changed message, a
-          signature truncated by 16 bytes, a signature checked against another
-          key, and a single flipped bit inside either half of a composite. the
-          site&apos;s checker counts a post-quantum signature only when both
-          tools accept exactly one binary signature, from the same key, made at
-          the same time:
+          neither openpgp.js 6.3.3 nor gnupg 2.4.9 implements a post-quantum
+          algorithm. two independent implementations of rfc 9980 do. one is rpgp
+          0.21.1, whose post-quantum code depends on the rustcrypto ml-dsa and
+          slh-dsa crates <Cite id="rpgp" registry={citations} />. the other is
+          sequoia, which supports rfc 9980 from 2.4.0 on its openssl or
+          rustcrypto backend <Cite id="sequoia" registry={citations} />; i build
+          2.5.1 against openssl 3.5.9, so the two share neither parser nor
+          lattice arithmetic. the packaged sequoia command was built against
+          nettle, which has no ml-dsa, and rejected valid signatures as
+          unacceptable. built from one lockfile and driven through the same
+          programming interface, each implementation verifies the other&apos;s
+          signatures for all five rfc 9980 signing algorithms, and both reject a
+          changed message, a signature truncated by 16 bytes, a signature
+          checked against another key, and a single flipped bit inside either
+          half of a composite. the site&apos;s checker counts a post-quantum
+          signature only when both tools accept exactly one binary signature,
+          from the same key, made at the same time:
         </Paragraph>
         <MathFormula
           display
@@ -481,20 +544,24 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         />
         <Paragraph>
           so a repeated index decodes to the same{" "}
-          <MathFormula tex="\mathbf{h}" />, and one signature gains a second
-          byte string. the advisory classes this as signature malleability. my
-          interop suite takes a real ml-dsa-87+ed448 signature, writes the last
-          hint index into a spare slot, raises the count, and requires rpgp to
-          accept the result and sequoia to reject it, so the pair refuses it;
-          the test also fails once rpgp stops accepting, which marks the
-          advisory fixed. the second defect makes usehint add one where fips 204
-          subtracts one when the low bits <MathFormula tex="r_0" /> of{" "}
-          <MathFormula tex="w'_j" /> are zero and <MathFormula tex="h_j = 1" />.
-          the advisory says this can reject real signatures{" "}
+          <MathFormula tex="\mathbf{h}" after="," /> and one signature gains a
+          second byte string. the advisory classes this as signature
+          malleability. my interop suite takes a real ml-dsa-87+ed448 signature,
+          writes the last hint index into a spare slot, raises the count, and
+          requires rpgp to accept the result and sequoia to reject it, so the
+          pair refuses it; the test also fails once rpgp stops accepting, which
+          marks the advisory fixed. the second defect makes usehint add one
+          where fips 204 subtracts one when the low bits{" "}
+          <MathFormula tex="r_0" /> of <MathFormula tex="w'_j" /> are zero and{" "}
+          <MathFormula tex="h_j = 1" after="." /> the advisory says this can
+          reject real signatures{" "}
           <Cite id="mldsa-usehint" registry={citations} />. for a signer that
           runs fips 204&apos;s signing algorithm, the case cannot arise: the
           signer rejects any attempt with{" "}
-          <MathFormula tex="\lVert c\mathbf{t}_0 \rVert_\infty \ge \gamma_2" />,
+          <MathFormula
+            tex="\lVert c\mathbf{t}_0 \rVert_\infty \ge \gamma_2"
+            after=","
+          />{" "}
           and decompose then keeps both values in one rounding interval of width{" "}
           <MathFormula tex="2\gamma_2" />
         </Paragraph>
@@ -528,10 +595,13 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           <Cite id="rfc9580" registry={citations} />, here aes-256-ocb, at the
           first parameter set rfc 9106 recommends{" "}
           <Cite id="rfc9106" registry={citations} />:{" "}
-          <MathFormula tex="(t, p, m) = (1, 4, 2^{21}\,\mathrm{KiB})" />, one
-          pass, four lanes and 2 gib of memory per guess. it is also the most
-          both implementations accept, and both decrypt the keys. the password
-          must be at least 16 bytes.
+          <MathFormula
+            tex="(t, p, m) = (1, 4, 2^{21}\,\mathrm{KiB})"
+            after=","
+          />{" "}
+          one pass, four lanes and 2 gib of memory per guess. it is also the
+          most both implementations accept, and both decrypt the keys. the
+          password must be at least 16 bytes.
         </Paragraph>
         <Paragraph>
           the signatures live under a trust policy: a json file that names each
@@ -547,9 +617,9 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         />
         <Paragraph>
           write <MathFormula tex="P_n" /> for the policy of epoch{" "}
-          <MathFormula tex="n" />, <MathFormula tex="S_n" /> for the keys that
-          must sign its successor and <MathFormula tex="K_n" /> for its
-          identities, and <MathFormula tex="P_n \preceq P_{n+1}" /> for a
+          <MathFormula tex="n" after="," /> <MathFormula tex="S_n" /> for the
+          keys that must sign its successor and <MathFormula tex="K_n" /> for
+          its identities, and <MathFormula tex="P_n \preceq P_{n+1}" /> for a
           successor that weakens nothing: its phase does not go back, no
           role&apos;s algorithm drops to a weaker one, and no file, artifact
           signer or policy signer disappears, except the classical signature on
@@ -560,16 +630,16 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="\begin{aligned} \mathrm{accept}(P_{n+1}) \iff{} & \mathrm{pred}(P_{n+1}) = \bigl(n, \mathrm{SHA256}(P_n)\bigr) \\ & \land P_n \preceq P_{n+1} \\ & \land \forall k \in S_n \cup (K_{n+1} \setminus K_n) : \mathrm{Vrfy}_k(P_{n+1}) \end{aligned}"
+          tex="\begin{aligned} & \mathrm{accept}(P_{n+1}) \\ \iff{} & \mathrm{pred}(P_{n+1}) = \bigl(n, \mathrm{SHA256}(P_n)\bigr) \\ & \land P_n \preceq P_{n+1} \\ & \land \forall k \in S_n \cup (K_{n+1} \setminus K_n) : \mathrm{Vrfy}_k(P_{n+1}) \end{aligned}"
         />
         <Paragraph>
           epoch 0 names only the yubikey, so epoch 1 needs all three keys. the
           classical key stays in <MathFormula tex="S_n" /> in every phase. each
           failure has its own code. every detached signature must be a binary
           signature over the exact published bytes. a verifier that keeps state
-          remembers, for each file and signer <MathFormula tex="r" />, the last
-          signature time <MathFormula tex="\hat{t}_r" /> it accepted, and
-          requires
+          remembers, for each file and signer <MathFormula tex="r" after="," />{" "}
+          the last signature time <MathFormula tex="\hat{t}_r" /> it accepted,
+          and requires
         </Paragraph>
         <MathFormula
           display
@@ -577,15 +647,14 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         />
         <Paragraph>
           so an old signature replayed next to a fresh one is caught. the signer
-          sets <MathFormula tex="t_r" />, so a stolen key can still backdate.
-          while a legacy policy is pinned, the build fails if anything exists
-          under /crypto, where the post-quantum files live, so a half-done
-          migration cannot reach the site.
+          sets <MathFormula tex="t_r" after="," /> so a stolen key can still
+          backdate. while a legacy policy is pinned, the build fails if anything
+          exists under /crypto, where the post-quantum files live, so a
+          half-done migration cannot reach the site.
         </Paragraph>
         <Paragraph>
-          i reused libraries wherever one existed: zod for the policy schema, an
-          rfc 8785 serializer for its canonical form, and clap in place of an
-          argument parser i had first written by hand. the new rust code
+          the policy schema is zod, its canonical form an rfc 8785 serializer,
+          and the key tool&apos;s argument parsing clap. the new rust code
           generates and inspects certificates through sequoia and wraps each
           library&apos;s own command-line front end in a few lines; it
           implements no cryptography. an advisory scan found an unsound version

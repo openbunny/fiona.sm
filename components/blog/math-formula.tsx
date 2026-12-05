@@ -1,99 +1,183 @@
-import katex from "katex"
-import type { ReactElement } from "react"
+import type { MathJaxNewcmFont } from "@mathjax/mathjax-newcm-font/js/svg.js"
+import type { LiteElement } from "@mathjax/src/js/adaptors/lite/Element.js"
+import type { LiteAdaptor } from "@mathjax/src/js/adaptors/liteAdaptor.js"
+import { type ReactElement, cache } from "react"
 
-type Alphabet = {
-  readonly upper: number
-  readonly lower: number
-  readonly digit: number
+type MathDocument = {
+  convert(tex: string, options: { display: boolean }): LiteElement
+  outputJax: {
+    font: { loadDynamicFilesSync(): void }
+    fontCache: { cache: ReadonlyMap<string, string> }
+  }
 }
 
-const alphabets = new Map<string, Alphabet>([
-  ["bold", { upper: 0x1d400, lower: 0x1d41a, digit: 0x1d7ce }],
-  ["double-struck", { upper: 0x1d538, lower: 0x1d552, digit: 0x1d7d8 }],
-  ["monospace", { upper: 0x1d670, lower: 0x1d68a, digit: 0x1d7f6 }],
-])
-
-const doubleStruckBmp = new Map<string, string>([
-  ["C", "\u2102"],
-  ["H", "\u210D"],
-  ["N", "\u2115"],
-  ["P", "\u2119"],
-  ["Q", "\u211A"],
-  ["R", "\u211D"],
-  ["Z", "\u2124"],
-])
-
-function mathAlphanumeric(variant: string, char: string): string {
-  const bmpLetter =
-    variant === "double-struck" ? doubleStruckBmp.get(char) : undefined
-  const base = alphabets.get(variant)
-  if (bmpLetter !== undefined || base === undefined) return bmpLetter ?? char
-  const code = char.codePointAt(0) ?? 0
-  if (char >= "A" && char <= "Z") {
-    return String.fromCodePoint(base.upper + code - 0x41)
-  }
-  if (char >= "a" && char <= "z") {
-    return String.fromCodePoint(base.lower + code - 0x61)
-  }
-  if (char >= "0" && char <= "9") {
-    return String.fromCodePoint(base.digit + code - 0x30)
-  }
-  return char
+type Engine = {
+  readonly adaptor: LiteAdaptor
+  readonly document: MathDocument
 }
 
-export function withMathAlphanumerics(markup: string): string {
-  return markup.replaceAll(
-    /<(mi|mn) mathvariant="(bold|double-struck|monospace)">([^<]*)<\/\1>/gu,
-    (_, tag: string, variant: string, text: string) => {
-      const mapped = [...text]
-        .map((char) => mathAlphanumeric(variant, char))
-        .join("")
-      return tag === "mi"
-        ? `<mi mathvariant="normal">${mapped}</mi>`
-        : `<mn>${mapped}</mn>`
-    }
-  )
-}
+let engine: Engine | undefined
 
-export function renderMathMl(tex: string, display: boolean): string {
-  const untrusted: string[] = []
-  const markup = katex.renderToString(tex, {
-    output: "mathml",
-    displayMode: display,
-    throwOnError: true,
-    strict: "error",
-    trust: (context) => {
-      untrusted.push(context.command)
-      return false
-    },
+function mathEngine(): Engine {
+  if (engine) return engine
+  const load = process
+    .getBuiltinModule("node:module")
+    .createRequire(`${process.cwd()}/package.json`)
+  const { mathjax } = load("@mathjax/src/js/mathjax.js")
+  const { TeX } = load("@mathjax/src/js/input/tex.js")
+  const { SVG } = load("@mathjax/src/js/output/svg.js")
+  const { liteAdaptor } = load("@mathjax/src/js/adaptors/liteAdaptor.js")
+  const { RegisterHTMLHandler } = load("@mathjax/src/js/handlers/html.js")
+  load("@mathjax/src/js/input/tex/base/BaseConfiguration.js")
+  load("@mathjax/src/js/input/tex/ams/AmsConfiguration.js")
+  const { MathJaxNewcmFont: fontData } = load(
+    "@mathjax/mathjax-newcm-font/js/svg.js"
+  ) as { MathJaxNewcmFont: typeof MathJaxNewcmFont }
+  mathjax.asyncLoad = (name: string): unknown => load(name)
+  mathjax.asyncIsSynchronous = true
+  const adaptor: LiteAdaptor = liteAdaptor()
+  RegisterHTMLHandler(adaptor)
+  const document: MathDocument = mathjax.document("", {
+    InputJax: new TeX({
+      packages: ["base", "ams"],
+      formatError: (_jax: unknown, error: Error): never => {
+        throw error
+      },
+    }),
+    OutputJax: new SVG({
+      fontData,
+      fontCache: "global",
+      linebreaks: { inline: false },
+    }),
   })
-  if (untrusted.length > 0) {
+  document.outputJax.font.loadDynamicFilesSync()
+  engine = { adaptor, document }
+  return engine
+}
+
+function escapeText(text: string): string {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+}
+
+function exLength(value: string | null, tex: string): number {
+  const match = /^(-?[\d.]+)ex$/u.exec(value ?? "")
+  if (!match?.[1] || !Number.isFinite(Number(match[1]))) {
     throw new Error(
-      `formula uses ${untrusted.join(", ")}, which loads or links outside content: ${tex}`
+      `formula produced an unexpected length ${String(value)}: ${tex}`
     )
   }
-  if (/\sstyle=/u.test(markup)) {
+  return Number(match[1])
+}
+
+function round(value: number): string {
+  return String(Math.round(value * 1000) / 1000)
+}
+
+function baselineAligned(adaptor: LiteAdaptor, svg: LiteElement, tex: string) {
+  const style = adaptor.getAttribute(svg, "style") ?? ""
+  const shift = /^vertical-align: (-?[\d.]+)ex;$/u.exec(style)
+  const depth = shift?.[1] ? -Number(shift[1]) : 0
+  const height = exLength(adaptor.getAttribute(svg, "height"), tex)
+  const box = (adaptor.getAttribute(svg, "viewBox") ?? "")
+    .split(" ")
+    .map(Number)
+  const [x, y, width, boxHeight] = box
+  if (
+    box.length !== 4 ||
+    [x, y, width, boxHeight].some((n) => n === undefined || Number.isNaN(n))
+  ) {
+    throw new Error(`formula produced an unexpected viewBox: ${tex}`)
+  }
+  const unitsPerEx = (boxHeight ?? 0) / height
+  adaptor.removeAttribute(svg, "style")
+  adaptor.setAttribute(svg, "height", `${round(height - depth)}ex`)
+  adaptor.setAttribute(
+    svg,
+    "viewBox",
+    `${String(x)} ${String(y)} ${String(width)} ${round((boxHeight ?? 0) - depth * unitsPerEx)}`
+  )
+  adaptor.setAttribute(svg, "overflow", "visible")
+}
+
+const emittedGlyphs = cache((): Set<string> => new Set())
+
+function glyphDefinitions(
+  markup: string,
+  glyphs: ReadonlyMap<string, string>,
+  emitted: Set<string>,
+  tex: string
+): string {
+  const ids = [
+    ...new Set(
+      [...markup.matchAll(/xlink:href="#([^"]+)"/gu)].map((m) => m[1] ?? "")
+    ),
+  ]
+  const paths = ids.flatMap((id) => {
+    if (emitted.has(id)) return []
+    const path = glyphs.get(id)
+    if (path === undefined) {
+      throw new Error(`formula uses glyph ${id}, which has no path: ${tex}`)
+    }
+    emitted.add(id)
+    return [`<path id="${id}" d="${path}"></path>`]
+  })
+  return paths.length === 0 ? "" : `<defs>${paths.join("")}</defs>`
+}
+
+export function renderMathSvg(
+  tex: string,
+  display: boolean,
+  emitted = new Set<string>()
+): string {
+  const { adaptor, document } = mathEngine()
+  const [svg, ...rest] = adaptor.childNodes(document.convert(tex, { display }))
+  if (svg === undefined || rest.length > 0 || adaptor.kind(svg) !== "svg") {
+    throw new Error(`formula did not render as exactly one svg: ${tex}`)
+  }
+  const element = svg as LiteElement
+  if (display) adaptor.removeAttribute(element, "style")
+  else baselineAligned(adaptor, element, tex)
+  const rendered = adaptor.outerHTML(element)
+  const defs = glyphDefinitions(
+    rendered,
+    document.outputJax.fontCache.cache,
+    emitted,
+    tex
+  )
+  const markup = rendered.replace(
+    /^(<svg[^>]*>)/u,
+    `$1<title>${escapeText(tex)}</title>${defs}`
+  )
+  if (/\sstyle=|<script|<foreignObject|<image|href="(?!#)/iu.test(markup)) {
     throw new Error(
-      `formula renders an inline style attribute, which the CSP blocks: ${tex}`
+      `formula renders markup the CSP blocks or that loads outside content: ${tex}`
     )
   }
-  return withMathAlphanumerics(markup)
+  return markup
 }
 
 export function MathFormula({
   tex,
   display = false,
+  after,
 }: {
   readonly tex: string
   readonly display?: boolean
+  readonly after?: string
 }): ReactElement {
-  const markup = renderMathMl(tex, display)
+  const markup = renderMathSvg(tex, display, emittedGlyphs())
   return display ? (
     <div
-      className="my-6 [scrollbar-width:thin] overflow-x-auto max-sm:text-[0.85em]"
+      className="math my-6 [scrollbar-width:thin] overflow-x-auto max-sm:text-[0.85em]"
       dangerouslySetInnerHTML={{ __html: markup }}
     />
   ) : (
-    <span dangerouslySetInnerHTML={{ __html: markup }} />
+    <span className="whitespace-nowrap">
+      <span className="math" dangerouslySetInnerHTML={{ __html: markup }} />
+      {after}
+    </span>
   )
 }
