@@ -1,0 +1,175 @@
+/** @vitest-environment jsdom */
+
+import { cleanup, render } from "@testing-library/react"
+import { afterEach, describe, expect, it } from "vitest"
+
+import {
+  PostQuantumLead,
+  postQuantumLead,
+  postQuantumNote,
+  postQuantumSteps,
+} from "@/components/canary/post-quantum-verify"
+import { loadAnchor, loadRoot } from "@/lib/pqc/anchor"
+import type { TrustPolicy } from "@/lib/pqc/policy"
+import { policyPath } from "@/lib/pqc/policy"
+
+const { policy } = loadAnchor()
+const classicalFingerprint = (
+  policy.identities.find((identity) => identity.role === "classical")
+    ?.fingerprint ?? ""
+).toUpperCase()
+
+const literals = ["OK", "certificateSha256", "POLICY_SHA256"]
+
+function commandsOf(subject: TrustPolicy): string {
+  return postQuantumSteps(subject)
+    .map((step) => step.command)
+    .join("\n")
+}
+
+function baseName(path: string): string {
+  return path.split("/").at(-1) ?? ""
+}
+
+afterEach(() => {
+  cleanup()
+})
+
+describe("postQuantumSteps for the pinned policy", () => {
+  it("is rendered only because the pinned policy is activated", () => {
+    expect(policy.phase).not.toBe("legacy")
+  })
+
+  it("fetches the pinned epoch's policy from the policy's own origin", () => {
+    const [workspace, first] = postQuantumSteps(policy)
+    expect(workspace?.command).toBe(
+      'workdir="$(mktemp -d)" && cd "$workdir" && export GNUPGHOME="$workdir/gnupg" && mkdir -m 700 "$GNUPGHOME"'
+    )
+    expect(first?.command).toBe(
+      `curl -fsS -o policy.json ${policy.origin}${policyPath(policy.epoch)}`
+    )
+  })
+
+  it("fetches every certificate the policy names and checks its pinned digest", () => {
+    const commands = commandsOf(policy)
+    for (const identity of policy.identities) {
+      expect(commands).toContain(
+        `-o ${identity.role}.asc ${policy.origin}${identity.certificate}`
+      )
+      expect(commands).toContain(
+        `${String(identity.certificateSha256)}  ${identity.role}.asc`
+      )
+    }
+  })
+
+  it("stops every multi-file download at its first failure", () => {
+    const downloads = postQuantumSteps(policy)
+      .map((step) => step.command)
+      .filter((command) => command.split(" -o ").length > 2)
+    expect(downloads.length).toBeGreaterThan(0)
+    for (const command of downloads) {
+      expect(command.startsWith("curl -fsS --fail-early")).toBe(true)
+    }
+  })
+
+  it("verifies every detached signature with both sop implementations", () => {
+    const commands = commandsOf(policy)
+    for (const artifact of policy.artifacts) {
+      const name = baseName(artifact.path)
+      expect(commands).toContain(`-o ${name} ${policy.origin}${artifact.path}`)
+      for (const [role, path] of Object.entries(artifact.signatures)) {
+        const file = `${name}.${role}.sig`
+        expect(commands).toContain(`-o ${file} ${policy.origin}${path}`)
+        for (const tool of ["sqop", "rsopv"]) {
+          expect(commands).toContain(
+            `${tool} verify ${file} ${role}.asc < ${name}`
+          )
+        }
+      }
+    }
+  })
+
+  it("checks the classical signature of every artifact the classical key signs", () => {
+    const commands = commandsOf(policy)
+    for (const artifact of policy.artifacts) {
+      if (artifact.signers.includes("classical")) {
+        expect(commands).toContain(
+          `gpg --assert-signer ${classicalFingerprint} --verify ${baseName(artifact.path)}`
+        )
+      }
+    }
+  })
+
+  it("passes the reader's own policy and digest to the repository checker", () => {
+    expect(postQuantumSteps(policy).at(-1)?.command).toBe(
+      `: "\${POLICY_SHA256:?set POLICY_SHA256 to the digest published outside this site}" && bun run pqc verify --remote ${policy.origin} --trust-anchor policy.json --trust-anchor-sha256 "$POLICY_SHA256" --state pqc-state.json`
+    )
+  })
+})
+
+describe("postQuantumSteps for another epoch", () => {
+  const later: TrustPolicy = {
+    ...policy,
+    epoch: policy.epoch + 41,
+    identities: policy.identities.map((identity) => ({
+      ...identity,
+      certificate: `/crypto/keys/${identity.fingerprint}/${"e".repeat(64)}.asc`,
+      certificateSha256: "e".repeat(64),
+    })),
+  }
+
+  it("derives every path and digest from the policy it is given", () => {
+    const steps = postQuantumSteps(later)
+    const commands = commandsOf(later)
+
+    expect(steps[1]?.command).toContain(policyPath(later.epoch))
+    expect(steps[1]?.comment).toContain(`epoch ${later.epoch}`)
+    expect(commands).not.toContain(policyPath(policy.epoch))
+    for (const identity of policy.identities) {
+      expect(commands).not.toContain(String(identity.certificateSha256))
+    }
+  })
+})
+
+describe("postQuantumSteps for a legacy policy", () => {
+  it("refuses, since nothing post-quantum is published", () => {
+    expect(() => postQuantumSteps(loadRoot().policy)).toThrow(/legacy/)
+  })
+})
+
+describe("post-quantum prose", () => {
+  it("is lowercase apart from literal tool output and policy keys", () => {
+    const prose = [
+      postQuantumLead,
+      postQuantumNote,
+      ...postQuantumSteps(policy).map((step) => step.comment),
+    ]
+    for (const text of prose) {
+      const stripped = literals.reduce(
+        (rest, literal) => rest.replaceAll(literal, ""),
+        text
+      )
+      expect(stripped, text).not.toMatch(/[A-Z]/)
+    }
+  })
+
+  it("names no fingerprint or epoch-specific path in prose", () => {
+    const prose = [
+      postQuantumLead,
+      postQuantumNote,
+      ...postQuantumSteps(policy).map((step) => step.comment),
+    ].join("\n")
+    for (const identity of policy.identities) {
+      expect(prose).not.toContain(identity.fingerprint)
+    }
+    expect(prose).not.toContain(policyPath(policy.epoch))
+  })
+
+  it("renders the lead without card chrome", () => {
+    const { container } = render(<PostQuantumLead />)
+    const lead = container.querySelector("p")
+
+    expect(lead?.textContent).toBe(postQuantumLead)
+    expect(lead?.className).not.toMatch(/\bbg-|\bborder\b|\brounded-/)
+  })
+})

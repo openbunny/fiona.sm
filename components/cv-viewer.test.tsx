@@ -8,7 +8,9 @@ import {
 } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { CvViewer } from "@/components/cv-viewer"
+import { renderToStaticMarkup } from "react-dom/server"
+
+import { CvPreview, CvViewer } from "@/components/cv-viewer"
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -57,6 +59,19 @@ afterEach(() => {
   mocks.cancel.mockClear()
   pdfDocument.getPage.mockClear()
   pdfPage.getViewport.mockClear()
+})
+
+describe("CV preview disclosure", () => {
+  it("is absent from the server-rendered page, so no dead control shows without javascript", () => {
+    expect(renderToStaticMarkup(<CvPreview />)).toBe("")
+  })
+
+  it("appears once the page has hydrated", () => {
+    const { container } = render(<CvPreview />)
+    expect(container.querySelector("summary")?.textContent).toBe(
+      "preview the original pdf"
+    )
+  })
 })
 
 describe("CV document viewer", () => {

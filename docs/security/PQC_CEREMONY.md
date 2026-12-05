@@ -93,8 +93,10 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
 
 5. Renew the canary, and sign the post manifest if a post changed since its
    last signing, then commit both. The ceremony signs these files as they are,
-   and a fresh canary leaves its full 30 days before the next renewal needs
-   new post-quantum signatures:
+   and a fresh canary is signed for 30 days, the statement's lifetime, before
+   the next renewal needs new post-quantum signatures. Releasing it is a
+   separate rule: CI admits a release only while more than 7 days of that
+   lifetime remain ([deployment.md](../deployment.md)):
 
    ```bash
    bun run canary renew
@@ -120,21 +122,26 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
 
    `just pqc` must pass its Rust interop suite and its integration tests.
 
-7. Create and mount an encrypted volume for the key material. An APFS sparse
-   bundle with AES-256 is one option:
+7. Create and mount an AES-256 encrypted APFS volume for the key material.
+   It lives in `~/fiona-pqc.sparsebundle`, outside the repository and any
+   synced folder, and asks for its own password:
 
    ```bash
-   hdiutil create -size 64m -type SPARSEBUNDLE -fs APFS -encryption AES-256 -volname fiona-pqc ~/fiona-pqc.sparsebundle
+   diskutil image create blank --encrypt --size 64m --fs APFS --volumeName fiona-pqc ~/fiona-pqc.sparsebundle
    ```
 
    ```bash
-   hdiutil attach ~/fiona-pqc.sparsebundle
+   just pqc-volume-attach
    ```
+
+   `just pqc-volume-eject` unmounts it; every later session starts with
+   `just pqc-volume-attach`.
 
 8. Generate the composite key. The password is read silently from the
    terminal and passed on a file descriptor, never on the command line. It
-   must be at least 16 bytes; the key is protected with Argon2id (2 GiB of memory) and
-   AES-256-OCB:
+   must be at least 16 bytes and differ from the other passwords; the key is
+   protected with Argon2id (2 GiB of memory) and AES-256-OCB. The new key's
+   fingerprint prints right after the password prompt:
 
    ```bash
    pqc-openpgp generate --profile mldsa87-ed448 --userid "fiona (fiona.sm signing, composite) <mail@fiona.sm>" --key-out /Volumes/fiona-pqc/composite.key --cert-out /Volumes/fiona-pqc/composite.asc --password-file /dev/fd/3 3< <(read -rs -p "composite key password: " p < /dev/tty; printf %s "$p")
@@ -146,86 +153,104 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
    pqc-openpgp generate --profile slhdsa-shake256s --userid "fiona (fiona.sm signing, hash-based) <mail@fiona.sm>" --key-out /Volumes/fiona-pqc/hash-based.key --cert-out /Volumes/fiona-pqc/hash-based.asc --password-file /dev/fd/3 3< <(read -rs -p "hash-based key password: " p < /dev/tty; printf %s "$p")
    ```
 
-10. Record both fingerprints off the machine, on paper or a second device:
+10. Confirm both fingerprints from the certificates and keep a record of them
+    outside this machine if you want an unalterable copy to compare with the
+    published policy:
 
     ```bash
     pqc-openpgp inspect /Volumes/fiona-pqc/composite.asc | jq -r .fingerprint && pqc-openpgp inspect /Volumes/fiona-pqc/hash-based.asc | jq -r .fingerprint
     ```
 
-11. Copy `/Volumes/fiona-pqc` to a second encrypted medium mounted as
-    `/Volumes/fiona-pqc-backup`, detach the original, and rehearse recovery
-    from the copy. The drill also proves each password was typed as intended.
-    Each verify must print a signer:
+11. Copy `/Volumes/fiona-pqc` to a second encrypted medium, detach the
+    original, and rehearse recovery from the copy. The drill proves the copy
+    and each password. Each verify must print a signer:
 
     ```bash
     printf 'recovery drill\n' > /tmp/drill.txt
     ```
 
     ```bash
-    sqop sign --with-key-password=@FD:3 /Volumes/fiona-pqc-backup/composite.key < /tmp/drill.txt > /tmp/drill.sig 3< <(read -rs -p "composite key password: " p < /dev/tty; printf %s "$p") && rsopv verify /tmp/drill.sig /Volumes/fiona-pqc-backup/composite.asc < /tmp/drill.txt && sqop verify /tmp/drill.sig /Volumes/fiona-pqc-backup/composite.asc < /tmp/drill.txt
+    sqop sign --with-key-password=@FD:3 /Volumes/<backup>/composite.key < /tmp/drill.txt > /tmp/drill.sig 3< <(read -rs -p "composite key password: " p < /dev/tty; printf %s "$p") && rsopv verify /tmp/drill.sig /Volumes/<backup>/composite.asc < /tmp/drill.txt && sqop verify /tmp/drill.sig /Volumes/<backup>/composite.asc < /tmp/drill.txt
     ```
 
     Repeat with `hash-based.key` and `hash-based.asc`, detach the backup, and
     reattach the original volume.
 
-12. Stage the next policy epoch in a new staging directory; `<epoch>` is 1
-    for the activation. Set `--issued` to the current UTC time or earlier, and
-    `--expires` at most 400 days later and before either new key expires (730
-    days after generation). `plan` also pins a frozen copy of the site's
-    `fiona.asc` and refuses one whose fingerprint differs from the policy's
-    classical key. It prints nothing for an artifact that is not a clearsigned
-    statement verifying against `fiona.asc`. `--phase` defaults to the pinned
-    phase, or `dual` when that is `legacy`; `--phase pq` moves to the `pq`
-    phase, and no later plan can return to `dual`:
+12. Stage the next policy epoch; `<epoch>` is 1 for the activation. `--issued`
+    defaults to the current minute and `--expires` to one year later; pass
+    both to override them. The policy may last at most 400 days, and not
+    beyond either new key's expiry (730 days after generation). `plan` pins a
+    frozen copy of the site's `fiona.asc`, refuses one whose fingerprint
+    differs from the policy's classical key, and stages nothing for an
+    artifact that is not a clearsigned statement verifying against
+    `fiona.asc`. The phase is the pinned one, or `dual` when that is `legacy`:
 
     ```bash
-    bun run pqc ceremony plan --staging /Volumes/fiona-pqc/staging-<epoch> --composite-cert /Volumes/fiona-pqc/composite.asc --hash-cert /Volumes/fiona-pqc/hash-based.asc --composite-key /Volumes/fiona-pqc/composite.key --hash-key /Volumes/fiona-pqc/hash-based.key --issued YYYY-MM-DDTHH:MM:SSZ --expires YYYY-MM-DDTHH:MM:SSZ
+    just pqc-plan <epoch>
     ```
 
-    It logs the policy's SHA-256 to the terminal and prints one command per
-    signature: a `gpg` command for the YubiKey (PIN and touch) and `sqop sign`
-    commands for the new keys, whose password prompts name the key's
-    fingerprint. Each command writes `<output>.partial` and renames it only
-    when signing succeeds. Record the SHA-256 off the machine with the
-    fingerprints from step 10. Read the policy file in the staging directory
-    before signing it.
+    For other values, run
+    `bun run pqc ceremony plan --staging /Volumes/fiona-pqc/staging-<epoch> …`
+    with `--issued`, `--expires` or `--phase pq`; `pq` is final, and no later
+    plan can return to `dual`. `plan` logs the policy's SHA-256 and saves one
+    signing command per signature to
+    `/Volumes/fiona-pqc/staging-<epoch>.commands`: one password prompt per
+    post-quantum key, naming its fingerprint, then a `gpg` command for the
+    YubiKey (PIN and touch) and the `sqop sign` commands, which read each
+    password from an unexported shell variable on a file descriptor; a final
+    `unset` clears them. Run the file as one script. Each command writes its
+    signature in a private run directory beside the staging and moves it
+    into place only when signing succeeds; artifacts are signed from copies
+    of the bytes `plan` verified, and a signature is refused if the live file
+    changed since. Record the
+    SHA-256 off the machine with the fingerprints, and read
+    `staging-<epoch>/crypto/policy/<epoch>.json` before signing it.
 
-13. Run every printed command yourself, one at a time.
-
-14. Verify the staged result as if it were published:
+13. Sign. The recipe runs the saved commands in order and stops at the first
+    failure; rerunning it signs everything again. It asks for each key's
+    password once, at the start, and the YubiKey for its PIN and a touch:
 
     ```bash
-    bun run pqc ceremony verify --staging /Volumes/fiona-pqc/staging-<epoch>
+    just pqc-sign <epoch>
     ```
 
-    Continue only on `authenticated` for `<epoch>`.
+14. Verify the staged result as if it were published, and continue only on
+    `authenticated` for `<epoch>`:
+
+    ```bash
+    just pqc-verify <epoch>
+    ```
 
 15. Promote it. This copies the files the policy names into `public/crypto/`
     and pins `<epoch>` in `lib/pqc/anchor/`:
 
     ```bash
-    bun run pqc ceremony finalize --staging /Volumes/fiona-pqc/staging-<epoch>
+    just pqc-finalize <epoch>
     ```
 
 16. Optional, while the volume is mounted: publish the post about the
     migration. Refresh the draft in `drafts/blog/post-quantum-migration/` with
     what this run showed, move it into `app/blog/` and register it as
     `docs/adding-a-post.md` describes, then sign the manifest and add its
-    post-quantum signatures, running each printed command:
+    post-quantum signatures:
 
     ```bash
     bun run build && bun run manifest generate && bun run manifest sign
     ```
 
     ```bash
-    bun run pqc resign --artifact /posts.asc --composite-key /Volumes/fiona-pqc/composite.key --hash-key /Volumes/fiona-pqc/hash-based.key
+    just pqc-resign /posts.asc
     ```
 
     A post published later follows `docs/adding-a-post.md`, which ends with
     the same `resign` step.
 
-17. Run the gates and verify the export in the Nix shell, where both
-    verifiers exist:
+17. Verify the finalized tree locally in the Nix shell, where both
+    verifiers exist. `just check` runs the source gates; `build:cloudflare`
+    verifies the canary and the post manifest against `fiona.asc`, and its
+    `pqc gate` the policy chain and every post-quantum signature with `rsopv`
+    and `sqop`; `pqc verify` checks the export as a reader would and, on
+    success, updates your rollback-detection state. Nothing here publishes:
 
     ```bash
     just check
@@ -238,7 +263,7 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
 18. Detach the volume:
 
     ```bash
-    hdiutil detach /Volumes/fiona-pqc
+    just pqc-volume-eject
     ```
 
 19. Publish the policy SHA-256 from step 12 through a channel the site does
@@ -248,16 +273,23 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
 
 20. Review the full diff and make the commit yourself.
 
-21. Deploy from the Nix shell, then push:
+21. Push `main`; that push is the release. Do not run `bun run deploy`: CI
+    deploys the push, and a local upload would publish the commit twice and
+    skip the CI-only gates. CI's `check` (`just quality`) and `e2e` jobs run
+    on the pushed commit, the `admit` job and the `deploy` job refuse it once
+    `main` has moved past it, and `deploy` repeats the `build:cloudflare`
+    gates before the token is used. Wait for the `deploy` job to pass. If a
+    job fails for a transient reason, rerun the whole current workflow
+    (**Re-run all jobs**): `deploy` accepts only its own attempt's `admit`. If
+    it fails for a real reason, fix the cause, commit and push again;
+    rerunning an older run is refused. `docs/deployment.md` describes the job and the emergency
+    fallback.
 
-    ```bash
-    bun run deploy
-    ```
-
-22. From the second machine, verify the live site against a copy of
-    `/crypto/policy/<epoch>.json` and the SHA-256 you recorded in step 12, not
-    one fetched from the site. Then check the production headers, and that
-    `/canary` shows the policy's epoch and digest:
+22. After the `deploy` job passes, verify the live site from the second
+    machine against a copy of `/crypto/policy/<epoch>.json` and the SHA-256
+    you recorded in step 12, not one fetched from the site. Then check the
+    production headers, and that `/canary` shows the policy's epoch and
+    digest:
 
     ```bash
     bun run pqc verify --remote https://fiona.sm --trust-anchor /path/to/<epoch>.json --trust-anchor-sha256 RECORDED_SHA256 --state ~/fiona-pqc-state.json
@@ -285,14 +317,40 @@ so. Print the commands, which replace the files at
 `public/crypto/signatures/<artifact>.<fingerprint>.sig`, with:
 
 ```bash
-bun run pqc resign --composite-key /Volumes/fiona-pqc/composite.key --hash-key /Volumes/fiona-pqc/hash-based.key
+just pqc-volume-attach && just pqc-resign
 ```
 
-`resign` first checks each artifact's classical signature against the pinned
-`fiona.asc` and prints nothing if one fails, so run it after `canary renew` or
-`manifest sign` has finished. Run the commands, then confirm with
-`bun run pqc verify --site public`. `--artifact /canary.asc` limits the output
-to one file.
+Historical post-quantum proof is not kept. `canary renew` archives the
+previous statement and key under `public/canary/`, and `manifest generate`
+keeps every revision of the article text, but `pqc resign` writes the new
+detached signatures to the same fingerprint-named paths, so the previous
+statement's post-quantum signatures are replaced, not archived. Nothing
+automates keeping them, and no published file claims it.
+
+To keep them by hand, copy the outgoing set into a private checkpoint
+outside `public/` before `canary renew`, `manifest generate` or a standalone
+`manifest sign` replaces an artifact, not only before re-signing:
+
+- the exact bytes of `canary.asc`, `posts.asc` and
+  `.well-known/security.txt` as published;
+- their detached signatures under `public/crypto/signatures/`;
+- every certificate any policy in the signed chain names, under
+  `public/crypto/keys/`, including outgoing authorizers from earlier epochs
+  after a key rotation, not only the pinned policy's;
+- the signed policy chain from `lib/pqc/anchor/0.json` to the pinned epoch,
+  with each epoch's policy signatures under `public/crypto/policy/`;
+- the pinned policy's SHA-256 as recorded outside this machine, which is
+  the trust reference a later check starts from.
+
+A private checkpoint preserves that evidence for a later check. On its own
+it does not show that those bytes were ever published.
+
+`just pqc-resign` runs the commands `bun run pqc resign` prints, in order,
+and stops at the first failure. `resign` first checks each artifact's
+classical signature against the pinned `fiona.asc` and prints nothing if one
+fails, so run it after `canary renew` or `manifest sign` has finished. Confirm
+with `bun run pqc verify --site public`. `just pqc-resign /canary.asc` limits
+it to one file.
 
 ### Renewing the policy and the keys
 
@@ -309,32 +367,56 @@ key. Pass the new certificates and keys as in step 12, and the replaced keys as
 the fingerprint it expects. Artifact signatures move to paths that name the
 new fingerprints, so the old epoch's files stay as they were.
 
-The `pq` phase stops requiring the YubiKey's signature on the artifacts, but
-not on the policy: the classical key co-signs every policy epoch in every
+In the post-quantum evaluator, the `pq` phase stops requiring the YubiKey's
+signature on the artifacts; the build's classical gates (`verify-asc` and
+`manifest verify`) still require the canary's and the manifest's
+clearsignatures in every phase. The evaluator keeps requiring it
+on the policy: the classical key co-signs every policy epoch in every
 phase. Losing it therefore blocks policy changes the same way losing a PQ key
-does.
+does. Replacing the classical key is not supported by these commands: while a
+policy is pinned, `bun run canary renew --rotate` refuses before any key use,
+with `.signing.lock` already taken, and `ceremony plan` refuses a classical certificate whose fingerprint
+differs from the pinned one. A classical rotation or recovery needs a design
+and an owner decision first.
 
 ### Deploy paths
 
 The gate runs in every deploy path: `build:cloudflare` with `--site out`, and
 `vercel.json` with `--site public`. Before activation it
 passes, but only while no `/crypto/` directory exists. After activation it
-requires both verifiers, and so does GitHub CI's `e2e` job, which builds the
-Cloudflare export. Step 2 lists what to change before an activated commit
-reaches `main`.
+requires both verifiers, and so do GitHub CI's `e2e` and `deploy` jobs, which
+build the Cloudflare export. Step 2 lists what to change before an activated
+commit reaches `main`.
 
 ### Partial or failed ceremonies
 
 `plan` creates the staging directory only after planning succeeds and never
-overwrites a file. A signing command that fails leaves only
-`<output>.partial`; delete it and run the command again. `verify` changes
-nothing and fails unless the staging advances the pinned epoch by exactly one.
-`finalize` re-verifies first. It refuses `.partial` and `.tmp-*` leftovers in
-the staging, `public/crypto/` and `lib/pqc/anchor/`, promotes only the files
-the verified policy names, and refuses symbolic links and files with different
-content. It writes the site files first, then the anchor, and the pin last. An
-interrupted `finalize` can be rerun: identical files and an identical anchor
-are accepted, and a staging that is already pinned is reported as finalized.
+overwrites a file. The printed signing script takes `.signing.lock` at the
+checkout root, the same file whatever `--site` points to, so it never runs alongside `canary renew`, `manifest generate`,
+`manifest sign` or `finalize`, and releases it when it exits. Before asking for
+any password it compares the frozen copy of every input and of `pin.json` with
+the live file and stops if one changed; nothing is signed then. It creates a
+private run directory (`run.XXXXXX`, mode 0700) inside its work directory and
+writes every signature there first. Each signature moves into place only after
+its input is compared again, and only if no directory sits at the output path;
+the script stops at the first failure and removes the run directory on exit.
+Signatures moved before a failure stay in place, so rerun the whole script.
+Passwords are read from `/dev/tty` byte for byte, including leading and
+trailing spaces. `verify` changes nothing and fails unless the staging advances
+the pinned epoch by exactly one.
+`finalize` holds the same `.signing.lock`, reads the pin under it, and accepts
+only the exact file set the policy names: its certificates and artifact
+signatures, and a policy signature from each key that must authorize it. It
+reads every staged file once and verifies those exact bytes from epoch 0
+through the pinned epoch to the staged one before it writes anything. It
+refuses `.partial` and `.tmp-*` leftovers in the staging, `public/crypto/` and
+`lib/pqc/anchor/`, a staging that is not the pinned epoch's successor,
+symbolic links and files with different content. It writes the site files
+first, then the anchor, verifies the site again as the new epoch, and writes
+the pin last; if that check fails, the pin still names the previous epoch and
+`finalize` can be rerun once the cause is fixed. Identical files and an
+identical anchor are accepted on a rerun, and a staging that is already pinned
+is reported as finalized only if the published site still verifies.
 Until the pin is written, `pqc gate` fails because `/crypto/` exists under a
 `legacy` pin, and its error points back to `finalize`. A key generated in an
 abandoned run is never published; destroy it with the volume.

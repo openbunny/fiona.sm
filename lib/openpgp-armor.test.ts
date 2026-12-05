@@ -13,6 +13,7 @@ import { canary } from "@/lib/canary/canary"
 import {
   algorithmFromPublicKey,
   binaryFromPublicKey,
+  clearsignedCleartext,
   fingerprintFromPublicKey,
   primaryUserIdFromPublicKey,
   verifiedClearsignedArmor,
@@ -434,5 +435,25 @@ describe("binaryFromPublicKey", () => {
     await expect(binaryFromPublicKey(smuggled)).rejects.toThrow(
       /carries \d+ keys, expected exactly one/
     )
+  })
+})
+
+describe("clearsignedCleartext", () => {
+  it.each([
+    "public/canary.asc",
+    "public/posts.asc",
+    "public/.well-known/security.txt",
+  ])("returns the text the signature over %s verifies", async (path) => {
+    const armored = readFileSync(join(root, path), "utf8")
+    expect(await clearsignedCleartext(armored)).toBe(
+      await verifyClearsigned(armored, publicKey)
+    )
+  })
+
+  it("rejects text outside the armored block", async () => {
+    await expect(
+      clearsignedCleartext(`${prepended}${statement}`)
+    ).rejects.toThrow(/outside the armored block/u)
+    await expect(clearsignedCleartext(fixturePublicKey)).rejects.toThrow()
   })
 })

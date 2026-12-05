@@ -1,16 +1,16 @@
 import { readFileSync } from "node:fs"
-import { join } from "node:path"
-import { mkdir } from "node:fs/promises"
+import { mkdir, mkdtemp } from "node:fs/promises"
+import { dirname, join, resolve } from "node:path"
 
 import { Command, Option } from "commander"
 import { consola } from "consola"
 
-import { anchorDir, loadAnchor, loadRoot } from "@/lib/pqc/anchor"
+import { anchorDir, checkoutRoot, loadAnchor, loadRoot } from "@/lib/pqc/anchor"
 import {
   type KeyPaths,
-  alreadyFinalized,
-  finalize,
-  overlaySite,
+  finalizeStaging,
+  freezeInputs,
+  freezePin,
   planActivation,
   requireClassicallySigned,
   resignCommands,
@@ -21,9 +21,9 @@ import {
 import { sopChecker } from "@/lib/pqc/checker"
 import { type Evaluation, type Finding, evaluate } from "@/lib/pqc/evaluate"
 import { runGate } from "@/lib/pqc/gate"
-import { algorithmNames, parsePolicy } from "@/lib/pqc/policy"
+import { algorithmNames, parsePolicy, sha256Hex } from "@/lib/pqc/policy"
 import { localSite, remoteSite } from "@/lib/pqc/site"
-import { readState, writeState } from "@/lib/pqc/state"
+import { lockState } from "@/lib/pqc/state"
 
 const log = consola
   .create({ stdout: process.stderr, stderr: process.stderr })
@@ -246,14 +246,21 @@ program
         if (!options.site && !options.remote) {
           throw new Error("pass --site <dir> or --remote <origin>")
         }
-        if (options.trustAnchorSha256 && !options.trustAnchor) {
-          throw new Error("--trust-anchor-sha256 needs --trust-anchor")
+        if (options.trustAnchorSha256 !== undefined) {
+          if (!/^[0-9a-f]{64}$/iu.test(options.trustAnchorSha256)) {
+            throw new Error(
+              `--trust-anchor-sha256 must be 64 hexadecimal digits, not ${JSON.stringify(options.trustAnchorSha256)}`
+            )
+          }
+          if (!options.trustAnchor) {
+            throw new Error("--trust-anchor-sha256 needs --trust-anchor")
+          }
         }
         const anchor = options.trustAnchor
           ? parsePolicy(readFileSync(options.trustAnchor))
           : loadAnchor()
         if (
-          options.trustAnchorSha256 &&
+          options.trustAnchorSha256 !== undefined &&
           anchor.sha256 !== options.trustAnchorSha256.toLowerCase()
         ) {
           throw new Error(
@@ -265,21 +272,25 @@ program
             "using the repository's pinned anchor; pass --trust-anchor with independently obtained bytes for an independent check"
           )
         }
-        const state = options.state ? await readState(options.state) : undefined
-        const evaluation = await evaluate({
-          anchor,
-          reader: options.remote
-            ? remoteSite(options.remote)
-            : localSite(options.site ?? "out"),
-          checker: sopChecker(),
-          now: new Date(),
-          state,
-        })
-        report(evaluation, Boolean(options.json))
-        if (options.state && evaluation.nextState) {
-          await writeState(options.state, evaluation.nextState)
+        const lock = options.state ? await lockState(options.state) : undefined
+        try {
+          const evaluation = await evaluate({
+            anchor,
+            reader: options.remote
+              ? remoteSite(options.remote)
+              : localSite(options.site ?? "out"),
+            checker: sopChecker(),
+            now: new Date(),
+            state: lock?.state,
+          })
+          if (lock && evaluation.nextState) {
+            await lock.commit(evaluation.nextState)
+          }
+          report(evaluation, Boolean(options.json))
+          return evaluation.status === "failed" ? exitFailed : 0
+        } finally {
+          await lock?.release()
         }
-        return evaluation.status === "failed" ? exitFailed : 0
       })
   )
 
@@ -313,34 +324,58 @@ program
       hashKey?: string
     }) =>
       guarded(async () => {
-        const { policy } = loadAnchor()
+        const pinned = loadAnchor()
+        const { policy } = pinned
         if (policy.phase === "legacy") {
           throw new Error(
             "the pinned policy is not activated; nothing to re-sign"
           )
         }
-        const commands = resignCommands(
-          policy,
-          options.site,
-          keyPaths(options),
-          options.artifact
-        )
-        if (commands.length === 0) throw new Error("no artifact matches")
+        const paths = policy.artifacts
+          .filter((artifact) => Object.keys(artifact.signatures).length > 0)
+          .map((artifact) => artifact.path)
+          .filter((path) => !options.artifact || path === options.artifact)
+        if (paths.length === 0) throw new Error("no artifact matches")
         const reader = localSite(options.site)
         const classical = policy.identities.find(
           (identity) => identity.role === "classical"
         )
         const certificate =
           classical && (await reader.read(classical.certificate))
-        if (!certificate)
+        if (!classical || !certificate)
           throw new Error("the pinned classical certificate is missing")
-        await requireClassicallySigned(
-          policy.artifacts
-            .map((artifact) => artifact.path)
-            .filter((path) => !options.artifact || path === options.artifact),
+        if (sha256Hex(certificate) !== classical.certificateSha256) {
+          throw new Error(
+            `${classical.certificate} does not match the sha-256 the pinned policy names`
+          )
+        }
+        const checker = sopChecker()
+        const facts = await checker.inspectCertificate("classical", certificate)
+        if (facts.fingerprint !== classical.fingerprint) {
+          throw new Error(
+            `${classical.certificate} is ${facts.fingerprint}, the pinned policy names ${classical.fingerprint}`
+          )
+        }
+        const verified = await requireClassicallySigned(
+          paths,
           reader,
           certificate,
-          sopChecker()
+          checker
+        )
+        const work = await mkdtemp(
+          join(dirname(resolve(options.site)), ".pqc-resign-")
+        )
+        const commands = resignCommands(
+          policy,
+          options.site,
+          keyPaths(options),
+          work,
+          await freezeInputs(work, verified),
+          options.artifact,
+          {
+            lockRoot: checkoutRoot,
+            pin: await freezePin(work, anchorDir, pinned),
+          }
         )
         for (const command of commands) process.stdout.write(`${command}\n`)
         return 0
@@ -414,7 +449,7 @@ ceremony
           expires: options.expires,
           checker: sopChecker(),
         })
-        await requireClassicallySigned(
+        const verified = await requireClassicallySigned(
           plan.steps
             .map((step) => step.input)
             .filter((path) => !path.startsWith("/crypto/")),
@@ -422,8 +457,19 @@ ceremony
           classicalCertificate,
           sopChecker()
         )
-        await mkdir(options.staging, { mode: 0o700 })
+        const work = `${resolve(options.staging)}.work`
+        try {
+          await mkdir(options.staging, { mode: 0o700 })
+          await mkdir(work, { mode: 0o700 })
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error
+          throw new Error(
+            `${options.staging} or ${work} already exists. If nothing was signed from that plan, delete both and plan again; never plan again into a staging directory that already holds signatures; use a new staging directory instead.`,
+            { cause: error }
+          )
+        }
         await writeStaging(options.staging, plan)
+        const frozen = await freezeInputs(work, verified)
         log.info(
           `staged policy epoch ${plan.policy.policy.epoch}, sha256 ${plan.policy.sha256}`
         )
@@ -438,7 +484,13 @@ ceremony
           options.staging,
           options.site,
           keyPaths(options),
-          anchor.policy
+          work,
+          frozen,
+          anchor.policy,
+          {
+            lockRoot: checkoutRoot,
+            pin: await freezePin(work, anchorDir, anchor),
+          }
         )) {
           process.stdout.write(`${command}\n`)
         }
@@ -483,33 +535,18 @@ ceremony
   .option("--site <dir>", "Directory to promote into", "public")
   .action((options: { staging: string; site: string }) =>
     guarded(async () => {
-      const anchor = loadAnchor()
-      if (await alreadyFinalized(options.staging, anchor)) {
-        log.success(
-          `already finalized: lib/pqc/anchor pins epoch ${anchor.policy.epoch}, the staged policy`
-        )
-        return 0
-      }
-      const evaluation = await evaluate({
-        anchor,
-        reader: overlaySite(options.staging, options.site),
+      const result = await finalizeStaging({
+        staging: options.staging,
+        site: options.site,
+        anchorDir,
+        lockRoot: checkoutRoot,
         checker: sopChecker(),
         now: new Date(),
       })
-      report(evaluation, false)
-      if (evaluation.epoch !== anchor.policy.epoch + 1) {
-        throw new Error(
-          "staging does not advance the pinned epoch by exactly one"
-        )
-      }
-      const promoted = await finalize(
-        options.staging,
-        options.site,
-        anchorDir,
-        evaluation
-      )
       log.success(
-        `promoted ${promoted.length} files; lib/pqc/anchor now pins epoch ${evaluation.epoch}`
+        result.kind === "promoted"
+          ? `promoted ${result.files.length} files; lib/pqc/anchor now pins epoch ${result.epoch}, and the site verifies from epoch 0 to it`
+          : `already finalized: lib/pqc/anchor pins epoch ${result.epoch}, and the site verifies from epoch 0 to it`
       )
       return 0
     })

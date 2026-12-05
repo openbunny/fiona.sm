@@ -32,6 +32,8 @@ describe("CanaryStatus", () => {
     expect(markup).not.toContain("clock appears to be wrong")
     expect(markup).not.toContain("may not be due at all")
     expect(markup).toContain('data-clock="static"')
+    expect(markup).toContain("not compared yet")
+    expect(markup).not.toContain(">current<")
   })
 
   it("gives a reader with no javascript the date and what passing it means", () => {
@@ -180,7 +182,7 @@ describe("CanaryStatus", () => {
     const sentence = screen.getByText(/must be replaced by/)
     expect(sentence.textContent).toContain("signed on 25 august 2026")
     expect(sentence.textContent).toContain(
-      "the device clock is therefore wrong"
+      "either that clock or the signing date is wrong"
     )
     expect(sentence.textContent).toContain("against an independent clock")
     expect(sentence.textContent).not.toContain("may not be due at all")

@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import { canary } from "@/lib/canary/canary"
+import { releaseAdmits } from "@/lib/canary/renewal-reminder"
 import { fingerprintRows } from "@/lib/canary/fingerprint"
 import { daysUntil, formatLongDateTime } from "@/lib/iso-date"
 import { maxRenewDays } from "@/lib/renew/renew-days"
@@ -40,8 +41,8 @@ describe("canary signing instant", () => {
 })
 
 describe("canary renewal window", () => {
-  it("is more than fourteen days from renewBy", () => {
-    expect(daysUntil(canary.renewBy)).toBeGreaterThan(14)
+  it("leaves more than the release minimum before renewBy (UTC today)", () => {
+    expect(releaseAdmits(canary.renewBy)).toBe(true)
   })
 
   it("spans at least one day from the signing date", () => {

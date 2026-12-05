@@ -4,6 +4,7 @@ import { dirname, join } from "node:path"
 
 import { afterEach, describe, expect, it } from "vitest"
 
+import { buildManifestText } from "@/lib/manifest/manifest-text"
 import { planActivation } from "@/lib/pqc/ceremony"
 import type {
   CertificateFacts,
@@ -15,7 +16,7 @@ import type {
   SiteReader,
   VerifierState,
 } from "@/lib/pqc/evaluate"
-import { evaluate } from "@/lib/pqc/evaluate"
+import { VerifierUnavailableError, evaluate } from "@/lib/pqc/evaluate"
 import { runGate } from "@/lib/pqc/gate"
 import {
   type IdentityRole,
@@ -28,6 +29,8 @@ import {
   serializePolicy,
   sha256Hex,
 } from "@/lib/pqc/policy"
+import { lockState } from "@/lib/pqc/state"
+import { buildCanaryPlaintext } from "@/lib/renew/canary-text"
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
@@ -38,6 +41,23 @@ const hashBased = "c".repeat(64)
 const rogue = "d".repeat(64)
 const replacement = "e".repeat(64)
 const now = new Date("2026-12-10T00:00:00Z")
+const userId = "fiona <mail@fiona.sm>"
+const canaryBody = buildCanaryPlaintext({
+  name: "fiona",
+  email: "mail@fiona.sm",
+  signedAt: "2026-12-04T10:00:00Z",
+  renewBy: "2027-01-03",
+  moneroBlockHeight: 1,
+  moneroBlockHash: "f".repeat(64),
+})
+const postsBody = buildManifestText({
+  fingerprint: classical,
+  entries: [{ slug: "a-post", sha256: "9".repeat(64) }],
+})
+const bodies: Readonly<Record<string, string>> = {
+  "/canary.asc": canaryBody,
+  "/posts.asc": postsBody,
+}
 
 type Files = Map<string, Uint8Array>
 
@@ -50,6 +70,7 @@ function certificate(
   const facts: CertificateFacts = {
     fingerprint,
     version,
+    userIds: [userId],
     keys: [
       {
         fingerprint,
@@ -144,6 +165,9 @@ function checker(options: CheckerOptions = {}): Checker {
           }
         : { kind: "invalid", detail: "clearsigned signature does not verify" }
     },
+    async clearsignedText(artifact) {
+      return (JSON.parse(decoder.decode(artifact)) as { body: string }).body
+    },
   }
 }
 
@@ -203,8 +227,8 @@ const anchor: ParsedPolicy = parsePolicy(policyBytes(anchorPolicy))
 function baseSite(): Files {
   return new Map([
     ["/fiona.asc", certificate(classical, 22, 4)],
-    ["/canary.asc", clearsigned(classical, "canary", "2026-12-04T10:00:00Z")],
-    ["/posts.asc", clearsigned(classical, "posts", "2026-12-04T10:00:00Z")],
+    ["/canary.asc", clearsigned(classical, canaryBody, "2026-12-04T10:00:00Z")],
+    ["/posts.asc", clearsigned(classical, postsBody, "2026-12-04T10:00:00Z")],
   ])
 }
 
@@ -320,6 +344,26 @@ describe("activation", () => {
     })
   })
 
+  it("reports a canary past its renew-by date without failing authentication", async () => {
+    const { files } = await activatedSite()
+    const evaluation = await run(files, {
+      at: new Date("2027-01-04T00:00:00Z"),
+    })
+    expect(codes(evaluation)).toEqual([])
+    expect(evaluation.status).toBe("authenticated")
+    expect(
+      evaluation.findings.filter(
+        (finding) => finding.code === "STATEMENT_ENDED"
+      )
+    ).toEqual([
+      expect.objectContaining({ severity: "notice", subject: "/canary.asc" }),
+    ])
+    const onTheDay = await run(files, { at: new Date("2027-01-03T23:59:00Z") })
+    expect(
+      onTheDay.findings.some((finding) => finding.code === "STATEMENT_ENDED")
+    ).toBe(false)
+  })
+
   it("requires the classical anchor to authorize the new policy", async () => {
     const { files } = await activatedSite()
     files.delete(policySignaturePath(1, classical))
@@ -352,7 +396,7 @@ describe("activation", () => {
     const { files } = await activatedSite()
     files.set(
       "/canary.asc",
-      clearsigned(classical, "canary", "2026-12-04T10:00:00Z").map((b, i) =>
+      clearsigned(classical, canaryBody, "2026-12-04T10:00:00Z").map((b, i) =>
         i === 20 ? b ^ 1 : b
       )
     )
@@ -831,11 +875,7 @@ describe("coverage of the remaining codes", () => {
       }
       files.set(
         artifact,
-        clearsigned(
-          classical,
-          artifact === "/canary.asc" ? "canary" : "posts",
-          ""
-        )
+        clearsigned(classical, must(bodies[artifact], artifact), "")
       )
     }
     const state: VerifierState = {
@@ -992,5 +1032,231 @@ describe("coverage of the remaining codes", () => {
     const evaluation = await run(files)
     expect(codes(evaluation)).toEqual([])
     expect(evaluation.status).toBe("authenticated")
+  })
+})
+
+describe("artifact subject and revision order", () => {
+  function publishArtifact(
+    files: Files,
+    path: string,
+    body: string,
+    createdAt = "2026-12-04T10:00:00Z"
+  ) {
+    const bytes = clearsigned(classical, body, createdAt)
+    files.set(path, bytes)
+    for (const fingerprint of [composite, hashBased]) {
+      files.set(
+        artifactSignaturePath(path, fingerprint),
+        sign(fingerprint, bytes)
+      )
+    }
+  }
+
+  it("rejects a correctly signed manifest served as the canary", async () => {
+    const { files } = await activatedSite()
+    publishArtifact(files, "/canary.asc", postsBody)
+    const evaluation = await run(files)
+    expect(codes(evaluation)).toEqual(["WRONG_SUBJECT"])
+    expect(evaluation.findings.at(-1)?.subject).toBe("/canary.asc")
+    expect(evaluation.status).toBe("failed")
+    expect(evaluation.nextState).toBeUndefined()
+  })
+
+  it("rejects a manifest that declares a key other than the classical identity", async () => {
+    const { files } = await activatedSite()
+    publishArtifact(
+      files,
+      "/posts.asc",
+      buildManifestText({ fingerprint: "e".repeat(40), entries: [] })
+    )
+    const evaluation = await run(files)
+    expect(codes(evaluation)).toEqual(["WRONG_SUBJECT"])
+    expect(evaluation.findings.at(-1)?.detail).toMatch(/declares key e{40}/u)
+  })
+
+  it("rejects a canary naming an identity the classical certificate does not certify", async () => {
+    const { files } = await activatedSite()
+    publishArtifact(
+      files,
+      "/canary.asc",
+      canaryBody.replace(userId, "mallory <mail@fiona.sm>")
+    )
+    expect(codes(await run(files))).toEqual(["WRONG_SUBJECT"])
+  })
+
+  it("fails closed on an artifact path with no subject check", async () => {
+    const { files, plan } = await activatedSite()
+    const extra = {
+      path: "/extra.txt",
+      signers: ["classical", "composite", "hash-based"] as IdentityRole[],
+      signatures: {
+        composite: artifactSignaturePath("/extra.txt", composite),
+        "hash-based": artifactSignaturePath("/extra.txt", hashBased),
+      },
+    }
+    const two = nextPolicy(plan.policy, {
+      artifacts: [...plan.policy.policy.artifacts, extra],
+    })
+    publishSigned(files, two, 2, [classical, composite, hashBased])
+    publishArtifact(files, "/extra.txt", canaryBody)
+    const evaluation = await run(files)
+    expect(evaluation.epoch).toBe(2)
+    expect(codes(evaluation)).toEqual(["UNSUPPORTED_ARTIFACT"])
+    expect(evaluation.nextState).toBeUndefined()
+  })
+
+  it("refuses different bytes signed at the remembered time and accepts an exact repeat", async () => {
+    const { files } = await activatedSite()
+    const state = must((await run(files)).nextState, "state")
+    expect(codes(await run(files, { state }))).toEqual([])
+    publishArtifact(
+      files,
+      "/canary.asc",
+      canaryBody.replace("block 1", "block 2")
+    )
+    const evaluation = await run(files, { state })
+    expect(codes(evaluation)).toEqual([
+      "AMBIGUOUS_REVISION",
+      "AMBIGUOUS_REVISION",
+      "AMBIGUOUS_REVISION",
+    ])
+    expect(evaluation.nextState).toBeUndefined()
+  })
+
+  it("accepts a later revision of the same artifact", async () => {
+    const { files } = await activatedSite()
+    const state = must((await run(files)).nextState, "state")
+    const bytes = clearsigned(
+      classical,
+      canaryBody.replace("block 1", "block 2"),
+      "2026-12-08T00:00:00Z"
+    )
+    files.set("/canary.asc", bytes)
+    for (const fingerprint of [composite, hashBased]) {
+      files.set(
+        artifactSignaturePath("/canary.asc", fingerprint),
+        sign(fingerprint, bytes, "2026-12-08T00:00:00Z")
+      )
+    }
+    const evaluation = await run(files, { state })
+    expect(codes(evaluation)).toEqual([])
+    expect(evaluation.nextState?.artifacts["/canary.asc"]?.sha256).toBe(
+      sha256Hex(bytes)
+    )
+  })
+})
+
+describe("remembered state under concurrent verification", () => {
+  const dirs: string[] = []
+  afterEach(async () => {
+    for (const dir of dirs.splice(0))
+      await rm(dir, { recursive: true, force: true })
+  })
+
+  async function revisions() {
+    const older = (await activatedSite()).files
+    const newer = new Map(older)
+    const bytes = clearsigned(
+      classical,
+      canaryBody.replace("block 1", "block 2"),
+      "2026-12-08T00:00:00Z"
+    )
+    newer.set("/canary.asc", bytes)
+    for (const fingerprint of [composite, hashBased]) {
+      newer.set(
+        artifactSignaturePath("/canary.asc", fingerprint),
+        sign(fingerprint, bytes, "2026-12-08T00:00:00Z")
+      )
+    }
+    return { older, newer, newest: sha256Hex(bytes) }
+  }
+
+  function gated(
+    files: Files,
+    entered: () => void,
+    gate: Promise<void>
+  ): SiteReader {
+    return {
+      async read(path) {
+        entered()
+        await gate
+        return files.get(path)
+      },
+    }
+  }
+
+  async function verifyInto(statePath: string, reader: SiteReader) {
+    const lock = await lockState(statePath, { attempts: 5000, delayMs: 1 })
+    try {
+      const evaluation = await evaluate({
+        anchor,
+        reader,
+        checker: checker(),
+        now,
+        state: lock.state,
+      })
+      if (evaluation.nextState) await lock.commit(evaluation.nextState)
+      return evaluation
+    } finally {
+      await lock.release()
+    }
+  }
+
+  async function rememberedCanary(statePath: string) {
+    const lock = await lockState(statePath)
+    await lock.release()
+    return lock.state?.artifacts["/canary.asc"]?.sha256
+  }
+
+  it.each([
+    ["the older revision first", true],
+    ["the newer revision first", false],
+  ])(
+    "keeps the newest revision when %s holds the state",
+    async (_label, olderFirst) => {
+      const dir = await mkdtemp(join(tmpdir(), "pqc-state-race-"))
+      dirs.push(dir)
+      const statePath = join(dir, "state.json")
+      const { older, newer, newest } = await revisions()
+      const [first, second] = olderFirst ? [older, newer] : [newer, older]
+      let open = () => {}
+      const gate = new Promise<void>((resolve) => {
+        open = resolve
+      })
+      let entered = () => {}
+      const holding = new Promise<void>((resolve) => {
+        entered = resolve
+      })
+      const holder = verifyInto(statePath, gated(first, entered, gate))
+      await holding
+      const waiter = verifyInto(statePath, site(second))
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      open()
+      const [held, waited] = await Promise.all([holder, waiter])
+      expect(held.status).toBe("authenticated")
+      expect(waited.witnessed).toBe(true)
+      expect([...new Set(codes(waited))]).toEqual(
+        olderFirst ? [] : ["ARTIFACT_ROLLBACK"]
+      )
+      expect(await rememberedCanary(statePath)).toBe(newest)
+    }
+  )
+})
+
+describe("certificate inspector availability", () => {
+  it("reports a missing inspector as an unavailable verifier, not a malformed certificate", async () => {
+    const { files } = await activatedSite()
+    const missing: Checker = {
+      ...checker(),
+      async inspectCertificate() {
+        throw new VerifierUnavailableError("pqc-openpgp is not installed")
+      },
+    }
+    const evaluation = await run(files, { checker: missing })
+    expect(evaluation.status).toBe("failed")
+    expect(new Set(codes(evaluation))).toEqual(
+      new Set(["VERIFIER_UNAVAILABLE"])
+    )
+    expect(evaluation.nextState).toBeUndefined()
   })
 })

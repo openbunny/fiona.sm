@@ -1,3 +1,8 @@
+import { spawnSync } from "node:child_process"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
 import { describe, expect, it } from "vitest"
 
 import {
@@ -11,11 +16,11 @@ const fingerprint = "AE1B22CE50A9BF418806DB1D72068EC01B6A2CF8"
 describe("verifyCommands", () => {
   it("emits import and verify commands for an https origin", () => {
     expect(verifyCommands("https://fiona.sm", fingerprint)).toEqual([
-      "curl -fsSO https://fiona.sm/fiona.asc",
-      "curl -fsSO https://fiona.sm/canary.asc",
+      'workdir="$(mktemp -d)" && cd "$workdir" && export GNUPGHOME="$workdir/gnupg" && mkdir -m 700 "$GNUPGHOME"',
+      "curl -fsS --fail-early -O https://fiona.sm/fiona.asc -O https://fiona.sm/canary.asc",
       "gpg --import fiona.asc",
       `gpg --fingerprint ${fingerprint}`,
-      "gpg --verify canary.asc",
+      `gpg --assert-signer ${fingerprint} --verify canary.asc`,
     ])
   })
 
@@ -67,6 +72,10 @@ describe("verifyNote", () => {
   it("warns that the not-certified message is expected", () => {
     expect(verifyNote).toMatch(/not certified with a trusted signature/)
   })
+
+  it("names the gnupg version that understands --assert-signer", () => {
+    expect(verifyNote).toMatch(/gnupg 2\.4\.1 or later/)
+  })
 })
 
 describe("verifySteps", () => {
@@ -76,7 +85,63 @@ describe("verifySteps", () => {
     expect(steps.map((step) => step.command)).toEqual(
       verifyCommands("https://fiona.sm", fingerprint)
     )
-    expect(steps.at(-1)?.comment).toContain("Good signature")
+    expect(steps.at(-1)?.comment).toContain(
+      "good signature by exactly this key"
+    )
     expect(steps.every((step) => step.comment.endsWith("."))).toBe(true)
+  })
+})
+
+describe("the copied verification sequence", () => {
+  async function stubs(failMktemp: boolean) {
+    const root = await mkdtemp(join(tmpdir(), "verify-commands-"))
+    const log = join(root, "calls")
+    const workdir = join(root, "workdir")
+    const prelude = [
+      `curl() { echo "curl $PWD" >> '${log}'; }`,
+      `gpg() { echo "gpg $PWD" >> '${log}'; }`,
+      failMktemp
+        ? "mktemp() { return 1; }"
+        : `mktemp() { /bin/mkdir '${workdir}' && echo '${workdir}'; }`,
+    ].join("\n")
+    return { root, log, workdir, prelude }
+  }
+
+  function copyAll(): string {
+    return verifySteps("https://fiona.sm", fingerprint)
+      .map((step) => step.command)
+      .join(" &&\n")
+  }
+
+  function run(shell: string, f: Awaited<ReturnType<typeof stubs>>) {
+    return spawnSync(shell, ["-c", `${f.prelude}\n${copyAll()}`], {
+      cwd: f.root,
+      env: { NODE_ENV: "test", PATH: "/usr/bin:/bin", HOME: f.root },
+      encoding: "utf8",
+    })
+  }
+
+  it.each(["/bin/bash", "/bin/zsh"])(
+    "stops in %s before any download when mktemp fails",
+    async (shell) => {
+      const f = await stubs(true)
+      expect(run(shell, f).status).not.toBe(0)
+      await expect(readFile(f.log, "utf8")).rejects.toThrow(/ENOENT/u)
+      await rm(f.root, { recursive: true, force: true })
+    }
+  )
+
+  it("runs every download and check inside the new directory", async () => {
+    const f = await stubs(false)
+    const result = run("/bin/bash", f)
+    expect(result.status, result.stderr).toBe(0)
+    const calls = (await readFile(f.log, "utf8")).trim().split("\n")
+    expect(calls).toEqual([
+      `curl ${f.workdir}`,
+      `gpg ${f.workdir}`,
+      `gpg ${f.workdir}`,
+      `gpg ${f.workdir}`,
+    ])
+    await rm(f.root, { recursive: true, force: true })
   })
 })

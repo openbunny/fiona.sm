@@ -1,6 +1,8 @@
 import { type Page, expect, test } from "@playwright/test"
 
 import { canary } from "@/lib/canary/canary"
+import { loadAnchor } from "@/lib/pqc/anchor"
+import type { TrustPolicy } from "@/lib/pqc/policy"
 import { iconUrls } from "@/lib/images/icon-urls"
 import { wkdKeyHref, wkdPolicyHref } from "@/lib/publish/wkd"
 
@@ -24,6 +26,17 @@ const everyPath = [
   wkdKeyHref(canary.email),
   wkdPolicyHref,
 ]
+
+test("declares no-referrer in both the header and the document", async ({
+  page,
+}) => {
+  const response = await page.goto("/")
+  expect(response?.headers()["referrer-policy"]).toBe("no-referrer")
+  await expect(page.locator('meta[name="referrer"]')).toHaveAttribute(
+    "content",
+    "no-referrer"
+  )
+})
 
 test("sets security headers", async ({ request }) => {
   const response = await request.get("/")
@@ -267,6 +280,14 @@ test("links a post page to its plain-text article, which names the post canonica
   expect(verify.headers()["link"]).toBeUndefined()
 })
 
+function publishedPolicyFiles(policy: TrustPolicy): string[] {
+  if (policy.phase === "legacy") return []
+  return [
+    `/crypto/policy/${String(policy.epoch)}.json`,
+    ...policy.identities.map((identity) => identity.certificate),
+  ]
+}
+
 test("lets other origins read the public machine-readable files", async ({
   page,
   request,
@@ -277,6 +298,8 @@ test("lets other origins read the public machine-readable files", async ({
       ""
   ).pathname
   for (const path of [
+    ...publishedPolicyFiles(loadAnchor().policy),
+    "/.well-known/security.txt",
     "/fiona.asc",
     "/canary.asc",
     "/posts.asc",

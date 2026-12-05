@@ -16,12 +16,14 @@ export function CommandBlock(props: {
   readonly lead?: ReactNode
 }): ReactElement {
   return (
-    <SharedCommandBlock
-      {...props}
-      copy={copyText}
-      copyLabel={(command) => `copy command: ${command}`}
-      copyAllCaption="copy all"
-      copyAllLabel={`copy all ${props.title} commands`}
-    />
+    <div className="[overflow-wrap:anywhere] [&_p>[aria-hidden]]:shrink-0 [&_p>[aria-hidden]]:whitespace-nowrap">
+      <SharedCommandBlock
+        {...props}
+        copy={copyText}
+        copyLabel={(command) => `copy command: ${command}`}
+        copyAllCaption="copy all"
+        copyAllLabel={`copy all ${props.title} commands`}
+      />
+    </div>
   )
 }

@@ -17,7 +17,7 @@
   ],
   "scripts": {
     "dev": "next dev --experimental-https",
-    "build": "next build && bun run scripts/copy-pdf-worker.ts",
+    "build": "bun run export-privacy public && next build && bun run scripts/copy-pdf-worker.ts && bun run export-privacy out",
     "start": "wrangler dev --local",
     "build:cloudflare": "bun run verify-asc && bun run build && bun run scripts/build-cloudflare-headers.ts && bun run manifest verify --build-output out/blog --article-text-dir out/posts --manifest out/posts.asc --public-key out/fiona.asc && bun run pqc gate --site out",
     "deploy": "bun run build:cloudflare && wrangler deploy",
@@ -41,6 +41,7 @@
     "check-pinned-deps": "bun run scripts/check-pinned-deps.ts",
     "check": "bun run build && concurrently -g -n format,lint,typecheck,markdownlint,cspell,editorconfig,taplo,knip,test,css,html,pinned-deps \"bun run format:check\" \"bun run lint\" \"bun run typecheck\" \"bun run markdownlint\" \"bun run cspell\" \"bun run editorconfig\" \"bun run taplo\" \"bun run knip\" \"vitest run --coverage\" \"bun run lint:css\" \"bun run lint:html\" \"bun run check-pinned-deps\"",
     "verify-asc": "bun run scripts/verify-asc.ts",
+    "export-privacy": "bun run scripts/check-export-privacy.ts",
     "icons": "bun run scripts/build-favicons.ts",
     "canary": "bun run cli/canary.ts",
     "manifest": "bun run cli/manifest.ts",

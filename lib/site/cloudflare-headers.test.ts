@@ -181,6 +181,11 @@ describe("cloudflareHeaders", () => {
       `/img/${"e".repeat(128)}.png`,
       card,
       `/opengraph-image/${"f".repeat(128)}`,
+      "/.well-known/security.txt",
+      "/crypto/policy/1.json",
+      `/crypto/policy/1.json.${"a".repeat(64)}.sig`,
+      `/crypto/keys/${"a".repeat(64)}/${"b".repeat(64)}.asc`,
+      `/crypto/signatures/canary.asc.${"a".repeat(64)}.sig`,
     ]
     const headers = cloudflareHeaders(["/index.html", "/cv.html", ...files])
 
@@ -194,6 +199,13 @@ describe("cloudflareHeaders", () => {
         undefined
       )
     }
+    const cryptoRules = parseRules(headers).filter((rule) =>
+      rule.path.startsWith("/crypto/")
+    )
+    expect(cryptoRules.map((rule) => rule.path)).toEqual(["/crypto/*"])
+    expect(
+      servedHeaders(headers, "/crypto/policy/1.json").get("cache-control")
+    ).toEqual(["public, max-age=0, must-revalidate"])
     for (const page of ["/", "/cv", "/humans.txt", "/fiona.asc"]) {
       const served = servedHeaders(headers, page)
       expect(served.get("access-control-allow-origin"), page).toBe(undefined)

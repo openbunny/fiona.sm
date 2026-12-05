@@ -15,7 +15,7 @@ export function CanaryFacts({
   const anchor = loadAnchor()
   const summary = postQuantumSummary(anchor.policy, anchor.sha256)
   return (
-    <dl className="mt-10 grid grid-cols-[auto_1fr] gap-x-8 gap-y-3">
+    <dl className="mt-10 grid grid-cols-[auto_minmax(0,1fr)] gap-x-8 gap-y-3">
       <Fact
         label="signed"
         value={formatLongDateTime(signedAt)}
@@ -65,7 +65,9 @@ function Fact({
   return (
     <>
       <dt className="font-mono text-[0.72rem] text-muted">{label}</dt>
-      <dd className="font-mono text-[0.8rem]">{content}</dd>
+      <dd className="font-mono text-[0.8rem] [overflow-wrap:anywhere]">
+        {content}
+      </dd>
     </>
   )
 }

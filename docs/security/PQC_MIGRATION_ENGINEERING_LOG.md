@@ -263,6 +263,78 @@ change below is uncommitted. Network requests are in
   CV; the separate CV smoke workflow folded into it. The owner creates a
   token limited to Workers Scripts and Workers Routes, then disconnects
   Workers Builds.
+- **Release admission (review findings 001 and 009).** A rerun keeps its
+  original commit, so rerunning an older successful push could redeploy it
+  (from the workflow and GitHub's rerun documentation; not observed), and
+  a manual dispatch on `main` shared the push's cancelling concurrency group.
+  An `admit` job now refuses a commit that is not `main`'s head before the
+  run joins `deploy-production`, and `deploy` checks again between the
+  token-free `build:cloudflare` and `wrangler deploy`, the only step holding
+  the token. Each push to `main` has a concurrency group of its own commit.
+  The check requires exactly one line, the run's commit and
+  `refs/heads/main`, and `deploy` runs only on the same attempt's admission,
+  so a deploy-only rerun cannot reuse an earlier admission. The check's
+  shell was exercised with stubbed `git` output for a current, stale, empty,
+  wrong-ref, multi-line and failed lookup; the workflow itself has not run. Ceremony step 21
+  no longer deploys locally before the push, which would have published the
+  commit twice and skipped `just quality` and the end-to-end suite;
+  `docs/deployment.md` keeps `bun run deploy` as an owner-only fallback.
+- **Verifier state, artifact subject and inspector diagnosis (review
+  findings 002, 016 and 023).** `pqc verify --state` read the state, verified
+  and replaced it without a transaction, so the slower of two runs could
+  install the older result, and it printed `authenticated` before the write.
+  `lockState` in `lib/pqc/state.ts` now holds an exclusive `<state>.lock` for
+  the whole run, refuses to write if the file changed or the result is behind
+  it, and the CLI reports only after the write. The same signer time with
+  different artifact bytes is `AMBIGUOUS_REVISION`. After both verifiers
+  accept an artifact, `lib/pqc/artifact-subject.ts` checks that its signed
+  text is what its path names: the canary and manifest name a user id the
+  classical certificate certifies, the manifest declares the classical
+  fingerprint, and `security.txt` has Contact, one Expires, a Canonical at
+  the policy origin and the classical `openpgp4fpr`. Expiry is not judged
+  there. A failure is `WRONG_SUBJECT`; a policy path without a check is
+  `UNSUPPORTED_ARTIFACT`, since the policy format gives an artifact no type.
+  A missing or non-executable certificate inspector is now
+  `VERIFIER_UNAVAILABLE` rather than `MALFORMED_CERTIFICATE`.
+- **Signing transactions (review findings 003, 007, 008, 013, 014, 017 and
+  018).** `ceremony finalize` became one locked transaction that reads the
+  staged files once, verifies those bytes, promotes the same bytes and
+  succeeds only when the site verifies from epoch 0 to the new pin; a retry
+  re-verifies the published site instead of trusting the pin. Generated
+  signing scripts end every line in `|| exit 1`, write signatures to a
+  private run directory beside the output and move them into place, sign
+  copies of the bytes the preflight verified, and refuse when the live
+  artifact changed since. `pqc resign` checks the pinned classical
+  certificate's digest and fingerprint first. `just pqc-plan` saves a plan
+  only when the planner succeeds with output and never overwrites one;
+  `just pqc-sign` and `pqc-resign` refuse a missing or empty script. The
+  local reader refuses linked directories below its root, opens without
+  following links and bounds the read on the open file. `canary renew
+--rotate` refuses before any key use, with the lock already taken, while a
+  policy is pinned. `canary renew`
+  and `manifest sign` share `.signing.lock`, refuse when the statement,
+  module or manifest changed while signing, format `lib/canary/canary.ts`
+  during rehearsal, and stage the manifest under a unique name.
+- **Reader commands, export and accuracy (review batch 03).** The public
+  verification commands start in a fresh directory with a keyring of their
+  own, stop at the first failed download and use
+  `gpg --assert-signer <fingerprint>`, so a good signature by another key in
+  a larger keyring no longer passes. The article-text archive only grows. The
+  canary page says "not compared yet" until the browser compares dates, and
+  `pqc verify` reports an ended statement as a `STATEMENT_ENDED` notice. The
+  CV preview appears only after hydration, `no-referrer` is set in the
+  document as well as the header, the footer hash keeps full contrast,
+  `/crypto/*` and `security.txt` allow credential-free cross-origin reads
+  through one header rule, plain-HTTP security contacts are refused, an
+  export guard refuses common private files and markers, CI installs without
+  lifecycle scripts, and the release minimum of 14 days before renew-by is
+  named and tested with fixed dates. Status text across the security
+  documents now separates committed `main` (epoch 0) from the local working
+  copy (epoch 1, unpublished).
+- **Release window (owner decision, 2026-12-04).** The release minimum
+  moved from 14 to 7 days before renew-by, the day the renewal reminder starts
+  failing, so both happen on one day and releases stay open on 23 of every 30
+  days.
 - **Not done.** No production key, ceremony or signature exists. The
   real-crypto suite is not in GitHub CI. No external witness exists. No
   whole-site release inventory exists. Live TLS and header checks were not

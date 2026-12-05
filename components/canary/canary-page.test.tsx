@@ -5,7 +5,9 @@ import { renderToReadableStream } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { CanaryPage } from "@/components/canary/canary-page"
+import { postQuantumSteps } from "@/components/canary/post-quantum-verify"
 import type * as CanaryHistory from "@/lib/canary/canary-history"
+import { loadAnchor } from "@/lib/pqc/anchor"
 
 const archives = vi.hoisted(() => ({ list: vi.fn(() => [] as unknown[]) }))
 
@@ -35,14 +37,35 @@ describe("CanaryPage without a canary history", () => {
       (section) => section.id
     )
 
-    expect(ids).toEqual(["statement", "public-key", "verify", "proof-of-date"])
+    expect(ids).toEqual([
+      "statement",
+      "public-key",
+      "verify",
+      "post-quantum",
+      "proof-of-date",
+    ])
 
     const numbers = [
       ...document.querySelectorAll("main h2 > span[aria-hidden]"),
     ].map((span) => span.textContent)
-    expect(numbers).toEqual(["1", "2", "3", "4"])
+    expect(numbers).toEqual(["1", "2", "3", "4", "5"])
     expect(
       screen.queryByRole("heading", { name: /statement history/ })
     ).toBeNull()
+  })
+})
+
+describe("CanaryPage with an activated post-quantum policy", () => {
+  it("renders every command the pinned policy derives, verbatim", async () => {
+    archives.list.mockReturnValue([])
+    await renderPage()
+
+    const rendered = [
+      ...document.querySelectorAll("section#post-quantum li code"),
+    ].map((code) => code.textContent.replace(/^\$/u, ""))
+
+    expect(rendered).toEqual(
+      postQuantumSteps(loadAnchor().policy).map((step) => step.command)
+    )
   })
 })

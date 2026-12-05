@@ -5,9 +5,12 @@ on:
     branches: [main]
   merge_group:
   workflow_dispatch:
+# A push to main gets a group of its own commit, so no newer push, rerun or
+# dispatch cancels a publishing run; admit and deploy refuse a stale commit
+# instead (docs/deployment.md). Other events cancel their superseded runs.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 permissions: {}
 jobs:
   check:
@@ -37,7 +40,7 @@ jobs:
           version: "2026.9.15"
           cache: false
           install_args: --locked
-      - run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile --ignore-scripts
       - run: just quality
   e2e:
     name: e2e
@@ -79,13 +82,36 @@ jobs:
       - run: |
           nix build .#pqc-openpgp --out-link "$RUNNER_TEMP/pqc-openpgp"
           echo "$RUNNER_TEMP/pqc-openpgp/bin" >> "$GITHUB_PATH"
-      - run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile --ignore-scripts
       - run: bunx playwright install --with-deps chromium
       - run: just bun-e2e
-  deploy:
-    name: deploy
+  # A rerun keeps its original commit. Refuse a commit main has moved past
+  # before it joins deploy-production; deploy runs only on this attempt's
+  # admission, never one reused from an earlier attempt.
+  admit:
+    name: admit
     needs: [check, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions: {}
+    outputs:
+      attempt: ${{ steps.head.outputs.attempt }}
+    steps:
+      - name: Refuse a commit that is not main's head
+        id: head
+        shell: bash
+        run: |
+          set -euo pipefail
+          heads="$(GIT_TERMINAL_PROMPT=0 timeout 60 git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/heads/main)" || heads=""
+          if [[ "$heads" != "$GITHUB_SHA"$'\t'refs/heads/main ]]; then
+            echo "::error::refusing to publish $GITHUB_SHA: main is at ${heads:-an unknown commit}" >&2
+            exit 1
+          fi
+          echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+  deploy:
+    name: deploy
+    needs: [check, e2e, admit]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.admit.outputs.attempt == format('{0}', github.run_attempt)
     runs-on: ubuntu-24.04
     environment: production
     permissions:
@@ -121,8 +147,21 @@ jobs:
       - run: |
           nix build .#pqc-openpgp --out-link "$RUNNER_TEMP/pqc-openpgp"
           echo "$RUNNER_TEMP/pqc-openpgp/bin" >> "$GITHUB_PATH"
-      - run: bun install --frozen-lockfile
-      - run: bun run deploy
+      - run: bun install --frozen-lockfile --ignore-scripts
+      # Every signed and post-quantum gate runs here, before any step holds
+      # the token.
+      - run: bun run build:cloudflare
+      # main can move during the build; check again before the upload.
+      - name: Refuse a commit that is not main's head
+        shell: bash
+        run: |
+          set -euo pipefail
+          heads="$(GIT_TERMINAL_PROMPT=0 timeout 60 git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/heads/main)" || heads=""
+          if [[ "$heads" != "$GITHUB_SHA"$'\t'refs/heads/main ]]; then
+            echo "::error::refusing to publish $GITHUB_SHA: main is at ${heads:-an unknown commit}" >&2
+            exit 1
+          fi
+      - run: bun x --no-install wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Verify the published CV

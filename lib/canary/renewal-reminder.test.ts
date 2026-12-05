@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   RENEWAL_WARNING_LEAD_DAYS,
+  releaseAdmits,
   canaryRenewalCheck,
   canaryRenewalMessage,
 } from "@/lib/canary/renewal-reminder"
@@ -67,6 +68,30 @@ describe("canaryRenewalCheck", () => {
   it("throws a clear error on a malformed today argument", () => {
     expect(() => canaryRenewalCheck(renewBy, "not-a-date")).toThrow(
       "Invalid ISO date: not-a-date"
+    )
+  })
+})
+
+describe("releaseAdmits", () => {
+  it("admits a release with more than the minimum left, on UTC dates", () => {
+    expect(releaseAdmits("2027-01-03", addIsoDays("2027-01-03", -8))).toBe(true)
+  })
+
+  it("refuses a release with exactly the minimum left, and after", () => {
+    expect(releaseAdmits("2027-01-03", addIsoDays("2027-01-03", -7))).toBe(
+      false
+    )
+    expect(releaseAdmits("2027-01-03", "2027-01-04")).toBe(false)
+  })
+
+  it("closes releases on the day the reminder starts failing", () => {
+    const lastOpen = addIsoDays("2027-01-03", -RENEWAL_WARNING_LEAD_DAYS - 1)
+    const firstClosed = addIsoDays("2027-01-03", -RENEWAL_WARNING_LEAD_DAYS)
+    expect(releaseAdmits("2027-01-03", lastOpen)).toBe(true)
+    expect(canaryRenewalCheck("2027-01-03", lastOpen).state).toBe("current")
+    expect(releaseAdmits("2027-01-03", firstClosed)).toBe(false)
+    expect(canaryRenewalCheck("2027-01-03", firstClosed).state).toBe(
+      "approaching"
     )
   })
 })

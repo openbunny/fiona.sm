@@ -9,7 +9,9 @@ import {
   buildEmailSignatureText,
   emailSignatureHtmlPath,
   emailSignatureTextPath,
+  signaturePolicy,
 } from "@/lib/publish/email-signature"
+import { loadAnchor } from "@/lib/pqc/anchor"
 import { fingerprintRows } from "@/lib/canary/fingerprint"
 import { formatLongDateTime } from "@/lib/iso-date"
 import {
@@ -121,6 +123,7 @@ describe("published files track lib/canary/canary.ts", () => {
     const input = {
       fingerprint: canary.fingerprint,
       siteOrigin: canary.siteOrigin,
+      policy: signaturePolicy(loadAnchor()),
     }
 
     expect(readFileSync(join(root, emailSignatureTextPath), "utf8")).toBe(

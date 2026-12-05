@@ -5,7 +5,12 @@ import { dirname, join } from "node:path"
 import { execa } from "execa"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
-import { finalize, planActivation, writeStaging } from "@/lib/pqc/ceremony"
+import { buildManifestText } from "@/lib/manifest/manifest-text"
+import {
+  finalizeStaging,
+  planActivation,
+  writeStaging,
+} from "@/lib/pqc/ceremony"
 import { sopChecker } from "@/lib/pqc/checker"
 import { type Evaluation, evaluate } from "@/lib/pqc/evaluate"
 import {
@@ -15,6 +20,8 @@ import {
   serializePolicy,
 } from "@/lib/pqc/policy"
 import { localSite } from "@/lib/pqc/site"
+import { buildSecurityTxt } from "@/lib/publish/security-txt"
+import { buildCanaryPlaintext } from "@/lib/renew/canary-text"
 
 let work: string
 let site: string
@@ -85,9 +92,37 @@ beforeAll(async () => {
     )
   ) as { fingerprint: string }
   classicalFingerprint = inspected.fingerprint.toLowerCase()
+  const userId = "TEST-ONLY classical <test@invalid>"
   for (const [name, body] of [
-    ["/canary.asc", "TEST-ONLY canary statement\n"],
-    ["/posts.asc", "TEST-ONLY post manifest\n"],
+    [
+      "/canary.asc",
+      buildCanaryPlaintext({
+        name: "TEST-ONLY classical",
+        email: "test@invalid",
+        signedAt: "2026-12-04T10:00:00Z",
+        renewBy: "2027-01-03",
+        moneroBlockHeight: 1,
+        moneroBlockHash: "f".repeat(64),
+      }),
+    ],
+    [
+      "/posts.asc",
+      buildManifestText({
+        fingerprint: classicalFingerprint,
+        entries: [{ slug: "a-post", sha256: "9".repeat(64) }],
+      }).replace("fiona <mail@fiona.sm>", userId),
+    ],
+    [
+      "/.well-known/security.txt",
+      buildSecurityTxt({
+        email: "test@invalid",
+        fingerprint: classicalFingerprint,
+        siteOrigin: "https://fiona.sm",
+        publicKeyHref: "/fiona.asc",
+        expires: "2027-01-03",
+        policyUrl: "https://fiona.sm/security-policy.txt",
+      }),
+    ],
   ] as const) {
     await put(
       site,
@@ -141,6 +176,11 @@ beforeAll(async () => {
     artifacts: [
       { path: "/canary.asc", signers: ["classical"], signatures: {} },
       { path: "/posts.asc", signers: ["classical"], signatures: {} },
+      {
+        path: "/.well-known/security.txt",
+        signers: ["classical"],
+        signatures: {},
+      },
     ],
     policySigners: ["classical"],
   }
@@ -205,8 +245,16 @@ describe("RFC 9980 activation with two independent implementations", () => {
     expect(codes(evaluation)).toEqual([])
     expect(evaluation.status).toBe("authenticated")
     expect(evaluation.epoch).toBe(1)
-    const promoted = await finalize(staging, site, anchorDir, evaluation)
-    expect(promoted.length).toBeGreaterThanOrEqual(9)
+    const outcome = await finalizeStaging({
+      staging,
+      site,
+      anchorDir,
+      lockRoot: work,
+      checker: sopChecker(),
+      now,
+    })
+    expect(outcome.kind).toBe("promoted")
+    expect(outcome.files.length).toBeGreaterThanOrEqual(9)
     const pin = JSON.parse(
       await readFile(join(anchorDir, "pin.json"), "utf8")
     ) as { epoch: number }
@@ -244,7 +292,7 @@ describe("RFC 9980 activation with two independent implementations", () => {
       path,
       new TextDecoder()
         .decode(saved)
-        .replace("TEST-ONLY canary", "TEST-ONLY forged")
+        .replace("i am not under duress.", "i am under duress.")
     )
     try {
       const evaluation = await evaluate({
@@ -259,6 +307,39 @@ describe("RFC 9980 activation with two independent implementations", () => {
       expect(evaluation.status).toBe("failed")
     } finally {
       await writeFile(path, saved)
+    }
+  }, 300_000)
+
+  it("rejects a correctly signed manifest served as the canary", async () => {
+    const path = join(site, "/canary.asc")
+    const saved = await readFile(path)
+    const signatures = await Promise.all(
+      Object.values(signaturePaths).map(async (signature) => ({
+        path: join(site, signature),
+        bytes: await readFile(join(site, signature)),
+      }))
+    )
+    await writeFile(path, await readFile(join(site, "/posts.asc")))
+    for (const role of ["composite", "hash-based"] as const) {
+      await writeFile(
+        join(site, signaturePaths[role]),
+        await signFile("sqop", keys[role] ?? "", path)
+      )
+    }
+    try {
+      const evaluation = await evaluate({
+        anchor,
+        reader: localSite(site),
+        checker: sopChecker(),
+        now,
+      })
+      expect(codes(evaluation)).toEqual(["WRONG_SUBJECT"])
+      expect(evaluation.nextState).toBeUndefined()
+    } finally {
+      await writeFile(path, saved)
+      for (const signature of signatures) {
+        await writeFile(signature.path, signature.bytes)
+      }
     }
   }, 300_000)
 
@@ -307,7 +388,7 @@ describe("RFC 9980 activation with two independent implementations", () => {
 
 describe("the printed ceremony commands", () => {
   it("run verbatim at a terminal and produce signatures both implementations accept", async () => {
-    const { signingCommands } = await import("@/lib/pqc/ceremony")
+    const { freezeInputs, signingCommands } = await import("@/lib/pqc/ceremony")
     const password = "correct horse battery staple"
     const encrypted: Partial<Record<"composite" | "hash-based", string>> = {}
     for (const [role, profile] of [
@@ -349,23 +430,45 @@ describe("the printed ceremony commands", () => {
     const pqSteps = plan.steps.filter(
       (step) => step.signer.role !== "classical"
     )
-    const commands = signingCommands(plan, freshStaging, site, {
-      incoming: encrypted,
-    }).filter((command) => command.startsWith("sqop sign"))
-    expect(commands).toHaveLength(pqSteps.length)
-    for (const command of commands) {
-      expect(command).toContain("< /dev/tty")
-      const script = [
-        "set timeout 120",
-        `spawn bash -c {${command}}`,
+    const signingWork = join(work, "printed-staging.work")
+    await mkdir(signingWork, { mode: 0o700 })
+    const siteInputs = new Map<string, Uint8Array>()
+    for (const step of pqSteps) {
+      if (!step.input.startsWith("/crypto/")) {
+        siteInputs.set(
+          step.input,
+          new Uint8Array(await readFile(join(site, step.input)))
+        )
+      }
+    }
+    const commands = signingCommands(
+      { ...plan, steps: pqSteps },
+      freshStaging,
+      site,
+      { incoming: encrypted },
+      signingWork,
+      await freezeInputs(signingWork, siteInputs),
+      undefined,
+      { lockRoot: work }
+    )
+    expect(commands.some((command) => /\bgpg\b/u.test(command))).toBe(false)
+    const prompts = commands.filter((c) => c.startsWith("IFS= read -rs -p "))
+    expect(prompts).toHaveLength(2)
+    expect(
+      commands.filter((command) => command.startsWith("sqop sign"))
+    ).toHaveLength(pqSteps.length)
+    const script = [
+      "set timeout 600",
+      `spawn bash -euo pipefail -c {${commands.join("\n")}}`,
+      ...prompts.flatMap(() => [
         'expect "password: "',
         `send -- "${password}\\r"`,
-        "expect eof",
-        "lassign [wait] pid spawnid os_error value",
-        "exit $value",
-      ].join("\n")
-      await execa("expect", ["-c", script], { timeout: 180_000 })
-    }
+      ]),
+      "expect eof",
+      "lassign [wait] pid spawnid os_error value",
+      "exit $value",
+    ].join("\n")
+    await execa("expect", ["-c", script], { timeout: 600_000 })
     const failures: string[] = []
     for (const step of pqSteps) {
       const certificate = await readFile(

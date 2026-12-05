@@ -13,6 +13,7 @@ import { CommandBlock } from "@/components/command-block"
 import { PageTitle } from "@/components/page-title"
 import { SiteBar } from "@/components/site-bar"
 import { SiteFooter } from "@/components/site-footer"
+import { PostQuantumSection } from "@/app/blog/verify-posts/post-quantum-section"
 import { postsByNewest } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { formatLongDate } from "@/lib/iso-date"
@@ -25,6 +26,7 @@ import {
   manifestVerifyNote,
   manifestVerifySteps,
 } from "@/lib/manifest/verify-commands"
+import { loadAnchor } from "@/lib/pqc/anchor"
 import { siteLastChangedAt } from "@/lib/site/commit-date"
 import { routeSocialMetadata } from "@/lib/site/metadata"
 
@@ -44,7 +46,12 @@ export const metadata: Metadata = {
   }),
 }
 
-const sections = ["attests", "verify-manifest", "verify-post"] as const
+const sections = [
+  "attests",
+  "verify-manifest",
+  "verify-post-quantum",
+  "verify-post",
+] as const
 
 function number(id: (typeof sections)[number]): string {
   return String(sections.indexOf(id) + 1)
@@ -76,8 +83,8 @@ export default async function VerifyPage(): Promise<ReactElement> {
               /posts.asc
             </Link>{" "}
             pairs the sha-256 of each published post&apos;s normalised article
-            text with its slug. normalisation keeps the article&apos;s visible
-            text only: scripts, styles, and screen-reader-only content are
+            text with its slug. normalisation works on the markup, not on what a
+            browser renders: scripts, styles, and screen-reader-only content are
             dropped, whitespace collapses to single spaces, and each block
             element — paragraph, heading, list item, and similar — ends its own
             line. signed, it carries a pgp clearsign wrapper with the key{" "}
@@ -114,6 +121,14 @@ export default async function VerifyPage(): Promise<ReactElement> {
           note={manifestVerifyNote}
           copyAll
         />
+        <PostQuantumSection
+          id="verify-post-quantum"
+          number={number("verify-post-quantum")}
+          manifestStep={number("verify-manifest")}
+          policy={loadAnchor().policy}
+          origin={canary.siteOrigin}
+          classicalFingerprint={canary.fingerprint}
+        />
         <CommandBlock
           id="verify-post"
           number={number("verify-post")}
@@ -132,7 +147,7 @@ export default async function VerifyPage(): Promise<ReactElement> {
                 is the exact text the manifest hashed. hashing the live page
                 instead, with{" "}
                 <code className="font-mono text-[0.85em]">
-                  curl &lt;post-url&gt; | sha256sum
+                  curl &lt;post-url&gt; | shasum -a 256
                 </code>
                 , hashes different bytes — markup, scripts, styling, and
                 anything outside{" "}
@@ -140,14 +155,15 @@ export default async function VerifyPage(): Promise<ReactElement> {
                 — so a mismatch there is not evidence of tampering.
               </p>
               <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
-                the .txt file keeps the post&apos;s visible text only: scripts,
-                styles, and screen-reader-only content dropped, whitespace
-                collapsed, each block element — paragraph, heading, list item,
-                and similar — on its own line. read it against the post to
-                confirm it is a faithful rendering of what the page says. a
-                matching digest means the published .txt agrees with the signed
-                manifest entry for this slug; it proves nothing beyond that, and
-                nothing at all to a reader who skips step 2.
+                the .txt file keeps the post&apos;s text as marked up, not as a
+                browser renders it: scripts, styles, and screen-reader-only
+                content dropped, whitespace collapsed, each block element —
+                paragraph, heading, list item, and similar — on its own line.
+                read it against the post to confirm it is a faithful rendering
+                of what the page says. a matching digest means the published
+                .txt agrees with the signed manifest entry for this slug; it
+                proves nothing beyond that, and nothing at all to a reader who
+                skips step {number("verify-manifest")}.
               </p>
             </>
           }

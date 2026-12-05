@@ -26,15 +26,19 @@ import {
   nowIsoUtc,
 } from "@/lib/iso-date"
 import {
+  type SignaturePolicy,
   buildEmailSignatureHtml,
   buildEmailSignatureText,
   emailSignatureHtmlPath,
   emailSignatureTextPath,
+  signaturePolicy,
 } from "@/lib/publish/email-signature"
 import {
   buildSecurityPolicy,
   securityPolicyHref,
 } from "@/lib/publish/security-policy"
+import { loadAnchor } from "@/lib/pqc/anchor"
+import { withSigningLock } from "@/lib/renew/signing-lock"
 import { buildSecurityTxt } from "@/lib/publish/security-txt"
 import { fetchLatestBlock } from "@/lib/renew/monero"
 import {
@@ -72,6 +76,8 @@ export type RenewDeps = {
   readonly algorithmFromPublicKey: typeof algorithmFromPublicKey
   readonly binaryFromPublicKey: typeof binaryFromPublicKey
   readonly primaryUserIdFromPublicKey: typeof primaryUserIdFromPublicKey
+  readonly formatCanaryModule: (source: string, path: string) => Promise<string>
+  readonly loadedCanarySignedAt: string
 }
 
 type PendingWrite = {
@@ -153,6 +159,13 @@ async function waitOutLateMinute(deps: RenewDeps): Promise<void> {
   await deps.sleep(remainingMilliseconds)
 }
 
+export async function formatCanaryModuleWithPrettier(
+  source: string,
+  path: string
+): Promise<string> {
+  return format(source, { ...(await resolveConfig(path)), filepath: path })
+}
+
 const productionDeps: RenewDeps = {
   root: process.cwd(),
   sleep: sleepMilliseconds,
@@ -165,11 +178,21 @@ const productionDeps: RenewDeps = {
   algorithmFromPublicKey,
   binaryFromPublicKey,
   primaryUserIdFromPublicKey,
+  formatCanaryModule: formatCanaryModuleWithPrettier,
+  loadedCanarySignedAt: canary.signedAt,
 }
 
 export async function renewCanary(
   options: RenewOptions,
   deps: RenewDeps = productionDeps
+): Promise<string> {
+  if (options.dryRun) return renewUnderLock(options, deps)
+  return withSigningLock(deps.root, () => renewUnderLock(options, deps))
+}
+
+async function renewUnderLock(
+  options: RenewOptions,
+  deps: RenewDeps
 ): Promise<string> {
   const log = options.logger
 
@@ -183,7 +206,14 @@ export async function renewCanary(
     )
   }
 
+  if (options.rotate) {
+    assertRotationAllowed(join(deps.root, "lib/pqc/anchor"))
+  }
+
   const paths = outputPaths(deps.root)
+  const emailPolicy = signaturePolicy(
+    loadAnchor(join(deps.root, "lib/pqc/anchor"))
+  )
   const checkedAt = nowIsoUtc()
   const outgoingStatement = existsSync(paths.statement)
     ? await readFile(paths.statement, "utf8")
@@ -210,6 +240,7 @@ export async function renewCanary(
   await assertArchivable(archive)
 
   const canaryModuleSource = await readFile(paths.canaryModule, "utf8")
+  assertLoadedCanaryIsCurrent(canaryModuleSource, deps.loadedCanarySignedAt)
   const existingPriorFingerprints = priorFingerprintsFromCanarySource(
     canaryModuleSource,
     canary.fingerprint
@@ -297,8 +328,13 @@ export async function renewCanary(
   )
   await deps.verifyClearsigned(securityTxt, publicKey)
 
+  await assertUnchangedSinceRead(paths, outgoingStatement, canaryModuleSource)
+
   log?.info("Writing all output files\u2026")
   await writeCanaryFiles({
+    signaturePolicy: emailPolicy,
+    formatCanaryModule: deps.formatCanaryModule,
+    canaryModuleSource,
     paths,
     rehearsed,
     publicKey,
@@ -418,17 +454,20 @@ async function rehearseOutputs(
         moneroBlockHash: input.moneroBlockHash,
       })
     )
-    patchCanarySource(input.canaryModuleSource, {
-      fingerprint: input.fingerprint,
-      priorFingerprints: input.priorFingerprints,
-      algorithm,
-      signedOn,
-      signedAt,
-      renewBy,
-      moneroBlockHeight: input.moneroBlockHeight,
-      moneroBlockHash: input.moneroBlockHash,
-      previousStatementHash: input.previousStatementHash ?? null,
-    })
+    await deps.formatCanaryModule(
+      patchCanarySource(input.canaryModuleSource, {
+        fingerprint: input.fingerprint,
+        priorFingerprints: input.priorFingerprints,
+        algorithm,
+        signedOn,
+        signedAt,
+        renewBy,
+        moneroBlockHeight: input.moneroBlockHeight,
+        moneroBlockHash: input.moneroBlockHash,
+        previousStatementHash: input.previousStatementHash ?? null,
+      }),
+      input.paths.canaryModule
+    )
 
     return { algorithm, wkdKey, readmeSource }
   } catch (error) {
@@ -463,6 +502,48 @@ function assertMoneroAdvance(height: number, checkedAt: string): void {
   }
 }
 
+function assertLoadedCanaryIsCurrent(source: string, signedAt: string): void {
+  if (source.includes(`signedAt: "${signedAt}"`)) return
+  throw new Error(
+    [
+      "lib/canary/canary.ts changed after this renewal loaded it; another renewal probably finished meanwhile.",
+      "  Re-run renew so it starts from the current statement. The card was not asked to sign anything.",
+    ].join("\n")
+  )
+}
+
+async function assertUnchangedSinceRead(
+  paths: OutputPaths,
+  statement: string | undefined,
+  canaryModuleSource: string
+): Promise<void> {
+  const current = existsSync(paths.statement)
+    ? await readFile(paths.statement, "utf8")
+    : undefined
+  const moduleSource = await readFile(paths.canaryModule, "utf8")
+  if (current === statement && moduleSource === canaryModuleSource) return
+  throw new Error(
+    [
+      "public/canary.asc or lib/canary/canary.ts changed while this renewal was signing.",
+      "  Nothing was written; the new signatures chain to a statement that is no longer current.",
+      "  Re-run renew.",
+    ].join("\n")
+  )
+}
+
+function assertRotationAllowed(anchorDirectory: string): void {
+  const { policy } = loadAnchor(anchorDirectory)
+  if (policy.phase === "legacy") return
+  throw new Error(
+    [
+      "Refusing --rotate: the post-quantum trust policy is active.",
+      `  Epoch ${String(policy.epoch)} (${policy.phase}) pins the classical key and needs it to co-sign every policy.`,
+      "Replacing it needs a new policy epoch the current keys authorize, which is an owner decision this command does not make.",
+      "Nothing was read from the card, signed or written.",
+    ].join("\n")
+  )
+}
+
 function assertKeyContinuity(fingerprint: string, rotate: boolean): void {
   if (fingerprint === canary.fingerprint || rotate) {
     return
@@ -473,7 +554,9 @@ function assertKeyContinuity(fingerprint: string, rotate: boolean): void {
       "The signing key does not match the published canary.",
       `  Published ${canary.fingerprint}`,
       `  Signing   ${fingerprint}`,
-      "If this rotation is deliberate, re-run with --rotate.",
+      "Insert the card that holds the published key and re-run.",
+      "If replacing the key is deliberate: while the post-quantum policy is legacy, re-run with --rotate;",
+      "once it is active, --rotate is refused and a replacement needs a new policy epoch (docs/security/PQC_CEREMONY.md).",
     ].join("\n")
   )
 }
@@ -733,6 +816,9 @@ async function commitWrites(writes: readonly PendingWrite[]): Promise<void> {
 }
 
 async function writeCanaryFiles(fields: {
+  readonly signaturePolicy: SignaturePolicy | undefined
+  readonly formatCanaryModule: RenewDeps["formatCanaryModule"]
+  readonly canaryModuleSource: string
   readonly paths: OutputPaths
   readonly rehearsed: RehearsedOutputs
   readonly publicKey: string
@@ -768,24 +854,18 @@ async function writeCanaryFiles(fields: {
     })
   )
 
-  const source = patchCanarySource(
-    await readFile(paths.canaryModule, { encoding: "utf8" }),
-    {
-      fingerprint: fields.fingerprint,
-      priorFingerprints: fields.priorFingerprints,
-      algorithm,
-      signedOn: fields.signedOn,
-      signedAt: fields.signedAt,
-      renewBy: fields.renewBy,
-      moneroBlockHeight: fields.moneroBlockHeight,
-      moneroBlockHash: fields.moneroBlockHash,
-      previousStatementHash: fields.previousStatementHash ?? null,
-    }
-  )
-  const formatted = await format(source, {
-    ...(await resolveConfig(paths.canaryModule)),
-    filepath: paths.canaryModule,
+  const source = patchCanarySource(fields.canaryModuleSource, {
+    fingerprint: fields.fingerprint,
+    priorFingerprints: fields.priorFingerprints,
+    algorithm,
+    signedOn: fields.signedOn,
+    signedAt: fields.signedAt,
+    renewBy: fields.renewBy,
+    moneroBlockHeight: fields.moneroBlockHeight,
+    moneroBlockHash: fields.moneroBlockHash,
+    previousStatementHash: fields.previousStatementHash ?? null,
   })
+  const formatted = await fields.formatCanaryModule(source, paths.canaryModule)
 
   await commitWrites([
     ...fields.archive,
@@ -810,6 +890,7 @@ async function writeCanaryFiles(fields: {
       data: buildEmailSignatureText({
         fingerprint: fields.fingerprint,
         siteOrigin: canary.siteOrigin,
+        policy: fields.signaturePolicy,
       }),
     },
     {
@@ -817,6 +898,7 @@ async function writeCanaryFiles(fields: {
       data: buildEmailSignatureHtml({
         fingerprint: fields.fingerprint,
         siteOrigin: canary.siteOrigin,
+        policy: fields.signaturePolicy,
       }),
     },
     { path: paths.readme, data: readme },

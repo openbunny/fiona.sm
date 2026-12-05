@@ -12,6 +12,7 @@
     "**/*.pem",
     "**/*.png",
     "**/*.svg",
+    "**/*.sig",
     "**/*.tsbuildinfo",
     "**/*.webp",
     "**/*.woff",
@@ -350,7 +351,15 @@
     "webmcp",
     "cachix",
     "poppler",
-    "nvlpubs"
+    "nvlpubs",
+    "diskutil",
+    "clearsignature",
+    "clearsignatures",
+    "GNUPGHOME",
+    "mkfifo",
+    "kdbx",
+    "scriptless",
+    "workerd"
   ],
   "useGitignore": true,
   "files": ["**"]

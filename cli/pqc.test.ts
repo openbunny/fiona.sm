@@ -2,6 +2,10 @@ import type * as FsModule from "node:fs"
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import type * as AnchorModule from "@/lib/pqc/anchor"
+import { anchorDir, checkoutRoot } from "@/lib/pqc/anchor"
+import { type ParsedPolicy, parsePolicy, sha256Hex } from "@/lib/pqc/policy"
+import type * as SiteModule from "@/lib/pqc/site"
 import type { Evaluation } from "@/lib/pqc/evaluate"
 import type { GateResult } from "@/lib/pqc/gate"
 
@@ -11,39 +15,65 @@ const anchorBytes = actualFs.readFileSync("lib/pqc/anchor/0.json")
 const stubs = vi.hoisted(() => ({
   runGate: vi.fn<() => Promise<GateResult>>(),
   evaluate: vi.fn<() => Promise<Evaluation>>(),
-  readState: vi.fn(),
-  writeState: vi.fn(),
+  lockState: vi.fn(),
+  commit: vi.fn(),
+  release: vi.fn(),
   planActivation: vi.fn(),
   writeStaging: vi.fn(),
   signingCommands: vi.fn<() => string[]>(),
   verifyStaging: vi.fn<() => Promise<Evaluation>>(),
-  finalize: vi.fn<() => Promise<string[]>>(),
+  finalizeStaging: vi.fn<
+    () => Promise<{
+      kind: "promoted" | "already finalized"
+      epoch: number
+      files: string[]
+    }>
+  >(),
   resignCommands: vi.fn<() => string[]>(),
   requireClassicallySigned: vi.fn(),
-  alreadyFinalized: vi.fn<() => Promise<boolean>>(),
+  freezeInputs: vi.fn<() => Promise<Map<string, string>>>(),
+  freezePin: vi.fn<() => Promise<{ frozen: string; live: string }>>(),
   mkdir: vi.fn(),
+  mkdtemp: vi.fn<() => Promise<string>>(),
+  activeAnchor: vi.fn<() => ParsedPolicy | undefined>(),
+  siteRead: vi.fn<(path: string) => Promise<Uint8Array | undefined>>(),
+  inspectCertificate: vi.fn<() => Promise<{ fingerprint: string }>>(),
   readFileSync: vi.fn<(path: string) => Uint8Array>(),
 }))
 
 vi.mock("@/lib/pqc/gate", () => ({ runGate: stubs.runGate }))
-vi.mock("@/lib/pqc/evaluate", () => ({ evaluate: stubs.evaluate }))
-vi.mock("@/lib/pqc/state", () => ({
-  readState: stubs.readState,
-  writeState: stubs.writeState,
+vi.mock("@/lib/pqc/anchor", async (original) => {
+  const actual = await original<typeof AnchorModule>()
+  return {
+    ...actual,
+    loadAnchor: () => stubs.activeAnchor() ?? actual.loadRoot(),
+  }
+})
+vi.mock("@/lib/pqc/site", async (original) => ({
+  ...(await original<typeof SiteModule>()),
+  localSite: () => ({ read: stubs.siteRead }),
 }))
-vi.mock("@/lib/pqc/checker", () => ({ sopChecker: () => ({}) }))
+vi.mock("@/lib/pqc/evaluate", () => ({ evaluate: stubs.evaluate }))
+vi.mock("@/lib/pqc/state", () => ({ lockState: stubs.lockState }))
+vi.mock("@/lib/pqc/checker", () => ({
+  sopChecker: () => ({ inspectCertificate: stubs.inspectCertificate }),
+}))
 vi.mock("@/lib/pqc/ceremony", () => ({
   planActivation: stubs.planActivation,
   writeStaging: stubs.writeStaging,
   signingCommands: stubs.signingCommands,
   verifyStaging: stubs.verifyStaging,
-  finalize: stubs.finalize,
+  finalizeStaging: stubs.finalizeStaging,
   resignCommands: stubs.resignCommands,
   requireClassicallySigned: stubs.requireClassicallySigned,
-  alreadyFinalized: stubs.alreadyFinalized,
+  freezeInputs: stubs.freezeInputs,
+  freezePin: stubs.freezePin,
   overlaySite: () => ({ read: async () => undefined }),
 }))
-vi.mock("node:fs/promises", () => ({ mkdir: stubs.mkdir }))
+vi.mock("node:fs/promises", () => ({
+  mkdir: stubs.mkdir,
+  mkdtemp: stubs.mkdtemp,
+}))
 vi.mock("node:fs", async (original) => {
   const actual = await original<typeof FsModule>()
   return {
@@ -54,6 +84,10 @@ vi.mock("node:fs", async (original) => {
         : actual.readFileSync(path, ...(rest as [])),
   }
 })
+
+const verifiedInputs = new Map([["/canary.asc", new Uint8Array([1])]])
+const frozenInputs = new Map([["/canary.asc", "/tmp/s.work/inputs/0.asc"]])
+const frozenPin = { frozen: "/tmp/s.work/pin.json", live: "/anchor/pin.json" }
 
 function evaluation(overrides: Partial<Evaluation> = {}): Evaluation {
   return {
@@ -161,18 +195,30 @@ describe("pqc verify", () => {
     expect((await runCli(["verify"])).exitCode).toBe(2)
   })
 
+  const stateArgs = [
+    "verify",
+    "--site",
+    "out",
+    "--state",
+    "/tmp/state.json",
+    "--json",
+  ]
+
+  function lockedState() {
+    stubs.lockState.mockResolvedValue({
+      state: undefined,
+      commit: stubs.commit,
+      release: stubs.release,
+    })
+  }
+
   it("verifies a local site, updates state and reports failures", async () => {
     stubs.evaluate.mockResolvedValue(evaluation())
-    stubs.readState.mockResolvedValue(undefined)
-    const ok = await runCli([
-      "verify",
-      "--site",
-      "out",
-      "--state",
-      "/tmp/state.json",
-    ])
+    lockedState()
+    const ok = await runCli(stateArgs)
     expect(ok.exitCode).toBe(0)
-    expect(stubs.writeState).toHaveBeenCalledOnce()
+    expect(stubs.commit).toHaveBeenCalledOnce()
+    expect(stubs.release).toHaveBeenCalledOnce()
     stubs.evaluate.mockResolvedValue(
       evaluation({
         status: "failed",
@@ -188,6 +234,29 @@ describe("pqc verify", () => {
       })
     )
     expect((await runCli(["verify", "--site", "out"])).exitCode).toBe(1)
+    stubs.commit.mockClear()
+    expect((await runCli(stateArgs)).exitCode).toBe(1)
+    expect(stubs.commit).not.toHaveBeenCalled()
+  })
+
+  it("reports nothing authenticated when the state cannot be saved", async () => {
+    stubs.evaluate.mockResolvedValue(evaluation())
+    lockedState()
+    stubs.commit.mockRejectedValue(new Error("state.json changed"))
+    const run = await runCli(stateArgs)
+    expect(run.exitCode).toBe(2)
+    expect(run.stdout).not.toContain("authenticated")
+    expect(stubs.release).toHaveBeenCalledOnce()
+  })
+
+  it("does not verify when the state cannot be locked", async () => {
+    stubs.lockState.mockRejectedValue(
+      Object.assign(new Error("ENOENT"), { code: "ENOENT" })
+    )
+    const run = await runCli(stateArgs)
+    expect(run.exitCode).toBe(2)
+    expect(run.stdout).toBe("")
+    expect(stubs.evaluate).not.toHaveBeenCalled()
   })
 
   it("accepts an independent trust anchor and prints JSON", async () => {
@@ -240,6 +309,9 @@ describe("pqc ceremony", () => {
       steps: [],
     })
     stubs.signingCommands.mockReturnValue(["sqop sign ..."])
+    stubs.requireClassicallySigned.mockResolvedValue(verifiedInputs)
+    stubs.freezeInputs.mockResolvedValue(frozenInputs)
+    stubs.freezePin.mockResolvedValue(frozenPin)
     const run = await runCli([
       ...planArgs,
       "--outgoing-composite-key",
@@ -258,8 +330,22 @@ describe("pqc ceremony", () => {
         incoming: { composite: "/k/c", "hash-based": "/k/h" },
         outgoing: { composite: "/k/old-c", "hash-based": undefined },
       },
-      expect.objectContaining({ epoch: 0 })
+      "/tmp/s.work",
+      frozenInputs,
+      expect.objectContaining({ epoch: 0 }),
+      { lockRoot: checkoutRoot, pin: frozenPin }
     )
+    expect(stubs.freezePin).toHaveBeenCalledWith(
+      "/tmp/s.work",
+      anchorDir,
+      expect.objectContaining({ sha256: expect.any(String) })
+    )
+    expect(stubs.freezeInputs).toHaveBeenCalledWith(
+      "/tmp/s.work",
+      verifiedInputs
+    )
+    expect(stubs.mkdir).toHaveBeenCalledWith("/tmp/s", { mode: 0o700 })
+    expect(stubs.mkdir).toHaveBeenCalledWith("/tmp/s.work", { mode: 0o700 })
   })
 
   it("prints no commands for an artifact that does not verify classically", async () => {
@@ -289,26 +375,100 @@ describe("pqc ceremony", () => {
     ).toBe(1)
   })
 
-  it("finalizes only a staging that advances the epoch by one", async () => {
-    stubs.evaluate.mockResolvedValue(evaluation({ epoch: 3 }))
+  it("finalizes through one verified transaction and reports its outcome", async () => {
+    stubs.finalizeStaging.mockResolvedValue({
+      kind: "promoted",
+      epoch: 1,
+      files: ["/crypto/policy/1.json"],
+    })
+    expect(
+      (await runCli(["ceremony", "finalize", "--staging", "/tmp/s"])).exitCode
+    ).toBe(0)
+    expect(stubs.finalizeStaging).toHaveBeenCalledWith(
+      expect.objectContaining({
+        staging: "/tmp/s",
+        site: "public",
+        lockRoot: checkoutRoot,
+      })
+    )
+    expect(stubs.evaluate).not.toHaveBeenCalled()
+  })
+
+  it("fails when the transaction refuses the staging", async () => {
+    stubs.finalizeStaging.mockRejectedValue(
+      new Error("the staging does not verify as epoch 1; nothing was promoted")
+    )
     expect(
       (await runCli(["ceremony", "finalize", "--staging", "/tmp/s"])).exitCode
     ).toBe(2)
-    expect(stubs.finalize).not.toHaveBeenCalled()
-    stubs.evaluate.mockResolvedValue(evaluation())
-    stubs.finalize.mockResolvedValue(["/crypto/policy/1.json"])
-    expect(
-      (await runCli(["ceremony", "finalize", "--staging", "/tmp/s"])).exitCode
-    ).toBe(0)
+  })
+})
+
+describe("pqc resign", () => {
+  const activated = parsePolicy(actualFs.readFileSync("lib/pqc/anchor/1.json"))
+  const classical = activated.policy.identities.find(
+    (identity) => identity.role === "classical"
+  )
+  const certificate = actualFs.readFileSync(
+    `public${classical?.certificate ?? ""}`
+  )
+
+  it("binds the classical certificate to the pinned digest and fingerprint before printing", async () => {
+    stubs.activeAnchor.mockReturnValue(activated)
+    stubs.siteRead.mockResolvedValue(new Uint8Array(certificate))
+    stubs.inspectCertificate.mockResolvedValue({
+      fingerprint: classical?.fingerprint ?? "",
+    })
+    stubs.requireClassicallySigned.mockResolvedValue(verifiedInputs)
+    stubs.mkdtemp.mockResolvedValue("/tmp/work")
+    stubs.freezeInputs.mockResolvedValue(frozenInputs)
+    stubs.freezePin.mockResolvedValue(frozenPin)
+    stubs.resignCommands.mockReturnValue(["sqop sign ..."])
+    const run = await runCli(["resign", "--artifact", "/canary.asc"])
+    expect(run.exitCode).toBe(0)
+    expect(run.stdout).toBe("sqop sign ...\n")
+    expect(sha256Hex(certificate)).toBe(classical?.certificateSha256)
+    expect(stubs.requireClassicallySigned).toHaveBeenCalledWith(
+      ["/canary.asc"],
+      expect.anything(),
+      new Uint8Array(certificate),
+      expect.anything()
+    )
+    expect(stubs.freezeInputs).toHaveBeenCalledWith("/tmp/work", verifiedInputs)
+    expect(stubs.resignCommands).toHaveBeenCalledWith(
+      activated.policy,
+      "public",
+      expect.anything(),
+      "/tmp/work",
+      frozenInputs,
+      "/canary.asc",
+      { lockRoot: checkoutRoot, pin: frozenPin }
+    )
+    expect(stubs.freezePin).toHaveBeenCalledWith(
+      "/tmp/work",
+      anchorDir,
+      activated
+    )
   })
 
-  it("reports an already finalized staging without promoting again", async () => {
-    stubs.alreadyFinalized.mockResolvedValue(true)
-    expect(
-      (await runCli(["ceremony", "finalize", "--staging", "/tmp/s"])).exitCode
-    ).toBe(0)
-    expect(stubs.evaluate).not.toHaveBeenCalled()
-    expect(stubs.finalize).not.toHaveBeenCalled()
+  it("refuses a classical certificate whose bytes differ from the pinned digest", async () => {
+    stubs.activeAnchor.mockReturnValue(activated)
+    stubs.siteRead.mockResolvedValue(new TextEncoder().encode("other key"))
+    const run = await runCli(["resign"])
+    expect(run.exitCode).toBe(2)
+    expect(stubs.inspectCertificate).not.toHaveBeenCalled()
+    expect(stubs.requireClassicallySigned).not.toHaveBeenCalled()
+    expect(stubs.mkdtemp).not.toHaveBeenCalled()
+  })
+
+  it("refuses a classical certificate whose fingerprint is not the pinned one", async () => {
+    stubs.activeAnchor.mockReturnValue(activated)
+    stubs.siteRead.mockResolvedValue(new Uint8Array(certificate))
+    stubs.inspectCertificate.mockResolvedValue({ fingerprint: "f".repeat(40) })
+    const run = await runCli(["resign"])
+    expect(run.exitCode).toBe(2)
+    expect(stubs.requireClassicallySigned).not.toHaveBeenCalled()
+    expect(stubs.mkdtemp).not.toHaveBeenCalled()
   })
 })
 
@@ -343,6 +503,26 @@ describe("review hardening", () => {
       ).exitCode
     ).toBe(2)
   })
+
+  it.each(["", "abc", "g".repeat(64), "0".repeat(63)])(
+    "refuses the trust anchor digest %j before reading any input",
+    async (digest) => {
+      stubs.readFileSync.mockClear()
+      stubs.evaluate.mockResolvedValue(evaluation())
+      const run = await runCli([
+        "verify",
+        "--site",
+        "out",
+        "--trust-anchor",
+        "/fixture/anchor.json",
+        "--trust-anchor-sha256",
+        digest,
+      ])
+      expect(run.exitCode).toBe(2)
+      expect(stubs.readFileSync).not.toHaveBeenCalled()
+      expect(stubs.evaluate).not.toHaveBeenCalled()
+    }
+  )
 
   it("fails ceremony verify unless staging advances the pin by one", async () => {
     stubs.verifyStaging.mockResolvedValue(

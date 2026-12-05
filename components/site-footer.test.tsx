@@ -51,4 +51,14 @@ describe("SiteFooter", () => {
     )
     expect(middle?.querySelector(".sr-only")?.textContent).toBe(`build ${hash}`)
   })
+
+  it("keeps the visible build hash at the muted text colour's full contrast", () => {
+    render(<SiteFooter />)
+
+    const visible = screen
+      .getByRole("contentinfo")
+      .querySelector('span > [aria-hidden="true"]')
+    expect(visible?.className ?? "").not.toMatch(/opacity/u)
+    expect(visible?.parentElement?.className).toContain("text-muted")
+  })
 })

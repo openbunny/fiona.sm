@@ -86,7 +86,11 @@ export function CanaryStatus({
                 freshness === "valid" ? "font-bold text-sprout" : "text-ink"
               }
             >
-              {freshness === "valid" ? "current" : "unconfirmed"}
+              {freshness === "valid"
+                ? "current"
+                : freshness === "unchecked"
+                  ? "not compared yet"
+                  : "unconfirmed"}
             </span>
           </span>
         </dd>
@@ -100,9 +104,10 @@ export function CanaryStatus({
         {freshness === "future" ? (
           <>
             {" "}
-            this statement was signed on {formatLongDate(statedOn)}, a date the
-            device clock places in the future. the device clock is therefore
-            wrong; compare the dates against an independent clock.
+            this statement was signed on {formatLongDate(statedOn)}, a date this
+            device&apos;s clock places in the future. either that clock or the
+            signing date is wrong; compare both dates against an independent
+            clock.
           </>
         ) : null}
       </p>

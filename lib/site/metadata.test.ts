@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { canary } from "@/lib/canary/canary"
+import { securityHeaders } from "@/lib/site/security-headers"
 import { metadata, routeSocialMetadata } from "@/lib/site/metadata"
 import { site } from "@/lib/site/site"
 
@@ -70,8 +71,11 @@ describe("metadata pgp:fingerprint", () => {
 })
 
 describe("metadata referrer and format detection", () => {
-  it("sends no path or query cross-origin", () => {
-    expect(metadata.referrer).toBe("strict-origin-when-cross-origin")
+  it("sends no referrer, matching the Referrer-Policy response header", () => {
+    expect(metadata.referrer).toBe("no-referrer")
+    expect(
+      securityHeaders.find((header) => header.key === "Referrer-Policy")?.value
+    ).toBe(metadata.referrer)
   })
 
   it("leaves the address and the fingerprint as plain text", () => {

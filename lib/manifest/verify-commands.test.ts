@@ -12,11 +12,11 @@ const fingerprint = "AE1B22CE50A9BF418806DB1D72068EC01B6A2CF8"
 describe("manifestVerifyCommands", () => {
   it("emits import and verify commands for an https origin", () => {
     expect(manifestVerifyCommands("https://fiona.sm", fingerprint)).toEqual([
-      "curl -fsSO https://fiona.sm/fiona.asc",
-      "curl -fsSO https://fiona.sm/posts.asc",
+      'workdir="$(mktemp -d)" && cd "$workdir" && export GNUPGHOME="$workdir/gnupg" && mkdir -m 700 "$GNUPGHOME"',
+      "curl -fsS --fail-early -O https://fiona.sm/fiona.asc -O https://fiona.sm/posts.asc",
       "gpg --import fiona.asc",
       `gpg --fingerprint ${fingerprint}`,
-      "gpg --verify posts.asc",
+      `gpg --assert-signer ${fingerprint} --verify posts.asc`,
     ])
   })
 
@@ -51,7 +51,9 @@ describe("manifestVerifySteps", () => {
     expect(steps.map((step) => step.command)).toEqual(
       manifestVerifyCommands("https://fiona.sm", fingerprint)
     )
-    expect(steps.at(-1)?.comment).toContain("Good signature")
+    expect(steps.at(-1)?.comment).toContain(
+      "good signature by exactly this key"
+    )
     expect(steps.every((step) => step.comment.endsWith("."))).toBe(true)
   })
 })
@@ -66,7 +68,7 @@ describe("articleTextVerifySteps", () => {
 
     expect(steps).toHaveLength(1)
     expect(steps[0]?.command).toBe(
-      "curl -fsS https://fiona.sm/posts/tickerbox-cli.txt | sha256sum"
+      "curl -fsS https://fiona.sm/posts/tickerbox-cli.txt | shasum -a 256"
     )
     expect(steps[0]?.comment).toContain("tickerbox-cli")
     expect(steps[0]?.comment).toContain("/posts.asc")

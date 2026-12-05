@@ -216,9 +216,9 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           december 2026 no release of the openpgp library above it carries the
           fix. a migration that inherits such defects unchecked is no better
           than none: once the underlying mathematics or its implementation
-          fails, it fails as completely. here every signature must verify in two
-          independent implementations, so either defect ends in a refusal, never
-          in an acceptance.
+          fails, it fails as completely. here every post-quantum signature must
+          verify in two independent implementations, so either defect ends in a
+          refusal, never in an acceptance.
         </Paragraph>
         <Paragraph>
           on 30 november, anthropic published four papers about lattice
@@ -246,10 +246,11 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <Paragraph>
           today the canary is a clearsigned statement from one v4 ed25519
-          openpgp key held on a yubikey. a monero block hash bounds its signing
-          time from below, each statement names the previous one&apos;s sha-256,
-          and a second signed file lists the sha-256 of every post&apos;s text.
-          the site does not build unless both verify.
+          openpgp key held on a yubikey. a monero block hash, once checked
+          against monero, bounds its signing time from below, each statement
+          names the previous one&apos;s sha-256, and a second signed file lists
+          the sha-256 of every post&apos;s text. the site does not build unless
+          both verify.
         </Paragraph>
         <Paragraph>
           ml-dsa is a fiat–shamir with aborts signature over the polynomial ring{" "}
@@ -375,8 +376,10 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           verifying 50 to 57 ms with either.
         </Paragraph>
         <Paragraph>
-          once the policy is active, every published file carries three
-          signatures, and in the dual phase it counts only if all three verify:
+          once the policy is active, three files carry three signatures each:
+          the canary, the post manifest and security.txt. in the dual phase such
+          a file counts only if all three verify, the ed25519 clearsignature
+          with openpgp.js and each post-quantum signature with both sop tools:
         </Paragraph>
         <MathFormula
           display
@@ -417,8 +420,8 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           sequoia backend other than openssl 3.5 or later fails closed. rpgp
           only ever verifies here: its ml-dsa signing code has a known timing
           side channel <Cite id="mldsa-advisory" registry={citations} />, so the
-          rpgp tool i build has no signing command at all, and every signature
-          is made with sequoia.
+          rpgp tool i build has no signing command at all, and every
+          post-quantum signature is made with sequoia.
         </Paragraph>
         <Paragraph>
           the two ml-dsa defects sit in the hint. the verifier recomputes the
@@ -532,10 +535,11 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         <Paragraph>
           epoch 0 names only the yubikey, so epoch 1 needs all three keys. the
           classical key stays in <MathFormula tex="S_n" /> in every phase. each
-          failure has its own code. every signature must be a binary signature
-          over the exact published bytes. a verifier that keeps state remembers,
-          for each file and signer <MathFormula tex="r" />, the last signature
-          time <MathFormula tex="\hat{t}_r" /> it accepted, and requires
+          failure has its own code. every detached signature must be a binary
+          signature over the exact published bytes. a verifier that keeps state
+          remembers, for each file and signer <MathFormula tex="r" />, the last
+          signature time <MathFormula tex="\hat{t}_r" /> it accepted, and
+          requires
         </Paragraph>
         <MathFormula
           display
@@ -577,31 +581,37 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <Paragraph>
           some limits remain. a signature authenticates a statement, not its
-          truth, and the monero block proves only that the statement was not
-          signed earlier. a first-time visitor cannot tell a current site from
-          an older copy that is fully signed. only a verifier that remembers
-          what it saw last, or one holding the current policy&apos;s sha-256
-          from another channel, can; no external witness or transparency log
-          exists. whoever controls the repository and ci controls the pinned
-          policy and the verifier code together. key generation and signing both
-          run on sequoia and openssl, so two verifiers would not catch weak key
-          generation. the policy logic, the certificate inspector and the
-          classical verifier each have one implementation. i found no published
-          audit of the rfc 9980 code in rpgp or sequoia, and have not assessed
-          its side channels. https to this site is a separate layer: its
-          certificates are classical, and i have not tested which key exchange
-          it negotiates.
+          truth. the offline checks do not authenticate the monero chain: a
+          block reference verified against monero gives a lower bound, showing
+          the statement was not signed before that block existed, and nothing
+          more. a first-time visitor cannot tell a current site from an older
+          copy that is fully signed. a policy sha-256 held from another channel
+          identifies a trusted policy, but a statement replaced by an older one
+          signed under that same policy still verifies; only a verifier that
+          remembers the signature times it accepted per file rejects that
+          rollback. no external witness or transparency log exists, and nothing
+          attests the export as a whole: the signatures cover three named files,
+          not the pages around them. whoever controls the repository and ci
+          controls the pinned policy and the verifier code together. key
+          generation and signing both run on sequoia and openssl, so two
+          verifiers would not catch weak key generation. the policy logic, the
+          certificate inspector and the classical verifier each have one
+          implementation. i found no published audit of the rfc 9980 code in
+          rpgp or sequoia, and have not assessed its side channels. https to
+          this site is a separate layer: its certificates are classical, and i
+          have not tested which key exchange it negotiates.
         </Paragraph>
         <Paragraph>
-          as of this draft, nothing is activated. the changeset is on main as
-          commit 03b00bd, and the pinned policy is still epoch 0 in the legacy
-          phase, sha-256
+          as of this draft, the ceremony has run on my machine but nothing of it
+          is published. the code is on main as commit 03b00bd; epoch 0, sha-256
           b085a92d24722850e6481300e608012a11717d75e26edb0670bc74223bcbb138,
-          which names the yubikey&apos;s key alone. no post-quantum key or
-          signature exists yet. generating the keys, signing the first policy
-          with the yubikey and the new keys together, and publishing the result
-          is a ceremony i will run myself, and this post will be updated with
-          what that run shows before it goes out.
+          names the yubikey&apos;s key alone. the two post-quantum keys exist,
+          and epoch 1, sha-256
+          dbfb7a75c394e71622225f0d650ebc261f621cd16e4d1904776be62ed576cc42,
+          signed by all three keys, is pinned in my working copy and verifies
+          with both sop tools there. publishing it, with its digest on a channel
+          this site does not control, is the next step, and this post will be
+          updated with what that shows before it goes out.
         </Paragraph>
         <Paragraph>-f</Paragraph>
       </>

@@ -1,32 +1,22 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { readFileSync, writeFileSync } from "node:fs"
 
 import { Command } from "commander"
 import { consola } from "consola"
 
 import { canary } from "@/lib/canary/canary"
-import { hashArticleText } from "@/lib/manifest/article-hash"
-import {
-  publishedDigestsFor,
-  pruneUnpublishedRevisions,
-} from "@/lib/manifest/archive-prune"
 import { manifestEnforcementEnabled } from "@/lib/manifest/manifest-policy"
+import { writeArticleTexts } from "@/lib/manifest/article-archive"
 import { generateManifest } from "@/lib/manifest/manifest-generate"
 import {
-  articleTextArchiveDir,
-  articleTextPath,
-  archivedArticleTextPath,
   defaultArticleTextDir,
   defaultBuildOutputDir,
   defaultManifestPath,
   defaultPublicKeyPath,
 } from "@/lib/manifest/manifest-paths"
-import {
-  manifestEntryForSlug,
-  readManifestLookup,
-} from "@/lib/manifest/manifest-lookup"
 import { manifestProcessExitCode } from "@/lib/manifest/manifest-report"
 import { runManifestGate } from "@/lib/manifest/manifest-run"
 import { signManifest } from "@/lib/manifest/manifest-sign"
+import { withSigningLock } from "@/lib/renew/signing-lock"
 
 const log = consola.withTag("manifest")
 
@@ -53,58 +43,29 @@ program
     defaultArticleTextDir()
   )
   .action(
-    (options: {
+    async (options: {
       manifest: string
       buildOutput: string
       articleTextDir: string
     }) => {
       try {
-        const previouslySigned = readManifestLookup(options.manifest)
-        const signedDigestFor = (slug: string): string | undefined =>
-          previouslySigned.kind === "present" && previouslySigned.signed
-            ? manifestEntryForSlug(slug, previouslySigned)?.sha256
-            : undefined
-
-        const { manifestText, articleTexts } = generateManifest({
-          fingerprint: canary.fingerprint,
-          buildOutputDir: options.buildOutput,
-        })
-        writeFileSync(options.manifest, manifestText, "utf8")
-        log.success(`Wrote unsigned manifest to ${options.manifest}`)
-
-        mkdirSync(options.articleTextDir, { recursive: true })
-        for (const { slug, text } of articleTexts) {
-          const path = articleTextPath(options.articleTextDir, slug)
-          writeFileSync(path, text, "utf8")
-          log.success(`Wrote ${path}`)
-
-          const digest = hashArticleText(text)
-          mkdirSync(articleTextArchiveDir(options.articleTextDir, slug), {
-            recursive: true,
+        await withSigningLock(process.cwd(), async () => {
+          const { manifestText, articleTexts } = generateManifest({
+            fingerprint: canary.fingerprint,
+            buildOutputDir: options.buildOutput,
           })
-          const archived = archivedArticleTextPath(
-            options.articleTextDir,
-            slug,
-            digest
-          )
-          if (existsSync(archived)) {
-            log.info(`Kept ${archived}`)
-          } else {
-            writeFileSync(archived, text, "utf8")
-            log.success(`Archived ${archived}`)
-          }
+          writeFileSync(options.manifest, manifestText, "utf8")
+          log.success(`Wrote unsigned manifest to ${options.manifest}`)
 
-          const dropped = pruneUnpublishedRevisions(
+          for (const write of writeArticleTexts(
             options.articleTextDir,
-            slug,
-            publishedDigestsFor(signedDigestFor(slug), digest)
-          )
-          for (const stale of dropped) {
-            log.info(
-              `Dropped ${archivedArticleTextPath(options.articleTextDir, slug, stale)}: no signed manifest ever attested it`
-            )
+            articleTexts
+          )) {
+            log.success(`Wrote ${write.current}`)
+            if (write.newlyArchived) log.success(`Archived ${write.archived}`)
+            else log.info(`Kept ${write.archived}`)
           }
-        }
+        })
 
         log.info(
           "The manifest is not signed, and the build fails without a signature."

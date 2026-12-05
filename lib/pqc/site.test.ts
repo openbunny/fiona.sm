@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process"
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { type Server, createServer } from "node:http"
 import type { AddressInfo } from "node:net"
@@ -9,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { localSite, maxArtifactBytes, remoteSite } from "@/lib/pqc/site"
 
 let root: string
+let outside: string
 let server: Server
 let origin: string
 
@@ -18,6 +20,11 @@ beforeAll(async () => {
   await writeFile(join(root, "canary.asc"), "signed")
   await writeFile(join(root, "big.bin"), new Uint8Array(maxArtifactBytes + 1))
   await symlink(join(root, "canary.asc"), join(root, "link.asc"))
+  outside = await mkdtemp(join(tmpdir(), "pqc-outside-"))
+  await writeFile(join(outside, "secret.asc"), "outside")
+  await symlink(outside, join(root, "linked-dir"))
+  await mkdir(join(root, "nested", "deeper"), { recursive: true })
+  await writeFile(join(root, "nested", "deeper", "ok.asc"), "nested")
   server = createServer((request, response) => {
     if (request.url === "/canary.asc") response.end("remote")
     else if (request.url === "/redirect") {
@@ -35,6 +42,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await new Promise((resolve) => server.close(resolve))
   await rm(root, { recursive: true, force: true })
+  await rm(outside, { recursive: true, force: true })
 })
 
 describe("localSite", () => {
@@ -58,9 +66,49 @@ describe("localSite", () => {
 
   it("refuses symlinks, directories and oversized files", async () => {
     const site = localSite(root)
-    await expect(site.read("/link.asc")).rejects.toThrow(/regular file/u)
+    await expect(site.read("/link.asc")).rejects.toThrow(/symbolic link/u)
     await expect(site.read("/crypto")).rejects.toThrow(/regular file/u)
     await expect(site.read("/big.bin")).rejects.toThrow(/exceeds/u)
+  })
+
+  it("refuses a FIFO at an artifact path without waiting for a writer", async () => {
+    expect(spawnSync("/usr/bin/mkfifo", [join(root, "fifo.asc")]).status).toBe(
+      0
+    )
+    await expect(localSite(root).read("/fifo.asc")).rejects.toThrow(
+      /not a regular file/u
+    )
+  })
+
+  it("refuses a linked directory below the root, which would lead outside it", async () => {
+    await expect(
+      localSite(root).read("/linked-dir/secret.asc")
+    ).rejects.toThrow(/is not a directory inside/u)
+  })
+
+  it("reads nested regular files and reports a missing directory as absent", async () => {
+    const site = localSite(root)
+    expect(
+      new TextDecoder().decode(await site.read("/nested/deeper/ok.asc"))
+    ).toBe("nested")
+    expect(await site.read("/nested/absent/ok.asc")).toBeUndefined()
+    await expect(site.read("/canary.asc/below")).rejects.toThrow(
+      /is not a directory inside/u
+    )
+  })
+
+  it("accepts a root reached through an alias above it", async () => {
+    const alias = await mkdtemp(join(tmpdir(), "pqc-alias-"))
+    try {
+      await symlink(root, join(alias, "site"))
+      expect(
+        new TextDecoder().decode(
+          await localSite(join(alias, "site")).read("/canary.asc")
+        )
+      ).toBe("signed")
+    } finally {
+      await rm(alias, { recursive: true, force: true })
+    }
   })
 })
 

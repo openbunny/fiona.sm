@@ -76,6 +76,9 @@ export function cloudflareHeaders(
     `/*:rest\n${globalLines}`,
     `/\n${headerLines(rootHeaders)}`,
     "/_next/static/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable",
+    `/crypto/*\n${[...routeHeadersFor("/crypto/policy/0.json")]
+      .flatMap(([key, value]) => [`  ! ${key}`, `  ${key}: ${value}`])
+      .join("\n")}`,
   ]
 
   for (const assetPath of [...new Set(assetPaths)].sort()) {
@@ -87,7 +90,8 @@ export function cloudflareHeaders(
       headers.set("Content-Type", "image/png")
       headers.set("Cache-Control", "public, max-age=31536000, immutable")
     }
-    if (path.startsWith("/_next/static/")) continue
+    if (path.startsWith("/_next/static/") || path.startsWith("/crypto/"))
+      continue
     if (scriptHashes.has(assetPath)) {
       headers.set(csp, headers.get(csp) ?? defaultCsp)
       hashedCsp(headers, assetPath)

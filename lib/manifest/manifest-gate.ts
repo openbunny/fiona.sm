@@ -13,7 +13,10 @@ import {
   parseManifestEntries,
   parseManifestFingerprint,
 } from "@/lib/manifest/manifest-text"
-import { verifyClearsigned } from "@/lib/openpgp-armor"
+import {
+  fingerprintFromPublicKey,
+  verifyClearsigned,
+} from "@/lib/openpgp-armor"
 
 type PostDriftState =
   "matching" | "differing" | "missingFromManifest" | "orphanInManifest"
@@ -143,6 +146,15 @@ export async function evaluateManifestGate(
 
   let cleartext: string
   try {
+    const keyFingerprint = await fingerprintFromPublicKey(
+      options.publicKeyArmor
+    )
+    if (keyFingerprint !== options.expectedFingerprint.toUpperCase()) {
+      return {
+        kind: "signatureInvalid",
+        detail: `The supplied public key has fingerprint ${keyFingerprint}, lib/canary/canary.ts declares ${options.expectedFingerprint}`,
+      }
+    }
     cleartext = await verifyClearsigned(raw, options.publicKeyArmor)
   } catch (error) {
     return { kind: "signatureInvalid", detail: errorMessage(error) }

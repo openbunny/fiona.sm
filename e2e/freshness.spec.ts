@@ -12,7 +12,7 @@ const staticSentence = `this statement must be replaced by ${formatLongDate(
 )}. compare that date with today.`
 const futureSentence = `${staticSentence} this statement was signed on ${formatLongDate(
   canary.signedOn
-)}, a date the device clock places in the future. the device clock is therefore wrong; compare the dates against an independent clock.`
+)}, a date this device's clock places in the future. either that clock or the signing date is wrong; compare both dates against an independent clock.`
 
 test("raises an alert once the visitor clock passes renew-by", async ({
   page,

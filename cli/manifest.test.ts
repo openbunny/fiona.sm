@@ -21,6 +21,14 @@ const stubs = vi.hoisted(() => ({
   existsSync: vi.fn<(path: string) => boolean>(),
   readdirSync: vi.fn<(path: string) => string[]>(),
   rmSync: vi.fn(),
+  lockRoots: [] as string[],
+}))
+
+vi.mock("@/lib/renew/signing-lock", () => ({
+  async withSigningLock<T>(root: string, work: () => Promise<T>) {
+    stubs.lockRoots.push(root)
+    return work()
+  },
 }))
 
 vi.mock("@/lib/manifest/manifest-generate", () => ({
@@ -120,9 +128,11 @@ describe("the manifest generate command", () => {
   })
 
   it("writes the generated text to the default manifest path", async () => {
+    stubs.lockRoots.length = 0
     const run = await runCli(["generate"])
 
     expect(run.thrown).toBeUndefined()
+    expect(stubs.lockRoots).toEqual([process.cwd()])
     expect(stubs.writeFileSync).toHaveBeenCalledWith(
       "public/posts.asc",
       "post content manifest\n",
@@ -304,8 +314,18 @@ describe("the manifest generate command's revision archive", () => {
     expect(stubs.writeFileSync).toHaveBeenCalledWith(
       `public/posts/tickerbox-cli/${digest}.txt`,
       "article text",
-      "utf8"
+      { encoding: "utf8", flag: "wx" }
     )
+  })
+
+  it("never removes an archived revision", async () => {
+    stubs.existsSync.mockReturnValue(false)
+    stubs.readdirSync.mockReturnValue(["0".repeat(64) + ".txt"])
+
+    const run = await runCli(["generate"])
+
+    expect(run.thrown).toBeUndefined()
+    expect(stubs.rmSync).not.toHaveBeenCalled()
   })
 
   it("leaves an already archived revision alone, rather than rewriting it", async () => {

@@ -1,4 +1,6 @@
 /** @vitest-environment jsdom */
+import { readFileSync } from "node:fs"
+
 import { describe, expect, it } from "vitest"
 
 import {
@@ -6,7 +8,9 @@ import {
   buildEmailSignatureText,
   emailSignatureHtmlPath,
   emailSignatureTextPath,
+  signaturePolicy,
 } from "@/lib/publish/email-signature"
+import { parsePolicy } from "@/lib/pqc/policy"
 
 const input = {
   fingerprint: "4820FA938BA2573DE08E4FAD45B4B5460D72A034",
@@ -66,6 +70,50 @@ describe("buildEmailSignatureText", () => {
     expect(() =>
       buildEmailSignatureText({ ...input, fingerprint: "4820FA93" })
     ).toThrow(/40 hex/)
+  })
+})
+
+describe("the post-quantum policy line", () => {
+  const policy = { epoch: 1, sha256: "d".repeat(64) }
+
+  it("adds the epoch and digest under the canary link in both forms", () => {
+    const lines = buildEmailSignatureText({ ...input, policy }).split("\n")
+    expect(lines[4]).toBe("Key and signed canary: https://fiona.sm/canary")
+    expect(lines[5]).toBe("")
+    expect(lines[6]).toBe(
+      `Post-quantum trust policy, epoch 1 (fiona.sm/crypto/policy/1.json): sha256 ${"d".repeat(64)}`
+    )
+    expect(lines[7]).toBe("")
+    const read =
+      parsed(buildEmailSignatureHtml({ ...input, policy })).body.textContent ??
+      ""
+    expect(read).toContain(
+      `post-quantum trust policy, epoch 1 (fiona.sm/crypto/policy/1.json): sha256 ${"d".repeat(64)}`
+    )
+  })
+
+  it("prints no policy line before a policy is active", () => {
+    expect(buildEmailSignatureText(input)).not.toContain("trust policy")
+    expect(
+      signaturePolicy(parsePolicy(readFileSync("lib/pqc/anchor/0.json")))
+    ).toBeUndefined()
+  })
+
+  it("names the pinned policy's own epoch and digest", () => {
+    const pinned = parsePolicy(readFileSync("lib/pqc/anchor/1.json"))
+    expect(signaturePolicy(pinned)).toEqual({
+      epoch: 1,
+      sha256: pinned.sha256,
+    })
+  })
+
+  it("rejects a digest that is not 64 lowercase hex characters", () => {
+    expect(() =>
+      buildEmailSignatureText({
+        ...input,
+        policy: { epoch: 1, sha256: "D".repeat(64) },
+      })
+    ).toThrow(/64 lowercase hex/u)
   })
 })
 

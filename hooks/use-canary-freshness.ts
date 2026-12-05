@@ -26,7 +26,7 @@ function useVisitorToday(): string {
 
 export type CanaryFreshnessState = {
   readonly today: string
-  readonly freshness: CanaryFreshness
+  readonly freshness: CanaryFreshness | "unchecked"
   readonly signedOn: string
   readonly renewBy: string
 }
@@ -40,7 +40,7 @@ export function useCanaryFreshness(
   return {
     today,
     freshness:
-      today === "" ? "valid" : canaryFreshness(signedOn, renewBy, today),
+      today === "" ? "unchecked" : canaryFreshness(signedOn, renewBy, today),
     signedOn,
     renewBy,
   }

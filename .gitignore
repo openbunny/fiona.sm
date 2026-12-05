@@ -61,3 +61,9 @@ next-env.d.ts
 
 # cargo output for tools/pqc-openpgp
 /tools/pqc-openpgp/target/
+
+# Private working copies of `bun run pqc resign` (removed when signing succeeds)
+/.pqc-resign-*/
+
+# Held while `canary renew` or `manifest sign` runs
+/.signing.lock

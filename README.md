@@ -23,9 +23,11 @@ The canary is the clearsigned statement at `https://fiona.sm/canary.asc`. A
 site that could ship without a verifiable statement could hide a compromise, so
 the build fails unless the statement verifies against `public/fiona.asc`
 ([AGENTS.md §4](AGENTS.md#4-the-canary-must-verify-or-the-build-must-fail)).
-Posts carry the same guarantee: a clearsigned manifest attests to the article
-text a browser receives, and the build fails when it disagrees with the built
-posts
+Posts carry a narrower guarantee: a clearsigned manifest attests to each
+post's normalised article text as the build extracts it, which is published
+byte for byte at `/posts/<slug>.txt`, and the build fails when it disagrees
+with the built posts. It does not authenticate the HTML a browser receives or
+displays
 ([§7](AGENTS.md#7-the-post-content-manifest-must-verify-or-the-build-must-fail)).
 
 ## Usage
@@ -35,13 +37,21 @@ posts
 The signed document is `https://fiona.sm/canary.asc`, not the rendered
 `/canary` page.
 
-1. Fetch the public key and the statement:
+1. Work in a new, empty directory with a keyring of its own, so no earlier
+   download and no key from your own keyring takes part:
 
    ```bash
-   curl -fsSO https://fiona.sm/fiona.asc && curl -fsSO https://fiona.sm/canary.asc
+   workdir="$(mktemp -d)" && cd "$workdir" && export GNUPGHOME="$workdir/gnupg" && mkdir -m 700 "$GNUPGHOME"
    ```
 
-2. Import the key:
+2. Fetch the public key and the statement; a failed download stops the
+   command:
+
+   ```bash
+   curl -fsS --fail-early -O https://fiona.sm/fiona.asc -O https://fiona.sm/canary.asc
+   ```
+
+3. Import the key:
 
    ```bash
    gpg --import fiona.asc
@@ -54,19 +64,20 @@ The signed document is `https://fiona.sm/canary.asc`, not the rendered
    gpg --locate-keys mail@fiona.sm
    ```
 
-3. Compare the key's fingerprint,
+4. Compare the key's fingerprint,
    `4820 FA93 8BA2 573D E08E  4FAD 45B4 B546 0D72 A034`, against an independent
    source.
 
-4. Verify the statement:
+5. Verify the statement, requiring a signature by that key (GnuPG 2.4.1 or
+   later):
 
    ```bash
-   gpg --verify canary.asc
+   gpg --assert-signer 4820FA938BA2573DE08E4FAD45B4B5460D72A034 --verify canary.asc
    ```
 
-   `Good signature` is the cryptographic result. The warning that the key is
-   not certified with a trusted signature reports the local trust database,
-   not the signature.
+   gpg exits with an error unless the statement carries a good signature by
+   exactly that key. The warning that the key is not certified with a trusted
+   signature reports the local trust database, not the signature.
 
 ### Check the proof of date
 
@@ -184,10 +195,11 @@ Prerequisite: Nix with flakes enabled.
    nix develop
    ```
 
-2. Install the dependencies:
+2. Install the dependencies without running their lifecycle scripts, as CI
+   and every deploy path do:
 
    ```bash
-   bun install --frozen-lockfile
+   bun install --frozen-lockfile --ignore-scripts
    ```
 
 3. Enable the Git hooks:

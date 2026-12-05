@@ -25,7 +25,7 @@ export function siteLastChangedAt(): string {
     const parsed = new Date(supplied)
     if (Number.isNaN(parsed.getTime())) {
       throw new Error(
-        "COMMIT_DATE is invalid. Pass the timestamp from `git log -1 --format=%cI HEAD` as `--build-arg COMMIT_DATE`."
+        "COMMIT_DATE is invalid. Set it to the timestamp `git log -1 --format=%cI HEAD` prints."
       )
     }
     return `${parsed.toISOString().slice(0, 19)}Z`

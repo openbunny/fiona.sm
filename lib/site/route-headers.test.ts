@@ -214,6 +214,8 @@ describe("cross-origin reads of public files", () => {
     "/feed.xml",
     "/:file(llms\\.txt|robots\\.txt|sitemap\\.xml)",
     "/:route*/opengraph-image/:digest",
+    "/.well-known/security.txt",
+    "/crypto/:path*",
   ]
 
   it("relaxes the embed policy on the public machine-readable files only", () => {

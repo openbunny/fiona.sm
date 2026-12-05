@@ -54,8 +54,9 @@ from the other. Given a built page's full HTML:
 1. Parse the HTML and find the page's `<article>` element. There must be
    exactly one; zero or more than one is an error, not a post to hash.
 2. Within that element, drop `<script>`, `<style>`, and `<annotation>`
-   elements (a MathML tag dropped defensively; no post renders one since the
-   KaTeX-based maths module was removed), and drop any element
+   elements (`<annotation>` holds the TeX source that KaTeX's MathML output
+   carries beside each formula; only the unpublished post-quantum migration
+   draft renders formulas this way), and drop any element
    carrying the `sr-only` class (visually hidden, screen-reader only) or
    `aria-hidden="true"` (hidden from assistive technology). The two classes
    of hidden content are dropped for one reason: neither is what the post
@@ -122,8 +123,8 @@ bun run manifest sign     # regenerates public/posts.asc and clearsigns it in on
 ```
 
 Once the post-quantum policy is activated, every new `posts.asc` also needs
-detached post-quantum signatures, which
-`bun run pqc resign --artifact /posts.asc` prints the commands for; the
+detached post-quantum signatures, which `just pqc-resign /posts.asc` makes
+by running the commands `bun run pqc resign --artifact /posts.asc` prints; the
 deploy's `bun run pqc gate` fails until they exist
 (`docs/security/PQC_CEREMONY.md`).
 
@@ -131,8 +132,14 @@ deploy's `bun run pqc gate` fails until they exist
 things from the same pass over the build output: the unsigned manifest text;
 for every published post, its normalised article text to
 `public/posts/<slug>.txt`; and the same text to the archive
-`public/posts/<slug>/<sha-256>.txt`, which keeps an existing file and drops
-archived revisions no signed manifest ever attested. Commit all three; the `.txt` files are public
+`public/posts/<slug>/<sha-256>.txt`, which only ever adds files: an existing
+revision is kept, and no earlier one is removed. A revision generated but
+never signed stays there too, and anything left under `public/` is served
+with nothing to show it was ever approved. Run a rehearsal against private
+output instead, outside `public/`:
+`bun run manifest generate --manifest <dir>/posts.asc --article-text-dir <dir>/posts`.
+If an unsigned revision did reach `public/posts/`, delete it by hand, in the
+same change, only if it was never published. Commit all three; the `.txt` files are public
 artifacts exactly as `public/posts.asc` is, not build output excluded from
 git.
 
@@ -154,9 +161,14 @@ either.
 
 The manifest carries no key identity of its own: it always signs with
 whatever key `canary.fingerprint` currently names, so it has no `--rotate`
-flag of its own. Rotating the signing key is done once, through
-`bun run canary renew --rotate`, which updates `lib/canary/canary.ts`;
-`manifest sign` then checks the card against whatever that file names next.
+flag of its own. Before the post-quantum policy is activated, rotating the
+signing key is done once, through `bun run canary renew --rotate`, which
+updates `lib/canary/canary.ts`; `manifest sign` then checks the card against
+whatever that file names next. While a post-quantum policy is pinned,
+`canary renew --rotate` refuses before any key use, with `.signing.lock`
+already taken, and `manifest sign` no longer suggests it when the card's key
+differs: the policy pins the classical key, so replacing it is a policy decision
+(`docs/security/PQC_CEREMONY.md`), not a renewal.
 
 ## Verifying
 
@@ -323,10 +335,11 @@ post said, not only where it lives: a reader resolves the digest against
 
 The digest attests the text as the manifest had it on the date printed
 beside it, and nothing more. Revising a post changes its digest, so a
-citation carrying an older one stops resolving, and the reader comparing it
-learns the post was revised after that date. That is the intended outcome,
-and the reason the date is printed with the digest rather than the digest
-alone.
+citation carrying an older one no longer matches `/posts/<slug>.txt` or the
+current manifest, and the reader comparing them learns the post was revised
+after that date. The older digest still resolves through the archive below.
+That is the reason the date is printed with the digest rather than the
+digest alone.
 
 Every revision stays published. `bun run manifest generate` writes each
 post's text twice: to `public/posts/<slug>.txt`, which always holds the

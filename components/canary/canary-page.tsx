@@ -7,6 +7,11 @@ import { CanaryIntro } from "@/components/canary/canary-intro"
 import { CanaryHistory } from "@/components/canary/canary-history"
 import { CanaryStatus } from "@/components/canary/canary-status"
 import { Fingerprint } from "@/components/canary/fingerprint"
+import {
+  PostQuantumLead,
+  postQuantumNote,
+  postQuantumSteps,
+} from "@/components/canary/post-quantum-verify"
 import { ProofOfDateChain } from "@/components/canary/proof-of-date-chain"
 import { RenewalWindow } from "@/components/canary/renewal-window"
 import { CommandBlock } from "@/components/command-block"
@@ -14,13 +19,15 @@ import { PageShell } from "@openbunny/react"
 import { SiteFooter } from "@/components/site-footer"
 import { canary } from "@/lib/canary/canary"
 import { listCanaryArchives } from "@/lib/canary/canary-history"
+import { loadAnchor } from "@/lib/pqc/anchor"
 import { proofOfDateSteps } from "@/lib/canary/proof-of-date"
-import { verifySteps } from "@/lib/canary/verify-commands"
+import { verifyNote, verifySteps } from "@/lib/canary/verify-commands"
 import { isRelativeAssetPath } from "@/lib/site/site"
 
 const STATEMENT_TITLE = "statement"
 const PUBLIC_KEY_TITLE = "public key"
 const VERIFY_TITLE = "verify"
+const POST_QUANTUM_TITLE = "post-quantum"
 const PROOF_OF_DATE_TITLE = "proof of date"
 const STATUS_HEADING = "canary status"
 const ABOUT_HEADING = "about this canary"
@@ -38,11 +45,15 @@ function CanaryStatusSection(): ReactElement {
   )
 }
 
-function outline(hasHistory: boolean): ReadonlyArray<string> {
+function outline(
+  hasPostQuantum: boolean,
+  hasHistory: boolean
+): ReadonlyArray<string> {
   return [
     "statement",
     "public-key",
     "verify",
+    ...(hasPostQuantum ? ["post-quantum"] : []),
     "proof-of-date",
     ...(hasHistory ? ["history"] : []),
   ]
@@ -53,7 +64,9 @@ export function CanaryPage(): ReactElement {
     isRelativeAssetPath(archive.href)
   )
   const hasHistory = archives.length > 0
-  const ids = outline(hasHistory)
+  const { policy } = loadAnchor()
+  const hasPostQuantum = policy.phase !== "legacy"
+  const ids = outline(hasPostQuantum, hasHistory)
   const number = (id: string): string => String(ids.indexOf(id) + 1)
 
   return (
@@ -88,8 +101,19 @@ export function CanaryPage(): ReactElement {
           number={number("verify")}
           title={VERIFY_TITLE}
           steps={verifySteps(canary.siteOrigin, canary.fingerprint)}
+          note={verifyNote}
           copyAll
         />
+        {hasPostQuantum ? (
+          <CommandBlock
+            id="post-quantum"
+            number={number("post-quantum")}
+            title={POST_QUANTUM_TITLE}
+            steps={postQuantumSteps(policy)}
+            lead={<PostQuantumLead />}
+            note={postQuantumNote}
+          />
+        ) : null}
         <CommandBlock
           id="proof-of-date"
           number={number("proof-of-date")}

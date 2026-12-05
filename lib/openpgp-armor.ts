@@ -210,6 +210,18 @@ export async function verifiedClearsigned(
   return { cleartext, signatureCreatedAt }
 }
 
+export async function clearsignedCleartext(
+  clearsigned: string
+): Promise<string> {
+  const armored = onlyArmoredBlock(
+    clearsigned,
+    [clearsignedBegin, signatureBegin],
+    [signatureEnd],
+    "Clearsigned message"
+  )
+  return (await readCleartextMessage({ cleartextMessage: armored })).getText()
+}
+
 export async function verifiedClearsignedArmor(
   clearsigned: string,
   armoredKey: string

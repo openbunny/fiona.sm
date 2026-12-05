@@ -143,10 +143,11 @@ rg --type ts -l "from ['\"].*/module-name['\"]" | rg -v '\.test\.'
 
 An empty result means only the test imports it.
 
-## `/feed.xml` is the one route handler, and needs its own static declaration
+## `/feed.xml` and `/llms.txt` are route handlers, and need their own static declaration
 
-`app/feed.xml/route.ts` is the only `route.ts` in this codebase; every other
-route uses a page, layout, or metadata-route file convention. Next 16 route
+`app/feed.xml/route.ts` and `app/llms.txt/route.ts` are the only `route.ts`
+files in this codebase; every other route uses a page, layout, or
+metadata-route file convention. Next 16 route
 handlers default `GET` to dynamic (request-time) rendering, unlike the page
 and metadata-route conventions used everywhere else in `app/`, so the
 handler declares `export const dynamic = "force-static"` to opt back into
@@ -156,14 +157,14 @@ build-time rendering. Without it, the route is not prerendered and
 state (no `headers()`, `cookies()`, `searchParams`) — it computes the feed
 once, at build time, from `postsByNewest(posts)`.
 
-The feed carries title, link, and publication date only, for every post in
-`lib/blog/posts.ts` — no summary and no full article content. `BlogPost` has
-no description field, and `public/posts.asc` is a one-way hash manifest of
-built article text. `public/posts/<slug>.txt` publishes that text, and
-`manifest verify` checks it against the built article. A full-content feed
-entry would be a second copy of post text outside that check, with no drift
-detection of its own. A short title-and-link entry creates no second copy to
-drift.
+The feed carries, for every post in `lib/blog/posts.ts`, its title, links to
+the post and to its signed plain text, its publication and update dates, its
+author and its description as a summary, but no article content.
+`public/posts.asc` is a one-way hash manifest of built article text.
+`public/posts/<slug>.txt` publishes that text, and `manifest verify` checks it
+against the built article. A full-content feed entry would be a second copy of
+post text outside that check, with no drift detection of its own; a summary
+taken from the post's metadata creates no such copy.
 
 `lib/feed/atom.ts`'s `buildAtomFeed` takes pre-shaped, already-absolute
 entries and imports nothing from `lib/blog/posts.ts`; the route handler, not

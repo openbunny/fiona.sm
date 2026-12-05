@@ -15,6 +15,11 @@ import {
   articleTextVerifySteps,
   manifestVerifyCommands,
 } from "@/lib/manifest/verify-commands"
+import { loadAnchor } from "@/lib/pqc/anchor"
+import {
+  postQuantumSigners,
+  postQuantumVerifySteps,
+} from "@/lib/pqc/artifact-signatures"
 import { siteLastChangedAt } from "@/lib/site/commit-date"
 import { site } from "@/lib/site/site"
 
@@ -68,14 +73,14 @@ describe("VerifyPage", () => {
     expect(time?.getAttribute("datetime")).toBe(signedAt)
   })
 
-  it("numbers its three sections in order, starting at 1", async () => {
+  it("numbers its four sections in order, starting at 1", async () => {
     await renderPage()
 
     const numbers = [
       ...document.querySelectorAll("main h2 > span[aria-hidden]"),
     ].map((span) => span.textContent)
 
-    expect(numbers).toEqual(["1", "2", "3"])
+    expect(numbers).toEqual(["1", "2", "3", "4"])
   })
 
   it("gives each section an anchor a link can target", async () => {
@@ -85,7 +90,12 @@ describe("VerifyPage", () => {
       (section) => section.id
     )
 
-    expect(ids).toEqual(["attests", "verify-manifest", "verify-post"])
+    expect(ids).toEqual([
+      "attests",
+      "verify-manifest",
+      "verify-post-quantum",
+      "verify-post",
+    ])
   })
 
   it("states accurately, from the real manifest file, whether it is signed", async () => {
@@ -106,6 +116,25 @@ describe("VerifyPage", () => {
         screen.getByRole("button", { name: `copy command: ${command}` })
       ).toBeTruthy()
     }
+  })
+
+  it("offers the post-quantum verify commands the pinned policy names for /posts.asc", async () => {
+    await renderPage()
+
+    const steps = postQuantumVerifySteps(
+      canary.siteOrigin,
+      canary.fingerprint,
+      "/posts.asc",
+      postQuantumSigners(loadAnchor().policy, "/posts.asc")
+    )
+    const labels = [...document.querySelectorAll("button")].map((button) =>
+      button.getAttribute("aria-label")
+    )
+    expect(labels).toEqual(
+      expect.arrayContaining(
+        steps.map((step) => `copy command: ${step.command}`)
+      )
+    )
   })
 
   it("offers the article-text verify command for the example post, naming only public inputs", async () => {

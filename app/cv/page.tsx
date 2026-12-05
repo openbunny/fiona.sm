@@ -2,7 +2,7 @@
 import type { Metadata } from "next"
 import type { ReactElement, ReactNode } from "react"
 
-import { CvViewer } from "@/components/cv-viewer"
+import { CvPreview } from "@/components/cv-viewer"
 import { JsonLd } from "@/components/json-ld"
 import { SiteBar } from "@/components/site-bar"
 import { SiteFooter } from "@/components/site-footer"
@@ -379,14 +379,7 @@ export default function CvPage(): ReactElement {
               </a>
               .
             </p>
-            <details className="mt-4">
-              <summary className="cursor-pointer font-mono text-xs text-muted">
-                preview the original pdf
-              </summary>
-              <div className="mt-3">
-                <CvViewer />
-              </div>
-            </details>
+            <CvPreview />
           </section>
         </div>
       </main>

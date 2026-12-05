@@ -11,14 +11,13 @@ import { manifestEnforcementEnabled } from "@/lib/manifest/manifest-policy"
 import { manifestExitCode } from "@/lib/manifest/manifest-report"
 import { runManifestGate } from "@/lib/manifest/manifest-run"
 
-const fingerprint = "4820FA938BA2573DE08E4FAD45B4B5460D72A034"
-
 const signer = await generateKey({
   type: "curve25519",
   userIDs: [{ name: "fiona", email: "mail@fiona.sm" }],
   format: "object",
 })
 const signerPublicKey = signer.publicKey.armor()
+const fingerprint = signer.publicKey.getFingerprint().toUpperCase()
 
 function page(text: string): string {
   return `<!DOCTYPE html><html><body><article><p>${text}</p></article></body></html>`

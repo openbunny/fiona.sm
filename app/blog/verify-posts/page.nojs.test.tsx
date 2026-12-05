@@ -14,6 +14,11 @@ import {
   articleTextVerifySteps,
   manifestVerifyCommands,
 } from "@/lib/manifest/verify-commands"
+import { loadAnchor } from "@/lib/pqc/anchor"
+import {
+  postQuantumSigners,
+  postQuantumVerifySteps,
+} from "@/lib/pqc/artifact-signatures"
 import { siteLastChangedAt } from "@/lib/site/commit-date"
 
 function stripForNoScript(html: string): string {
@@ -58,6 +63,12 @@ describe("VerifyPage without JavaScript", () => {
         canary.siteOrigin,
         canary.fingerprint,
         examplePost.slug
+      ).map((step) => step.command),
+      ...postQuantumVerifySteps(
+        canary.siteOrigin,
+        canary.fingerprint,
+        "/posts.asc",
+        postQuantumSigners(loadAnchor().policy, "/posts.asc")
       ).map((step) => step.command),
     ]
 

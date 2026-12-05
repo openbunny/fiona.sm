@@ -32,15 +32,15 @@ dig +short CAA fiona.sm
 openssl s_client -connect fiona.sm:443 -groups X25519MLKEM768 -brief </dev/null
 ```
 
-The `openssl` probe needs an OpenSSL build that supports the `X25519MLKEM768` group, for example OpenSSL 3.5. With an older build it fails no matter what the server supports. A completed handshake shows that the edge accepts that group. A failure with a supporting build shows that it does not.
+The `openssl` probe needs an OpenSSL build that supports the `X25519MLKEM768` group, for example OpenSSL 3.5. With an older build it fails no matter what the server supports. Because `-groups` offers only that group, a completed handshake shows that the edge accepts it. A failed handshake with a supporting build is consistent with the edge not accepting it, but does not prove it: a network or client problem fails the same way, so repeat it and compare with a handshake that offers a classical group.
 
 ## Deferred controls
 
 - **Signed whole-site release inventory.** Deferred to Tier B. It needs a manifest format and a signing ceremony, and the PQ policy layer has to settle first.
 - **PQ verification in the deploy path.** Resolved in code: the CI `deploy` job builds `rsopv` and `sqop` with Nix before `build:cloudflare`.
 - **Per-page CSP hashes on the Vercel path.** Deferred. Cloudflare is the production path, and Vercel builds no `_headers`.
-- **Secret scan of `out/`.** Deferred. It is outside this changeset, which adds no secrets to the build.
-- **Real-crypto PQ suite in GitHub CI.** Deferred. CI installs tools with mise and has no Nix.
+- **Secret scan of `out/`.** Partly addressed. `bun run build`, which every deploy path runs, scans `public/` before `next build` copies it and `out/` after (`bun run export-privacy`, `lib/site/export-privacy.ts`), and `tests/unit/export-privacy.build-output.test.ts` repeats the export scan. It refuses a scanned root or entry that is a symbolic link or not a regular file, key, environment, backup, source-map, draft and post-quantum ceremony staging, work, run and lock paths, and private-key and draft markers. It is a bounded check of common classes, not exhaustive secret detection. The PDF.js worker is copied into `out/` before the output scan. Only `_headers` is added afterward: `scripts/build-cloudflare-headers.ts` generates it from the route policy in `build:cloudflare`, and that generated output is trusted, not rescanned. The Vercel path is dormant and builds no static export, so there the output scan reads only the PDF.js worker that `bun run build` copies into `out/`. On that path the `public/` assets are scanned; dynamically rendered HTML and generated Next assets are outside this static export gate.
+- **Real-crypto PQ suite in GitHub CI.** Deferred. CI installs Nix and builds the verifiers for `e2e` and `deploy`, which run the PQ gate on the export, but does not run `just pqc` (the Rust interop suite and the real-crypto integration tests).
 - **External witness or transparency log for policy state.** Deferred. Rollback detection relies on the local state file.
 - **`cargo-audit`.** Not adopted, because owner rules forbid the GitHub clone it performs.
 - **HSTS preload submission, DNS, the deploy token and Workers Builds disconnection.** Owner-only.

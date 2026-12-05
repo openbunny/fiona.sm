@@ -162,9 +162,9 @@ manifest.
 
 Once the post-quantum policy is activated (`bun run pqc status`), the new
 `posts.asc` also needs its two post-quantum signatures, or the deploy fails
-`bun run pqc gate`. After `manifest sign`, the owner prints and runs those
-commands with
-`bun run pqc resign --artifact /posts.asc --composite-key <file> --hash-key <file>`
+`bun run pqc gate`. After `manifest sign`, the owner mounts the key volume
+and runs `just pqc-resign /posts.asc`, which runs the commands
+`bun run pqc resign --artifact /posts.asc` prints
 (`docs/security/PQC_CEREMONY.md`). Before activation there is nothing to add.
 
 Done when the owner has the three commands, and the `resign` step once the

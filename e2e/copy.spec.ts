@@ -98,14 +98,14 @@ test("offers one copy field per verify command", async ({ page, context }) => {
   const commands = commandsUnder(page, "verify")
   await expect(commands).toHaveCount(5)
 
+  const download =
+    "curl -fsS --fail-early -O https://fiona.sm/fiona.asc -O https://fiona.sm/canary.asc"
   await commands
-    .first()
-    .getByRole("button", {
-      name: "copy command: curl -fsSO https://fiona.sm/fiona.asc",
-    })
+    .nth(1)
+    .getByRole("button", { name: `copy command: ${download}` })
     .click()
   const clip = await page.evaluate(() => navigator.clipboard.readText())
-  expect(clip).toBe("curl -fsSO https://fiona.sm/fiona.asc")
+  expect(clip).toBe(download)
   expect(clip).not.toContain("$")
 })
 

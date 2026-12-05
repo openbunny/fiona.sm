@@ -2,6 +2,7 @@ import type { CommandStep } from "@openbunny/react"
 import {
   httpsOriginBase,
   independentFingerprintNote,
+  signedFileSteps,
 } from "@/lib/canary/verify-commands"
 
 const slugPattern = /^[a-z0-9-]+$/
@@ -12,30 +13,13 @@ export function manifestVerifySteps(
   origin: string,
   fingerprint: string
 ): ReadonlyArray<CommandStep> {
-  const base = httpsOriginBase(origin, fingerprint)
-  return [
-    {
-      command: `curl -fsSO ${base}/fiona.asc`,
-      comment: "fetch the public key.",
-    },
-    {
-      command: `curl -fsSO ${base}/posts.asc`,
-      comment: "fetch the post content manifest.",
-    },
-    {
-      command: "gpg --import fiona.asc",
-      comment: "add the key to your keyring.",
-    },
-    {
-      command: `gpg --fingerprint ${fingerprint}`,
-      comment:
-        "print the fingerprint and compare it with the key fingerprint line the manifest itself prints, and with a source that is not this site.",
-    },
-    {
-      command: "gpg --verify posts.asc",
-      comment: "check the signature. the line to look for is Good signature.",
-    },
-  ]
+  return signedFileSteps(
+    httpsOriginBase(origin, fingerprint),
+    fingerprint,
+    "posts.asc",
+    "post content manifest",
+    "print the fingerprint and compare it with the key fingerprint line the manifest itself prints, and with a source that is not this site."
+  )
 }
 
 export function manifestVerifyCommands(
@@ -57,7 +41,7 @@ export function articleTextVerifySteps(
 
   return [
     {
-      command: `curl -fsS ${base}/posts/${slug}.txt | sha256sum`,
+      command: `curl -fsS ${base}/posts/${slug}.txt | shasum -a 256`,
       comment: `fetch "${slug}"'s published article text and hash it; compare the digest with its line in /posts.asc.`,
     },
   ]

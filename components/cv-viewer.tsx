@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import type { PointerEvent as ReactPointerEvent, ReactElement } from "react"
 
 const pdfPath = "/cv.pdf"
@@ -236,5 +236,28 @@ export function CvViewer(): ReactElement {
         </a>
       </p>
     </section>
+  )
+}
+
+function subscribeToNothing(): () => void {
+  return () => undefined
+}
+
+export function CvPreview(): ReactElement | null {
+  const mounted = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false
+  )
+  if (!mounted) return null
+  return (
+    <details className="mt-4">
+      <summary className="cursor-pointer font-mono text-xs text-muted">
+        preview the original pdf
+      </summary>
+      <div className="mt-3">
+        <CvViewer />
+      </div>
+    </details>
   )
 }

@@ -1,5 +1,6 @@
+import { constants } from "node:fs"
 import { lstat, open } from "node:fs/promises"
-import { isAbsolute, join, relative, resolve } from "node:path"
+import { join, resolve } from "node:path"
 
 import type { SiteReader } from "@/lib/pqc/evaluate"
 
@@ -18,29 +19,67 @@ function checkedPath(path: string): string {
   return path
 }
 
+function missing(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException).code
+  return code === "ENOENT" || code === "ENOTDIR"
+}
+
 export function localSite(root: string): SiteReader {
   const base = resolve(root)
   return {
     async read(path) {
-      const target = resolve(join(base, checkedPath(path)))
-      const inside = relative(base, target)
-      if (inside.startsWith("..") || isAbsolute(inside)) {
-        throw new Error(`${path} resolves outside ${base}`)
+      const segments = checkedPath(path).split("/").filter(Boolean)
+      let directory = base
+      for (const segment of segments.slice(0, -1)) {
+        directory = join(directory, segment)
+        let info
+        try {
+          info = await lstat(directory)
+        } catch (error) {
+          if (missing(error)) return undefined
+          throw error
+        }
+        if (!info.isDirectory()) {
+          throw new Error(
+            `${path}: ${directory} is not a directory inside ${base}`
+          )
+        }
       }
-      let info
+      let handle
       try {
-        info = await lstat(target)
+        handle = await open(
+          join(base, ...segments),
+          constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
+        )
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined
+        if (missing(error)) return undefined
+        if ((error as NodeJS.ErrnoException).code === "ELOOP") {
+          throw new Error(`${path} is a symbolic link`)
+        }
         throw error
       }
-      if (!info.isFile()) throw new Error(`${path} is not a regular file`)
-      if (info.size > maxArtifactBytes) {
-        throw new Error(`${path} exceeds ${maxArtifactBytes} bytes`)
-      }
-      const handle = await open(target, "r")
       try {
-        return new Uint8Array(await handle.readFile())
+        const info = await handle.stat()
+        if (!info.isFile()) throw new Error(`${path} is not a regular file`)
+        if (info.size > maxArtifactBytes) {
+          throw new Error(`${path} exceeds ${maxArtifactBytes} bytes`)
+        }
+        const buffer = Buffer.alloc(maxArtifactBytes + 1)
+        let total = 0
+        for (;;) {
+          const { bytesRead } = await handle.read(
+            buffer,
+            total,
+            buffer.length - total,
+            null
+          )
+          if (bytesRead === 0) break
+          total += bytesRead
+          if (total > maxArtifactBytes) {
+            throw new Error(`${path} exceeds ${maxArtifactBytes} bytes`)
+          }
+        }
+        return new Uint8Array(buffer.subarray(0, total))
       } finally {
         await handle.close()
       }

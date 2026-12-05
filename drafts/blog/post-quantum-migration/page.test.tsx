@@ -52,7 +52,8 @@ describe("post-quantum migration draft", () => {
       "post-quantum"
     )
     const text = document.body.textContent ?? ""
-    expect(text).toContain("nothing is activated")
+    expect(text).toContain("nothing of it is published")
+    expect(text).toContain("three files carry three signatures each")
     const articleElement = document.querySelector("article")
     const formulas = articleElement?.querySelectorAll("math") ?? []
     expect(formulas.length).toBeGreaterThan(40)

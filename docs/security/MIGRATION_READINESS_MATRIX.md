@@ -1,9 +1,13 @@
 # Post-quantum migration readiness
 
-Status on 2026-12-04: **engineering complete for Tier A, production activation
-pending the owner's ceremony.** The pinned trust policy is epoch 0, `legacy`.
-No post-quantum key exists, nothing post-quantum is published, and the site's
-signatures are the classical Ed25519 ones.
+Status on 2026-12-04, from the local working copy: **the owner ran the
+ceremony locally; nothing of it is published.** Committed `main` (`7a9c681`)
+pins epoch 0, `legacy`. The working copy pins epoch 1, `dual`
+(`dbfb7a75…cc42`), holds both post-quantum certificates and the detached
+signatures on the canary, the manifest and `security.txt`, and authenticates
+with `rsopv` and `sqop` (`ceremony verify`, `pqc gate`). Live publication, the
+out-of-band digest and the backup copy are the owner's next steps and are not
+evidenced here.
 [PQC_CEREMONY.md](PQC_CEREMONY.md) is the activation procedure.
 
 ## Tier A: implemented and enforced locally
@@ -28,26 +32,26 @@ signatures are the classical Ed25519 ones.
 
 ## Tier B: prepared, activated only through the owner
 
-| Item                                                 | Gate before activation                                                                                                              | State                                                                           |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Production PQ keys and custody                       | Encrypted storage, second copy, recovery drill (ceremony steps 7 to 11)                                                             | Not started                                                                     |
-| Epoch 1 policy authorized by the YubiKey key         | Signed by all three identities, `ceremony verify` authenticated                                                                     | Not started                                                                     |
-| PQ signatures on canary, manifest and `security.txt` | Verified by rsopv and sqop                                                                                                          | Not started                                                                     |
-| Deploy path with verifiers                           | GitHub CI `deploy` job builds rsopv, sqop and pqc-openpgp with Nix and deploys after `check` and `e2e`; Workers Builds disconnected | Code ready; owner creates the token and secret, then disconnects Workers Builds |
-| GitHub CI `e2e` job after activation                 | Runs the gate through `build:cloudflare`; needs Nix and the verifiers (ceremony step 2)                                             | Not started                                                                     |
-| Bun version in the deploy path                       | `oven-sh/setup-bun` pins 1.4.5 in the `deploy` job                                                                                  | Done in code                                                                    |
-| Real-crypto suite in CI                              | CI installs Nix, or the suite runs on a reviewed self-hosted runner                                                                 | Not started                                                                     |
-| Blog post publication                                | Draft refreshed after the ceremony, moved into `app/blog/`, registered, manifest re-signed (`docs/adding-a-post.md`)                | Draft only                                                                      |
-| External witness for the policy digest               | An independently operated copy of each epoch's digest                                                                               | Interface is the `--state` file only                                            |
+| Item                                                 | Gate before activation                                                                                                                                                   | State                                                                                                                                                                                                                                                              |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Production PQ keys and custody                       | Encrypted storage, second copy, recovery drill (ceremony steps 7 to 11)                                                                                                  | Keys generated on the encrypted volume (2026-12-04). The owner reported reopening the original volume and a passing drill on it; recovery from an independent backup copy has not been tested, and this review did not execute either. Second copy pending (owner) |
+| Epoch 1 policy authorized by the YubiKey key         | Signed by all three identities, `ceremony verify` authenticated                                                                                                          | Done locally: signed by all three identities, `ceremony verify` authenticated, pinned in the working copy; not committed or published                                                                                                                              |
+| PQ signatures on canary, manifest and `security.txt` | Verified by rsopv and sqop                                                                                                                                               | Done locally, verified by rsopv and sqop; not published                                                                                                                                                                                                            |
+| Deploy path with verifiers                           | GitHub CI `admit` and `deploy` jobs: Nix-built rsopv, sqop and pqc-openpgp, deploy after `check` and `e2e` only for the current `main` head; Workers Builds disconnected | Done: the account token is the `production` environment secret, CI deployed `0653ef7`, Workers Builds disconnected (2026-12-04)                                                                                                                                    |
+| GitHub CI `e2e` job after activation                 | Runs the gate through `build:cloudflare`; needs Nix and the verifiers (ceremony step 2)                                                                                  | Done in code: the job builds the verifiers with Nix; not yet run on an activated commit                                                                                                                                                                            |
+| Bun version in the deploy path                       | `oven-sh/setup-bun` pins 1.4.5 in the `deploy` job                                                                                                                       | Done in code                                                                                                                                                                                                                                                       |
+| Real-crypto suite in CI                              | CI installs Nix, or the suite runs on a reviewed self-hosted runner                                                                                                      | Not started                                                                                                                                                                                                                                                        |
+| Blog post publication                                | Draft refreshed after the ceremony, moved into `app/blog/`, registered, manifest re-signed (`docs/adding-a-post.md`)                                                     | Draft only                                                                                                                                                                                                                                                         |
+| External witness for the policy digest               | An independently operated copy of each epoch's digest                                                                                                                    | Interface is the `--state` file only                                                                                                                                                                                                                               |
 
 ## Tier C: monitored, not implemented
 
-| Item                                 | Reason                                                                  | Re-evaluate when                                      |
-| ------------------------------------ | ----------------------------------------------------------------------- | ----------------------------------------------------- |
-| ML-KEM encryption identity (35, 36)  | No encryption need; mail keys stay with Proton and GnuPG                | A use for encrypted mail to the site identity         |
-| Browser-side PQ verification         | OpenPGP.js has no RFC 9980 code; same-origin verification proves little | OpenPGP.js ships RFC 9980                             |
-| Workers Web Crypto ML-DSA            | No signing or verification belongs at the edge                          | Never for signing; reconsider for public verification |
-| PQ WebPKI (Merkle Tree Certificates) | Cloudflare and browser programme, not site code                         | Cloudflare offers it for this zone                    |
-| Hardware-backed PQ keys              | No YubiKey support for ML-DSA or SLH-DSA OpenPGP keys                   | Vendor support ships                                  |
-| Signed whole-site release inventory  | Needs the activated policy and a signing step per deploy                | After epoch 1                                         |
-| Automated secret scan of `out/`      | Outside this change                                                     | Next supply-chain review                              |
+| Item                                 | Reason                                                                                                      | Re-evaluate when                                      |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| ML-KEM encryption identity (35, 36)  | No encryption need; mail keys stay with Proton and GnuPG                                                    | A use for encrypted mail to the site identity         |
+| Browser-side PQ verification         | OpenPGP.js has no RFC 9980 code; same-origin verification proves little                                     | OpenPGP.js ships RFC 9980                             |
+| Workers Web Crypto ML-DSA            | No signing or verification belongs at the edge                                                              | Never for signing; reconsider for public verification |
+| PQ WebPKI (Merkle Tree Certificates) | Cloudflare and browser programme, not site code                                                             | Cloudflare offers it for this zone                    |
+| Hardware-backed PQ keys              | No YubiKey support for ML-DSA or SLH-DSA OpenPGP keys                                                       | Vendor support ships                                  |
+| Signed whole-site release inventory  | Needs the activated policy and a signing step per deploy                                                    | After epoch 1                                         |
+| Exhaustive secret scan of `out/`     | `bun run build` scans `public/` and `out/` for common private-file classes; not exhaustive secret detection | Next supply-chain review                              |

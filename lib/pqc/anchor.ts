@@ -5,7 +5,9 @@ import { z } from "zod"
 
 import { type ParsedPolicy, parsePolicy } from "@/lib/pqc/policy"
 
-export const anchorDir = join(process.cwd(), "lib", "pqc", "anchor")
+export const checkoutRoot = process.cwd()
+
+export const anchorDir = join(checkoutRoot, "lib", "pqc", "anchor")
 
 const pinSchema = z.strictObject({
   epoch: z.number().int().min(0),

@@ -1,11 +1,35 @@
 import { fingerprintRows } from "@/lib/canary/fingerprint"
+import { type ParsedPolicy, policyPath } from "@/lib/pqc/policy"
 
 export const emailSignatureTextPath = "signature.txt"
 export const emailSignatureHtmlPath = "signature.html"
 
+export type SignaturePolicy = {
+  readonly epoch: number
+  readonly sha256: string
+}
+
 export type EmailSignatureInput = {
   readonly fingerprint: string
   readonly siteOrigin: string
+  readonly policy?: SignaturePolicy | undefined
+}
+
+export function signaturePolicy(
+  pinned: ParsedPolicy
+): SignaturePolicy | undefined {
+  if (pinned.policy.phase === "legacy") return undefined
+  return { epoch: pinned.policy.epoch, sha256: pinned.sha256 }
+}
+
+function assertPolicy(policy: SignaturePolicy): SignaturePolicy {
+  if (!Number.isSafeInteger(policy.epoch) || policy.epoch < 0) {
+    throw new Error("Policy epoch must be a whole number")
+  }
+  if (!/^[0-9a-f]{64}$/.test(policy.sha256)) {
+    throw new Error("Policy sha256 must be 64 lowercase hex characters")
+  }
+  return policy
 }
 
 const attachmentLine =
@@ -21,6 +45,15 @@ const proseStyle =
 
 const fingerprintStyle =
   "font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap"
+
+const digestStyle =
+  "font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all"
+
+function policyLine(origin: string, policy: SignaturePolicy): string {
+  const { epoch, sha256 } = assertPolicy(policy)
+  const file = `${origin.replace(/^https:\/\//u, "")}${policyPath(epoch)}`
+  return `trust policy, epoch ${String(epoch)} (${file}): sha256 ${sha256}`
+}
 
 function assertOrigin(siteOrigin: string): string {
   if (!/^https:\/\/[a-z0-9.-]+$/.test(siteOrigin)) {
@@ -39,6 +72,9 @@ export function buildEmailSignatureText(input: EmailSignatureInput): string {
     "Please find my PGP key attached. Other attachments may include signatures for transmitted files.",
     `Fingerprint: ${rows.top}  ${rows.bottom}`,
     `${canaryLabel}${assertOrigin(input.siteOrigin)}/canary`,
+    ...(input.policy
+      ? ["", `Post-quantum ${policyLine(input.siteOrigin, input.policy)}`]
+      : []),
     "",
     "This email contains confidential information. Unauthorized disclosure or distribution is prohibited. Opinions expressed are for informational purposes only and do not constitute investment, financial, tax, legal, or medical advice.",
     "",
@@ -57,6 +93,11 @@ export function buildEmailSignatureHtml(input: EmailSignatureInput): string {
     `  <p style="margin: 0 0 3px">${attachmentLine}</p>`,
     `  <p style="margin: 0 0 3px">Fingerprint: ${half(rows.top)}&nbsp; ${half(rows.bottom)}</p>`,
     `  <p style="margin: 0 0 14px">${canaryLabel}<a href="${origin}">${origin}</a></p>`,
+    ...(input.policy
+      ? [
+          `  <p style="margin: 0 0 14px">post-quantum ${policyLine(origin, input.policy).replace(/sha256 ([0-9a-f]{64})$/u, `sha256 <span style="${digestStyle}">$1</span>`)}</p>`,
+        ]
+      : []),
     `  <p style="margin: 0; font-size: 12px">${disclaimer}</p>`,
     "</div>",
     "",

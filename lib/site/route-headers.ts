@@ -233,4 +233,12 @@ export const routeHeaders = [
     source: "/:route*/opengraph-image/:digest",
     headers: crossOriginRead,
   },
+  {
+    source: "/.well-known/security.txt",
+    headers: crossOriginRead,
+  },
+  {
+    source: "/crypto/:path*",
+    headers: crossOriginRead,
+  },
 ]

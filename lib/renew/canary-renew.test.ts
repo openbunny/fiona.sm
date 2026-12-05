@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto"
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -12,7 +14,12 @@ import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { canary } from "@/lib/canary/canary"
-import { renewCanary, type RenewDeps } from "@/lib/renew/canary-renew"
+import {
+  formatCanaryModuleWithPrettier,
+  renewCanary,
+  type RenewDeps,
+} from "@/lib/renew/canary-renew"
+import { signingLockName } from "@/lib/renew/signing-lock"
 import { nowIsoUtc, todayIsoUtc } from "@/lib/iso-date"
 import { wkdKeyHref, wkdPolicyHref } from "@/lib/publish/wkd"
 
@@ -90,11 +97,33 @@ function freezeAt(isoInstant: string): void {
   vi.setSystemTime(new Date(isoInstant))
 }
 
+function pinAnchor(root: string, epochs: readonly number[]): void {
+  const directory = join(root, "lib/pqc/anchor")
+  mkdirSync(directory, { recursive: true })
+  for (const epoch of epochs) {
+    copyFileSync(
+      join("lib/pqc/anchor", `${String(epoch)}.json`),
+      join(directory, `${String(epoch)}.json`)
+    )
+  }
+  const pinned = epochs.at(-1) ?? 0
+  writeFileSync(
+    join(directory, "pin.json"),
+    JSON.stringify({
+      epoch: pinned,
+      sha256: createHash("sha256")
+        .update(readFileSync(join(directory, `${String(pinned)}.json`)))
+        .digest("hex"),
+    })
+  )
+}
+
 function fixtureRoot(source = moduleSource, readme = readmeSource): string {
   const root = mkdtempSync(join(tmpdir(), "canary-renew-"))
   roots.push(root)
   mkdirSync(join(root, "public"), { recursive: true })
   mkdirSync(join(root, "lib/canary"), { recursive: true })
+  pinAnchor(root, [0])
   writeFileSync(join(root, "public/canary.asc"), outgoingStatement)
   writeFileSync(join(root, "public/fiona.asc"), outgoingKey)
   writeFileSync(join(root, "lib/canary/canary.ts"), source)
@@ -140,6 +169,8 @@ function stubDeps(
     algorithmFromPublicKey: async () => "Ed25519",
     binaryFromPublicKey: async () => new Uint8Array([0x98, 0x33, 0x16]),
     primaryUserIdFromPublicKey: async () => `${canary.name} <${canary.email}>`,
+    formatCanaryModule: formatCanaryModuleWithPrettier,
+    loadedCanarySignedAt: "1999-01-01T00:00:00Z",
     ...overrides,
   }
 
@@ -480,6 +511,23 @@ describe("renewCanary", () => {
     expect(stagedFiles(root)).toEqual([])
     expect(backupFiles(root)).toEqual([])
     expect(output).toContain(`Archived public/canary/${canary.signedOn}.asc`)
+    expect(read(root, "signature.txt")).not.toContain("Post-quantum")
+  })
+
+  it("prints the pinned post-quantum policy digest in the email signature once a policy is active", async () => {
+    const root = fixtureRoot()
+    pinAnchor(root, [0, 1])
+    const { deps } = stubDeps(root)
+    const digest = createHash("sha256")
+      .update(readFileSync("lib/pqc/anchor/1.json"))
+      .digest("hex")
+
+    await renewCanary(live, deps)
+
+    expect(read(root, "signature.txt")).toContain(
+      `Post-quantum trust policy, epoch 1 (fiona.sm/crypto/policy/1.json): sha256 ${digest}`
+    )
+    expect(read(root, "signature.html")).toContain(digest)
   })
 
   it("treats a missing public/canary.asc as the first statement of a fresh chain on a dry run", async () => {
@@ -542,12 +590,107 @@ describe("renewCanary", () => {
     })
 
     await expect(renewCanary(live, deps)).rejects.toThrow(
-      /re-run with --rotate/
+      /legacy, re-run with --rotate;\nonce it is active, --rotate is refused/u
     )
 
     expect(signed).toEqual([])
     expect(read(root, "public/canary.asc")).toBe(outgoingStatement)
     expect(existsSync(join(root, "public/canary"))).toBe(false)
+  })
+
+  it("refuses to start while another renewal or manifest signing holds the lock", async () => {
+    const root = fixtureRoot()
+    writeFileSync(join(root, signingLockName), "123\n")
+    const { deps, signed, cardQueries } = stubDeps(root)
+
+    await expect(renewCanary(live, deps)).rejects.toThrow(
+      /is running, or one was interrupted/u
+    )
+    expect(cardQueries).toEqual([])
+    expect(signed).toEqual([])
+    expect(read(root, signingLockName)).toBe("123\n")
+  })
+
+  it("releases the lock after a renewal, so the next one can start", async () => {
+    const root = fixtureRoot()
+    const { deps } = stubDeps(root)
+
+    await renewCanary(live, deps)
+    expect(existsSync(join(root, signingLockName))).toBe(false)
+  })
+
+  it("refuses when lib/canary/canary.ts is not the one this process loaded", async () => {
+    const root = fixtureRoot()
+    const { deps, cardQueries } = stubDeps(root, {
+      loadedCanarySignedAt: "1998-01-01T00:00:00Z",
+    })
+
+    await expect(renewCanary(live, deps)).rejects.toThrow(
+      /changed after this renewal loaded it/u
+    )
+    expect(cardQueries).toEqual([])
+    expect(existsSync(join(root, signingLockName))).toBe(false)
+  })
+
+  it("fails on a formatting error before the first touch", async () => {
+    const root = fixtureRoot()
+    const { deps, signed } = stubDeps(root, {
+      formatCanaryModule: async () => {
+        throw new Error("prettier rejected the module")
+      },
+    })
+
+    await expect(renewCanary(live, deps)).rejects.toThrow(
+      /before the first touch: prettier rejected the module/u
+    )
+    expect(signed).toEqual([])
+    expect(read(root, "lib/canary/canary.ts")).toBe(moduleSource)
+  })
+
+  it("writes nothing when the statement changes while it is signing", async () => {
+    const root = fixtureRoot()
+    const { deps } = stubDeps(root, {
+      clearsignWithCard: async (plaintext) => {
+        writeFileSync(join(root, "public/canary.asc"), "concurrent statement")
+        return `-----BEGIN PGP SIGNED MESSAGE-----\n\n${plaintext}\n-----BEGIN PGP SIGNATURE-----\nstub\n-----END PGP SIGNATURE-----\n`
+      },
+    })
+
+    await expect(renewCanary(live, deps)).rejects.toThrow(
+      /changed while this renewal was signing/u
+    )
+    expect(read(root, "public/canary.asc")).toBe("concurrent statement")
+    expect(read(root, "lib/canary/canary.ts")).toBe(moduleSource)
+    expect(existsSync(join(root, "public/canary"))).toBe(false)
+  })
+
+  it("refuses --rotate while the post-quantum policy is active, before reading the card", async () => {
+    const root = fixtureRoot()
+    pinAnchor(root, [0, 1])
+    const { deps, signed, cardQueries } = stubDeps(root, {
+      fingerprintFromPublicKey: async () => rotatedFingerprint,
+    })
+
+    const message = await rejectionMessage(
+      renewCanary({ ...live, rotate: true }, deps)
+    )
+
+    expect(message).toContain("Refusing --rotate")
+    expect(message).toContain("Epoch 1 (dual)")
+    expect(cardQueries).toEqual([])
+    expect(signed).toEqual([])
+    expect(read(root, "public/canary.asc")).toBe(outgoingStatement)
+    expect(read(root, "lib/canary/canary.ts")).toBe(moduleSource)
+    expect(existsSync(join(root, "public/canary"))).toBe(false)
+  })
+
+  it("refuses --rotate when the pinned policy cannot be read", async () => {
+    const root = fixtureRoot()
+    writeFileSync(join(root, "lib/pqc/anchor/pin.json"), "not json")
+    const { deps, cardQueries } = stubDeps(root)
+
+    await expect(renewCanary({ ...live, rotate: true }, deps)).rejects.toThrow()
+    expect(cardQueries).toEqual([])
   })
 
   it("refuses a rotation to a key that certifies another address, before any touch", async () => {

@@ -1,4 +1,10 @@
 import {
+  hasEnded,
+  hasSubjectCheck,
+  statedEnd,
+  subjectProblem,
+} from "@/lib/pqc/artifact-subject"
+import {
   type IdentityRole,
   type ParsedPolicy,
   type PolicyIdentity,
@@ -22,6 +28,10 @@ export type FindingCode =
   | "NOT_YET_ACTIVE"
   | "ARTIFACT_MISSING"
   | "ARTIFACT_ROLLBACK"
+  | "AMBIGUOUS_REVISION"
+  | "WRONG_SUBJECT"
+  | "STATEMENT_ENDED"
+  | "UNSUPPORTED_ARTIFACT"
   | "MISSING_SIGNATURE"
   | "INVALID_SIGNATURE"
   | "UNKNOWN_KEY"
@@ -32,6 +42,28 @@ export type FindingCode =
   | "VERIFIER_UNAVAILABLE"
   | "IMPLEMENTATION_DISAGREEMENT"
   | "UNWITNESSED"
+
+export class VerifierUnavailableError extends Error {
+  override name = "VerifierUnavailableError"
+}
+
+export function requiredPolicySigners(
+  current: TrustPolicy,
+  next: TrustPolicy
+): Map<string, PolicyIdentity> {
+  const known = new Set(current.identities.map((i) => i.fingerprint))
+  const required = new Map<string, PolicyIdentity>()
+  for (const role of current.policySigners) {
+    const identity = current.identities.find((i) => i.role === role)
+    if (identity) required.set(identity.fingerprint, identity)
+  }
+  for (const identity of next.identities) {
+    if (!known.has(identity.fingerprint)) {
+      required.set(identity.fingerprint, identity)
+    }
+  }
+  return required
+}
 
 export type Finding = {
   readonly code: FindingCode
@@ -87,6 +119,7 @@ export type Checker = {
     certificate: Uint8Array,
     artifact: Uint8Array
   ): Promise<ClearsignedOutcome>
+  clearsignedText(artifact: Uint8Array): Promise<string>
 }
 
 export type SiteReader = {
@@ -133,8 +166,12 @@ class Collector {
   notice(code: FindingCode, subject: string, detail: string) {
     this.findings.push({ code, severity: "notice", subject, detail })
   }
+  get errorCount() {
+    return this.findings.filter((finding) => finding.severity === "error")
+      .length
+  }
   get failed() {
-    return this.findings.some((finding) => finding.severity === "error")
+    return this.errorCount > 0
   }
 }
 
@@ -155,11 +192,16 @@ async function readPolicy(
   }
 }
 
+type CertifiedIdentity = {
+  readonly bytes: Uint8Array
+  readonly facts: CertificateFacts
+}
+
 async function certifiedIdentity(
   identity: PolicyIdentity,
   input: EvaluationInput,
   out: Collector
-): Promise<Uint8Array | undefined> {
+): Promise<CertifiedIdentity | undefined> {
   const bytes = await input.reader.read(identity.certificate)
   if (!bytes) {
     out.error("CERTIFICATE_MISSING", identity.certificate, identity.role)
@@ -180,7 +222,13 @@ async function certifiedIdentity(
   try {
     facts = await input.checker.inspectCertificate(identity.role, bytes)
   } catch (error) {
-    out.error("MALFORMED_CERTIFICATE", identity.certificate, String(error))
+    out.error(
+      error instanceof VerifierUnavailableError
+        ? "VERIFIER_UNAVAILABLE"
+        : "MALFORMED_CERTIFICATE",
+      identity.certificate,
+      String(error)
+    )
     return undefined
   }
   if (facts.fingerprint.toLowerCase() !== identity.fingerprint) {
@@ -221,7 +269,7 @@ async function certifiedIdentity(
       return undefined
     }
   }
-  return bytes
+  return { bytes, facts }
 }
 
 function signerMatches(
@@ -353,17 +401,7 @@ async function advance(
     out.error("POLICY_DOWNGRADE", subject, problems.join("; "))
     return false
   }
-  const known = new Set(current.policy.identities.map((i) => i.fingerprint))
-  const required = new Map<string, PolicyIdentity>()
-  for (const role of current.policy.policySigners) {
-    const identity = current.policy.identities.find((i) => i.role === role)
-    if (identity) required.set(identity.fingerprint, identity)
-  }
-  for (const identity of next.policy.identities) {
-    if (!known.has(identity.fingerprint)) {
-      required.set(identity.fingerprint, identity)
-    }
-  }
+  const required = requiredPolicySigners(current.policy, next.policy)
   let ok = true
   for (const [fingerprint, signer] of required) {
     const identity = authorizingIdentity(fingerprint, current, next) ?? signer
@@ -374,7 +412,7 @@ async function advance(
     }
     const signed = await checkDetached(
       identity,
-      certificate,
+      certificate.bytes,
       next.bytes,
       policySignaturePath(next.policy.epoch, fingerprint),
       input,
@@ -491,9 +529,9 @@ function checkFreshness(
   input: EvaluationInput,
   out: Collector
 ) {
-  const before = input.state?.artifacts[path]?.signedAt ?? {}
+  const before = input.state?.artifacts[path]
   for (const role of signers) {
-    const remembered = before[role]
+    const remembered = before?.signedAt[role]
     if (!remembered) continue
     const now = entry.signedAt[role]
     if (!now) {
@@ -508,7 +546,59 @@ function checkFreshness(
         path,
         `${role} signed ${now}, a statement it signed ${remembered} was verified before`
       )
+    } else if (now === remembered && entry.sha256 !== before.sha256) {
+      out.error(
+        "AMBIGUOUS_REVISION",
+        path,
+        `${role} signed different bytes at the remembered time ${remembered}; their order cannot be established`
+      )
     }
+  }
+}
+
+async function checkSubject(
+  path: string,
+  data: Uint8Array,
+  classical: CertifiedIdentity,
+  policy: TrustPolicy,
+  input: EvaluationInput,
+  out: Collector
+) {
+  if (!hasSubjectCheck(path)) {
+    out.error(
+      "UNSUPPORTED_ARTIFACT",
+      path,
+      "this verifier has no check for what the artifact at this path states"
+    )
+    return
+  }
+  let cleartext: string
+  try {
+    cleartext = await input.checker.clearsignedText(data)
+  } catch (error) {
+    out.error(
+      "WRONG_SUBJECT",
+      path,
+      `not a clearsigned statement: ${String(error)}`
+    )
+    return
+  }
+  const problem = subjectProblem(path, cleartext, {
+    origin: policy.origin,
+    fingerprint: classical.facts.fingerprint.toLowerCase(),
+    userIds: classical.facts.userIds ?? [],
+  })
+  if (problem) {
+    out.error("WRONG_SUBJECT", path, problem)
+    return
+  }
+  const end = statedEnd(path, cleartext)
+  if (end && hasEnded(end, input.now)) {
+    out.notice(
+      "STATEMENT_ENDED",
+      path,
+      `the signed statement names ${end} as the end of its validity; its signatures still authenticate it, but it no longer speaks for ${input.now.toISOString().slice(0, 10)}`
+    )
   }
 }
 
@@ -518,7 +608,7 @@ async function verifyArtifacts(
   out: Collector
 ): Promise<VerifierState["artifacts"]> {
   const remembered: Record<string, ArtifactRecord> = {}
-  const certificates = new Map<IdentityRole, Uint8Array | undefined>()
+  const certificates = new Map<IdentityRole, CertifiedIdentity | undefined>()
   for (const identity of policy.identities) {
     certificates.set(
       identity.role,
@@ -531,10 +621,11 @@ async function verifyArtifacts(
       out.error("ARTIFACT_MISSING", artifact.path, "listed by the policy")
       continue
     }
+    const errorsBefore = out.errorCount
     const signedAt: Partial<Record<IdentityRole, string>> = {}
     for (const role of artifact.signers) {
       const identity = policy.identities.find((i) => i.role === role)
-      const certificate = certificates.get(role)
+      const certificate = certificates.get(role)?.bytes
       if (!identity || !certificate) continue
       const signaturePath = artifact.signatures[role]
       let createdAt: string | undefined
@@ -561,6 +652,13 @@ async function verifyArtifacts(
         out
       )
       if (time) signedAt[role] = time
+    }
+    const classical = certificates.get("classical")
+    const authenticated =
+      out.errorCount === errorsBefore &&
+      artifact.signers.every((role) => certificates.get(role))
+    if (authenticated && classical) {
+      await checkSubject(artifact.path, data, classical, policy, input, out)
     }
     const entry = { sha256: sha256Hex(data), signedAt }
     checkFreshness(artifact.path, artifact.signers, entry, input, out)

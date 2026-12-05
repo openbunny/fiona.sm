@@ -27,3 +27,25 @@ export function buildSecurityTxt(input: SecurityTxtInput): string {
     "",
   ].join("\n")
 }
+
+const fieldName = /^[A-Za-z0-9-]+$/u
+
+export function parseSecurityTxtFields(
+  text: string
+): ReadonlyMap<string, readonly string[]> {
+  const fields = new Map<string, string[]>()
+  for (const line of text.split(/\r?\n/u)) {
+    if (line.trim() === "" || line.startsWith("#")) continue
+    const colon = line.indexOf(":")
+    const name = line.slice(0, colon)
+    const value = line.slice(colon + 1).trim()
+    if (colon < 0 || !fieldName.test(name) || value === "") {
+      throw new Error(
+        `security.txt line ${JSON.stringify(line)} is not a field`
+      )
+    }
+    const key = name.toLowerCase()
+    fields.set(key, [...(fields.get(key) ?? []), value])
+  }
+  return fields
+}

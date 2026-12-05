@@ -2,7 +2,13 @@ import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { createMessage, generateKey, sign } from "openpgp"
+import {
+  createCleartextMessage,
+  createMessage,
+  generateKey,
+  readPrivateKey,
+  sign,
+} from "openpgp"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import {
@@ -11,6 +17,7 @@ import {
   sopTools,
   unmetBackend,
 } from "@/lib/pqc/checker"
+import { VerifierUnavailableError } from "@/lib/pqc/evaluate"
 
 const encoder = new TextEncoder()
 let bin: string
@@ -87,6 +94,10 @@ beforeAll(async () => {
   await tool("reject-rsopv", sop(rsopvVersion, "exit 3"))
   await tool("reject-sqop", sop(sqopVersion, "exit 3"))
   await tool("silent-rsopv", sop(rsopvVersion, "exit 0"))
+  await tool("inspect-127", "exit 127")
+  await tool("inspect-reject", 'echo "unexpected EOF" >&2; exit 1')
+  await tool("inspect-garbage", "echo not json")
+  await writeFile(join(bin, "inspect-not-executable"), "#!/bin/sh\n")
   await tool(
     "inspect",
     'echo \'{"fingerprint":"ABCD","version":6,"keys":[{"fingerprint":"ABCD","algorithmId":31,"signing":true,"certification":true,"encryption":false}]}\''
@@ -237,7 +248,6 @@ describe("sopChecker", () => {
       userIDs: [{ name: "TEST-ONLY" }],
       format: "armored",
     })
-    const { readPrivateKey } = await import("openpgp")
     const data = encoder.encode("policy bytes\n")
     const signature = await sign({
       message: await createMessage({ binary: data }),
@@ -285,5 +295,53 @@ describe("sopChecker", () => {
       data
     )
     expect(clear.kind).toBe("invalid")
+  })
+})
+
+describe("sopChecker certificate inspection", () => {
+  const inspect = (inspector: string) =>
+    sopChecker(sopTools(), join(bin, inspector)).inspectCertificate(
+      "composite",
+      bytes
+    )
+
+  it.each(["absent", "inspect-not-executable", "inspect-127"])(
+    "reports %s as an unavailable verifier",
+    async (inspector) => {
+      await expect(inspect(inspector)).rejects.toBeInstanceOf(
+        VerifierUnavailableError
+      )
+    }
+  )
+
+  it.each(["inspect-reject", "inspect-garbage"])(
+    "reports output of %s as a malformed certificate",
+    async (inspector) => {
+      const failure = await inspect(inspector).catch((error: unknown) => error)
+      expect(failure).toBeInstanceOf(Error)
+      expect(failure).not.toBeInstanceOf(VerifierUnavailableError)
+    }
+  )
+
+  it("keeps a clearsigned statement unverified when the inspector is missing", async () => {
+    const { privateKey, publicKey } = await generateKey({
+      type: "curve25519",
+      userIDs: [{ name: "TEST-ONLY" }],
+      format: "armored",
+    })
+    const statement = await sign({
+      message: await createCleartextMessage({ text: "statement\n" }),
+      signingKeys: await readPrivateKey({ armoredKey: privateKey }),
+    })
+    const verify = (inspector: string) =>
+      sopChecker(sopTools(), join(bin, inspector)).verifyClearsigned(
+        encoder.encode(publicKey),
+        encoder.encode(statement)
+      )
+    expect(await verify("absent")).toMatchObject({
+      kind: "unavailable",
+      detail: expect.stringMatching(/not installed/u),
+    })
+    expect((await verify("inspect-reject")).kind).toBe("invalid")
   })
 })

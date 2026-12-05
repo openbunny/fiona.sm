@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 
-import { buildSecurityTxt } from "@/lib/publish/security-txt"
+import {
+  buildSecurityTxt,
+  parseSecurityTxtFields,
+} from "@/lib/publish/security-txt"
 
 const input = {
   email: "mail@fiona.sm",
@@ -38,5 +41,29 @@ describe("buildSecurityTxt", () => {
     expect(() => buildSecurityTxt({ ...input, expires })).toThrow(
       "Expires must be an ISO date"
     )
+  })
+})
+
+describe("parseSecurityTxtFields", () => {
+  it("groups repeated fields under case-insensitive names", () => {
+    const fields = parseSecurityTxtFields(
+      `# comment\r\n${buildSecurityTxt(input)}CONTACT: https://fiona.sm/x\n`
+    )
+    expect(fields.get("contact")).toEqual([
+      "mailto:mail@fiona.sm",
+      "https://fiona.sm/x",
+    ])
+    expect(fields.get("encryption")).toHaveLength(2)
+    expect(fields.get("canonical")).toEqual([
+      "https://fiona.sm/.well-known/security.txt",
+    ])
+  })
+
+  it.each([
+    ["a line without a colon", "Contact mailto:mail@fiona.sm"],
+    ["a field without a value", "Contact:"],
+    ["a name with a space", "Preferred Languages: en"],
+  ])("refuses %s", (_label, line) => {
+    expect(() => parseSecurityTxtFields(line)).toThrow(/is not a field/u)
   })
 })

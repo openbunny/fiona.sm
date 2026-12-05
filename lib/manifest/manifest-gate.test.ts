@@ -12,14 +12,13 @@ import {
   type ManifestEntry,
 } from "@/lib/manifest/manifest-text"
 
-const fingerprint = "4820FA938BA2573DE08E4FAD45B4B5460D72A034"
-
 const signer = await generateKey({
   type: "curve25519",
   userIDs: [{ name: "fiona", email: "mail@fiona.sm" }],
   format: "object",
 })
 const signerPublicKey = signer.publicKey.armor()
+const fingerprint = signer.publicKey.getFingerprint().toUpperCase()
 
 const impostor = await generateKey({
   type: "curve25519",
@@ -120,6 +119,36 @@ describe("evaluateManifestGate", () => {
     expect(state.kind).toBe("signatureInvalid")
   })
 
+  it("refuses a certificate whose fingerprint is not the expected one, even when it verifies the manifest", async () => {
+    const impostorFingerprint = impostor.publicKey
+      .getFingerprint()
+      .toUpperCase()
+    const forged = await sign({
+      message: await createCleartextMessage({
+        text: buildManifestText({
+          fingerprint,
+          entries: [{ slug: "alpha", sha256: alphaHash }],
+        }),
+      }),
+      signingKeys: impostor.privateKey,
+    })
+    await writeFile(manifestPath, forged, { encoding: "utf8" })
+
+    const state = await evaluateManifestGate({
+      manifestPath,
+      publicKeyArmor: impostorPublicKey,
+      expectedFingerprint: fingerprint,
+      buildOutputDir: dir,
+      articleTextDir,
+      publishedSlugs: ["alpha"],
+    })
+
+    expect(state).toEqual({
+      kind: "signatureInvalid",
+      detail: `The supplied public key has fingerprint ${impostorFingerprint}, lib/canary/canary.ts declares ${fingerprint}`,
+    })
+  })
+
   it("reports signatureInvalid when the signed body was altered after signing", async () => {
     const entries = [{ slug: "alpha", sha256: alphaHash }]
     const signed = await signedManifest(entries)
@@ -144,14 +173,18 @@ describe("evaluateManifestGate", () => {
 
   it("reports signatureInvalid when the manifest's declared fingerprint is not the expected one", async () => {
     const entries = [{ slug: "alpha", sha256: alphaHash }]
-    await writeFile(manifestPath, await signedManifest(entries), {
-      encoding: "utf8",
-    })
+    await writeFile(
+      manifestPath,
+      await clearsign(
+        buildManifestText({ fingerprint: "0".repeat(40), entries })
+      ),
+      { encoding: "utf8" }
+    )
 
     const state = await evaluateManifestGate({
       manifestPath,
       publicKeyArmor: signerPublicKey,
-      expectedFingerprint: "0".repeat(40),
+      expectedFingerprint: fingerprint,
       buildOutputDir: dir,
       articleTextDir,
       publishedSlugs: ["alpha"],

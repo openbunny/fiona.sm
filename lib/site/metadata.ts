@@ -103,7 +103,7 @@ export const metadata: Metadata = {
     "rust",
     "kubernetes",
   ],
-  referrer: "strict-origin-when-cross-origin",
+  referrer: "no-referrer",
   formatDetection: {
     email: false,
     address: false,

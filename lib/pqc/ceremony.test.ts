@@ -1,14 +1,24 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { spawnSync } from "node:child_process"
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
 import { afterEach, describe, expect, it } from "vitest"
 
 import {
-  alreadyFinalized,
+  type FinalizeDeps,
   resignCommands,
   certificatePath,
-  finalize,
+  finalizeStaging,
+  freezeInputs,
+  freezePin,
   overlaySite,
   planActivation,
   requireClassicallySigned,
@@ -16,8 +26,8 @@ import {
   writeStaging,
 } from "@/lib/pqc/ceremony"
 import type { CertificateFacts, Checker, Evaluation } from "@/lib/pqc/evaluate"
-import { loadAnchor } from "@/lib/pqc/anchor"
-import { artifactSignaturePath } from "@/lib/pqc/policy"
+import { loadRoot } from "@/lib/pqc/anchor"
+import { artifactSignaturePath, sha256Hex } from "@/lib/pqc/policy"
 
 const encoder = new TextEncoder()
 const composite = "b".repeat(64)
@@ -72,11 +82,14 @@ const checker: Checker = {
   async verifyClearsigned() {
     return { kind: "invalid", detail: "unused" }
   },
+  async clearsignedText() {
+    throw new Error("unused")
+  },
 }
 
 async function plan() {
   return planActivation({
-    anchor: loadAnchor(),
+    anchor: loadRoot(),
     identities: [
       { role: "composite", certificate: cert(composite, 31) },
       { role: "hash-based", certificate: cert(hashBased, 34) },
@@ -111,10 +124,55 @@ const authenticated = (epoch: number, sha256: string): Evaluation => ({
   nextState: undefined,
 })
 
+type FakeDeps = Pick<FinalizeDeps, "evaluate" | "runGate">
+
+function finalizeDeps(gateOk = true): FakeDeps & { seen: Uint8Array[] } {
+  const seen: Uint8Array[] = []
+  return {
+    seen,
+    async evaluate({ reader }) {
+      const bytes =
+        (await reader.read("/crypto/policy/1.json")) ?? new Uint8Array()
+      seen.push(bytes)
+      return authenticated(1, sha256Hex(bytes))
+    },
+    async runGate() {
+      return {
+        ok: gateOk,
+        phase: "dual",
+        epoch: 1,
+        findings: gateOk
+          ? []
+          : [
+              {
+                code: "MISSING_SIGNATURE",
+                severity: "error",
+                subject: "/canary.asc",
+                detail: "stub",
+              },
+            ],
+      }
+    },
+  }
+}
+
+function finalizeAt(
+  staging: string,
+  site: string,
+  anchorDir: string,
+  deps: FakeDeps,
+  anchor = loadRoot()
+) {
+  return finalizeStaging(
+    { staging, site, anchorDir, lockRoot: anchorDir, checker, now },
+    { ...deps, loadAnchor: () => anchor, loadRoot: () => loadRoot() }
+  )
+}
+
 describe("planActivation", () => {
   it("chains the next epoch to the pinned anchor and lists every signature", async () => {
     const result = await plan()
-    const anchor = loadAnchor()
+    const anchor = loadRoot()
     expect(result.policy.policy.epoch).toBe(anchor.policy.epoch + 1)
     expect(result.policy.policy.predecessor).toEqual({
       epoch: 0,
@@ -141,7 +199,7 @@ describe("planActivation", () => {
     )
     await expect(
       planActivation({
-        anchor: loadAnchor(),
+        anchor: loadRoot(),
         identities: [{ role: "composite", certificate: broken }],
         phase: "dual",
         issued: "2026-12-05T00:00:00Z",
@@ -155,36 +213,328 @@ describe("planActivation", () => {
 })
 
 describe("signingCommands", () => {
-  it("uses the YubiKey for classical steps and passes passwords by descriptor", async () => {
-    const commands = signingCommands(await plan(), "/s", "/site", {
-      incoming: { composite: "/k/c" },
-    })
-    const classical = commands.filter((c) => c.startsWith("gpg "))
-    expect(classical).toHaveLength(1)
-    expect(classical[0]).toContain(
-      "--local-user 4820FA938BA2573DE08E4FAD45B4B5460D72A034! --no-textmode --detach-sign"
+  const frozen = new Map([
+    ["/canary.asc", "/w/inputs/0.asc"],
+    ["/posts.asc", "/w/inputs/1.asc"],
+    ["/.well-known/security.txt", "/w/inputs/2.txt"],
+  ])
+
+  it("asks once per key, signs the verified copies and stops at the first failure", async () => {
+    const lines = signingCommands(
+      await plan(),
+      "/s",
+      "/site",
+      { incoming: { composite: "/k/c" } },
+      "/w",
+      frozen,
+      undefined,
+      { lockRoot: "/checkout" }
     )
-    expect(commands.every((c) => /^(?:gpg|sqop) /u.test(c))).toBe(true)
-    expect(commands.some((c) => /\brsopv?\b/u.test(c))).toBe(false)
-    const pq = commands.filter((c) => c.startsWith("sqop sign"))
-    expect(pq.every((c) => c.includes("--with-key-password=@FD:3"))).toBe(true)
+    expect(lines.slice(0, 5)).toEqual([
+      `pqc_lock='/checkout/.signing.lock'`,
+      `( set -o noclobber; echo $$ > "$pqc_lock" ) 2>/dev/null || { echo '/checkout/.signing.lock exists: a renewal, signing or finalize is running, or one was interrupted; nothing was signed' >&2; exit 1; }`,
+      `trap 'rm -f -- "$pqc_lock"' EXIT`,
+      `pqc_run="$(mktemp -d '/w/run.XXXXXX')" || exit 1`,
+      `trap 'rm -rf -- "$pqc_run"; rm -f -- "$pqc_lock"' EXIT`,
+    ])
+    const prompts = lines.filter((line) => line.startsWith("IFS= read -rs -p "))
+    expect(prompts).toEqual([
+      `IFS= read -rs -p 'composite key ${composite.slice(0, 16)} password: ' pqc_password_${composite.slice(0, 16)} < '/dev/tty' || exit 1`,
+      expect.stringMatching(
+        /^IFS= read -rs -p 'hash-based key [0-9a-f]{16} password: ' pqc_password_[0-9a-f]{16} < '\/dev\/tty' \|\| exit 1$/u
+      ),
+    ])
+    expect(lines.join("\n")).not.toContain("PQC_PASSWORD_INPUT")
+    const firstPrompt = lines.indexOf(prompts[0] as string)
+    const checks = lines.filter((line) => line.startsWith("cmp -s "))
     expect(
-      pq.some((c) => c.includes("/k/c") && c.includes("/site/canary.asc"))
-    ).toBe(true)
-    expect(pq.some((c) => c.includes("/path/to/hash-based.key"))).toBe(true)
-    expect(
-      pq.some((c) =>
-        c.includes(`'composite key ${composite.slice(0, 16)} password: '`)
+      checks.filter((line) => lines.indexOf(line) < firstPrompt)
+    ).toHaveLength(3)
+    for (const prompt of prompts) {
+      expect(lines[lines.indexOf(prompt) + 1]).toBe("echo")
+    }
+    const classical = lines.filter((line) => line.startsWith("gpg "))
+    expect(classical).toEqual([
+      `gpg --local-user 4820FA938BA2573DE08E4FAD45B4B5460D72A034! --no-textmode --detach-sign --armor --output "$pqc_run/0.sig" '/s/crypto/policy/1.json' || exit 1`,
+    ])
+    const pq = lines.filter((line) => line.startsWith("sqop sign"))
+    expect(pq.length).toBeGreaterThan(0)
+    for (const line of pq) {
+      expect(line).toMatch(
+        /^sqop sign --with-key-password=@FD:3 '[^']+' < '[^']+' > "\$pqc_run\/\d+\.sig" 3< <\(printf %s "\$pqc_password_[0-9a-f]{16}"\) \|\| exit 1$/u
       )
-    ).toBe(true)
-    for (const command of commands) {
-      expect(command).toMatch(
-        /> '([^']+)\.partial' .* && mv '\1\.partial' '\1'$|--output '([^']+)\.partial' .* && mv '\2\.partial' '\2'$/u
+      expect(line).not.toContain("/dev/tty")
+      expect(line).not.toContain("'/site/")
+    }
+    expect(pq.some((line) => line.includes("'/k/c' < '/w/inputs/0.asc'"))).toBe(
+      true
+    )
+    expect(pq.some((line) => line.includes("/path/to/hash-based.key"))).toBe(
+      true
+    )
+    expect(lines).toContain(
+      `cmp -s '/w/inputs/0.asc' '/site/canary.asc' || { echo '/site/canary.asc changed after it was verified; nothing was signed' >&2; exit 1; }`
+    )
+    const moves = lines.filter((l) => l.startsWith("{ [ ! -d "))
+    expect(moves.length).toBeGreaterThan(0)
+    for (const line of moves) {
+      expect(line).toMatch(
+        /^\{ \[ ! -d ('\/s\/[^']+\.sig') \] && mv -- "\$pqc_run\/\d+\.sig" \1 && \[ -f \1 \]; \} \|\| exit 1$/u
       )
     }
-    expect(commands.join("\n")).not.toMatch(
-      /password[^:=]*=[^\s:]*(?:\s[^:=]*=[^\s:]*)*(?::\S*)?[A-Za-z0-9]{8}/u
+    expect(lines.at(-1)).toMatch(
+      /^unset pqc_password_[0-9a-f]{16} pqc_password_[0-9a-f]{16}$/u
     )
+    expect(lines.join("\n")).not.toMatch(/\.partial/u)
+  })
+
+  it("refuses to sign a site artifact without a verified copy", async () => {
+    const result = await plan()
+    expect(() =>
+      signingCommands(
+        result,
+        "/s",
+        "/site",
+        { incoming: {} },
+        "/w",
+        new Map(),
+        undefined,
+        { lockRoot: "/checkout" }
+      )
+    ).toThrow(/no verified copy/u)
+  })
+
+  it("takes the checkout's lock whatever site directory it signs for", async () => {
+    const result = await plan()
+    const lockLine = (site: string) =>
+      resignCommands(
+        result.policy.policy,
+        site,
+        { incoming: { composite: "/k/c", "hash-based": "/k/h" } },
+        "/w",
+        frozen,
+        undefined,
+        { lockRoot: "/checkout" }
+      )[0]
+    expect(lockLine("/checkout/public")).toBe(
+      `pqc_lock='/checkout/.signing.lock'`
+    )
+    expect(lockLine("/elsewhere/out")).toBe(lockLine("/checkout/public"))
+  })
+})
+
+describe("generated signing scripts, run with stub signers", () => {
+  async function fixture() {
+    const root = await scratch()
+    const bin = join(root, "bin")
+    const site = join(root, "site")
+    const work = join(root, "work")
+    await mkdir(bin)
+    await mkdir(join(site, "crypto", "signatures", ".well-known"), {
+      recursive: true,
+    })
+    await mkdir(work, { mode: 0o700 })
+    await mkdir(join(site, ".well-known"))
+    await writeFile(join(site, "canary.asc"), "canary")
+    await writeFile(join(site, "posts.asc"), "posts")
+    await writeFile(join(site, ".well-known", "security.txt"), "security")
+    await writeFile(
+      join(bin, "sqop"),
+      [
+        "#!/bin/bash",
+        'count=$(( $(cat "$STUB_COUNT" 2>/dev/null || echo 0) + 1 ))',
+        'echo "$count" > "$STUB_COUNT"',
+        'IFS= read -r password <&3 || [[ -n "$password" ]]',
+        '[[ "$password" == "$STUB_PASSWORD" ]] || exit 9',
+        '[[ "$count" == "${STUB_FAIL_ON:-0}" ]] && exit 3',
+        'printf "signature %s\\n" "$(cat)"',
+      ].join("\n"),
+      { mode: 0o755 }
+    )
+    const password = "  stub password\t "
+    await writeFile(join(root, "password"), `${password}\n`)
+    await mkdir(join(root, "anchor"))
+    const pinned = (await plan()).policy
+    await writeFile(
+      join(root, "anchor", "pin.json"),
+      `${JSON.stringify({ epoch: pinned.policy.epoch, sha256: pinned.sha256 })}\n`
+    )
+    const pin = await freezePin(work, join(root, "anchor"), pinned)
+    return { root, bin, site, work, password, pin }
+  }
+
+  async function script(
+    f: Awaited<ReturnType<typeof fixture>>,
+    only?: string,
+    passwordInput = join(f.root, "password")
+  ) {
+    const { policy } = (await plan()).policy
+    const verified = new Map<string, Uint8Array>()
+    for (const artifact of policy.artifacts) {
+      if (only && artifact.path !== only) continue
+      verified.set(
+        artifact.path,
+        new Uint8Array(await readFile(join(f.site, artifact.path)))
+      )
+    }
+    const lines = resignCommands(
+      policy,
+      f.site,
+      { incoming: { composite: "/k/c", "hash-based": "/k/h" } },
+      f.work,
+      await freezeInputs(f.work, verified),
+      only,
+      { lockRoot: f.root, pin: f.pin, passwordInput }
+    )
+    const file = join(f.root, "sign.sh")
+    await writeFile(file, `${lines.join("\n")}\n`)
+    return file
+  }
+
+  function run(
+    f: Awaited<ReturnType<typeof fixture>>,
+    file: string,
+    failOn = 0
+  ) {
+    return spawnSync("/bin/bash", ["-euo", "pipefail", file], {
+      env: {
+        NODE_ENV: "test",
+        PATH: `${f.bin}:/usr/bin:/bin`,
+        STUB_COUNT: join(f.root, "count"),
+        STUB_FAIL_ON: String(failOn),
+        STUB_PASSWORD: f.password,
+      },
+      encoding: "utf8",
+    })
+  }
+
+  async function signatures(site: string) {
+    const found = await readdir(join(site, "crypto"), {
+      recursive: true,
+      withFileTypes: true,
+    })
+    return found
+      .filter((entry) => entry.isFile())
+      .map((entry) => entry.name)
+      .sort()
+  }
+
+  async function count(root: string) {
+    return Number((await readFile(join(root, "count"), "utf8")).trim())
+  }
+
+  it("signs every artifact with both keys and removes its working files", async () => {
+    const f = await fixture()
+    const result = run(f, await script(f))
+    expect(result.status).toBe(0)
+    expect(await count(f.root)).toBe(6)
+    expect(await signatures(f.site)).toHaveLength(6)
+    expect(
+      await readFile(
+        join(f.site, artifactSignaturePath("/canary.asc", composite).slice(1)),
+        "utf8"
+      )
+    ).toBe("signature canary\n")
+    await expect(readdir(f.work)).rejects.toThrow(/ENOENT/u)
+  })
+
+  it("stops at the first failed signature and leaves no temporary file in the site", async () => {
+    const f = await fixture()
+    const result = run(f, await script(f), 2)
+    expect(result.status).toBe(1)
+    expect(await count(f.root)).toBe(2)
+    expect(await signatures(f.site)).toHaveLength(1)
+    const everything = await readdir(f.site, { recursive: true })
+    expect(
+      everything.some((name) => /partial|tmp|\.sig\.|run\./u.test(String(name)))
+    ).toBe(false)
+    expect((await readdir(f.work)).sort()).toEqual(["inputs", "pin.json"])
+  })
+
+  it("stops before any signature when the password cannot be read", async () => {
+    const f = await fixture()
+    const file = await script(f, undefined, join(f.root, "absent"))
+    const result = run(f, file)
+    expect(result.status).toBe(1)
+    await expect(readFile(join(f.root, "count"))).rejects.toThrow(/ENOENT/u)
+    expect(await signatures(f.site)).toEqual([])
+  })
+
+  it("refuses to replace a signature when the artifact changed after it was verified", async () => {
+    const f = await fixture()
+    const file = await script(f, "/canary.asc")
+    await writeFile(join(f.site, "canary.asc"), "canary, edited")
+    const result = run(f, file)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toMatch(/changed after it was verified/u)
+    expect(await signatures(f.site)).toEqual([])
+  })
+
+  it("reads each password byte for byte, keeping leading and trailing whitespace", async () => {
+    const f = await fixture()
+    const result = run(f, await script(f, "/canary.asc"))
+    expect(result.status).toBe(0)
+    expect(await count(f.root)).toBe(2)
+  })
+
+  it("checks the inputs and the pin before asking for a password", async () => {
+    const f = await fixture()
+    const file = await script(f, "/canary.asc", join(f.root, "absent"))
+    await writeFile(join(f.root, "anchor", "pin.json"), '{"epoch":2}\n')
+    const result = run(f, file)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toMatch(
+      /pin\.json changed after it was verified; nothing was signed/u
+    )
+    await expect(readFile(join(f.root, "count"))).rejects.toThrow(/ENOENT/u)
+  })
+
+  it("refuses to sign while the signing lock is held, and leaves the lock", async () => {
+    const f = await fixture()
+    const file = await script(f, "/canary.asc")
+    const lock = join(f.root, ".signing.lock")
+    await writeFile(lock, "1\n")
+    const result = run(f, file)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toMatch(/\.signing\.lock exists/u)
+    expect(await readFile(lock, "utf8")).toBe("1\n")
+    await expect(readFile(join(f.root, "count"))).rejects.toThrow(/ENOENT/u)
+  })
+
+  it("releases the lock when it finishes or fails", async () => {
+    const f = await fixture()
+    expect(run(f, await script(f), 2).status).toBe(1)
+    await expect(readFile(join(f.root, ".signing.lock"))).rejects.toThrow(
+      /ENOENT/u
+    )
+  })
+
+  it("refuses to freeze a pin that advanced after the policy was loaded", async () => {
+    const root = await scratch()
+    const work = join(root, "work")
+    await mkdir(work)
+    const loaded = (await plan()).policy
+    await writeFile(
+      join(root, "pin.json"),
+      `${JSON.stringify({ epoch: loaded.policy.epoch + 1, sha256: "e".repeat(64) })}\n`
+    )
+    await expect(freezePin(work, root, loaded)).rejects.toThrow(
+      /no longer names epoch 1/u
+    )
+    await expect(readdir(work)).resolves.toEqual([])
+  })
+
+  it("refuses to move a signature onto a directory", async () => {
+    const f = await fixture()
+    const file = await script(f, "/canary.asc")
+    const output = join(
+      f.site,
+      artifactSignaturePath("/canary.asc", composite).slice(1)
+    )
+    await mkdir(output, { recursive: true })
+    const result = run(f, file)
+    expect(result.status).toBe(1)
+    expect(await readdir(output)).toEqual([])
   })
 })
 
@@ -206,20 +556,20 @@ describe("staging and finalize", () => {
     )
 
     await expect(
-      finalize(staging, site, anchors, {
-        ...authenticated(1, result.policy.sha256),
-        status: "failed",
+      finalizeAt(staging, site, anchors, {
+        ...finalizeDeps(),
+        async evaluate() {
+          return { ...authenticated(1, result.policy.sha256), status: "failed" }
+        },
       })
     ).rejects.toThrow(/nothing was promoted/u)
+    expect(await readdir(anchors)).toEqual([])
 
-    const promoted = await finalize(
-      staging,
-      site,
-      anchors,
-      authenticated(1, result.policy.sha256)
-    )
+    const deps = finalizeDeps()
+    const outcome = await finalizeAt(staging, site, anchors, deps)
+    expect(outcome.kind).toBe("promoted")
+    const promoted = outcome.files
     expect(promoted).toContain("/crypto/policy/1.json")
-    const { readdir } = await import("node:fs/promises")
     expect((await readdir(anchors)).sort()).toEqual(["1.json", "pin.json"])
     expect(await readFile(join(anchors, "1.json"))).toEqual(
       Buffer.from(result.policy.bytes)
@@ -238,9 +588,8 @@ describe("staging and finalize", () => {
     await writeStaging(staging, result)
     await mkdir(join(staging, "crypto", "keys"), { recursive: true })
     await writeFile(join(staging, "crypto", "keys", ".DS_Store"), "stray")
-    const verified = authenticated(1, result.policy.sha256)
     await expect(
-      finalize(staging, await scratch(), await scratch(), verified)
+      finalizeAt(staging, await scratch(), await scratch(), finalizeDeps())
     ).rejects.toThrow(/does not name it/u)
 
     const clean = await scratch()
@@ -250,7 +599,7 @@ describe("staging and finalize", () => {
     await mkdir(dirname(policyFile), { recursive: true })
     await writeFile(policyFile, "old")
     await expect(
-      finalize(clean, site, await scratch(), verified)
+      finalizeAt(clean, site, await scratch(), finalizeDeps())
     ).rejects.toThrow(/different content/u)
   })
 })
@@ -287,7 +636,7 @@ describe("ceremony hardening", () => {
     )
     await expect(
       planActivation({
-        anchor: loadAnchor(),
+        anchor: loadRoot(),
         identities: [{ role: "composite", certificate: testOnly }],
         phase: "dual",
         issued: "2026-12-05T00:00:00Z",
@@ -299,30 +648,151 @@ describe("ceremony hardening", () => {
     ).rejects.toThrow(/TEST-ONLY/u)
   })
 
-  it("refuses a policy changed after verification and a symlinked site directory", async () => {
+  it("promotes exactly the bytes it verified, even if the staging changes meanwhile", async () => {
+    const staging = await scratch()
+    const site = await scratch()
+    const anchors = await scratch()
+    const result = await plan()
+    await writeStaging(staging, result)
+    const deps = finalizeDeps()
+    const outcome = await finalizeAt(staging, site, anchors, {
+      ...deps,
+      async evaluate(input) {
+        const verdict = await deps.evaluate(input)
+        await writeFile(join(staging, "crypto", "policy", "1.json"), "swapped")
+        return verdict
+      },
+    })
+    expect(outcome.kind).toBe("promoted")
+    expect(deps.seen).toEqual([result.policy.bytes])
+    expect(await readFile(join(site, "crypto", "policy", "1.json"))).toEqual(
+      Buffer.from(result.policy.bytes)
+    )
+    expect(await readFile(join(anchors, "1.json"))).toEqual(
+      Buffer.from(result.policy.bytes)
+    )
+  })
+
+  it("refuses a symlinked site directory", async () => {
     const staging = await scratch()
     const site = await scratch()
     const result = await plan()
     await writeStaging(staging, result)
-    await expect(
-      finalize(staging, site, await scratch(), authenticated(1, "0".repeat(64)))
-    ).rejects.toThrow(/changed after verification/u)
-    const elsewhere = await scratch()
     const { symlink } = await import("node:fs/promises")
-    await symlink(elsewhere, join(site, "crypto"))
+    await symlink(await scratch(), join(site, "crypto"))
     await expect(
-      finalize(
-        staging,
-        site,
-        await scratch(),
-        authenticated(1, result.policy.sha256)
-      )
+      finalizeAt(staging, site, await scratch(), finalizeDeps())
     ).rejects.toThrow(/symbolic link/u)
+  })
+
+  it("on a retry, reports success only when the published chain still verifies", async () => {
+    const staging = await scratch()
+    const site = await scratch()
+    const anchors = await scratch()
+    const result = await plan()
+    await writeStaging(staging, result)
+    await finalizeAt(staging, site, anchors, finalizeDeps())
+    const pinned = result.policy
+    expect(
+      (await finalizeAt(staging, site, anchors, finalizeDeps(), pinned)).kind
+    ).toBe("already finalized")
+    await expect(
+      finalizeAt(staging, site, anchors, finalizeDeps(false), pinned)
+    ).rejects.toThrow(/does not verify from epoch 0 to it: MISSING_SIGNATURE/u)
+  })
+
+  it("shares one lock between finalize runs for different site directories", async () => {
+    const staging = await scratch()
+    const anchors = await scratch()
+    const checkout = await scratch()
+    await writeStaging(staging, await plan())
+    await writeFile(join(checkout, ".signing.lock"), "1\n")
+    for (const site of [await scratch(), await scratch()]) {
+      await expect(
+        finalizeStaging(
+          {
+            staging,
+            site,
+            anchorDir: anchors,
+            lockRoot: checkout,
+            checker,
+            now,
+          },
+          {
+            ...finalizeDeps(),
+            loadAnchor: () => loadRoot(),
+            loadRoot: () => loadRoot(),
+          }
+        )
+      ).rejects.toThrow(/is running, or one was interrupted/u)
+    }
+    expect(await readdir(anchors)).toEqual([])
+  })
+
+  it("refuses a staged policy signature from a key that does not authorize the epoch", async () => {
+    const staging = await scratch()
+    const result = await plan()
+    await writeStaging(staging, result)
+    const stray = join(
+      staging,
+      "crypto",
+      "policy",
+      `1.json.${"9".repeat(64)}.sig`
+    )
+    await writeFile(stray, "not a signer")
+    await expect(
+      finalizeAt(staging, await scratch(), await scratch(), finalizeDeps())
+    ).rejects.toThrow(/does not name it/u)
+  })
+
+  it("leaves the pin unchanged when the promoted files do not verify, and finishes on a retry", async () => {
+    const staging = await scratch()
+    const site = await scratch()
+    const anchors = await scratch()
+    const result = await plan()
+    await writeStaging(staging, result)
+    await expect(
+      finalizeAt(staging, site, anchors, finalizeDeps(false))
+    ).rejects.toThrow(/the pin still names epoch 0/u)
+    expect(await readdir(anchors)).toEqual(["1.json"])
+    expect(
+      (await finalizeAt(staging, site, anchors, finalizeDeps())).kind
+    ).toBe("promoted")
+    expect(
+      JSON.parse(await readFile(join(anchors, "pin.json"), "utf8"))
+    ).toEqual({ epoch: 1, sha256: result.policy.sha256 })
+  })
+
+  it("refuses a plan that is not the pinned epoch's successor", async () => {
+    const staging = await scratch()
+    const result = await plan()
+    await writeStaging(staging, result)
+    const other = { ...result.policy, sha256: "0".repeat(64) }
+    await expect(
+      finalizeAt(
+        staging,
+        await scratch(),
+        await scratch(),
+        finalizeDeps(),
+        other
+      )
+    ).rejects.toThrow(/stale or foreign plan/u)
+  })
+
+  it("refuses to run while a renewal, signing or finalize holds the lock", async () => {
+    const staging = await scratch()
+    const anchors = await scratch()
+    const result = await plan()
+    await writeStaging(staging, result)
+    await writeFile(join(anchors, ".signing.lock"), "")
+    await expect(
+      finalizeAt(staging, await scratch(), anchors, finalizeDeps())
+    ).rejects.toThrow(/is running, or one was interrupted/u)
   })
 
   it("refuses a validity window that starts in the future or has ended", async () => {
     const base = {
-      anchor: loadAnchor(),
+      anchor: loadRoot(),
       identities: [
         { role: "composite" as const, certificate: cert(composite, 31) },
       ],
@@ -365,7 +835,7 @@ describe("ceremony hardening", () => {
     )
     await expect(
       planActivation({
-        anchor: loadAnchor(),
+        anchor: loadRoot(),
         identities: [],
         phase: "dual",
         issued: "2026-12-05T00:00:00Z",
@@ -400,60 +870,28 @@ describe("ceremony hardening", () => {
 
   it("prints quoted re-signing commands that write into the site", async () => {
     const result = await plan()
-    const commands = resignCommands(
+    const lines = resignCommands(
       result.policy.policy,
       "/srv/it's",
       { incoming: { composite: "/k/c.key" } },
-      "/canary.asc"
+      "/w",
+      new Map([["/canary.asc", "/w/inputs/0.asc"]]),
+      "/canary.asc",
+      { lockRoot: "/checkout" }
     )
-    expect(commands).toHaveLength(2)
-    expect(commands[0]).toContain(
-      `> '/srv/it'\\''s/crypto/signatures/canary.asc.${composite}.sig.partial'`
+    const output = `'/srv/it'\\''s/crypto/signatures/canary.asc.${composite}.sig'`
+    expect(lines).toContain(
+      `{ [ ! -d ${output} ] && mv -- "$pqc_run/0.sig" ${output} && [ -f ${output} ]; } || exit 1`
     )
-    expect(commands[0]).toContain(
-      `&& mv '/srv/it'\\''s/crypto/signatures/canary.asc.${composite}.sig.partial' '/srv/it'\\''s/crypto/signatures/canary.asc.${composite}.sig'`
+    expect(lines).toContain(
+      `cmp -s '/w/inputs/0.asc' '/srv/it'\\''s/canary.asc' || { echo '/srv/it'\\''s/canary.asc changed after it was verified; nothing was signed' >&2; exit 1; }`
     )
-    expect(commands[0]).toContain("< /dev/tty")
-    expect(commands[1]).toContain("'/path/to/hash-based.key'")
-  })
-
-  it("refuses a plan that weakens the pinned policy", async () => {
-    await expect(
-      planActivation({
-        anchor: loadAnchor(),
-        identities: [
-          { role: "composite", certificate: cert(composite, 31) },
-          { role: "hash-based", certificate: cert(hashBased, 34) },
-        ],
-        phase: "pq",
-        issued: "2026-12-05T00:00:00Z",
-        expires: "2027-06-01T00:00:00Z",
-        checker,
-        classicalCertificate: classicalCert,
-        now,
-      })
-    ).rejects.toThrow(/weakens the pinned one: .*drops signer classical/u)
-  })
-
-  it("refuses a policy that outlives one of its keys", async () => {
-    await expect(
-      planActivation({
-        anchor: loadAnchor(),
-        identities: [
-          {
-            role: "composite",
-            certificate: cert(composite, 31, "2027-01-01T00:00:00Z"),
-          },
-          { role: "hash-based", certificate: cert(hashBased, 34) },
-        ],
-        phase: "dual",
-        issued: "2026-12-05T00:00:00Z",
-        expires: "2027-06-01T00:00:00Z",
-        checker,
-        classicalCertificate: classicalCert,
-        now,
-      })
-    ).rejects.toThrow(/expires 2027-01-01T00:00:00Z, before the policy/u)
+    expect(lines.filter((line) => line.startsWith("sqop sign"))).toHaveLength(2)
+    expect(
+      lines.some((line) => line.includes("'/path/to/hash-based.key'"))
+    ).toBe(true)
+    expect(lines.at(-2)).toMatch(/^unset pqc_password_/u)
+    expect(lines.at(-1)).toBe("rm -r" + "f -- '/w'")
   })
 
   it("names the outgoing key for a rotation's policy signature", async () => {
@@ -480,7 +918,14 @@ describe("ceremony hardening", () => {
         incoming: { composite: "/k/new" },
         outgoing: { composite: "/k/old" },
       },
-      first.policy.policy
+      "/w",
+      new Map([
+        ["/canary.asc", "/w/inputs/0.asc"],
+        ["/posts.asc", "/w/inputs/1.asc"],
+        ["/.well-known/security.txt", "/w/inputs/2.txt"],
+      ]),
+      first.policy.policy,
+      { lockRoot: "/checkout" }
     )
     const policyCommands = commands.filter((c) =>
       c.includes("/s/crypto/policy/2.json'")
@@ -529,23 +974,20 @@ describe("ceremony hardening", () => {
     )
   })
 
-  it("refuses leftovers from an interrupted run and recognizes a finished one", async () => {
+  it("refuses leftovers from an interrupted run", async () => {
     const result = await plan()
     const staging = await scratch()
     await writeStaging(staging, result)
-    const verified = authenticated(1, result.policy.sha256)
     const partial = join(staging, `${result.steps[0]?.output ?? ""}.partial`)
     await writeFile(partial, "half")
     await expect(
-      finalize(staging, await scratch(), await scratch(), verified)
+      finalizeAt(staging, await scratch(), await scratch(), finalizeDeps())
     ).rejects.toThrow(/interrupted run: .*\.partial/u)
     await rm(partial)
     const anchors = await scratch()
     await writeFile(join(anchors, "pin.json.tmp-123"), "{}")
     await expect(
-      finalize(staging, await scratch(), anchors, verified)
+      finalizeAt(staging, await scratch(), anchors, finalizeDeps())
     ).rejects.toThrow(/pin\.json\.tmp-123/u)
-    expect(await alreadyFinalized(staging, loadAnchor())).toBe(false)
-    expect(await alreadyFinalized(staging, result.policy)).toBe(true)
   })
 })

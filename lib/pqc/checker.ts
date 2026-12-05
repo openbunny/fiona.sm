@@ -6,14 +6,16 @@ import { execa } from "execa"
 import { z } from "zod"
 
 import {
+  clearsignedCleartext,
   verifiedClearsigned,
   verifiedDetachedSignature,
 } from "@/lib/openpgp-armor"
-import type {
-  CertificateFacts,
-  Checker,
-  ClearsignedOutcome,
-  SignatureOutcome,
+import {
+  type CertificateFacts,
+  type Checker,
+  type ClearsignedOutcome,
+  type SignatureOutcome,
+  VerifierUnavailableError,
 } from "@/lib/pqc/evaluate"
 import type { IdentityRole } from "@/lib/pqc/policy"
 
@@ -102,6 +104,8 @@ function missingBinary(error: unknown): boolean {
     error.code === "ENOENT"
   )
 }
+
+const shellUnavailable = new Set([126, 127])
 
 const instant = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?Z$/u
 
@@ -271,12 +275,26 @@ export function sopChecker(
       certificate: Uint8Array
     ): Promise<CertificateFacts> {
       return withFiles({ certificate }, async (dir) => {
-        const { stdout } = await execa(
+        const result = await execa(
           inspector,
           ["inspect", join(dir, "certificate")],
-          { timeout }
+          { timeout, reject: false }
         )
-        const facts = inspectSchema.parse(JSON.parse(stdout))
+        if (
+          result.exitCode === undefined ||
+          result.timedOut ||
+          shellUnavailable.has(result.exitCode)
+        ) {
+          throw new VerifierUnavailableError(
+            `${inspector} did not run: ${missingBinary(result) ? "not installed" : (result.shortMessage ?? "no exit status")}`
+          )
+        }
+        if (result.exitCode !== 0) {
+          throw new Error(
+            `${inspector} rejected the certificate: ${result.stderr}`
+          )
+        }
+        const facts = inspectSchema.parse(JSON.parse(result.stdout))
         return {
           fingerprint: facts.fingerprint.toLowerCase(),
           version: facts.version,
@@ -339,8 +357,14 @@ export function sopChecker(
           createdAt: verified.signatureCreatedAt,
         }
       } catch (error) {
-        return { kind: "invalid", detail: `OpenPGP.js: ${String(error)}` }
+        return error instanceof VerifierUnavailableError
+          ? { kind: "unavailable", detail: error.message }
+          : { kind: "invalid", detail: `OpenPGP.js: ${String(error)}` }
       }
+    },
+
+    async clearsignedText(artifact: Uint8Array): Promise<string> {
+      return clearsignedCleartext(decoder.decode(artifact))
     },
   }
 }

@@ -1,15 +1,17 @@
 import {
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { canary } from "@/lib/canary/canary"
+import { signingLockName } from "@/lib/renew/signing-lock"
 import type { GenerateManifestOptions } from "@/lib/manifest/manifest-generate"
 import {
   asClearsignedBody,
@@ -48,7 +50,11 @@ function stubDeps(overrides: Partial<SignManifestDeps> = {}): {
   const cardQueries: string[] = []
   const generateCalls: GenerateManifestOptions[] = []
 
+  const lockRoot = mkdtempSync(join(tmpdir(), "manifest-sign-lock-"))
+  roots.push(lockRoot)
   const deps: SignManifestDeps = {
+    root: lockRoot,
+    postQuantumActive: () => false,
     generateManifestText: (options) => {
       generateCalls.push(options)
       return plaintext
@@ -102,7 +108,10 @@ describe("signManifest", () => {
       },
     ])
     expect(readFileSync(manifestPath, "utf8")).toBe(`signed:${plaintext}`)
-    expect(existsSync(`${manifestPath}.tmp`)).toBe(false)
+    expect(
+      readdirSync(dirname(manifestPath)).filter((name) => name.endsWith(".tmp"))
+    ).toEqual([])
+    expect(existsSync(join(deps.root, signingLockName))).toBe(false)
     expect(output).toContain(`Wrote ${manifestPath}`)
     expect(output).toContain(`Fingerprint ${canary.fingerprint}`)
     expect(output).toContain("bun run manifest verify")
@@ -178,6 +187,26 @@ describe("signManifest", () => {
     expect(message).toContain(`Card     ${otherFingerprint}`)
     expect(message).toContain("--rotate")
     expect(message).toContain("Nothing has been signed.")
+  })
+
+  it("does not suggest --rotate while the post-quantum policy pins the key", async () => {
+    const { manifestPath, publicKeyPath } = fixtureRoot()
+    const { deps } = stubDeps({
+      fingerprintFromPublicKey: async () => otherFingerprint,
+      postQuantumActive: () => true,
+    })
+
+    await expect(
+      signManifest(
+        {
+          manifestPath,
+          buildOutputDir: ".next/server/app/blog",
+          publicKeyPath,
+          dryRun: false,
+        },
+        deps
+      )
+    ).rejects.toThrow(/needs a new policy epoch, not `canary renew --rotate`/u)
   })
 
   it("propagates a signer failure and writes nothing", async () => {
@@ -275,6 +304,46 @@ describe("signManifest", () => {
 
     expect(cardQueries).toEqual([])
     expect(signed).toEqual([])
+  })
+})
+
+describe("signManifest serialization", () => {
+  const options = (manifestPath: string, publicKeyPath: string) => ({
+    manifestPath,
+    buildOutputDir: ".next/server/app/blog",
+    publicKeyPath,
+    dryRun: false,
+  })
+
+  it("refuses to start while a renewal or another signing holds the lock", async () => {
+    const { manifestPath, publicKeyPath } = fixtureRoot()
+    const { deps, cardQueries, signed, generateCalls } = stubDeps()
+    writeFileSync(join(deps.root, signingLockName), "123\n")
+
+    await expect(
+      signManifest(options(manifestPath, publicKeyPath), deps)
+    ).rejects.toThrow(/is running, or one was interrupted/u)
+    expect(cardQueries).toEqual([])
+    expect(signed).toEqual([])
+    expect(generateCalls).toEqual([])
+    expect(existsSync(manifestPath)).toBe(false)
+  })
+
+  it("writes nothing when the manifest changes while it is signing", async () => {
+    const { manifestPath, publicKeyPath } = fixtureRoot()
+    writeFileSync(manifestPath, "previous manifest")
+    const { deps } = stubDeps({
+      clearsignWithCard: async (text) => {
+        writeFileSync(manifestPath, "newer manifest")
+        return `signed:${text}`
+      },
+    })
+
+    await expect(
+      signManifest(options(manifestPath, publicKeyPath), deps)
+    ).rejects.toThrow(/changed while this run was signing/u)
+    expect(readFileSync(manifestPath, "utf8")).toBe("newer manifest")
+    expect(existsSync(join(deps.root, signingLockName))).toBe(false)
   })
 })
 
