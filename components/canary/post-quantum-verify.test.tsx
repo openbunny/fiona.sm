@@ -96,8 +96,13 @@ describe("postQuantumSteps for the pinned policy", () => {
             encoding: "utf8",
             env: {
               ...process.env,
-              PATH: [process.env.PATH, "/usr/bin", "/bin", "/opt/homebrew/bin"]
-                .filter((entry) => entry)
+              PATH: [
+                process.env["PATH"],
+                "/usr/bin",
+                "/bin",
+                "/opt/homebrew/bin",
+              ]
+                .filter((entry): entry is string => Boolean(entry))
                 .join(":"),
             },
           })
