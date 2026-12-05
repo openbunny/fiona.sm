@@ -317,6 +317,8 @@
                 pkgs.curl
                 pkgs.openssl
                 pkgs.gawk
+                pkgs.jq
+                pkgs.diffutils
                 pkgs.expect
               ];
             release =
