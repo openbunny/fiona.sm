@@ -1,4 +1,4 @@
-# nosemgrep: toml-comment-not-kept -- excluded bytes are not authored text: lockfiles are generated, and cspell.json's word list deliberately holds rejected spellings and WKD hash fragments.
+# nosemgrep: toml-comment-not-kept -- excluded bytes are not authored text: lockfiles are generated, public/posts/ holds article text generated from the spell-checked app/blog sources and fixed by the signed manifest, and cspell.json's word list deliberately holds rejected spellings and WKD hash fragments.
 
 # `cspell.json` (bun run cspell) also covers this tree, deliberately
 # overlapping: typos matches known misspelling patterns, cspell rejects any
@@ -15,6 +15,7 @@ extend-exclude = [
   "playwright-report/",
   "test-results/",
   "certificates/",
+  "public/posts/",
 ]
 
 [default]

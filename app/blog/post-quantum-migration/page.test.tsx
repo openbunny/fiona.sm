@@ -86,7 +86,7 @@ describe("PostQuantumMigrationPage", () => {
     }
   })
 
-  it("states the pinned epoch and digest the site actually pins", async () => {
+  it("states the epoch and digest the site pins", async () => {
     await renderPost()
     const pinned = loadAnchor()
     const text = articleText()
