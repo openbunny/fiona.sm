@@ -94,7 +94,7 @@
     "globals": "17.14.0",
     "html-validate": "11.22.1",
     "jsdom": "31.0.1",
-    "knip": "6.48.0",
+    "knip": "6.49.0",
     "lint-staged": "17.6.2",
     "markdownlint-cli2": "0.24.2",
     "path-to-regexp": "6.3.0",
