@@ -50,9 +50,20 @@ test("sets security headers", async ({ request }) => {
   expect(headers["cross-origin-resource-policy"]).toBe("same-origin")
   expect(headers["content-security-policy"]).toContain("object-src 'none'")
   expect(headers["content-security-policy"]).toContain("connect-src 'self'")
-  expect(headers["content-security-policy"]).toMatch(
-    /script-src 'self'( 'sha256-[A-Za-z0-9+/]+=*')+ 'unsafe-inline' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js\/;/u
-  )
+  const scriptSrc = (headers["content-security-policy"] ?? "")
+    .split(";")
+    .map((directive) => directive.trim().split(" "))
+    .find(([name]) => name === "script-src")
+  expect(scriptSrc?.slice(0, 2)).toEqual(["script-src", "'self'"])
+  expect(scriptSrc?.slice(-2)).toEqual([
+    "'unsafe-inline'",
+    "https://static.cloudflareinsights.com/beacon.min.js/",
+  ])
+  const hashes = scriptSrc?.slice(2, -2) ?? []
+  expect(hashes.length).toBeGreaterThan(0)
+  for (const hash of hashes) {
+    expect(hash).toMatch(/^'sha256-[A-Za-z0-9+/]+=*'$/u)
+  }
   expect(headers["content-security-policy"]).toContain("style-src 'self'")
   expect(headers["content-security-policy"]).toContain("base-uri 'none'")
   expect(headers["content-security-policy"]).toContain("form-action 'none'")

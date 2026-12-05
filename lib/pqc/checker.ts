@@ -107,7 +107,7 @@ function missingBinary(error: unknown): boolean {
 
 const shellUnavailable = new Set([126, 127])
 
-const instant = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?Z$/u
+const instant = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})Z$/u
 
 function verifications(stdout: string): {
   signers: string[]
@@ -120,7 +120,7 @@ function verifications(stdout: string): {
     if (!time || !signing || !primary) continue
     signers.add(signing.toLowerCase())
     signers.add(primary.toLowerCase())
-    const second = instant.exec(time)?.[1]
+    const second = instant.exec(time.replace(/\.\d+Z$/u, "Z"))?.[1]
     if (second && (!createdAt || `${second}Z` > createdAt)) {
       createdAt = `${second}Z`
     }

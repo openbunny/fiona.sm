@@ -8,6 +8,14 @@ const routes = readdirSync("app", { recursive: true, encoding: "utf8" })
   .filter((path) => path.endsWith("opengraph-image.tsx"))
   .sort()
 
+declare global {
+  interface ImportMeta {
+    glob(pattern: string): Record<string, () => Promise<unknown>>
+  }
+}
+
+const routeModules = import.meta.glob("/app/**/opengraph-image.tsx")
+
 describe("share card routes", () => {
   it("finds a route for every page and the posts", () => {
     expect(routes).toEqual(
@@ -25,7 +33,8 @@ describe("share card routes", () => {
   it.each(routes)(
     "serves app/%s under the sha-512 of the png it responds with",
     async (route) => {
-      const cardRoute = (await import(`@/app/${route}`)) as {
+      expect(routeModules).toHaveProperty([`/app/${route}`])
+      const cardRoute = (await routeModules[`/app/${route}`]?.()) as {
         readonly dynamicParams: boolean
         readonly generateImageMetadata: () => Promise<
           readonly { readonly id: string }[]

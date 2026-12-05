@@ -32,12 +32,12 @@ export function CvViewer(): ReactElement {
   const [message, setMessage] = useState("loading cv…")
 
   useEffect(() => {
+    const target = pagesRef.current
     let cancelled = false
     let documentTask: { destroy: () => Promise<void> } | undefined
     let renderTask: { cancel: () => void } | undefined
 
     async function render(): Promise<void> {
-      const target = pagesRef.current
       if (!target) return
 
       try {
@@ -99,7 +99,7 @@ export function CvViewer(): ReactElement {
       cancelled = true
       renderTask?.cancel()
       void documentTask?.destroy()
-      pagesRef.current?.replaceChildren()
+      target?.replaceChildren()
     }
   }, [])
 

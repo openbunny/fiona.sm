@@ -9,7 +9,7 @@ import { isOgCardKey, ogCardImage } from "@/lib/images/og-cards"
 import { blogPostingJsonLd } from "@/lib/site/structured-data"
 
 async function renderPost(slug: string): Promise<Document> {
-  const { default: Page } = (await import(`@/app/blog/${slug}/page`)) as {
+  const { default: Page } = (await import(`@/app/blog/${slug}/page.tsx`)) as {
     readonly default: () => Promise<ReactElement>
   }
   const stream = await renderToReadableStream(await Page())

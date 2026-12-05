@@ -52,9 +52,7 @@ describe("hashBuiltPost", () => {
 
   it("throws naming the missing path when the build output is absent", () => {
     expect(() => hashBuiltPost(dir, "missing-post")).toThrow(
-      new RegExp(
-        `${join(dir, "missing-post.html").replaceAll(/[/.]/g, "\\$&")} is missing`
-      )
+      `${join(dir, "missing-post.html")} is missing`
     )
   })
 })

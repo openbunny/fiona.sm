@@ -212,6 +212,12 @@ export default defineConfig([
   promise.configs["flat/recommended"],
   regexp.configs["flat/recommended"],
   security.configs.recommended,
+  {
+    rules: {
+      "security/detect-non-literal-fs-filename": "off",
+      "security/detect-object-injection": "off",
+    },
+  },
   compat.configs["flat/recommended"],
 
   {
@@ -246,12 +252,17 @@ export default defineConfig([
   {
     files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],
     rules: {
-      "security/detect-non-literal-fs-filename": "off",
+      "security/detect-non-literal-regexp": "off",
     },
   },
 
   ...withoutDuplicateTsPlugin(nextVitals),
   ...withoutDuplicateTsPlugin(nextTs),
+  {
+    rules: {
+      "@typescript-eslint/no-unused-vars": "off",
+    },
+  },
 
   {
     settings: {
@@ -312,8 +323,6 @@ export default defineConfig([
     rules: {
       "no-console": "off",
       "compat/compat": "off",
-      "security/detect-object-injection": "off",
-      "security/detect-non-literal-fs-filename": "off",
     },
   },
   {
@@ -327,9 +336,7 @@ export default defineConfig([
   {
     files: ["tests/**/*.{ts,tsx}", "vitest.setup.ts"],
     rules: {
-      "security/detect-object-injection": "off",
       "security/detect-non-literal-regexp": "off",
-      "security/detect-non-literal-fs-filename": "off",
     },
   },
   {

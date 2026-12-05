@@ -9,7 +9,7 @@ const refusedNames: ReadonlyArray<readonly [RegExp, string]> = [
     /(?:\.(?:key|pem|p12|pfx|kdbx|sqlite|db|gpg|kbx|sec)|(?:^|\/)secring\.[^/]*)$/iu,
     "a key, certificate store or database file",
   ],
-  [/(?:^|\/)\.env(?:\..*)?$/u, "an environment file"],
+  [/(?:^|\/)\.env(?:$|\.)/u, "an environment file"],
   [/(?:^|\/)\.(?:git|svn|hg)(?:\/|$)/u, "version-control metadata"],
   [
     /(?:~|\.(?:bak|orig|rej|swp|swo|tmp|tmp-\d+|partial|prev))$/u,

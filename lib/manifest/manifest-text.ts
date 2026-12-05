@@ -14,7 +14,7 @@ const sha256Pattern = /^[0-9a-f]{64}$/
 const slugPattern = /^[a-z0-9-]+$/
 const entryLinePattern = /^([0-9a-f]{64}) {2}(\S+)$/gm
 const fingerprintLinePattern =
-  /^key fingerprint: ([0-9a-f]{4}(?: [0-9a-f]{4}){9})$/m
+  /^key fingerprint: ([0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4})$/m
 
 const columnHeader = `sha256${" ".repeat(64 - "sha256".length)}  slug`
 

@@ -23,7 +23,11 @@ it("writes Cloudflare headers for exported assets and omits control files", asyn
   expect(contents).toContain("/*\n")
   expect(contents).toContain("/_next/static/*\n")
   expect(contents).not.toContain("/_headers\n")
-  expect(contents).toMatch(
-    /^\/\n(?:.*\n)*?.*script-src 'self' 'sha256-[A-Za-z0-9+/]+=*' 'unsafe-inline'/mu
+  const lines = contents.split("\n")
+  const start = lines.indexOf("/")
+  const end = lines.findIndex((line, i) => i > start && !/^\s/u.test(line))
+  expect(start).toBeGreaterThanOrEqual(0)
+  expect(lines.slice(start + 1, end).join("\n")).toMatch(
+    /script-src 'self' 'sha256-[A-Za-z0-9+/]+=*' 'unsafe-inline'/u
   )
 })
