@@ -115,6 +115,21 @@ display-name change rather than assuming the two stay in sync on their own.
   integer-scale and `image-rendering: pixelated` rules in `@openbunny/react/styles.css`
   apply here too; choose the display width once the real asset's native
   size is known, the same way `BLOG_PLATE` and `CANARY_PLATE` did.
+- No page scrolls sideways at 320 px. `body` sets `overflow-wrap: anywhere`
+  in `app/globals.css`, so a digest, url or fingerprint wider than its box
+  breaks inside itself without a per-component class. Content that cannot
+  wrap, such as a typeset formula or a `whitespace-nowrap` line, scrolls
+  inside its own `overflow-x-auto` box, as `MathFormula` does.
+- No visible text is smaller than `0.72rem` (11.5 px), and every link or
+  control outside a sentence meets WCAG 2.2 SC 2.5.8: 24 × 24 px, or 24 px
+  clear of its neighbours.
+- `just mobile-layout` (§6) measures this section's rules on every built
+  page at 320 px: sideways scroll, the text floor, tap targets, a rounded
+  corner, a border other than `1px var(--line)`, and the accent on an
+  element outside `[data-state]`. An element that shows a state in the
+  accent carries `data-state` naming it, so the gate can tell state from
+  decoration. Where `@openbunny/react` breaks a rule, `app/globals.css`
+  overrides it in one marked block until the package is fixed.
 - `SiteFooter` (`components/site-footer.tsx`) is the one footer, rendered on
   every route. A page needing different footer content changes `SiteFooter`
   itself; it does not get its own footer component.
@@ -213,8 +228,10 @@ Run from the justfile, not ad hoc:
 
 - `just check` — the pre-push gate: spelling, Renovate config validation,
   semgrep. Offline and deterministic.
-- `just quality` — the merge gate: `check` plus a lockfile OSV scan and a
-  gitleaks history scan.
+- `just quality` — the merge gate: `check` plus `just mobile-layout`, a
+  lockfile OSV scan and a gitleaks history scan. `just mobile-layout` loads
+  every page in `out/` at 320 px in local Chromium and checks the §3 rules
+  a browser can measure; it reads the build `just bun` makes before it.
 - `just exhaustive` — `quality` plus the Playwright end-to-end suite and
   `just pqc` (which needs the Nix shell). Not required to merge.
 - `just bun` (called by the gates above and directly) runs `bun run check`,

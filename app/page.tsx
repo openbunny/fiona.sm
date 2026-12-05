@@ -29,7 +29,7 @@ export default function Page(): ReactElement {
           <span>newest post</span>
           <PathTrail
             segments={pathSegments(newestPost.href)}
-            linkClassName="link no-underline hover:underline"
+            linkClassName="link -my-1.5 inline-block py-1.5 no-underline hover:underline"
           />
           <span className="text-muted">
             · {formatLongDate(newestPost.date)}
@@ -74,7 +74,7 @@ export default function Page(): ReactElement {
             <span className="sr-only">
               {`in ten groups of four: ${rows.top} ${rows.bottom}`}
             </span>
-            <span aria-hidden="true" className="block [overflow-wrap:anywhere]">
+            <span aria-hidden="true" className="block">
               {rows.top}
               <br />
               {rows.bottom}
@@ -105,7 +105,7 @@ function Row({
   return (
     <>
       <dt className="text-muted">{label}</dt>
-      <dd className="min-w-0 [overflow-wrap:anywhere]">{children}</dd>
+      <dd className="min-w-0">{children}</dd>
     </>
   )
 }

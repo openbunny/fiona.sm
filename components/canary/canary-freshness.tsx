@@ -16,7 +16,7 @@ export function CanaryFreshnessNotice({
       role="alert"
       className="flex flex-col gap-3 bg-expired px-4 py-5 text-paper"
     >
-      <p className="flex items-center gap-3 font-sc text-[0.7rem]">
+      <p className="flex items-center gap-3 font-sc text-[0.72rem]">
         <span
           aria-hidden="true"
           className="inline-block size-2.5 border border-background"

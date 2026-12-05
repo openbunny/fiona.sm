@@ -60,7 +60,7 @@ function ChainDiagram({
           />
         ))}
       </svg>
-      <div className="grid grid-cols-5 text-center font-mono text-[0.66rem]">
+      <div className="grid grid-cols-5 text-center font-mono text-[0.72rem]">
         {BLOCK_OFFSETS.map((offset, index) => (
           <span
             key={offset}
@@ -74,10 +74,10 @@ function ChainDiagram({
           </span>
         ))}
       </div>
-      <p className="text-center font-mono text-[0.68rem] font-bold text-ink-deep">
+      <p className="text-center font-mono text-[0.72rem] font-bold text-ink-deep">
         {heightLabel}
       </p>
-      <p className="text-center font-mono text-[0.68rem] text-muted">
+      <p className="text-center font-mono text-[0.72rem] text-muted">
         {hashLabel}
       </p>
     </div>

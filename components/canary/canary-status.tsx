@@ -55,7 +55,7 @@ export function CanaryStatus({
     <div className="mb-10 flex flex-col gap-6">
       <noscript>
         <div className="flex flex-col gap-3 bg-ink px-4 py-5 text-paper">
-          <p className="font-sc text-[0.7rem]">
+          <p className="font-sc text-[0.72rem]">
             renew by {formatLongDate(dueBy)}
           </p>
           <p className="font-display text-[0.92rem] leading-[1.7]">
@@ -72,7 +72,10 @@ export function CanaryStatus({
       <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-8 gap-y-3">
         <dt className="js-only font-mono text-[0.72rem] text-muted">status</dt>
         <dd className="js-only font-mono text-[0.8rem]">
-          <span className="inline-flex items-center gap-2">
+          <span
+            className="inline-flex items-center gap-2"
+            data-state={freshness}
+          >
             <span
               aria-hidden="true"
               className={

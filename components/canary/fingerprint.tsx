@@ -1,10 +1,11 @@
 import type { ReactElement } from "react"
 
 import { canary } from "@/lib/canary/canary"
-import { fingerprintLine } from "@/lib/canary/fingerprint"
+import { fingerprintLine, fingerprintRows } from "@/lib/canary/fingerprint"
 
 export function Fingerprint(): ReactElement {
   const line = fingerprintLine(canary.fingerprint)
+  const rows = fingerprintRows(canary.fingerprint)
 
   return (
     <p
@@ -14,8 +15,9 @@ export function Fingerprint(): ReactElement {
       <span className="sr-only">
         {`openpgp fingerprint, in ten groups of four: ${line}`}
       </span>
-      <span aria-hidden="true" className="block whitespace-nowrap">
-        {line}
+      <span aria-hidden="true" className="block">
+        <span className="whitespace-nowrap">{rows.top}</span>{" "}
+        <span className="whitespace-nowrap">{rows.bottom}</span>
       </span>
     </p>
   )

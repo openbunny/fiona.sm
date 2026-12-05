@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it } from "vitest"
 import { requirePostBySlug } from "@/lib/blog/posts"
 import { POST_QUANTUM_MIGRATION_PLATE } from "@/lib/images/plates"
 import { loadAnchor } from "@/lib/pqc/anchor"
+import { formatVersion, verifierFloors } from "@/lib/pqc/checker"
+import { readPolicyChain } from "@/lib/pqc/policy-chain"
 
 const slug = "post-quantum-migration"
 
@@ -93,6 +95,27 @@ describe("PostQuantumMigrationPage", () => {
     expect(text).toContain(`epoch ${String(pinned.policy.epoch)}, sha-256`)
     expect(text.replaceAll(/\s+/gu, " ")).toContain(pinned.sha256)
     expect(text).toContain("is pinned on main in commit 5828a6d")
+  })
+
+  it("draws the activation chain from the published policies", async () => {
+    await renderPost()
+    const text = articleText()
+    for (const link of readPolicyChain(1)) {
+      expect(text).toContain(link.sha256.slice(0, 16))
+      for (const identity of link.policy.identities) {
+        expect(text).toContain(identity.fingerprint.slice(0, 8))
+      }
+    }
+    for (const artifact of readPolicyChain(1)[1]?.policy.artifacts ?? []) {
+      expect(text).toContain(artifact.path)
+    }
+  })
+
+  it("names the same verifier floors in its prose as the gate enforces", async () => {
+    await renderPost()
+    const text = articleText().replaceAll(/\s+/gu, " ")
+    expect(text).toContain(`rpgp ${formatVersion(verifierFloors.rpgp)}`)
+    expect(text).toContain(`sequoia ${formatVersion(verifierFloors.sequoia)}`)
   })
 
   it("typesets its mathematics as svg named by its tex and keeps the prose lowercase", async () => {

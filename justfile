@@ -3,8 +3,8 @@ set shell := ["bash", "-uc"]
 export PATH := `mise bin-paths 2>/dev/null | tr '\n' ':'` + env('PATH')
 
 check_gates := "bun spelling renovate semgrep"
-quality_gates := "bun spelling renovate semgrep osv secrets-history"
-exhaustive_gates := "bun spelling renovate semgrep osv secrets-history bun-e2e pqc"
+quality_gates := "bun mobile-layout spelling renovate semgrep osv secrets-history"
+exhaustive_gates := "bun mobile-layout spelling renovate semgrep osv secrets-history bun-e2e pqc"
 
 _default:
     @just --list
@@ -140,6 +140,10 @@ secrets-history:
         --redact \
         --no-banner \
         --exit-code 1
+
+# AGENTS.md §3 layout rules on every page in out/ at 320 px; build first.
+mobile-layout:
+    bunx playwright test e2e/mobile-layout.spec.ts --project=chromium-mobile
 
 # playwright exits non-zero on zero spec files, so no target guard is needed.
 bun-e2e:

@@ -15,8 +15,8 @@ export function CanaryHeader(): ReactElement {
     <>
       <SiteBar route="/canary" />
       <header className="mt-6">
-        <div className="flex items-end justify-between border-b border-line">
-          <Plate asset={CANARY_PLATE} className="w-[250px]" />
+        <div className="flex flex-wrap items-end justify-between gap-x-4 border-b border-line">
+          <Plate asset={CANARY_PLATE} className="w-[250px] shrink-0" />
           <time
             dateTime={lastChangedAt}
             className="mb-1 font-mono text-[0.75rem] text-muted"

@@ -4,8 +4,12 @@ import type { ReactElement } from "react"
 import { Cite, CiteGroup, type Reference } from "@openbunny/react"
 
 import { MathFormula } from "@/components/blog/math-formula"
+import { PolicyEpochChain } from "@/components/blog/policy-epoch-chain"
+import { SignerVerifierMap } from "@/components/blog/signer-verifier-map"
 import { Paragraph, PostArticle } from "@/components/blog/post-article"
 import { postMetadata } from "@/lib/blog/post-metadata"
+import { readPin } from "@/lib/pqc/anchor"
+import { readPolicyChain } from "@/lib/pqc/policy-chain"
 
 const slug = "post-quantum-migration"
 
@@ -222,7 +226,14 @@ const references: readonly Reference[] = [
   },
 ]
 
+const ACTIVATION_EPOCH = 1
+
 export default async function PostQuantumMigrationPage(): Promise<ReactElement> {
+  const chain = readPolicyChain(ACTIVATION_EPOCH)
+  const activation = chain[ACTIVATION_EPOCH]
+  if (activation === undefined) {
+    throw new Error(`no policy epoch ${String(ACTIVATION_EPOCH)} to draw`)
+  }
   return PostArticle({
     slug,
     references,
@@ -310,7 +321,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="\begin{gathered} q = 2^{23} - 2^{13} + 1 = 8380417, \quad (k, \ell) = (8, 7), \quad d = 13, \\ \eta = 2, \quad \tau = 60, \quad \beta = \tau\eta = 120, \quad \omega = 75, \\ \gamma_1 = 2^{19}, \quad \gamma_2 = \tfrac{q-1}{32} = 261888 \end{gathered}"
+          tex="\begin{gathered} q = 2^{23} - 2^{13} + 1 = 8380417, \\ (k, \ell) = (8, 7), \quad d = 13, \quad \eta = 2, \\ \tau = 60, \quad \beta = \tau\eta = 120, \quad \omega = 75, \\ \gamma_1 = 2^{19}, \quad \gamma_2 = \tfrac{q-1}{32} = 261888 \end{gathered}"
         />
         <Paragraph>
           where the challenge <MathFormula tex="c" /> lies in{" "}
@@ -372,7 +383,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="\begin{aligned} \lvert pk \rvert &= 32 + 32k\bigl(\operatorname{bitlen}(q-1) - d\bigr) = 2592, \\ \lvert \sigma \rvert &= \tfrac{\lambda}{4} + 32\ell\bigl(1 + \operatorname{bitlen}(\gamma_1 - 1)\bigr) + \omega + k = 4627 \end{aligned}"
+          tex="\begin{aligned} \lvert pk \rvert &= 32 + 32k\bigl(\operatorname{bitlen}(q-1) - d\bigr) \\ &= 2592, \\ \lvert \sigma \rvert &= \tfrac{\lambda}{4} + 32\ell\bigl(1 + \operatorname{bitlen}(\gamma_1 - 1)\bigr) \\ &\quad + \omega + k = 4627 \end{aligned}"
         />
         <Paragraph>
           slh-dsa needs no algebraic structure. fips 205 rests its security on
@@ -438,7 +449,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="\begin{aligned} \mathrm{Vrfy}_{31}(m, \sigma) \iff{} & \mathrm{Vrfy}_{\text{ML-DSA-87}}(m, \sigma_1) \\ & \land \mathrm{Vrfy}_{\text{Ed448}}(m, \sigma_2) \end{aligned}"
+          tex="\begin{aligned} \mathrm{Vrfy}_{31}(m, \sigma) \iff{} & \mathrm{Vrfy}_{\text{ML-DSA-87}}(m, \sigma_1) \\ & {} \land \mathrm{Vrfy}_{\text{Ed448}}(m, \sigma_2) \end{aligned}"
         />
         <Paragraph>
           a valid composite carries a valid signature under each component key
@@ -447,7 +458,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="\mathrm{Adv}^{\text{euf-cma}}_{31}(\mathcal{A}) \le \min\bigl(\mathrm{Adv}^{\text{euf-cma}}_{\text{ML-DSA-87}}(\mathcal{B}_1),\, \mathrm{Adv}^{\text{euf-cma}}_{\text{Ed448}}(\mathcal{B}_2)\bigr)"
+          tex="\begin{aligned} & \mathrm{Adv}^{\text{euf-cma}}_{31}(\mathcal{A}) \\ & \quad \le \min\bigl(\mathrm{Adv}^{\text{euf-cma}}_{\text{ML-DSA-87}}(\mathcal{B}_1), \\ & \qquad\quad \mathrm{Adv}^{\text{euf-cma}}_{\text{Ed448}}(\mathcal{B}_2)\bigr) \end{aligned}"
         />
         <Paragraph>
           a component taken out of its composite is not a valid openpgp
@@ -477,7 +488,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="\mathrm{accept}_{\text{dual}}(a) \iff \mathrm{Vrfy}_{\text{Ed25519}}(a) \land \mathrm{Vrfy}_{31}(a) \land \mathrm{Vrfy}_{34}(a)"
+          tex="\begin{aligned} \mathrm{accept}_{\text{dual}}(a) \iff{} & \mathrm{Vrfy}_{\text{Ed25519}}(a) \\ & {} \land \mathrm{Vrfy}_{31}(a) \land \mathrm{Vrfy}_{34}(a) \end{aligned}"
         />
         <Paragraph>
           a forgery therefore needs valid signatures under four schemes from
@@ -506,7 +517,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="\begin{aligned} \mathrm{Vrfy}_k(m, \sigma) \iff{} & \mathrm{V}^{\text{rpgp}}_k(m, \sigma) \land \mathrm{V}^{\text{sequoia}}_k(m, \sigma) \\ & \land (\mathrm{fpr}, t)^{\text{rpgp}} = (\mathrm{fpr}, t)^{\text{sequoia}} \end{aligned}"
+          tex="\begin{aligned} & \mathrm{Vrfy}_k(m, \sigma) \iff \mathrm{V}^{\text{rpgp}}_k(m, \sigma) \\ & \quad {} \land \mathrm{V}^{\text{sequoia}}_k(m, \sigma) \\ & \quad {} \land (\mathrm{fpr}, t)^{\text{rpgp}} = (\mathrm{fpr}, t)^{\text{sequoia}} \end{aligned}"
         />
         <Paragraph>
           a missing tool, a version below rpgp 0.21.1 or sequoia 2.5.1, or a
@@ -516,6 +527,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           rpgp tool i build has no signing command at all, and every
           post-quantum signature is made with sequoia.
         </Paragraph>
+        <SignerVerifierMap policy={activation.policy} />
         <Paragraph>
           the two ml-dsa defects sit in the hint. the verifier recomputes the
           commitment from public values, and the hint restores the high bits the
@@ -540,7 +552,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="\text{fips 204: } y[i-1] < y[i], \qquad \text{ml-dsa 0.0.4: } y[i-1] \le y[i]"
+          tex="\begin{aligned} \text{fips 204:} \quad & y[i-1] < y[i], \\ \text{ml-dsa 0.0.4:} \quad & y[i-1] \le y[i] \end{aligned}"
         />
         <Paragraph>
           so a repeated index decodes to the same{" "}
@@ -613,7 +625,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="\begin{gathered} \mathrm{bytes}(P_n) = \mathrm{JCS}(P_n) \,\|\, \mathtt{0x0A}, \quad \lvert \mathrm{bytes}(P_n) \rvert \le 2^{16}\,\mathrm{B}, \\ 0 < t_{\mathrm{exp}} - t_{\mathrm{iss}} \le 400\,\mathrm{d} \end{gathered}"
+          tex="\begin{gathered} \mathrm{bytes}(P_n) = \mathrm{JCS}(P_n) \,\|\, \mathtt{0x0A}, \\ \lvert \mathrm{bytes}(P_n) \rvert \le 2^{16}\,\mathrm{B}, \\ 0 < t_{\mathrm{exp}} - t_{\mathrm{iss}} \le 400\,\mathrm{d} \end{gathered}"
         />
         <Paragraph>
           write <MathFormula tex="P_n" /> for the policy of epoch{" "}
@@ -630,8 +642,9 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
         </Paragraph>
         <MathFormula
           display
-          tex="\begin{aligned} & \mathrm{accept}(P_{n+1}) \\ \iff{} & \mathrm{pred}(P_{n+1}) = \bigl(n, \mathrm{SHA256}(P_n)\bigr) \\ & \land P_n \preceq P_{n+1} \\ & \land \forall k \in S_n \cup (K_{n+1} \setminus K_n) : \mathrm{Vrfy}_k(P_{n+1}) \end{aligned}"
+          tex="\begin{aligned} & \mathrm{accept}(P_{n+1}) \\ \iff{} & \mathrm{pred}(P_{n+1}) = \bigl(n, \mathrm{SHA256}(P_n)\bigr) \\ & {} \land P_n \preceq P_{n+1} \\ & {} \land \forall k \in S_n \cup (K_{n+1} \setminus K_n) : \mathrm{Vrfy}_k(P_{n+1}) \end{aligned}"
         />
+        <PolicyEpochChain chain={chain} pin={readPin()} />
         <Paragraph>
           epoch 0 names only the yubikey, so epoch 1 needs all three keys. the
           classical key stays in <MathFormula tex="S_n" /> in every phase. each

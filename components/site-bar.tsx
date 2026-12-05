@@ -22,7 +22,7 @@ export function SiteBar({ route }: { readonly route: string }): ReactElement {
         className={cn(
           "w-fit items-baseline gap-x-6 text-right",
           wrapsToRows
-            ? "ml-auto grid grid-cols-[auto_auto] justify-items-end gap-y-1"
+            ? "ml-auto grid grid-cols-[auto_auto] justify-items-end gap-y-2"
             : "flex"
         )}
       >

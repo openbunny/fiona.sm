@@ -75,6 +75,16 @@ describe("CV preview disclosure", () => {
 })
 
 describe("CV document viewer", () => {
+  it("counts a one-page document in the singular", async () => {
+    mocks.getDocument.mockReturnValue({
+      promise: Promise.resolve({ ...pdfDocument, numPages: 1 }),
+      destroy: mocks.destroy,
+    })
+    render(<CvViewer />)
+
+    await waitFor(() => expect(screen.getByText("1 page")).toBeInTheDocument())
+  })
+
   it("renders every PDF page without external fonts", async () => {
     const { container } = render(<CvViewer />)
 

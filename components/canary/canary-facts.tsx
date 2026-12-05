@@ -65,9 +65,7 @@ function Fact({
   return (
     <>
       <dt className="font-mono text-[0.72rem] text-muted">{label}</dt>
-      <dd className="font-mono text-[0.8rem] [overflow-wrap:anywhere]">
-        {content}
-      </dd>
+      <dd className="font-mono text-[0.8rem]">{content}</dd>
     </>
   )
 }

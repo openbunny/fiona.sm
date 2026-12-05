@@ -1,6 +1,7 @@
 import type { ReactElement } from "react"
 
 import { ArmorBlock } from "@/components/canary/armor-block"
+import { CanaryChecksMap } from "@/components/canary/canary-checks-map"
 import { CanaryFacts } from "@/components/canary/canary-facts"
 import { CanaryHeader } from "@/components/canary/canary-header"
 import { CanaryIntro } from "@/components/canary/canary-intro"
@@ -64,7 +65,7 @@ export function CanaryPage(): ReactElement {
     isRelativeAssetPath(archive.href)
   )
   const hasHistory = archives.length > 0
-  const { policy } = loadAnchor()
+  const { policy, sha256: policySha256 } = loadAnchor()
   const hasPostQuantum = policy.phase !== "legacy"
   const ids = outline(hasPostQuantum, hasHistory)
   const number = (id: string): string => String(ids.indexOf(id) + 1)
@@ -79,6 +80,31 @@ export function CanaryPage(): ReactElement {
           <CanaryFacts signedAt={canary.signedAt} renewBy={canary.renewBy} />
           <RenewalWindow signedOn={canary.signedOn} renewBy={canary.renewBy} />
           <CanaryIntro />
+          {hasPostQuantum ? (
+            <CanaryChecksMap
+              statementHref={canary.statementHref}
+              signedAt={canary.signedAt}
+              algorithm={canary.algorithm}
+              fingerprint={canary.fingerprint}
+              previousStatementHash={canary.previousStatementHash}
+              moneroBlockHeight={canary.moneroBlockHeight}
+              moneroBlockHash={canary.moneroBlockHash}
+              policy={policy}
+              policySha256={policySha256}
+              sections={{
+                verify: { number: number("verify"), title: VERIFY_TITLE },
+                postQuantum: {
+                  number: number("post-quantum"),
+                  title: POST_QUANTUM_TITLE,
+                },
+                proofOfDate: {
+                  number: number("proof-of-date"),
+                  title: PROOF_OF_DATE_TITLE,
+                },
+              }}
+              historyHref={hasHistory ? "#history" : undefined}
+            />
+          ) : null}
         </section>
         <ArmorBlock
           id="statement"

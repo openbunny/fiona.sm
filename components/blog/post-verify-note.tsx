@@ -14,7 +14,7 @@ export function PostVerifyNote({
   const entry = manifestEntryForSlug(slug, readManifestLookup())
 
   return (
-    <aside className="mt-10 flex flex-col gap-2 border border-line bg-paper-inset px-4 py-3 font-mono text-[0.68rem] leading-[1.6] text-muted">
+    <aside className="mt-10 flex flex-col gap-2 border border-line bg-paper-inset px-4 py-3 font-mono text-[0.72rem] leading-[1.6] text-muted">
       {entry === undefined ? (
         <p>
           not in the manifest.{" "}
@@ -25,9 +25,7 @@ export function PostVerifyNote({
       ) : (
         <>
           <p>sha-256</p>
-          <p className="[overflow-wrap:anywhere] text-foreground">
-            {entry.sha256}
-          </p>
+          <p className="text-foreground">{entry.sha256}</p>
           <p>
             <Link href="/blog/verify-posts" className="link">
               /blog/verify-posts

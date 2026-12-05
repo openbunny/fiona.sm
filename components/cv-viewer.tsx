@@ -165,7 +165,9 @@ export function CvViewer(): ReactElement {
     <section className="cv-viewer" aria-label="curriculum vitae">
       <div className="cv-toolbar">
         <span className="font-mono text-xs text-muted">
-          {pageCount > 0 ? `${pageCount} pages` : "pdf viewer"}
+          {pageCount > 0
+            ? `${pageCount} ${pageCount === 1 ? "page" : "pages"}`
+            : "pdf viewer"}
         </span>
         <div className="cv-toolbar-actions">
           <div className="cv-zoom" role="group" aria-label="pdf zoom">

@@ -18,6 +18,10 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+    env:
+      # `just quality` runs `just mobile-layout` in Chromium; the install step and
+      # the gate only agree on the browser location if the job sets this.
+      PLAYWRIGHT_BROWSERS_PATH: "0"
     steps:
       # secrets-history scans the full log (gitleaks --log-opts=--all), which
       # a shallow checkout cannot provide.
@@ -41,6 +45,7 @@ jobs:
           cache: false
           install_args: --locked
       - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bunx playwright install --with-deps chromium
       - run: just quality
   e2e:
     name: e2e

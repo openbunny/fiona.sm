@@ -25,10 +25,22 @@ export type SopTool = {
   readonly backend: readonly BackendRequirement[]
 }
 
+type Version = readonly [number, number, number]
+
 type BackendRequirement = {
   readonly line: RegExp
-  readonly minimum?: readonly [number, number, number]
+  readonly minimum?: Version
   readonly reason: string
+}
+
+export const verifierFloors = {
+  rpgp: [0, 21, 1],
+  sequoia: [2, 5, 1],
+  openssl: [3, 5, 0],
+} as const satisfies Record<string, Version>
+
+export function formatVersion(version: Version): string {
+  return version.join(".")
 }
 
 const defaultSopTools: readonly SopTool[] = [
@@ -38,8 +50,8 @@ const defaultSopTools: readonly SopTool[] = [
     backend: [
       {
         line: /^rpgp (\d+)\.(\d+)\.(\d+)$/mu,
-        minimum: [0, 21, 1],
-        reason: "rPGP 0.21.1 or later",
+        minimum: verifierFloors.rpgp,
+        reason: `rPGP ${formatVersion(verifierFloors.rpgp)} or later`,
       },
       { line: /^- pqc: yes$/mu, reason: "rPGP's pqc feature" },
     ],
@@ -50,14 +62,14 @@ const defaultSopTools: readonly SopTool[] = [
     backend: [
       {
         line: /^OpenSSL (\d+)\.(\d+)\.(\d+)/mu,
-        minimum: [3, 5, 0],
+        minimum: verifierFloors.openssl,
         reason:
           "the OpenSSL 3.5 backend, so it is independent of rPGP's RustCrypto primitives",
       },
       {
         line: /^Sequoia (\d+)\.(\d+)\.(\d+)$/mu,
-        minimum: [2, 5, 1],
-        reason: "Sequoia 2.5.1 or later",
+        minimum: verifierFloors.sequoia,
+        reason: `Sequoia ${formatVersion(verifierFloors.sequoia)} or later`,
       },
     ],
   },

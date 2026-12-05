@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest"
 
 import { Fingerprint } from "@/components/canary/fingerprint"
 import { canary } from "@/lib/canary/canary"
-import { fingerprintLine } from "@/lib/canary/fingerprint"
+import { fingerprintLine, fingerprintRows } from "@/lib/canary/fingerprint"
 
 afterEach(() => {
   cleanup()
@@ -26,8 +26,26 @@ describe("Fingerprint", () => {
   })
 
   it("hides the visible line so the groups are not read twice", () => {
-    render(<Fingerprint />)
-    expect(screen.getByText(line).getAttribute("aria-hidden")).toBe("true")
+    const { container } = render(<Fingerprint />)
+    expect(container.querySelector('[aria-hidden="true"]')?.textContent).toBe(
+      line
+    )
+  })
+
+  it("wraps only between the two halves of five groups", () => {
+    const { container } = render(<Fingerprint />)
+    const rows = fingerprintRows(canary.fingerprint)
+    const halves = [
+      ...container.querySelectorAll('[aria-hidden="true"] > span'),
+    ].map((half) => ({
+      text: half.textContent,
+      nowrap: half.className.includes("whitespace-nowrap"),
+    }))
+
+    expect(halves).toEqual([
+      { text: rows.top, nowrap: true },
+      { text: rows.bottom, nowrap: true },
+    ])
   })
 
   it("scrolls rather than pushing the page sideways", () => {

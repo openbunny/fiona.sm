@@ -30,7 +30,7 @@ export default function Error({
             onClick={() => {
               reset()
             }}
-            className="font-sc text-[0.7rem] underline-offset-4 hover:underline"
+            className="font-sc text-[0.72rem] underline-offset-4 hover:underline"
           >
             try again
           </button>

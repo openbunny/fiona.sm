@@ -14,10 +14,10 @@ function CitationForm({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-4">
-        <span className="font-sc text-[0.7rem] text-muted">{label}</span>
+        <span className="font-sc text-[0.72rem] text-muted">{label}</span>
         <CopyButton text={text} label={`copy ${label} citation`} />
       </div>
-      <pre className="border border-line bg-paper-inset px-4 py-2 font-mono text-[0.68rem] leading-[1.65] [overflow-wrap:anywhere] whitespace-pre-wrap">
+      <pre className="border border-line bg-paper-inset px-4 py-2 font-mono text-[0.72rem] leading-[1.65] whitespace-pre-wrap">
         {text}
       </pre>
     </div>

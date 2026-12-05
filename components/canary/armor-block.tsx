@@ -51,7 +51,7 @@ export async function ArmorBlock({
               href={linked}
               download
               aria-label={`download ${title}`}
-              className="link font-sc text-[0.7rem]"
+              className="link font-sc text-[0.72rem]"
             >
               download
             </a>
@@ -61,12 +61,12 @@ export async function ArmorBlock({
       {linked === undefined ? null : (
         <p
           aria-hidden="true"
-          className="-mb-2 font-mono text-[0.7rem] text-muted"
+          className="-mb-2 font-mono text-[0.72rem] text-muted"
         >
           {linked.split("/").at(-1)}
         </p>
       )}
-      <pre className="border border-line bg-paper-inset p-4 font-mono text-[0.68rem] leading-[1.65] [overflow-wrap:anywhere] whitespace-pre-wrap">
+      <pre className="border border-line bg-paper-inset p-4 font-mono text-[0.72rem] leading-[1.65] whitespace-pre-wrap">
         {verified}
       </pre>
     </PageSection>

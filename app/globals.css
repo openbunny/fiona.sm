@@ -19,8 +19,12 @@
     scroll-behavior: smooth;
   }
 
+  /* A token wider than its box breaks inside itself instead of widening
+    the page; AGENTS.md §3. */
   body {
     @apply bg-background text-foreground;
+
+    overflow-wrap: anywhere;
   }
 
   .math svg {
@@ -31,6 +35,19 @@
   div.math svg {
     display: block;
     margin-inline: auto;
+  }
+
+  /* A 1px rule marks each clipped edge of a scrolling formula; the paper
+    covers hide it at the ends. --line on --paper is 3.57:1. */
+  div.math {
+    background:
+      linear-gradient(var(--paper), var(--paper)) left / 2px 100% no-repeat
+        local,
+      linear-gradient(var(--paper), var(--paper)) right / 2px 100% no-repeat
+        local,
+      linear-gradient(var(--line), var(--line)) left / 1px 100% no-repeat scroll,
+      linear-gradient(var(--line), var(--line)) right / 1px 100% no-repeat
+        scroll;
   }
 
   ::selection {
@@ -75,7 +92,7 @@
   }
 
   .chip {
-    @apply inline-flex items-center bg-paper-deep px-2 py-0.5 font-sc text-[0.7rem] text-foreground;
+    @apply inline-flex items-center bg-paper-deep px-2 py-0.5 font-sc text-[0.72rem] text-foreground;
   }
 
   .hire-me-banner {
@@ -318,4 +335,21 @@
   50% {
     opacity: 0;
   }
+}
+
+/* @openbunny/react 0.3.1 breaks AGENTS.md §3 here (text floor, border
+  colour, accent); delete each rule once a release fixes it. */
+[class~="text-[0.62rem]"],
+[class~="text-[0.65rem]"],
+[class~="text-[0.68rem]"],
+[class~="text-[0.7rem]"] {
+  font-size: 0.72rem;
+}
+
+[class~="border-foreground/45"] {
+  border-color: var(--line);
+}
+
+.tok-str {
+  color: var(--ink);
 }

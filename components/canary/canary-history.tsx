@@ -40,7 +40,7 @@ export function CanaryHistory({
               href={entry.href}
               download
               aria-label={`download the statement signed ${formatLongDate(entry.signedOn)}`}
-              className="link font-sc text-[0.7rem]"
+              className="link font-sc text-[0.72rem]"
             >
               download
             </a>
