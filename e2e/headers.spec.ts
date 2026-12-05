@@ -54,12 +54,24 @@ test("sets security headers", async ({ request }) => {
     .split(";")
     .map((directive) => directive.trim().split(" "))
     .find(([name]) => name === "script-src")
-  expect(scriptSrc?.slice(0, 2)).toEqual(["script-src", "'self'"])
-  expect(scriptSrc?.slice(-2)).toEqual([
+  expect(scriptSrc).toEqual([
+    "script-src",
+    "'self'",
     "'unsafe-inline'",
     "https://static.cloudflareinsights.com/beacon.min.js/",
   ])
-  const hashes = scriptSrc?.slice(2, -2) ?? []
+  const page = await response.text()
+  const meta =
+    /^<!DOCTYPE html><html[^>]*><head><meta http-equiv="Content-Security-Policy" content="([^"]*)">/u.exec(
+      page
+    )?.[1] ?? ""
+  const narrowed = meta.split(" ")
+  expect(narrowed.slice(0, 2)).toEqual(["script-src", "'self'"])
+  expect(narrowed.slice(-2)).toEqual([
+    "'unsafe-inline'",
+    "https://static.cloudflareinsights.com/beacon.min.js/",
+  ])
+  const hashes = narrowed.slice(2, -2)
   expect(hashes.length).toBeGreaterThan(0)
   for (const hash of hashes) {
     expect(hash).toMatch(/^'sha256-[A-Za-z0-9+/]+=*'$/u)
@@ -170,6 +182,26 @@ for (const path of ["/does-not-exist", "/canary/2020-01-01.asc"]) {
   })
 }
 
+for (const path of [
+  `/img/${"a".repeat(128)}.webp`,
+  `/posts/tickerbox-cli/${"b".repeat(64)}.txt`,
+  `/opengraph-image/${"c".repeat(128)}`,
+]) {
+  test(`never caches a navigation to the missing ${path.split("/")[1]} file`, async ({
+    page,
+  }) => {
+    const response = await page.goto(path)
+
+    expect(response?.status()).toBe(404)
+    expect(response?.headers()["cache-control"]).toBe(
+      "public, max-age=0, must-revalidate"
+    )
+    expect(response?.headers()["content-security-policy"]).toContain(
+      "frame-ancestors 'none'"
+    )
+  })
+}
+
 test("labels the unpublished archive 404 as html", async ({ request }) => {
   const response = await request.get("/canary/2020-01-01.asc")
   expect(response.status()).toBe(404)
@@ -207,8 +239,8 @@ for (const route of [
   }) => {
     const violations = collectViolations(page)
     const response = await page.goto(route)
-    expect(response?.headers()["content-security-policy"]).toMatch(
-      /script-src 'self' 'sha256-/u
+    expect(await response?.text()).toMatch(
+      /<head[^>]*><meta http-equiv="Content-Security-Policy" content="script-src 'self' /u
     )
     await page.waitForLoadState("load")
     await expect.poll(() => violations).toEqual([])
@@ -220,8 +252,11 @@ test("renders the cv pdf with no content security policy violations", async ({
 }) => {
   const violations = collectViolations(page)
   const response = await page.goto("/cv")
-  expect(response?.headers()["content-security-policy"]).toMatch(
-    /script-src 'self' 'sha256-.*worker-src 'self'/u
+  expect(response?.headers()["content-security-policy"]).toContain(
+    "worker-src 'self'"
+  )
+  expect(await response?.text()).toMatch(
+    /<head[^>]*><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-/u
   )
   await expect(page.locator("canvas").first()).toBeAttached()
   await expect.poll(() => violations).toEqual([])

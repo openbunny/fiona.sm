@@ -112,22 +112,6 @@
       ],
       "matchManagers": ["nix"],
       "automerge": false
-    },
-    {
-      "description": [
-        "HOLDBACK HB-2026-006: Next.js is held at 16.4.",
-        "16.5 splits each page's inline Flight payload into many ~20 KB scripts (the post-quantum post",
-        "goes from 13 inline scripts to 129). Every inline script needs its own sha-256 in that page's",
-        "CSP (AGENTS.md section 5), and the hashed CSP line then exceeds Cloudflare's 2000-character",
-        "_headers line limit, so build:cloudflare fails. 16.5's experimental.externalBrowserRuntime",
-        "needs react@experimental and still inlines the Flight payload.",
-        "Closes when: a stable Next release carries the Flight payload without inline scripts",
-        "(the no-unsafe-inline series, vercel/next.js#97573), or the page CSP fits under the limit."
-      ],
-      "matchPackageNames": ["next", "eslint-config-next", "@next/**"],
-      "allowedVersions": "<16.5.0",
-      "groupName": "next holdback",
-      "automerge": false
     }
   ],
   "nix": {

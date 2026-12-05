@@ -1,4 +1,3 @@
-import { blogPageCount, blogPageHref, posts } from "../blog/posts"
 import { feedPath, siteOrigin } from "./site-constants"
 
 import { securityHeaders } from "./security-headers"
@@ -19,21 +18,27 @@ const postCanonical = {
   value: `<${siteOrigin}/blog/:slug>; rel="canonical"`,
 }
 
+export type RouteHeaderRule = {
+  readonly source: string
+  readonly headers: ReadonlyArray<{
+    readonly key: string
+    readonly value: string
+  }>
+  readonly unset?: readonly string[]
+}
+
 export const htmlDocumentRoutes: readonly string[] = [
   "/",
   "/privacy",
   "/canary",
   "/blog",
-  "/blog/verify-posts",
-  ...Array.from({ length: blogPageCount() - 1 }, (_, index) =>
-    blogPageHref(index + 2)
-  ),
-  ...posts.map((post) => post.href),
+  "/blog/page/:page",
+  "/blog/:slug",
 ]
 
-export const routeHeaders = [
+export const routeHeaders: readonly RouteHeaderRule[] = [
   {
-    source: "{/*path}",
+    source: "/*",
     headers: [...securityHeaders],
   },
   {
@@ -71,15 +76,23 @@ export const routeHeaders = [
       },
     ],
   },
-  ...posts.map((post) => ({
-    source: post.href,
+  {
+    source: "/blog/:slug",
     headers: [
       {
         key: "Link",
-        value: `</posts/${post.slug}.txt>; rel="alternate"; type="text/plain"`,
+        value: '</posts/:slug.txt>; rel="alternate"; type="text/plain"',
       },
     ],
-  })),
+  },
+  { source: "/blog/verify-posts", headers: [], unset: ["Link"] },
+  {
+    source: "/blog/:slug.txt",
+    headers: [
+      { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
+    ],
+    unset: ["Link"],
+  },
   ...htmlDocumentRoutes.map((source) => ({
     source,
     headers: [
@@ -247,16 +260,24 @@ export const routeHeaders = [
     source,
     headers: crossOriginRead,
   })),
-  {
-    source: "{/*route}/opengraph-image/:digest",
-    headers: crossOriginRead,
-  },
+  ...[
+    "/opengraph-image/:digest",
+    "/:route/opengraph-image/:digest",
+    "/:section/:route/opengraph-image/:digest",
+  ].map((source) => ({
+    source,
+    headers: [
+      { key: "Content-Type", value: "image/png" },
+      ...crossOriginRead,
+      { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+    ],
+  })),
   {
     source: "/.well-known/security.txt",
     headers: crossOriginRead,
   },
   {
-    source: "/crypto{/*path}",
+    source: "/crypto/*",
     headers: crossOriginRead,
   },
 ]

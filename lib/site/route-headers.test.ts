@@ -25,7 +25,17 @@ const everyCacheRule = routeHeaders
 
 const iconAssets = ["/favicon.ico", "/manifest.webmanifest"]
 
-const contentAddressed = ["/posts/:slug/:digest.txt", "/img/:name"]
+const shareCards = [
+  "/opengraph-image/:digest",
+  "/:route/opengraph-image/:digest",
+  "/:section/:route/opengraph-image/:digest",
+]
+
+const contentAddressed = [
+  "/posts/:slug/:digest.txt",
+  "/img/:name",
+  ...shareCards,
+]
 
 describe("indexing policy", () => {
   it("sets X-Robots-Tag on no route, leaving indexing to each page's robots meta", () => {
@@ -53,17 +63,23 @@ describe("link headers", () => {
   })
 
   it("links every published post to its plain-text article", () => {
+    expect(linkOf("/blog/:slug")).toBe(
+      '</posts/:slug.txt>; rel="alternate"; type="text/plain"'
+    )
     expect(posts.length).toBeGreaterThan(0)
     for (const post of posts) {
-      expect(linkOf(post.href)).toBe(
-        `</posts/${post.slug}.txt>; rel="alternate"; type="text/plain"`
-      )
+      expect(post.href).toBe(`/blog/${post.slug}`)
+      expect(post.slug).toMatch(/^[^/.]+$/u)
     }
   })
 
   it("names no post link on a blog route that is not a post", () => {
+    const removedFrom = (source: string) =>
+      routeHeaders.find((rule) => rule.source === source)?.unset ?? []
+
     expect(linkOf("/blog")).toBe("")
-    expect(linkOf("/blog/verify-posts")).toBe("")
+    expect(removedFrom("/blog/verify-posts")).toEqual(["Link"])
+    expect(removedFrom("/blog/:slug.txt")).toEqual(["Link"])
   })
 
   it.each(["/posts/:slug.txt", "/posts/:slug/:digest.txt"])(
@@ -76,9 +92,7 @@ describe("link headers", () => {
 
 describe("route cache policy", () => {
   it("gives every published post the same document policy", () => {
-    for (const post of posts) {
-      expect(htmlDocumentRoutes).toContain(post.href)
-    }
+    expect(htmlDocumentRoutes).toContain("/blog/:slug")
   })
 
   it.each([...htmlDocumentRoutes, "/cv"])(
@@ -235,9 +249,9 @@ describe("cross-origin reads of public files", () => {
     "/sitemap.xml",
     "/humans.txt",
     "/security-policy.txt",
-    "{/*route}/opengraph-image/:digest",
+    ...shareCards,
     "/.well-known/security.txt",
-    "/crypto{/*path}",
+    "/crypto/*",
   ]
 
   it("relaxes the embed policy on the public machine-readable files only", () => {
@@ -276,7 +290,7 @@ describe("cross-origin reads of public files", () => {
   })
 
   it("keeps html routes same-origin for embedding", () => {
-    expect(routeHeaders[0]?.source).toBe("{/*path}")
+    expect(routeHeaders[0]?.source).toBe("/*")
     expect(
       routeHeaders[0]?.headers.find(
         (header) => header.key === "Cross-Origin-Resource-Policy"

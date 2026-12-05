@@ -17,10 +17,11 @@
     "app/**/{page,layout,template,default,error,global-error,not-found,loading,route,robots,sitemap,manifest,opengraph-image,twitter-image,icon,apple-icon}.{ts,tsx}!",
     "scripts/*.ts!",
     "cli/*.ts!",
-    "e2e/**/*.spec.ts"
+    "e2e/**/*.spec.ts",
+    "worker/index.ts!"
   ],
   "project": [
-    "{app,components,hooks,lib,scripts,cli}/**/*.{ts,tsx}!",
+    "{app,components,hooks,lib,scripts,cli,worker}/**/*.{ts,tsx}!",
     "app/**/*.css!",
     "*.{ts,mjs}"
   ],

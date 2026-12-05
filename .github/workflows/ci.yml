@@ -84,6 +84,11 @@ jobs:
           primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'tools/pqc-openpgp/Cargo.lock') }}
           restore-prefixes-first-match: nix-${{ runner.os }}-
           gc-max-store-size-linux: 4G
+      # flake.nix pins a release hash per engines.bun; a bun bump without one
+      # would leave `nix develop` throwing while every other job stays green.
+      - run: |
+          nix eval --raw .#devShells.x86_64-linux.default.drvPath > /dev/null
+          nix eval --raw .#devShells.aarch64-darwin.default.drvPath > /dev/null
       - run: |
           nix build .#pqc-openpgp --out-link "$RUNNER_TEMP/pqc-openpgp"
           echo "$RUNNER_TEMP/pqc-openpgp/bin" >> "$GITHUB_PATH"

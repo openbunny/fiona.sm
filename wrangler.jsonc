@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "fiona-sm",
+  "main": "worker/index.ts",
   "account_id": "da3ce18220a32da9e5ea44310a9cee4f",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
@@ -14,7 +15,8 @@
   ],
   "assets": {
     "directory": "./out",
-    "not_found_handling": "404-page",
+    "binding": "ASSETS",
+    "not_found_handling": "none",
     "html_handling": "drop-trailing-slash",
   },
 }

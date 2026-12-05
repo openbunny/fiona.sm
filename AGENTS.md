@@ -198,19 +198,25 @@ this forbids, anywhere in the app:
 - An inline `style` attribute. `style-src-attr 'none'` blocks it outright,
   so a component cannot fall back to `style={{ ... }}` for something
   Tailwind cannot express — find the Tailwind or CSS-file route instead.
-- On the Cloudflare export, each HTML page's `script-src` lists the
-  SHA-256 of every executable inline script on that page; JSON-LD
-  (`components/json-ld.tsx`, `type="application/ld+json"`) is a data block
-  that never executes, so it needs no hash
-  (`lib/site/inline-script-hashes.ts`, written into `_headers` by
-  `scripts/build-cloudflare-headers.ts`); missing paths inherit the
-  hashes of `404.html`, and the build fails without it. Each hash lengthens that
-  page's CSP line, and Cloudflare caps a `_headers` line at 2000
-  characters; Next 16.5 inlines ten times as many scripts, which is why
-  `renovate.json` holds Next at 16.4 (HB-2026-006). `'unsafe-inline'`
-  stays only as the CSP1 fallback, which browsers ignore once a hash is
-  present, so an injected inline script does not run; a page with no
-  inline script gets no `'unsafe-inline'` at all. Development also allows
+- Each exported HTML page opens its `<head>` with a
+  `<meta http-equiv="Content-Security-Policy">` whose `script-src` lists the
+  SHA-256 of every executable inline script on that page
+  (`lib/site/csp-meta.ts`, applied by `scripts/inject-csp-meta.ts` in
+  `bun run build`); JSON-LD (`components/json-ld.tsx`,
+  `type="application/ld+json"`) is a data block that never executes, so it
+  needs no hash. The header CSP keeps `'unsafe-inline'` and every other
+  directive, including those a meta element cannot carry
+  (`frame-ancestors`). A browser enforces both policies, so an inline
+  script runs only when the page's meta lists its hash; the e2e suite
+  proves an injected script is blocked. A page without the meta would fall
+  back to the header's `'unsafe-inline'`, which is why
+  `tests/unit/csp-meta.build-output.test.ts` fails the build on any page
+  whose meta is missing, not first in `<head>`, or lists other hashes than
+  the page carries. Keeping hashes out of `_headers` keeps them clear of
+  Cloudflare's 2000-character line and 100-rule limits however many inline
+  scripts a page or a Next release emits. In the meta, `'unsafe-inline'`
+  stays only as the CSP1 fallback, ignored once a hash is present; a page
+  with no inline script gets none. Development also allows
   `'unsafe-eval'`.
   `script-src-attr` allows nothing — no `onclick="..."` or other inline
   event-handler attribute.
@@ -249,11 +255,19 @@ Run from the justfile, not ad hoc:
 The end-to-end suite drives local Wrangler against the exported site. Its
 header assertions cover Cloudflare asset behavior locally; verify production
 headers against the deployed origin with `curl -I` after cutover. The export's
-`_headers` is generated from `lib/site/route-headers.ts`, preserving the
-security and caching policies. The default cache rule applies to missing
-paths, so a missing signed archive is never cached as immutable. The
-`/canary/:date.asc` not-found response must retain `max-age=0` and
-`must-revalidate` without a positive `s-maxage` or `stale-while-revalidate`.
+`_headers` is generated from `lib/site/route-headers.ts`, one pattern rule
+per route in Cloudflare's own syntax (`:name` placeholders, at most one
+`*`), so the rule count does not grow with posts, images or revisions.
+Cloudflare applies `_headers` by request path even to a 404, so a pattern
+such as `/img/:name` would cache a missing file as immutable; that is why
+no request for a missing path reaches the assets' rules. `wrangler.jsonc`
+sets `not_found_handling: "none"` and a `main` script, `worker/index.ts`,
+which Cloudflare invokes only when no asset matches: it serves `404.html`
+with status 404 and `public, max-age=0, must-revalidate`, and Cloudflare
+applies no `_headers` rule to a Worker's response. Real files never run
+the Worker, so they stay free and are never rate-limited. A missing signed
+archive or `/canary/:date.asc` is therefore never cached, with no positive
+`s-maxage` or `stale-while-revalidate`.
 
 A colocated `*.test.ts(x)` tests the file beside it. `tests/unit/*.test.ts`
 tests a cross-cutting or build-output invariant with no single colocated
@@ -520,9 +534,9 @@ manifest. Three pins stay outside it on purpose. `mise.toml`'s
 raising it to each release would refuse a lagging local mise. `wrangler.jsonc`'s
 `compatibility_date` opts the Worker into new runtime behaviour, so it moves
 only by a deliberate edit. `flake.nix`'s `bunReleases` holds a release hash
-for each `engines.bun`; a bun bump from Renovate leaves `nix develop`
-throwing for the missing hash until someone adds it, while CI, which builds
-only `.#pqc-openpgp`, stays green.
+for each `engines.bun`, which Renovate cannot compute; CI's `e2e` job
+evaluates both dev shells, so a bun bump without its hashes fails there
+until someone adds them.
 
 ## 10. Every image file is named by the SHA-512 of its content
 
@@ -536,9 +550,8 @@ A content name changes whenever the content does, so `/img/:name` is
 served `public, max-age=31536000, immutable`
 (`lib/site/route-headers.ts`). Replacing an image is therefore a new file
 and a new reference, never an edit in place; delete the old file in the
-same change. The Cloudflare `_headers` generator writes one block per
-existing file, so a request for a missing `/img/` path falls back to the
-default `max-age=0` rule rather than being cached as immutable.
+same change. A request for a missing `/img/` path never reaches that rule:
+the 404 Worker answers it with `max-age=0` (§6).
 
 Three sources produce names, and none is hand-typed:
 
@@ -555,11 +568,11 @@ Three sources produce names, and none is hand-typed:
   `<route>/opengraph-image/<digest>`. The card is rendered during
   `next build`; nothing is committed, and a canary renewal that changes
   the card's dates changes its name with no extra step. The file has no
-  extension, so `lib/site/cloudflare-headers.ts` sets its `Content-Type`.
+  extension, so its route rule in `lib/site/route-headers.ts` sets its
+  `Content-Type`.
   There is no `twitter-image.tsx`: without one, Next fills `twitter:image`
-  and its alt, type and size from the Open Graph card, and each extra
-  route would add one rendered file and one `_headers` block against the
-  100-rule limit.
+  and its alt, type and size from the Open Graph card; a second card
+  route would only add one more rendered file per page.
 
 `tests/unit/image-names.test.ts` fails on any image in the repository
 whose name is not its digest. `tests/unit/image-references.build-output.test.ts`
@@ -572,12 +585,7 @@ Polish, would serve bytes that no longer match the name. Nothing in the
 repository detects that; keep such features off for this zone. The same
 holds for features that rewrite HTML or inline scripts (Rocket Loader, HTML
 minification, Zaraz or other script injection): they change the bytes the
-per-page CSP hashes cover, and the affected scripts stop running.
-
-Every HTML page now takes one `_headers` rule for its CSP, on top of the
-per-post share card, article text and archive rules. The generator fails
-the build above Cloudflare's 100-rule limit; keep that headroom in mind when
-adding pages, and never drop per-page hashes to make room.
+per-page CSP meta hashes cover, and the affected scripts stop running.
 
 ## 11. The post-quantum trust policy
 
