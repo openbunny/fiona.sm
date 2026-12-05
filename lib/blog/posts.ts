@@ -2,6 +2,7 @@ import {
   HOMEBREW_TAP_PLATE,
   OPENBUNNY_BULK_RELEASE_PLATE,
   type PlateAsset,
+  POST_QUANTUM_MIGRATION_PLATE,
   TICKERBOX_CLI_PLATE,
   WORMS_WMD_PLATE,
 } from "../images/plates"
@@ -17,6 +18,15 @@ export type BlogPost = {
 }
 
 export const posts: readonly BlogPost[] = [
+  {
+    slug: "post-quantum-migration",
+    title: "moving fiona.sm toward post-quantum security",
+    description:
+      "how fiona.sm's canary, post manifest and security.txt gained ml-dsa-87+ed448 and slh-dsa-shake-256s signatures under an rfc 9980 trust policy, checked by two independent openpgp implementations.",
+    date: "2026-12-05",
+    href: "/blog/post-quantum-migration",
+    artwork: POST_QUANTUM_MIGRATION_PLATE,
+  },
   {
     slug: "worms-wmd",
     title: "playing worms on my macbook",

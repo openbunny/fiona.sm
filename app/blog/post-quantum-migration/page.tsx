@@ -1,11 +1,15 @@
+import type { Metadata } from "next"
 import type { ReactElement } from "react"
 
 import { Cite, CiteGroup, type Reference } from "@openbunny/react"
 
 import { MathFormula } from "@/components/blog/math-formula"
 import { Paragraph, PostArticle } from "@/components/blog/post-article"
+import { postMetadata } from "@/lib/blog/post-metadata"
 
 const slug = "post-quantum-migration"
+
+export const metadata: Metadata = postMetadata(slug)
 
 const references: readonly Reference[] = [
   {
@@ -644,9 +648,10 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           dbfb7a75c394e71622225f0d650ebc261f621cd16e4d1904776be62ed576cc42,
           signed by all three keys and verified with both sop tools, is pinned
           on main in commit 5828a6d{" "}
-          <Cite id="commit-activation" registry={citations} />. this post will
-          be updated with the first check of the deployed site against that
-          digest before it goes out.
+          <Cite id="commit-activation" registry={citations} />. github ci
+          deployed it on 5 december 2026, and pqc verify, started from that
+          digest rather than from anything the site served, authenticated
+          https://fiona.sm with both sop tools.
         </Paragraph>
         <Paragraph>-f</Paragraph>
       </>

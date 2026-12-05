@@ -109,3 +109,12 @@ export const TICKERBOX_CLI_PLATE: PlateAsset = {
   width: 500,
   height: 260,
 }
+
+export const POST_QUANTUM_MIGRATION_PLATE: PlateAsset = {
+  animatedSrc:
+    "/img/3825e2a4ac8c80264d88818a0d30392b9a48b750abb73cee7bf99e856472e9fa37c554e4f3aa891a6a70a20aa7521dee782de0def572f75b8bd120a16727ef6f.webp",
+  staticSrc:
+    "/img/ccd3c32414458af232d00a5e5f0afd1cce3f365e6841b6d4eacf286c5cea730861bc24cba0c4c95cc4ff29e515b557073f26ac227e58cb6af7eaaed1def2f923.png",
+  width: 500,
+  height: 500,
+}

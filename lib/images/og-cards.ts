@@ -69,6 +69,11 @@ export const ogCards = {
     title: postTitle("tickerbox-cli"),
     alt: `a brown lop-eared rabbit lying flat, captioned "${postTitle("tickerbox-cli")}".`,
   },
+  "post-quantum-migration": {
+    artwork: ogArtFiles.postQuantumMigration,
+    title: postTitle("post-quantum-migration"),
+    alt: `a pixel-art teal handheld game console with a smiling face on its screen, waving, captioned "${postTitle("post-quantum-migration")}".`,
+  },
 } as const satisfies Record<string, OgCardSpec>
 
 export type OgCardKey = keyof typeof ogCards

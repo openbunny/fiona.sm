@@ -2,7 +2,7 @@
 
 This document lists every cryptographic use in this repository and its deploy path. Each row names where the key operation happens, which gate verifies it, and its post-quantum (PQ) status.
 
-Status: `main` pins epoch 1, phase `dual` (`dbfb7a75…cc42`), activated in commit `5828a6d` on 2026-12-05. The owner generated the production PQ keys and ran the ceremony on 2026-12-04, and `canary.asc`, `posts.asc` and `security.txt` carry Ed25519 clearsignatures plus ID 31 and ID 34 detached signatures under `/crypto/signatures/`. The live site serves them once GitHub CI deploys that commit.
+Status: `main` pins epoch 1, phase `dual` (`dbfb7a75…cc42`), activated in commit `5828a6d` on 2026-12-05. The owner generated the production PQ keys and ran the ceremony on 2026-12-04, and `canary.asc`, `posts.asc` and `security.txt` carry Ed25519 clearsignatures plus ID 31 and ID 34 detached signatures under `/crypto/signatures/`. GitHub CI deployed it, and on 2026-12-05 `pqc verify --remote https://fiona.sm`, started from the out-of-band digest, authenticated the live site.
 
 The classical identity is the v4 OpenPGP key `4820FA938BA2573DE08E4FAD45B4B5460D72A034`. Its public key is `public/fiona.asc`, and `lib/canary/canary.ts` names its fingerprint. "Owner" means the site owner.
 

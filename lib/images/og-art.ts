@@ -6,6 +6,7 @@ import {
   CANARY_PLATE,
   HOMEBREW_TAP_PLATE,
   OPENBUNNY_BULK_RELEASE_PLATE,
+  POST_QUANTUM_MIGRATION_PLATE,
   PRIVACY_PLATE,
   TICKERBOX_CLI_PLATE,
   VERIFY_PLATE,
@@ -27,6 +28,7 @@ export const ogArtFiles = {
   homebrewTap: publicFile(HOMEBREW_TAP_PLATE.staticSrc),
   tickerboxCli: publicFile(TICKERBOX_CLI_PLATE.staticSrc),
   wormsWmd: publicFile(WORMS_WMD_PLATE.staticSrc),
+  postQuantumMigration: publicFile(POST_QUANTUM_MIGRATION_PLATE.staticSrc),
 } as const
 
 export type OgArt = {

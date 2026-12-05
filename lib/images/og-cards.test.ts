@@ -32,6 +32,7 @@ const pictures: Readonly<Record<OgCardKey, RegExp>> = {
   "openbunny-bulk-release": /puppy swimming happily/,
   "homebrew-tap": /cat/,
   "tickerbox-cli": /rabbit/,
+  "post-quantum-migration": /handheld game console/,
 }
 
 describe("share cards", () => {

@@ -226,10 +226,9 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
     just pqc-finalize <epoch>
     ```
 
-16. Optional, while the volume is mounted: publish the post about the
-    migration. Refresh the draft in `drafts/blog/post-quantum-migration/` with
-    what this run showed, move it into `app/blog/` and register it as
-    `docs/adding-a-post.md` describes, then sign the manifest and add its
+16. Optional, while the volume is mounted: publish a post about the run, as
+    `docs/adding-a-post.md` describes (the activation's own post is
+    `app/blog/post-quantum-migration/`), then sign the manifest and add its
     post-quantum signatures:
 
     ```bash
