@@ -41,4 +41,14 @@ describe("CanaryHeader", () => {
     expect(time.textContent).not.toBe(formatLongDateTime(canary.signedAt))
     expect(screen.queryByText(/^signed /)).toBeNull()
   })
+
+  it("describes the signature arrangement and labels gpg as the classical portion", () => {
+    render(<CanaryHeader />)
+    const intro = screen.getByText(/a statement/).textContent
+
+    expect(intro).toContain("composite")
+    expect(intro).toContain("hash-based")
+    expect(intro).toContain("checks the classical signature only")
+    expect(intro).toContain("does not complete the policy")
+  })
 })

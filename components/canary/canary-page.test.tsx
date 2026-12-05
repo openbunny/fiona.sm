@@ -5,7 +5,7 @@ import { renderToReadableStream } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { CanaryPage } from "@/components/canary/canary-page"
-import { postQuantumSteps } from "@/components/canary/post-quantum-verify"
+import { postQuantumStepGroups } from "@/components/canary/post-quantum-verify"
 import type * as CanaryHistory from "@/lib/canary/canary-history"
 import { loadAnchor } from "@/lib/pqc/anchor"
 
@@ -64,8 +64,60 @@ describe("CanaryPage with an activated post-quantum policy", () => {
       ...document.querySelectorAll("section#post-quantum li code"),
     ].map((code) => code.textContent.replace(/^\$/u, ""))
 
+    const groups = postQuantumStepGroups(loadAnchor().policy)
+
     expect(rendered).toEqual(
-      postQuantumSteps(loadAnchor().policy).map((step) => step.command)
+      [...groups.policy, ...groups.files, ...groups.checks, groups.state].map(
+        (step) => step.command
+      )
     )
+  })
+
+  it("asks for the independently obtained policy digest before any command", async () => {
+    archives.list.mockReturnValue([])
+    await renderPage()
+
+    const section = document.querySelector("section#post-quantum")
+    const first = section?.querySelector("#post-quantum-first")
+    const firstCommand = section?.querySelector("[data-commands]")
+
+    expect(first?.textContent).toContain(
+      "get the policy sha-256 from outside this site"
+    )
+    expect(
+      first &&
+        firstCommand &&
+        first.compareDocumentPosition(firstCommand) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
+  it("requires gpg, sqop and rsopv among the required checks", async () => {
+    archives.list.mockReturnValue([])
+    await renderPage()
+
+    const required = document.querySelector(
+      "#post-quantum-required"
+    )?.textContent
+    expect(required).toContain("gpg --assert-signer")
+    expect(required).toContain("sqop verify")
+    expect(required).toContain("rsopv verify")
+  })
+
+  it("labels the gpg-only check as the classical portion", async () => {
+    archives.list.mockReturnValue([])
+    await renderPage()
+
+    expect(document.querySelector("section#verify")?.textContent).toContain(
+      "passing them does not complete the policy"
+    )
+  })
+
+  it("makes no independent-checks claim", async () => {
+    archives.list.mockReturnValue([])
+    await renderPage()
+
+    const text = document.querySelector("main")?.textContent ?? ""
+    expect(text).not.toMatch(/three independent checks/)
   })
 })

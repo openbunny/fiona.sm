@@ -43,6 +43,13 @@ describe("CanaryFacts", () => {
     expect(label.className).not.toMatch(/\bbg-/)
   })
 
+  it("names the classical key by the algorithm the policy pins", () => {
+    render(<CanaryFacts signedAt="2024-01-02T03:04:05Z" renewBy="2024-04-02" />)
+    expect(
+      screen.getByText("EdDSALegacy (Ed25519), openpgp algorithm 22")
+    ).toBeDefined()
+  })
+
   it("reports a legacy policy as not activated", () => {
     render(<CanaryFacts signedAt="2024-01-02T03:04:05Z" renewBy="2024-04-02" />)
     expect(screen.getByText("post-quantum")).toBeDefined()

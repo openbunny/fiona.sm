@@ -1,0 +1,32 @@
+import type { ReactElement } from "react"
+
+import type { TrustPolicy } from "@/lib/pqc/policy"
+
+export function postQuantumLimitations(
+  policy: TrustPolicy
+): ReadonlyArray<string> {
+  const files = policy.artifacts
+    .map((artifact) => artifact.path.split("/").at(-1) ?? artifact.path)
+    .join(", ")
+  return [
+    "the policy, the certificates and the signatures all come from this site. they are independent of it only through a policy sha-256 you obtained elsewhere.",
+    "a first check cannot tell the current policy or statement from an older one replayed. pqc verify --state can, from its second run on, because it remembers what it saw.",
+    "two verifiers check each post-quantum signature, but one implementation, sequoia on openssl, generated the post-quantum keys and made the signatures. diverse verification does not cover a defect in key generation.",
+    `only the files the policy names are signed: ${files}. nothing signs this page or the rest of the website.`,
+    "no witness, transparency log or third party records which policies and signatures were published.",
+  ]
+}
+
+export function PostQuantumLimitations({
+  policy,
+}: {
+  readonly policy: TrustPolicy
+}): ReactElement {
+  return (
+    <ul className="flex list-disc flex-col gap-2 pl-5 font-display text-[0.92rem] leading-[1.7] text-pretty marker:text-muted">
+      {postQuantumLimitations(policy).map((item) => (
+        <li key={item}>{item}</li>
+      ))}
+    </ul>
+  )
+}

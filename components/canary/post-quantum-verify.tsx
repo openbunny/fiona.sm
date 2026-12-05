@@ -1,15 +1,21 @@
 import type { CommandStep } from "@openbunny/react"
-import type { ReactElement } from "react"
 
 import type { IdentityRole, TrustPolicy } from "@/lib/pqc/policy"
 import { policyPath } from "@/lib/pqc/policy"
 import { freshWorkspaceStep } from "@/lib/canary/verify-commands"
 
-export const postQuantumLead =
-  "these steps check the post-quantum signatures without this site's code. they need curl, shasum, jq, gpg and two independent sop verifiers: sqop (sequoia-sop, on openssl 3.5 or later) and rsopv (rpgpie-sop, on rpgp 0.21.1 or later). a post-quantum signature counts only when both accept it."
+export const postQuantumTools =
+  "curl, shasum, jq, gpg (gnupg 2.4.1 or later) and two independent sop verifiers: sqop (sequoia-sop on sequoia 2.5.1 or later and openssl 3.5 or later) and rsopv (rpgpie-sop on rpgp 0.21.1 or later). a post-quantum signature counts only when both accept it."
 
 export const postQuantumNote =
-  "passing every step shows that each listed file carries valid signatures from every key the policy names, checked by two independent openpgp implementations. it proves no more than the policy.json sha-256 comparison: the policy, the certificates, the signatures and this page share one origin, and whoever controls that origin controls all of them unless the digest came from elsewhere. the steps keep no record between runs, so they cannot detect a rollback to an older policy or a replayed older signature; pqc verify --state can, from its second run on."
+  "passing every step shows that each listed file carries a valid signature from every key the policy names, the post-quantum ones each accepted by two openpgp implementations. it shows no more than the policy sha-256 comparison does: the policy, the certificates, the signatures and this page share one origin, and whoever controls that origin controls all of them unless the digest came from elsewhere. it says nothing about whether the statement is true. the steps keep no record between runs, so they cannot detect a rollback to an older policy or a replayed older signature; pqc verify --state can, from its second run on."
+
+export type PostQuantumStepGroups = {
+  readonly policy: ReadonlyArray<CommandStep>
+  readonly files: ReadonlyArray<CommandStep>
+  readonly checks: ReadonlyArray<CommandStep>
+  readonly state: CommandStep
+}
 
 const continued = " \\\n  "
 const chained = " &&\n"
@@ -30,9 +36,9 @@ function fetchAll(
   ].join(continued)
 }
 
-export function postQuantumSteps(
+export function postQuantumStepGroups(
   policy: TrustPolicy
-): ReadonlyArray<CommandStep> {
+): PostQuantumStepGroups {
   if (policy.phase === "legacy") {
     throw new Error("a legacy policy publishes no post-quantum signatures")
   }
@@ -58,85 +64,83 @@ export function postQuantumSteps(
     artifact.signers.includes("classical")
   )
 
-  return [
-    freshWorkspaceStep,
-    {
-      command: `curl -fsS -o policy.json ${origin}${policyPath(policy.epoch)}`,
-      comment: `fetch the trust policy for epoch ${policy.epoch}.`,
-    },
-    {
-      command: "shasum -a 256 policy.json",
-      comment:
-        "compare the digest with the sha-256 fiona publishes outside this site, in the signature of every email from mail@fiona.sm, or ask over a channel that is not this site. the copy above comes from this origin and proves nothing on its own. stop on any difference.",
-    },
-    {
-      command: "jq . policy.json",
-      comment:
-        "read the policy. every certificate digest, fingerprint and path below must match it; stop if one differs.",
-    },
-    {
-      command: fetchAll(
-        origin,
-        policy.identities.map((identity) => [
-          certificate(identity.role),
-          identity.certificate,
-        ])
-      ),
-      comment: "fetch the certificates the policy names.",
-    },
-    {
-      command: `jq -r '.identities[] | select(.certificateSha256 != null) | "\\(.certificateSha256)  \\(.role).asc"' policy.json | shasum -a 256 -c`,
-      comment:
-        "check each certificate against the certificateSha256 policy.json gives it, so the check rests on the digest compared above. every line must end in OK.",
-    },
-    {
-      command: fetchAll(
-        origin,
-        detached.flatMap(({ artifact, signatures }) => [
-          [artifact.name, artifact.path] as const,
-          ...signatures.map(({ file, path }) => [file, path] as const),
-        ])
-      ),
-      comment: "fetch each signed file and its detached signatures.",
-    },
-    ...detached.map(({ artifact, signatures }) => ({
-      command: signatures
-        .flatMap(({ role, file }) =>
-          ["sqop", "rsopv"].map(
-            (tool) =>
-              `${tool} verify ${file} ${certificate(role)} < ${artifact.name}`
+  return {
+    policy: [
+      freshWorkspaceStep,
+      {
+        command: `curl -fsS -o policy.json ${origin}${policyPath(policy.epoch)}`,
+        comment: `fetch the trust policy for epoch ${policy.epoch}.`,
+      },
+      {
+        command: "shasum -a 256 policy.json",
+        comment:
+          "compare this digest with the policy sha-256 you obtained outside this site. the copy this page shows comes from this origin and proves nothing on its own. stop on any difference.",
+      },
+      {
+        command: "jq . policy.json",
+        comment:
+          "read the policy. every certificate digest, fingerprint and path below must match it; stop if one differs.",
+      },
+      {
+        command: fetchAll(
+          origin,
+          policy.identities.map((identity) => [
+            certificate(identity.role),
+            identity.certificate,
+          ])
+        ),
+        comment: "fetch the certificates the policy names.",
+      },
+      {
+        command: `jq -r '.identities[] | select(.certificateSha256 != null) | "\\(.certificateSha256)  \\(.role).asc"' policy.json | shasum -a 256 -c`,
+        comment:
+          "check each certificate against the certificateSha256 policy.json gives it, so the check rests on the digest compared above. every line must end in OK.",
+      },
+    ],
+    files: [
+      {
+        command: fetchAll(
+          origin,
+          detached.flatMap(({ artifact, signatures }) => [
+            [artifact.name, artifact.path] as const,
+            ...signatures.map(({ file, path }) => [file, path] as const),
+          ])
+        ),
+        comment: "fetch each signed file and its detached signatures.",
+      },
+    ],
+    checks: [
+      ...detached.map(({ artifact, signatures }) => ({
+        command: signatures
+          .flatMap(({ role, file }) =>
+            ["sqop", "rsopv"].map(
+              (tool) =>
+                `${tool} verify ${file} ${certificate(role)} < ${artifact.name}`
+            )
           )
-        )
-        .join(chained),
-      comment: `verify ${artifact.path} with both implementations. each command must exit 0 and print one line that names the signer's fingerprint from policy.json, in either case, followed by mode:binary.`,
-    })),
-    ...(clearsigned.length === 0
-      ? []
-      : [
-          {
-            command: [
-              `gpg --import ${certificate("classical")}`,
-              ...clearsigned.map(
-                (artifact) =>
-                  `gpg --assert-signer "$(jq -r '.identities[] | select(.role == "classical") | .fingerprint' policy.json | tr a-f A-F)" --verify ${artifact.name}`
-              ),
-            ].join(chained),
-            comment:
-              "check the classical signature on each clearsigned file. gpg exits with an error unless each carries a good signature by the classical key policy.json names (gnupg 2.4.1 or later).",
-          },
-        ]),
-    {
+          .join(chained),
+        comment: `verify ${artifact.path} with both implementations. each command must exit 0 and print one line that names the signer's fingerprint from policy.json, in either case, followed by mode:binary.`,
+      })),
+      ...(clearsigned.length === 0
+        ? []
+        : [
+            {
+              command: [
+                `gpg --import ${certificate("classical")}`,
+                ...clearsigned.map(
+                  (artifact) =>
+                    `gpg --assert-signer "$(jq -r '.identities[] | select(.role == "classical") | .fingerprint' policy.json | tr a-f A-F)" --verify ${artifact.name}`
+                ),
+              ].join(chained),
+              comment:
+                "check the classical signature on each clearsigned file. gpg exits with an error unless each carries a good signature by the classical key policy.json names (gnupg 2.4.1 or later).",
+            },
+          ]),
+    ],
+    state: {
       command: `: "\${POLICY_SHA256:?set POLICY_SHA256 to the digest published outside this site}" && bun run pqc verify --remote ${origin} --trust-anchor policy.json --trust-anchor-sha256 "$POLICY_SHA256" --state pqc-state.json`,
       comment:
-        "optional, from a clone of this site's public repository with policy.json copied in and sqop and rsopv on the path: run every check above at once. first set POLICY_SHA256 to the digest fiona publishes outside this site, and keep pqc-state.json between runs.",
+        "from a clone of this site's public repository with policy.json copied in and sqop and rsopv on the path, run every check above at once. first set POLICY_SHA256 to the digest you obtained outside this site, and keep pqc-state.json between runs.",
     },
-  ]
-}
-
-export function PostQuantumLead(): ReactElement {
-  return (
-    <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
-      {postQuantumLead}
-    </p>
-  )
+  }
 }

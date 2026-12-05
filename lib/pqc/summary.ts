@@ -25,11 +25,11 @@ export function postQuantumSummary(
   }
   const algorithms = policy.identities
     .filter((identity) => identity.role !== "classical")
-    .map((identity) => lower(identity.algorithm))
+    .map((identity) => `${lower(identity.algorithm)} (${identity.role})`)
     .join(" and ")
   return {
     state: `${policy.phase} policy, epoch ${policy.epoch}`,
-    note: `this statement also carries ${algorithms} signatures under the published trust policy. a key and a signature served by this site prove nothing on their own: compare the policy sha-256 above with the one fiona publishes outside this site, in the signature of every email from mail@fiona.sm, before trusting it.`,
+    note: `the published signing policy requires a classical signature and ${algorithms} signatures on this statement. the policy, its keys and the signatures are all served by this site and prove nothing on their own: compare the policy sha-256 above with the one fiona publishes outside this site, in the signature of every email from mail@fiona.sm, before trusting any of them.`,
     policyHref: policyPath(policy.epoch),
     policySha256: sha256,
   }

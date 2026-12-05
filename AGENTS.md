@@ -619,3 +619,11 @@ The CLI refuses TEST-ONLY certificates; fixture rehearsals run through
 both implementations driven through the `sop` library interface) and
 `lib/pqc/pqc.integration.test.ts`. `nix flake check` runs the Rust suite in
 the build sandbox. Both need Nix and are not part of GitHub CI.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

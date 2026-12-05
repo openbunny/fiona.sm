@@ -134,4 +134,93 @@ describe("PostQuantumMigrationPage", () => {
     expect(text).toBe(text.toLowerCase())
     expect(text.trimEnd().endsWith("-f")).toBe(true)
   })
+
+  it("links a reading guide outside the signed article to each section in order", async () => {
+    await renderPost()
+    const guide = document.querySelector('nav[aria-label="contents"]')
+    expect(guide).not.toBeNull()
+    expect(guide?.closest("article")).toBeNull()
+    const targets = [...(guide?.querySelectorAll("a") ?? [])].map((link) =>
+      link.getAttribute("href")?.slice(1)
+    )
+    const sections = [...document.querySelectorAll("article section > h2")]
+    expect(sections.map((heading) => heading.id)).toEqual(targets)
+    expect(targets.length).toBeGreaterThanOrEqual(8)
+    for (const heading of sections) {
+      expect(heading.textContent).toBe(heading.textContent?.toLowerCase())
+    }
+  })
+
+  it("opens with which files epoch 1 covers before any formula", async () => {
+    await renderPost()
+    const lead = document.querySelector("article > p")
+    const text = lead?.textContent?.replaceAll(/\s+/gu, " ") ?? ""
+    for (const artifact of readPolicyChain(1)[1]?.policy.artifacts ?? []) {
+      expect(text).toContain(artifact.path)
+    }
+    expect(text).toContain("ml-dsa-87+ed448 (algorithm 31)")
+    expect(text).toContain("slh-dsa-shake-256s (algorithm 34)")
+    expect(lead?.querySelector(".math")).toBeNull()
+  })
+
+  it("keeps the derivations in closed disclosures whose content is in the server html", async () => {
+    await renderPost()
+    const derivations = [
+      ...document.querySelectorAll("article details"),
+    ].filter((details) =>
+      details
+        .querySelector(":scope > summary")
+        ?.textContent?.startsWith("derivation: ")
+    )
+    expect(derivations).toHaveLength(4)
+    for (const details of derivations) {
+      expect(details.hasAttribute("open")).toBe(false)
+      expect(details.querySelectorAll("div.math").length).toBeGreaterThan(0)
+    }
+    const visible = articleText().replaceAll(/\s+/gu, " ")
+    expect(visible).toContain(
+      "fips 204 and fips 205 state these categories as claims, not proofs."
+    )
+    expect(visible).toContain("so a stolen key can still backdate")
+  })
+
+  it("keeps the material limitations outside every disclosure", async () => {
+    await renderPost()
+    for (const phrase of [
+      "state these categories as claims, not proofs",
+      "a missing tool, a version below rpgp",
+      "my interop suite takes a real ml-dsa-87+ed448 signature",
+      "rpgp 0.21.1, the newest release, still requires",
+      "so an old signature replayed",
+      "some limits remain",
+    ]) {
+      const holder = [...document.querySelectorAll("article p")].find((p) =>
+        p.textContent?.replaceAll(/\s+/gu, " ").includes(phrase)
+      )
+      expect(holder, phrase).toBeDefined()
+      expect(holder?.closest("details"), phrase).toBeNull()
+    }
+  })
+
+  it("calls a composite one signature with two components, not two independent signatures", async () => {
+    await renderPost()
+    const text = articleText().replaceAll(/\s+/gu, " ")
+    expect(text).toContain(
+      "a composite signature is one openpgp signature that carries two component signatures"
+    )
+    expect(text).not.toContain("two independent signatures")
+  })
+
+  it("draws both figures from epoch 1 without success styling", async () => {
+    await renderPost()
+    const article = document.querySelector("article")
+    expect(article?.querySelectorAll("figure")).toHaveLength(2)
+    for (const figure of article?.querySelectorAll("figure") ?? []) {
+      expect(figure.querySelector("[data-state]")).toBeNull()
+      expect(figure.querySelector('[class*="sprout"]')).toBeNull()
+    }
+    expect(articleText()).toContain(
+      "what epoch 1 requires of each protected file"
+    )
+  })
 })

@@ -6,14 +6,13 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { cleanup, render } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import type { CommandStep } from "@openbunny/react"
+import { describe, expect, it } from "vitest"
 
 import {
-  PostQuantumLead,
-  postQuantumLead,
   postQuantumNote,
-  postQuantumSteps,
+  postQuantumStepGroups,
+  postQuantumTools,
 } from "@/components/canary/post-quantum-verify"
 import { loadAnchor, loadRoot } from "@/lib/pqc/anchor"
 import type { TrustPolicy } from "@/lib/pqc/policy"
@@ -22,6 +21,11 @@ import { policyPath } from "@/lib/pqc/policy"
 const { policy } = loadAnchor()
 
 const literals = ["OK", "certificateSha256", "POLICY_SHA256"]
+
+function postQuantumSteps(subject: TrustPolicy): ReadonlyArray<CommandStep> {
+  const groups = postQuantumStepGroups(subject)
+  return [...groups.policy, ...groups.files, ...groups.checks, groups.state]
+}
 
 function commandsOf(subject: TrustPolicy): string {
   return postQuantumSteps(subject)
@@ -32,10 +36,6 @@ function commandsOf(subject: TrustPolicy): string {
 function baseName(path: string): string {
   return path.split("/").at(-1) ?? ""
 }
-
-afterEach(() => {
-  cleanup()
-})
 
 describe("postQuantumSteps for the pinned policy", () => {
   it("is rendered only because the pinned policy is activated", () => {
@@ -182,7 +182,7 @@ describe("postQuantumSteps for a legacy policy", () => {
 describe("post-quantum prose", () => {
   it("is lowercase apart from literal tool output and policy keys", () => {
     const prose = [
-      postQuantumLead,
+      postQuantumTools,
       postQuantumNote,
       ...postQuantumSteps(policy).map((step) => step.comment),
     ]
@@ -197,7 +197,7 @@ describe("post-quantum prose", () => {
 
   it("names no fingerprint or epoch-specific path in prose", () => {
     const prose = [
-      postQuantumLead,
+      postQuantumTools,
       postQuantumNote,
       ...postQuantumSteps(policy).map((step) => step.comment),
     ].join("\n")
@@ -206,12 +206,32 @@ describe("post-quantum prose", () => {
     }
     expect(prose).not.toContain(policyPath(policy.epoch))
   })
+})
 
-  it("renders the lead without card chrome", () => {
-    const { container } = render(<PostQuantumLead />)
-    const lead = container.querySelector("p")
+describe("postQuantumStepGroups", () => {
+  it("puts the policy digest comparison before any signature check", () => {
+    const groups = postQuantumStepGroups(policy)
+    const commands = groups.policy.map((step) => step.command)
+    expect(commands).toContain("shasum -a 256 policy.json")
+    expect(groups.files.map((step) => step.command).join("\n")).not.toMatch(
+      /verify/
+    )
+  })
 
-    expect(lead?.textContent).toBe(postQuantumLead)
-    expect(lead?.className).not.toMatch(/\bbg-|\bborder\b|\brounded-/)
+  it("requires gpg, sqop and rsopv in the required checks", () => {
+    const checks = postQuantumStepGroups(policy)
+      .checks.map((step) => step.command)
+      .join("\n")
+    expect(checks).toContain("sqop verify")
+    expect(checks).toContain("rsopv verify")
+    expect(checks).toContain("gpg --assert-signer")
+  })
+
+  it("keeps the remembered-state run out of the required checks", () => {
+    const groups = postQuantumStepGroups(policy)
+    expect(groups.state.command).toContain("--state pqc-state.json")
+    expect(groups.checks.map((step) => step.command).join("\n")).not.toContain(
+      "pqc verify"
+    )
   })
 })

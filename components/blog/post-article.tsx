@@ -41,13 +41,78 @@ export function Paragraph({
   )
 }
 
+export type ArticleHeading = {
+  readonly id: string
+  readonly title: string
+}
+
+export function ArticleSection({
+  heading,
+  children,
+}: {
+  readonly heading: ArticleHeading
+  readonly children: ReactNode
+}): ReactElement {
+  return (
+    <section aria-labelledby={heading.id} className="flex flex-col gap-5">
+      <h2
+        id={heading.id}
+        className="mt-6 scroll-mt-6 font-display text-[1.05rem] leading-snug text-ink-deep"
+      >
+        {heading.title}
+      </h2>
+      {children}
+    </section>
+  )
+}
+
+export function Derivation({
+  question,
+  children,
+}: {
+  readonly question: string
+  readonly children: ReactNode
+}): ReactElement {
+  return (
+    <details className="border-l border-line pl-4">
+      <summary className="cursor-pointer py-1 font-display text-[0.85rem] leading-[1.6] text-ink-deep">
+        derivation: {question}
+      </summary>
+      <div className="mt-3 flex flex-col gap-5">{children}</div>
+    </details>
+  )
+}
+
+function ReadingGuide({
+  headings,
+}: {
+  readonly headings: readonly ArticleHeading[]
+}): ReactElement {
+  return (
+    <nav aria-label="contents" className="mt-8">
+      <p className="font-sc text-[0.75rem] text-muted">contents</p>
+      <ol className="mt-2 flex flex-col font-display text-[0.85rem] leading-[1.6]">
+        {headings.map((heading) => (
+          <li key={heading.id}>
+            <a href={`#${heading.id}`} className="link inline-block py-0.5">
+              {heading.title}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  )
+}
+
 export async function PostArticle({
   slug,
   references,
+  contents,
   body,
 }: {
   readonly slug: string
   readonly references: readonly Reference[]
+  readonly contents?: readonly ArticleHeading[]
   readonly body: (citations: CitationRegistry) => ReactNode
 }): Promise<ReactElement> {
   const post = requirePostBySlug(slug)
@@ -75,6 +140,7 @@ export async function PostArticle({
           </time>
         </div>
         {post.artwork === undefined ? null : <PostPlate slug={slug} />}
+        {contents === undefined ? null : <ReadingGuide headings={contents} />}
         <article className="mt-8 flex flex-col gap-5">{article}</article>
         <PostVerifyNote slug={slug} />
         <h2

@@ -56,11 +56,13 @@ export function PostQuantumSection(props: {
             <Link href={policyHref} className="link">
               trust policy
             </Link>{" "}
-            for epoch {policy.epoch} ({policy.phase} phase) requires. they stay
+            for epoch {policy.epoch} ({policy.phase} phase) requires. for a
+            verifier that requires both, as the policy does, they stay
             unforgeable if a quantum computer breaks ed25519, as long as ml-dsa
-            or slh-dsa holds. they add to step {manifestStep}&apos;s classical
-            check and do not replace it. run these commands in the directory
-            where step {manifestStep} saved posts.asc.
+            or slh-dsa holds; checking the ed25519 signature alone gains nothing
+            from them. they add to step {manifestStep}&apos;s classical check
+            and do not replace it. run these commands in the directory where
+            step {manifestStep} saved posts.asc.
           </p>
           <p className={prose}>
             the keys, signatures, and policy are served by this site, the same

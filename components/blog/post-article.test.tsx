@@ -1,9 +1,10 @@
 /** @vitest-environment jsdom */
 
 import type { ReactElement } from "react"
-import { renderToReadableStream } from "react-dom/server"
+import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 
+import { Derivation } from "@/components/blog/post-article"
 import { posts } from "@/lib/blog/posts"
 import { isOgCardKey, ogCardImage } from "@/lib/images/og-cards"
 import {
@@ -52,4 +53,32 @@ describe("PostArticle structured data", () => {
       )
     }
   )
+})
+
+describe("PostArticle reading guide", () => {
+  it.each(posts.filter((post) => post.slug !== "post-quantum-migration"))(
+    "renders no reading guide for $slug, which declares no contents",
+    async (post) => {
+      const document = await renderPost(post.slug)
+      expect(document.querySelector('nav[aria-label="contents"]')).toBeNull()
+    }
+  )
+})
+
+describe("Derivation", () => {
+  it("renders a closed disclosure whose summary states the question", () => {
+    const html = renderToStaticMarkup(
+      <Derivation question="why?">
+        <p>because</p>
+      </Derivation>
+    )
+    const details = new DOMParser()
+      .parseFromString(html, "text/html")
+      .querySelector("details")
+    expect(details?.hasAttribute("open")).toBe(false)
+    expect(details?.querySelector("summary")?.textContent).toBe(
+      "derivation: why?"
+    )
+    expect(details?.textContent).toContain("because")
+  })
 })

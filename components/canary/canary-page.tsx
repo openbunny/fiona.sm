@@ -1,20 +1,16 @@
 import type { ReactElement } from "react"
 
 import { ArmorBlock } from "@/components/canary/armor-block"
-import { CanaryChecksMap } from "@/components/canary/canary-checks-map"
 import { CanaryFacts } from "@/components/canary/canary-facts"
 import { CanaryHeader } from "@/components/canary/canary-header"
 import { CanaryIntro } from "@/components/canary/canary-intro"
 import { CanaryHistory } from "@/components/canary/canary-history"
 import { CanaryStatus } from "@/components/canary/canary-status"
 import { Fingerprint } from "@/components/canary/fingerprint"
-import {
-  PostQuantumLead,
-  postQuantumNote,
-  postQuantumSteps,
-} from "@/components/canary/post-quantum-verify"
+import { PostQuantumSection } from "@/components/canary/post-quantum-section"
 import { ProofOfDateChain } from "@/components/canary/proof-of-date-chain"
 import { RenewalWindow } from "@/components/canary/renewal-window"
+import { SignatureRequirements } from "@/components/canary/signature-requirements"
 import { CommandBlock } from "@/components/command-block"
 import { PageShell } from "@openbunny/react"
 import { SiteFooter } from "@/components/site-footer"
@@ -46,6 +42,16 @@ function CanaryStatusSection(): ReactElement {
   )
 }
 
+function ClassicalOnlyLead(): ReactElement {
+  return (
+    <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
+      these commands check the classical signature only. that is one of the
+      three signatures the signing policy requires, so passing them does not
+      complete the policy; the post-quantum section checks the rest.
+    </p>
+  )
+}
+
 function outline(
   hasPostQuantum: boolean,
   hasHistory: boolean
@@ -65,7 +71,7 @@ export function CanaryPage(): ReactElement {
     isRelativeAssetPath(archive.href)
   )
   const hasHistory = archives.length > 0
-  const { policy, sha256: policySha256 } = loadAnchor()
+  const { policy } = loadAnchor()
   const hasPostQuantum = policy.phase !== "legacy"
   const ids = outline(hasPostQuantum, hasHistory)
   const number = (id: string): string => String(ids.indexOf(id) + 1)
@@ -81,28 +87,9 @@ export function CanaryPage(): ReactElement {
           <RenewalWindow signedOn={canary.signedOn} renewBy={canary.renewBy} />
           <CanaryIntro />
           {hasPostQuantum ? (
-            <CanaryChecksMap
-              statementHref={canary.statementHref}
-              signedAt={canary.signedAt}
-              algorithm={canary.algorithm}
-              fingerprint={canary.fingerprint}
-              previousStatementHash={canary.previousStatementHash}
-              moneroBlockHeight={canary.moneroBlockHeight}
-              moneroBlockHash={canary.moneroBlockHash}
+            <SignatureRequirements
               policy={policy}
-              policySha256={policySha256}
-              sections={{
-                verify: { number: number("verify"), title: VERIFY_TITLE },
-                postQuantum: {
-                  number: number("post-quantum"),
-                  title: POST_QUANTUM_TITLE,
-                },
-                proofOfDate: {
-                  number: number("proof-of-date"),
-                  title: PROOF_OF_DATE_TITLE,
-                },
-              }}
-              historyHref={hasHistory ? "#history" : undefined}
+              statementHref={canary.statementHref}
             />
           ) : null}
         </section>
@@ -128,16 +115,14 @@ export function CanaryPage(): ReactElement {
           title={VERIFY_TITLE}
           steps={verifySteps(canary.siteOrigin, canary.fingerprint)}
           note={verifyNote}
+          lead={hasPostQuantum ? <ClassicalOnlyLead /> : undefined}
           copyAll
         />
         {hasPostQuantum ? (
-          <CommandBlock
-            id="post-quantum"
+          <PostQuantumSection
             number={number("post-quantum")}
             title={POST_QUANTUM_TITLE}
-            steps={postQuantumSteps(policy)}
-            lead={<PostQuantumLead />}
-            note={postQuantumNote}
+            policy={policy}
           />
         ) : null}
         <CommandBlock

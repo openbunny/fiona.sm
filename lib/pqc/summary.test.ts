@@ -39,7 +39,11 @@ describe("postQuantumSummary", () => {
     } as TrustPolicy
     const summary = postQuantumSummary(policy, "f".repeat(64))
     expect(summary.state).toBe("dual policy, epoch 1")
-    expect(summary.note).toContain("ml-dsa-87+ed448 and slh-dsa-shake-256s")
+    expect(summary.note).toContain(
+      "ml-dsa-87+ed448 (composite) and slh-dsa-shake-256s (hash-based)"
+    )
+    expect(summary.note).toContain("requires a classical signature")
+    expect(summary.note).not.toMatch(/\bcarries\b|\bverified\b|quantum-safe/)
     expect(summary.note).toContain("prove nothing on their own")
     expect(summary.policyHref).toBe("/crypto/policy/1.json")
     expect(summary.policySha256).toBe("f".repeat(64))
