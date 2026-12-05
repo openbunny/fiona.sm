@@ -47,7 +47,17 @@ export async function ogCard({
         height={Math.round(art.height * scale)}
         alt=""
       />
-      <span style={{ fontSize: 56, lineHeight: 1 }}>{title}</span>
+      <span
+        style={{
+          fontSize: 56,
+          lineHeight: 1.2,
+          maxWidth: 1040,
+          textAlign: "center",
+          textWrap: "balance",
+        }}
+      >
+        {title}
+      </span>
       {note === undefined ? null : (
         <span
           style={{
