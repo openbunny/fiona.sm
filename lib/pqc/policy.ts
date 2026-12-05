@@ -21,6 +21,7 @@ const allowedAlgorithms: Record<IdentityRole, readonly number[]> = {
 }
 
 export const algorithmNames: Record<number, string> = {
+  19: "ECDSA",
   22: "EdDSALegacy (Ed25519)",
   27: "Ed25519",
   30: "ML-DSA-65+Ed25519",
@@ -64,10 +65,27 @@ const sitePath = z
   )
 const role = z.enum(identityRoles)
 
+const classicalProfile = z.strictObject({
+  curve: z.enum(["nist-p521", "nist-p384"]),
+  keyVersion: z.union([z.literal(4), z.literal(6)]),
+  signingKeys: z.array(fingerprint).min(1).max(2),
+})
+export type ClassicalProfile = z.infer<typeof classicalProfile>
+
+const mailCertificate = z.strictObject({
+  fingerprint,
+  encryptionKey: fingerprint,
+  algorithm: z.literal(18),
+  certificate: sitePath,
+  certificateSha256: hex64,
+})
+export type MailCertificate = z.infer<typeof mailCertificate>
+
 const identitySchema = z.strictObject({
   role,
   fingerprint,
   algorithm: z.number().int(),
+  classicalProfile: classicalProfile.optional(),
   certificate: sitePath,
   certificateSha256: hex64.nullable(),
 })
@@ -81,7 +99,8 @@ const artifactSchema = z.strictObject({
 const policySchema = z
   .strictObject({
     type: z.literal(policyType),
-    version: z.literal(1),
+    version: z.union([z.literal(1), z.literal(2)]),
+    correspondence: mailCertificate.optional(),
     origin: z.literal(policyOrigin),
     epoch: z.number().int().min(0).max(1_000_000),
     phase: z.enum(phases),
@@ -97,6 +116,23 @@ const policySchema = z
   .superRefine((policy, context) => {
     const issue = (message: string) =>
       context.addIssue({ code: "custom", message })
+    if (policy.version === 2) {
+      if (policy.phase !== "dual" || !policy.correspondence)
+        issue(
+          "version 2 requires dual phase and a pinned correspondence certificate"
+        )
+      const mail = policy.correspondence
+      if (
+        mail &&
+        mail.certificate !==
+          `/crypto/keys/${mail.fingerprint}/${mail.certificateSha256}.asc`
+      )
+        issue(
+          "correspondence certificate path must name its primary fingerprint and digest"
+        )
+    } else if (policy.correspondence) {
+      issue("version 1 does not define a correspondence certificate")
+    }
     const roles = policy.identities.map((identity) => identity.role)
     if (new Set(roles).size !== roles.length) issue("duplicate identity role")
     const prints = policy.identities.map((identity) => identity.fingerprint)
@@ -104,13 +140,33 @@ const policySchema = z
       issue("duplicate identity fingerprint")
     }
     for (const identity of policy.identities) {
-      if (!allowedAlgorithms[identity.role].includes(identity.algorithm)) {
+      const profile = identity.classicalProfile
+      const explicit = policy.version === 2 && identity.role === "classical"
+      if (explicit !== Boolean(profile))
+        issue(
+          "a classical profile is required only on a version 2 classical identity"
+        )
+      if (explicit && profile) {
+        const length = profile.keyVersion === 4 ? 40 : 64
+        if (
+          identity.algorithm !== 19 ||
+          identity.fingerprint.length !== length ||
+          new Set(profile.signingKeys).size !== profile.signingKeys.length ||
+          profile.signingKeys.some(
+            (key) => key.length !== length || key === identity.fingerprint
+          )
+        ) {
+          issue("invalid classical profile, primary or signing subkey")
+        }
+      } else if (
+        !allowedAlgorithms[identity.role].includes(identity.algorithm)
+      ) {
         issue(
           `algorithm ${identity.algorithm} not allowed for ${identity.role}`
         )
       }
       const v6 = identity.fingerprint.length === 64
-      if ((identity.role === "classical") === v6) {
+      if (!explicit && (identity.role === "classical") === v6) {
         issue(`${identity.role} identity has the wrong key version`)
       }
       if (
@@ -152,6 +208,8 @@ const policySchema = z
           )
         }
       }
+      if (policy.version === 2 && artifact.signatures.classical)
+        issue("classical signature must be the artifact's clearsignature")
       for (const required of requiredSigners[policy.phase]) {
         if (!artifact.signers.includes(required)) {
           issue(

@@ -3,10 +3,7 @@ import type { ReactElement } from "react"
 
 import { CopyButton } from "@/components/copy-button"
 import { canary } from "@/lib/canary/canary"
-import {
-  verifiedClearsignedArmor,
-  verifiedPublicKeyArmor,
-} from "@/lib/openpgp-armor"
+import { verifyClearsigned, verifiedPublicKeyArmor } from "@/lib/openpgp-armor"
 import { isRelativeAssetPath } from "@/lib/site/site"
 
 type ArmorBlockProps = {
@@ -28,13 +25,16 @@ export async function ArmorBlock({
 }: ArmorBlockProps): Promise<ReactElement> {
   const verified =
     armor === "clearsigned"
-      ? await verifiedClearsignedArmor(text, canary.publicKey)
+      ? await verifyClearsigned(text, canary.publicKey)
       : await verifiedPublicKeyArmor(text)
 
   const linked =
     downloadHref !== undefined && isRelativeAssetPath(downloadHref)
       ? downloadHref
       : undefined
+
+  const downloadLabel =
+    armor === "clearsigned" ? "download signed statement" : `download ${title}`
 
   return (
     <PageSection id={id}>
@@ -50,10 +50,10 @@ export async function ArmorBlock({
             <a
               href={linked}
               download
-              aria-label={`download ${title}`}
+              aria-label={downloadLabel}
               className="link font-sc text-[0.72rem]"
             >
-              download
+              {armor === "clearsigned" ? "download signed file" : "download"}
             </a>
           )}
         </div>

@@ -1,13 +1,12 @@
 import { randomUUID } from "node:crypto"
-import { readFile, rename, rm, writeFile } from "node:fs/promises"
+import { lstat, open, realpath, rename, rm } from "node:fs/promises"
 
-import { join } from "node:path"
+import { dirname, join, resolve } from "node:path"
 
-import { canary } from "@/lib/canary/canary"
 import { generateManifestText } from "@/lib/manifest/manifest-generate"
 import {
   fingerprintFromPublicKey,
-  verifyClearsigned,
+  verifyClearsignedBlock,
 } from "@/lib/openpgp-armor"
 import {
   cardSigningKey,
@@ -15,13 +14,20 @@ import {
   exportPublicKey,
   type Logger,
 } from "@/lib/renew/gpg-card"
-import { loadAnchor } from "@/lib/pqc/anchor"
+import { allowedClassicalHash } from "@/lib/pqc/evaluate"
+import { loadSigningContext } from "@/lib/renew/signing-profile"
+import { maxArtifactBytes, readRegularFile } from "@/lib/pqc/site"
+import { sha256Hex } from "@/lib/pqc/policy"
 import { withSigningLock } from "@/lib/renew/signing-lock"
 
-export type SignManifestOptions = {
+type SigningContext = Awaited<ReturnType<typeof loadSigningContext>>
+type SigningSelection = Parameters<typeof loadSigningContext>[1]
+
+export type SignManifestOptions = SigningSelection & {
   readonly manifestPath: string
   readonly buildOutputDir: string
   readonly publicKeyPath: string
+  readonly expectedSha256?: string
   readonly dryRun: boolean
   readonly logger?: Logger
 }
@@ -32,8 +38,8 @@ export type SignManifestDeps = {
   readonly exportPublicKey: typeof exportPublicKey
   readonly clearsignWithCard: typeof clearsignWithCard
   readonly fingerprintFromPublicKey: typeof fingerprintFromPublicKey
-  readonly verifyClearsigned: typeof verifyClearsigned
-  readonly postQuantumActive: () => boolean
+  readonly verifyClearsignedBlock: typeof verifyClearsignedBlock
+  readonly loadSigningContext: typeof loadSigningContext
   readonly root: string
 }
 
@@ -45,15 +51,18 @@ const productionDeps: SignManifestDeps = {
   exportPublicKey,
   clearsignWithCard,
   fingerprintFromPublicKey,
-  verifyClearsigned,
-  postQuantumActive: () =>
-    loadAnchor(join(process.cwd(), "lib/pqc/anchor")).policy.phase !== "legacy",
+  verifyClearsignedBlock,
+  loadSigningContext,
   root: process.cwd(),
 }
 
 async function readPublishedPublicKey(path: string): Promise<string> {
   try {
-    return await readFile(path, "utf8")
+    const data = await readRegularFile(path, maxArtifactBytes)
+    if (!data) throw new Error("Missing public certificate")
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+      data
+    )
   } catch (error) {
     throw new Error(
       [
@@ -76,11 +85,12 @@ export function asClearsignedBody(text: string): string {
     .replace(/\n+$/, "")
 }
 
-function assertSigningKeyMatchesCanary(
+function assertCardPrimary(
   fingerprint: string,
+  primary: string,
   postQuantumActive: boolean
 ): void {
-  if (fingerprint === canary.fingerprint) {
+  if (fingerprint === primary) {
     return
   }
 
@@ -95,11 +105,10 @@ function assertSigningKeyMatchesCanary(
       ]
   throw new Error(
     [
-      "The card's signing key does not match the fingerprint lib/canary/canary.ts names.",
-      `  Expected ${canary.fingerprint}`,
+      "The card certificate does not match the primary fingerprint selected for manifest signing.",
+      `  Expected ${primary}`,
       `  Card     ${fingerprint}`,
-      "  The manifest carries no key identity of its own: it always signs with",
-      "  whatever key the canary currently names. Insert the canary's card.",
+
       ...replacement,
       "  Nothing has been signed.",
     ].join("\n")
@@ -111,12 +120,23 @@ async function writeManifestAtomically(
   data: string
 ): Promise<void> {
   const stagedPath = `${path}.${randomUUID()}.tmp`
+  const handle = await open(stagedPath, "wx", 0o600)
   try {
-    await writeFile(stagedPath, data, { encoding: "utf8", flag: "wx" })
+    try {
+      await handle.writeFile(data, "utf8")
+      await handle.sync()
+    } finally {
+      await handle.close()
+    }
     await rename(stagedPath, path)
-  } catch (error) {
+    const directory = await open(dirname(path), "r")
+    try {
+      await directory.sync()
+    } finally {
+      await directory.close()
+    }
+  } finally {
     await rm(stagedPath, { force: true })
-    throw error
   }
 }
 
@@ -124,47 +144,111 @@ export async function signManifest(
   options: SignManifestOptions,
   deps: SignManifestDeps = productionDeps
 ): Promise<string> {
-  const generate = () => {
+  const initial = await deps.loadSigningContext(deps.root, options)
+  const candidate = options.candidateRoot !== undefined
+  if (candidate) {
+    await assertCandidateManifestPath(options.manifestPath, initial.root)
+    if (!options.dryRun && options.expectedSha256 === undefined) {
+      throw new Error(
+        "Candidate signing requires the SHA-256 of the reviewed manifest"
+      )
+    }
+  }
+  const generate = (primary: string) => {
     options.logger?.info("Hashing built post content…")
-    return deps.generateManifestText({
-      fingerprint: canary.fingerprint,
+    const plaintext = deps.generateManifestText({
+      fingerprint: primary,
       buildOutputDir: options.buildOutputDir,
     })
+    if (options.expectedSha256 !== undefined) {
+      const digest = sha256Hex(Buffer.from(plaintext, "utf8"))
+      if (digest !== options.expectedSha256) {
+        throw new Error(
+          `The generated manifest has SHA-256 ${digest}. The reviewed manifest requires ${options.expectedSha256}. Review the frozen inputs before signing.`
+        )
+      }
+    }
+    return plaintext
   }
 
   if (options.dryRun) {
-    return generate()
+    return generate(initial.primary)
   }
 
-  return withSigningLock(deps.root, () =>
-    signUnderLock(options, deps, generate())
-  )
+  return withSigningLock(initial.root, async () => {
+    const current = await deps.loadSigningContext(deps.root, options)
+    if (
+      current.pinned.sha256 !== initial.pinned.sha256 ||
+      current.root !== initial.root
+    ) {
+      throw new Error(
+        "The signing policy changed before the manifest lock was acquired"
+      )
+    }
+    return signUnderLock(options, deps, generate(current.primary), current)
+  })
 }
 
-async function readIfPresent(path: string): Promise<string | undefined> {
-  try {
-    return await readFile(path, "utf8")
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined
-    throw error
+async function assertCandidateManifestPath(
+  path: string,
+  root: string
+): Promise<void> {
+  const target = join(root, "public", "posts.asc")
+  if (
+    resolve(path) !== target ||
+    (await realpath(dirname(path))) !== dirname(target) ||
+    (
+      await lstat(path).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return undefined
+        throw error
+      })
+    )?.isFile() === false
+  ) {
+    throw new Error(
+      "Candidate manifest must be public/posts.asc inside the private candidate root"
+    )
   }
+}
+
+async function existingDigest(path: string): Promise<string | undefined> {
+  const bytes = await readRegularFile(path, maxArtifactBytes)
+  return bytes === undefined ? undefined : sha256Hex(bytes)
 }
 
 async function signUnderLock(
   options: SignManifestOptions,
   deps: SignManifestDeps,
-  plaintext: string
+  plaintext: string,
+  context: SigningContext
 ): Promise<string> {
   const log = options.logger
-  const previous = await readIfPresent(options.manifestPath)
+  const previous = await existingDigest(options.manifestPath)
   const publishedPublicKey = await readPublishedPublicKey(options.publicKeyPath)
+
+  if (
+    context.certificate !== undefined &&
+    publishedPublicKey !== context.certificate
+  ) {
+    throw new Error(
+      "The public manifest certificate differs from the exact policy certificate"
+    )
+  }
 
   log?.info("Reading the signing key from the OpenPGP card…")
   const key = await deps.cardSigningKey(log)
+  if (key !== context.selected) {
+    throw new Error(
+      `Card signing fingerprint ${key} differs from selected fingerprint ${context.selected}`
+    )
+  }
   log?.info("Exporting the public key…")
   const cardPublicKey = await deps.exportPublicKey(key)
   const fingerprint = await deps.fingerprintFromPublicKey(cardPublicKey)
-  assertSigningKeyMatchesCanary(fingerprint, deps.postQuantumActive())
+  assertCardPrimary(
+    fingerprint,
+    context.primary,
+    context.pinned.policy.phase !== "legacy"
+  )
 
   log?.info("Clearsigning the manifest…")
   const signed = await deps.clearsignWithCard(
@@ -175,9 +259,9 @@ async function signUnderLock(
   )
 
   log?.info(`Verifying the signature against ${options.publicKeyPath}…`)
-  let cleartext: string
+  let verified: Awaited<ReturnType<typeof verifyClearsignedBlock>>
   try {
-    cleartext = await deps.verifyClearsigned(signed, publishedPublicKey)
+    verified = await deps.verifyClearsignedBlock(signed, publishedPublicKey)
   } catch (error) {
     throw new Error(
       [
@@ -189,7 +273,19 @@ async function signUnderLock(
     )
   }
 
-  if (asClearsignedBody(cleartext) !== asClearsignedBody(plaintext)) {
+  const profile = context.pinned.policy.identities.find(
+    (identity) => identity.role === "classical"
+  )?.classicalProfile
+  if (
+    verified.primaryFingerprint.toUpperCase() !== context.primary ||
+    verified.signerFingerprint.toUpperCase() !== context.selected ||
+    (profile && !allowedClassicalHash(profile, verified.hashAlgorithm))
+  ) {
+    throw new Error(
+      "Verified manifest signer or digest algorithm differs from the selected classical profile"
+    )
+  }
+  if (asClearsignedBody(verified.cleartext) !== asClearsignedBody(plaintext)) {
     throw new Error(
       [
         "The signed manifest's body is not the manifest that was generated.",
@@ -199,7 +295,18 @@ async function signUnderLock(
     )
   }
 
-  if ((await readIfPresent(options.manifestPath)) !== previous) {
+  const finalContext = await deps.loadSigningContext(deps.root, options)
+  if (
+    finalContext.pinned.sha256 !== context.pinned.sha256 ||
+    (await readPublishedPublicKey(options.publicKeyPath)) !== publishedPublicKey
+  ) {
+    throw new Error(
+      "Signing policy or public certificate changed during manifest signing"
+    )
+  }
+  if (options.candidateRoot !== undefined)
+    await assertCandidateManifestPath(options.manifestPath, finalContext.root)
+  if ((await existingDigest(options.manifestPath)) !== previous) {
     throw new Error(
       [
         `${options.manifestPath} changed while this run was signing.`,

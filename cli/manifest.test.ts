@@ -15,6 +15,9 @@ const stubs = vi.hoisted(() => ({
   generateManifestText: vi.fn<(options: GenerateManifestOptions) => string>(),
   runManifestGate:
     vi.fn<(options: ManifestRunOptions) => Promise<ManifestRunResult>>(),
+  loadSigningContext: vi.fn(),
+  mkdtempSync: vi.fn(),
+  realpathSync: vi.fn(),
   writeFileSync: vi.fn(),
   readFileSync: vi.fn<(path: string) => string>(),
   mkdirSync: vi.fn(),
@@ -22,6 +25,10 @@ const stubs = vi.hoisted(() => ({
   readdirSync: vi.fn<(path: string) => string[]>(),
   rmSync: vi.fn(),
   lockRoots: [] as string[],
+}))
+
+vi.mock("@/lib/renew/signing-profile", () => ({
+  loadSigningContext: stubs.loadSigningContext,
 }))
 
 vi.mock("@/lib/renew/signing-lock", () => ({
@@ -41,6 +48,8 @@ vi.mock("@/lib/manifest/manifest-run", () => ({
 }))
 
 vi.mock("node:fs", () => ({
+  mkdtempSync: stubs.mkdtempSync,
+  realpathSync: stubs.realpathSync,
   writeFileSync: stubs.writeFileSync,
   readFileSync: stubs.readFileSync,
   mkdirSync: stubs.mkdirSync,
@@ -66,6 +75,7 @@ function chunkText(chunk: unknown): string {
 type CliRun = {
   readonly exitCode: number | undefined
   readonly thrown: unknown
+  readonly stdout: string
   readonly stderr: string
 }
 
@@ -96,6 +106,9 @@ async function runCli(argv: readonly string[]): Promise<CliRun> {
     process.argv = originalArgv
   }
 
+  const stdoutText = stdout.mock.calls
+    .map((call) => chunkText(call[0]))
+    .join("")
   const stderrText = stderr.mock.calls
     .map((call) => chunkText(call[0]))
     .join("")
@@ -104,7 +117,7 @@ async function runCli(argv: readonly string[]): Promise<CliRun> {
   stderr.mockRestore()
   exit.mockRestore()
 
-  return { exitCode, thrown, stderr: stderrText }
+  return { exitCode, thrown, stdout: stdoutText, stderr: stderrText }
 }
 
 describe("the manifest generate command", () => {
@@ -338,5 +351,141 @@ describe("the manifest generate command's revision archive", () => {
       ([path]) => typeof path === "string" && path.includes("/tickerbox-cli/")
     )
     expect(archiveWrites).toEqual([])
+  })
+})
+
+describe("candidate manifest preparation", () => {
+  const root = "/candidate"
+  const primary = "12".repeat(20)
+  const certificate = "reviewed public certificate"
+  const selection = [
+    "--candidate-root",
+    root,
+    "--candidate-policy",
+    "/policy.json",
+    "--candidate-sha256",
+    "9".repeat(64),
+    "--signing-subkey",
+    "34".repeat(20),
+  ]
+
+  beforeEach(() => {
+    stubs.lockRoots.length = 0
+    stubs.writeFileSync.mockClear()
+    stubs.mkdtempSync.mockReset()
+    stubs.loadSigningContext.mockResolvedValue({ root, primary, certificate })
+    stubs.generateManifest.mockReturnValue({
+      manifestText: "review",
+      articleTexts: [],
+    })
+  })
+
+  it("writes candidate generation only in its exclusive preview directory", async () => {
+    stubs.mkdtempSync.mockReturnValue("/candidate/manifest-review-abc")
+    const run = await runCli(["generate", ...selection])
+    expect(run.thrown).toBeUndefined()
+    expect(stubs.lockRoots).toEqual([root])
+    expect(stubs.mkdtempSync).toHaveBeenCalledWith(
+      "/candidate/manifest-review-"
+    )
+    expect(stubs.generateManifest).toHaveBeenCalledWith({
+      fingerprint: primary,
+      buildOutputDir: "/candidate/.next/server/app/blog",
+    })
+    expect(stubs.writeFileSync).toHaveBeenCalledWith(
+      "/candidate/manifest-review-abc/manifest.txt",
+      "review",
+      "utf8"
+    )
+  })
+
+  it.each(["--manifest", "--article-text-dir"])(
+    "rejects the candidate output override %s before writing",
+    async (option) => {
+      const run = await runCli(["generate", ...selection, option, "/elsewhere"])
+      expect(run.exitCode).toBe(1)
+      expect(stubs.mkdtempSync).not.toHaveBeenCalled()
+      expect(stubs.writeFileSync).not.toHaveBeenCalled()
+    }
+  )
+
+  it("verifies the candidate paths and selected fingerprint", async () => {
+    stubs.readFileSync.mockReturnValue(certificate)
+    stubs.runManifestGate.mockResolvedValue({
+      exitCode: 0,
+      messages: [],
+      enforced: true,
+    })
+    const run = await runCli(["verify", ...selection])
+    expect(run.exitCode).toBe(0)
+    expect(stubs.runManifestGate).toHaveBeenCalledWith({
+      manifestPath: "/candidate/public/posts.asc",
+      publicKeyArmor: certificate,
+      expectedFingerprint: primary,
+      buildOutputDir: "/candidate/.next/server/app/blog",
+      articleTextDir: "/candidate/public/posts",
+      enforced: true,
+    })
+  })
+
+  it("refuses a certificate different from the selected policy", async () => {
+    stubs.runManifestGate.mockClear()
+    stubs.readFileSync.mockReturnValue("another certificate")
+    const run = await runCli([
+      "verify",
+      ...selection,
+      "--public-key",
+      "/other.asc",
+    ])
+    expect(run.exitCode).toBe(64)
+    expect(stubs.runManifestGate).not.toHaveBeenCalled()
+  })
+
+  it.each(["hashing result", "hashing result\n"])(
+    "prints exactly one final newline on a dry run",
+    async (body) => {
+      stubs.generateManifestText.mockReturnValue(body)
+      const { consola } = await import("consola")
+      const originalLevel = consola.level
+      let run: CliRun
+      try {
+        consola.level = 3
+        run = await runCli(["sign", "--dry-run", "--build-output", "/build"])
+      } finally {
+        consola.level = originalLevel
+      }
+      expect(run.stderr).toContain("Hashing built post content")
+      expect(run.thrown).toBeUndefined()
+      expect(run.stdout).toBe("hashing result\n")
+      expect(stubs.generateManifestText).toHaveBeenCalledWith({
+        fingerprint: primary,
+        buildOutputDir: "/build",
+      })
+      expect(stubs.writeFileSync).not.toHaveBeenCalled()
+    }
+  )
+
+  it("stops a dry run when the candidate root cannot be resolved", async () => {
+    stubs.realpathSync.mockImplementationOnce(() => {
+      throw new Error("candidate missing")
+    })
+    stubs.generateManifestText.mockClear()
+    const run = await runCli(["sign", "--dry-run", ...selection])
+    expect(run.exitCode).toBe(1)
+    expect(run.stdout).toBe("")
+    expect(stubs.generateManifestText).not.toHaveBeenCalled()
+  })
+
+  it("rejects a dry run when the frozen digest differs", async () => {
+    stubs.generateManifestText.mockReturnValue("changed bytes")
+    const run = await runCli([
+      "sign",
+      "--dry-run",
+      "--expected-sha256",
+      "0".repeat(64),
+    ])
+    expect(run.exitCode).toBe(1)
+    expect(run.stdout).toBe("")
+    expect(stubs.writeFileSync).not.toHaveBeenCalled()
   })
 })

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test"
 import type { Locator, Page } from "@playwright/test"
 
+import { verifiedClearsigned } from "@/lib/openpgp-armor"
 import { canary } from "@/lib/canary/canary"
 import { proofOfDateCommands } from "@/lib/canary/proof-of-date"
 
@@ -50,7 +51,15 @@ test("copies the signed statement", async ({ page, context }) => {
   await expect(page.getByRole("status").first()).toHaveText("")
   await expect(button).toHaveText("copy")
   const clip = await page.evaluate(() => navigator.clipboard.readText())
-  expect(clip).toContain("BEGIN PGP SIGNED MESSAGE")
+  const { cleartext } = await verifiedClearsigned(
+    canary.signedStatement,
+    canary.publicKey
+  )
+  expect(clip).toBe(cleartext)
+  await expect(page.locator("#statement pre")).toHaveJSProperty(
+    "textContent",
+    cleartext
+  )
 })
 
 test("never renames the copy control, in any state", async ({

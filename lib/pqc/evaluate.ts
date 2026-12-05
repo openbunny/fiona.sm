@@ -1,3 +1,5 @@
+import { binaryFromPublicKey } from "@/lib/openpgp-armor"
+import { wkdKeyHref } from "@/lib/publish/wkd"
 import {
   hasEnded,
   hasSubjectCheck,
@@ -5,7 +7,9 @@ import {
   subjectProblem,
 } from "@/lib/pqc/artifact-subject"
 import {
+  type ClassicalProfile,
   type IdentityRole,
+  type MailCertificate,
   type ParsedPolicy,
   type PolicyIdentity,
   type TrustPolicy,
@@ -41,7 +45,9 @@ export type FindingCode =
   | "UNSUPPORTED_ALGORITHM"
   | "VERIFIER_UNAVAILABLE"
   | "IMPLEMENTATION_DISAGREEMENT"
-  | "UNWITNESSED"
+  | "CLOCK_REGRESSION"
+  | "STATE_ORIGIN"
+  | "NO_LOCAL_HISTORY"
 
 export class VerifierUnavailableError extends Error {
   override name = "VerifierUnavailableError"
@@ -75,6 +81,13 @@ export type Finding = {
 type CertificateKey = {
   readonly fingerprint: string
   readonly algorithmId: number
+  readonly version?: number | undefined
+  readonly primary?: boolean | undefined
+  readonly curveOid?: string | null | undefined
+  readonly bindingHash?: number | undefined
+  readonly backSignatureHashes?: readonly number[] | undefined
+  readonly revocation?: string | undefined
+  readonly alive?: boolean | undefined
   readonly signing: boolean
   readonly certification: boolean
   readonly encryption: boolean
@@ -84,6 +97,9 @@ type CertificateKey = {
 export type CertificateFacts = {
   readonly fingerprint: string
   readonly version: number
+  readonly packetKeyCount?: number | undefined
+  readonly unknownComponentCount?: number | undefined
+  readonly uidBindingHashes?: readonly number[] | undefined
   readonly keys: readonly CertificateKey[]
   readonly userIds?: readonly string[] | undefined
 }
@@ -92,6 +108,8 @@ export type SignatureOutcome =
   | {
       readonly kind: "valid"
       readonly signers: readonly string[]
+      readonly signingFingerprint?: string | undefined
+      readonly hashAlgorithm?: number | undefined
       readonly createdAt?: string | undefined
     }
   | { readonly kind: "invalid"; readonly detail: string }
@@ -107,7 +125,8 @@ export type ClearsignedOutcome =
 export type Checker = {
   inspectCertificate(
     role: IdentityRole,
-    certificate: Uint8Array
+    certificate: Uint8Array,
+    at?: Date
   ): Promise<CertificateFacts>
   verifyDetached(
     role: IdentityRole,
@@ -132,20 +151,35 @@ type ArtifactRecord = {
 }
 
 export type VerifierState = {
-  readonly version: 1
   readonly epoch: number
   readonly policySha256: string
   readonly artifacts: Readonly<Record<string, ArtifactRecord>>
-}
+} & (
+  | { readonly version: 1 }
+  | {
+      readonly version: 2
+      readonly origin: string
+      readonly observedAt: string
+    }
+)
 
 export const clockSkewMs = 5 * 60_000
+
+type ArtifactCheck = {
+  signatures: "verified" | "unverified"
+  statement: "valid" | "invalid" | "unchecked"
+  ends: string | null
+}
 
 export type Evaluation = {
   readonly status: "authenticated" | "not-activated" | "failed"
   readonly epoch: number
   readonly phase: TrustPolicy["phase"]
   readonly policySha256: string
-  readonly witnessed: boolean
+  readonly localHistory: "retained" | "first-observation"
+  readonly externalWitness: null
+  readonly policyValidity: "valid" | "expired" | "future" | "undetermined"
+  readonly artifactChecks: Readonly<Record<string, ArtifactCheck>>
   readonly findings: readonly Finding[]
   readonly nextState: VerifierState | undefined
 }
@@ -197,10 +231,71 @@ type CertifiedIdentity = {
   readonly facts: CertificateFacts
 }
 
+export function allowedClassicalHash(
+  profile: ClassicalProfile,
+  hash: number | undefined
+) {
+  return hash === 10 || (profile.curve === "nist-p384" && hash === 9)
+}
+
+export function classicalProfileProblem(
+  facts: CertificateFacts,
+  profile: ClassicalProfile,
+  expires: string
+): string | undefined {
+  if (
+    facts.version !== profile.keyVersion ||
+    facts.packetKeyCount !== facts.keys.length ||
+    facts.unknownComponentCount !== 0 ||
+    !facts.uidBindingHashes?.length ||
+    facts.uidBindingHashes.some((hash) => !allowedClassicalHash(profile, hash))
+  ) {
+    return "key version or bound key count differs from the profile"
+  }
+  const expected = new Set([facts.fingerprint, ...profile.signingKeys])
+  if (
+    expected.size !== facts.keys.length ||
+    new Set(facts.keys.map((key) => key.fingerprint)).size !== expected.size ||
+    !facts.keys.every((key) => expected.has(key.fingerprint))
+  ) {
+    return "certificate keys differ from the primary and authorized signing subkeys"
+  }
+  const oid = profile.curve === "nist-p521" ? "2B81040023" : "2B81040022"
+  for (const key of facts.keys) {
+    const primary = key.fingerprint === facts.fingerprint
+    if (
+      key.primary !== primary ||
+      key.algorithmId !== 19 ||
+      key.version !== profile.keyVersion ||
+      key.curveOid !== oid ||
+      key.signing !== !primary ||
+      key.certification !== primary ||
+      key.encryption ||
+      key.alive !== true ||
+      key.revocation !== "none" ||
+      (key.expires !== null &&
+        (!key.expires || !(Date.parse(key.expires) >= Date.parse(expires)))) ||
+      !allowedClassicalHash(profile, key.bindingHash)
+    ) {
+      return `key ${key.fingerprint} fails the curve, usage, binding or validity requirements`
+    }
+    if (
+      !primary &&
+      (key.backSignatureHashes?.length !== 1 ||
+        !allowedClassicalHash(profile, key.backSignatureHashes[0]))
+    ) {
+      return `signing subkey ${key.fingerprint} needs exactly one valid cross-certification with the profile hash`
+    }
+  }
+  return undefined
+}
+
 async function certifiedIdentity(
   identity: PolicyIdentity,
   input: EvaluationInput,
-  out: Collector
+  out: Collector,
+  expires: string,
+  at: Date = input.now
 ): Promise<CertifiedIdentity | undefined> {
   const bytes = await input.reader.read(identity.certificate)
   if (!bytes) {
@@ -220,7 +315,11 @@ async function certifiedIdentity(
   }
   let facts: CertificateFacts
   try {
-    facts = await input.checker.inspectCertificate(identity.role, bytes)
+    facts = await input.checker.inspectCertificate(
+      identity.role,
+      bytes,
+      identity.classicalProfile ? at : undefined
+    )
   } catch (error) {
     out.error(
       error instanceof VerifierUnavailableError
@@ -239,7 +338,9 @@ async function certifiedIdentity(
     )
     return undefined
   }
-  const expectedVersion = identity.role === "classical" ? 4 : 6
+  const expectedVersion =
+    identity.classicalProfile?.keyVersion ??
+    (identity.role === "classical" ? 4 : 6)
   if (facts.version !== expectedVersion) {
     out.error(
       "UNSUPPORTED_ALGORITHM",
@@ -247,6 +348,17 @@ async function certifiedIdentity(
       `v${facts.version} key where v${expectedVersion} is required`
     )
     return undefined
+  }
+  if (identity.classicalProfile) {
+    const problem = classicalProfileProblem(
+      facts,
+      identity.classicalProfile,
+      expires
+    )
+    if (problem) {
+      out.error("CERTIFICATE_MISMATCH", identity.certificate, problem)
+      return undefined
+    }
   }
   for (const key of facts.keys) {
     if (
@@ -313,6 +425,24 @@ function recordOutcome(
 ): boolean {
   switch (outcome.kind) {
     case "valid":
+      if (
+        identity.classicalProfile &&
+        (!outcome.signingFingerprint ||
+          !identity.classicalProfile.signingKeys.includes(
+            outcome.signingFingerprint
+          ) ||
+          !allowedClassicalHash(
+            identity.classicalProfile,
+            outcome.hashAlgorithm
+          ))
+      ) {
+        out.error(
+          "INVALID_SIGNATURE",
+          subject,
+          "classical signing subkey or signature digest falls outside the policy profile"
+        )
+        return false
+      }
       if (!signerMatches(identity, outcome.signers)) {
         out.error(
           "UNKNOWN_KEY",
@@ -343,11 +473,58 @@ const algorithmStrength: Readonly<Record<number, number>> = {
 
 export function weakenings(current: TrustPolicy, next: TrustPolicy): string[] {
   const problems: string[] = []
+  if (
+    next.version === 2 &&
+    Date.parse(next.issued) < Date.parse(current.issued)
+  )
+    problems.push("policy issue time moves backwards")
+  if (next.version < current.version) problems.push("policy version downgrade")
   if (phaseRank[next.phase] < phaseRank[current.phase]) {
     problems.push(`phase ${current.phase} -> ${next.phase}`)
   }
+  const outgoingClassical = current.identities.find(
+    (identity) => identity.role === "classical"
+  )
+  const incomingClassical = next.identities.find(
+    (identity) => identity.role === "classical"
+  )
+  const changingClassical =
+    outgoingClassical?.fingerprint !== incomingClassical?.fingerprint ||
+    (current.phase !== "legacy" &&
+      outgoingClassical?.certificateSha256 !==
+        incomingClassical?.certificateSha256)
+  if (
+    current.phase !== "legacy" &&
+    outgoingClassical?.fingerprint === incomingClassical?.fingerprint &&
+    outgoingClassical?.certificateSha256 !==
+      incomingClassical?.certificateSha256 &&
+    next.version === 2
+  ) {
+    problems.push(
+      "same-primary certificate replacement requires distinct outgoing and incoming authorizations"
+    )
+  }
+  if (changingClassical && !incomingClassical?.classicalProfile) {
+    problems.push("classical rotation requires a version 2 profile")
+  }
   for (const identity of current.identities) {
     const successor = next.identities.find((i) => i.role === identity.role)
+    if (
+      changingClassical &&
+      identity.role !== "classical" &&
+      (identity.fingerprint !== successor?.fingerprint ||
+        identity.certificateSha256 !== successor?.certificateSha256)
+    ) {
+      problems.push(
+        "classical rotation must retain both PQ identities and certificates"
+      )
+    }
+    if (
+      identity.classicalProfile?.curve === "nist-p521" &&
+      successor?.classicalProfile?.curve !== "nist-p521"
+    ) {
+      problems.push("classical curve downgrade")
+    }
     if (
       successor &&
       (algorithmStrength[successor.algorithm] ?? 0) <
@@ -365,11 +542,7 @@ export function weakenings(current: TrustPolicy, next: TrustPolicy): string[] {
       continue
     }
     for (const signer of artifact.signers) {
-      const retiresClassical =
-        signer === "classical" &&
-        next.phase === "pq" &&
-        current.phase === "dual"
-      if (!successor.signers.includes(signer) && !retiresClassical) {
+      if (!successor.signers.includes(signer)) {
         problems.push(`${artifact.path} drops signer ${signer}`)
       }
     }
@@ -405,7 +578,17 @@ async function advance(
   let ok = true
   for (const [fingerprint, signer] of required) {
     const identity = authorizingIdentity(fingerprint, current, next) ?? signer
-    const certificate = await certifiedIdentity(identity, input, out)
+    const certificate = await certifiedIdentity(
+      identity,
+      input,
+      out,
+      next.policy.identities.some(
+        (candidate) => candidate.fingerprint === fingerprint
+      )
+        ? next.policy.expires
+        : current.policy.expires,
+      new Date(next.policy.issued)
+    )
     if (!certificate) {
       ok = false
       continue
@@ -418,6 +601,24 @@ async function advance(
       input,
       out
     )
+    if (signed.ok && next.policy.version === 2) {
+      const t = Date.parse(signed.createdAt ?? "")
+      if (
+        !Number.isFinite(t) ||
+        t < Date.parse(next.policy.issued) - clockSkewMs ||
+        t < Date.parse(current.policy.issued) ||
+        t >= Date.parse(current.policy.expires) ||
+        t >= Date.parse(next.policy.expires) ||
+        t > input.now.getTime() + clockSkewMs
+      ) {
+        out.error(
+          "NOT_YET_VALID",
+          subject,
+          "policy authorization time falls outside its predecessor, successor or local clock window"
+        )
+        ok = false
+      }
+    }
     ok &&= signed.ok
   }
   return ok
@@ -443,6 +644,8 @@ async function chainBetween(
   input: EvaluationInput,
   out: Collector
 ): Promise<ParsedPolicy | undefined> {
+  if (to.policy.epoch - from.policy.epoch > 16)
+    throw new Error("policy hop limit exceeded")
   let cursor = from
   while (cursor.policy.epoch < to.policy.epoch) {
     const next = await readPolicy(input.reader, cursor.policy.epoch + 1, out)
@@ -587,6 +790,7 @@ async function checkSubject(
     origin: policy.origin,
     fingerprint: classical.facts.fingerprint.toLowerCase(),
     userIds: classical.facts.userIds ?? [],
+    correspondence: policy.correspondence,
   })
   if (problem) {
     out.error("WRONG_SUBJECT", path, problem)
@@ -600,22 +804,117 @@ async function checkSubject(
       `the signed statement names ${end} as the end of its validity; its signatures still authenticate it, but it no longer speaks for ${input.now.toISOString().slice(0, 10)}`
     )
   }
+  return end
+}
+
+export function legacyMailSubkey(facts: CertificateFacts) {
+  const keys = facts.keys.filter((key) => key.encryption)
+  const key = keys[0]
+  if (
+    facts.version !== 4 ||
+    keys.length !== 1 ||
+    !key ||
+    key.algorithmId !== 18 ||
+    key.curveOid !== "2B060104019755010501" ||
+    key.primary !== false ||
+    key.signing ||
+    key.certification ||
+    key.alive !== true ||
+    key.revocation !== "none" ||
+    !facts.userIds?.some((uid) => uid.endsWith("<mail@fiona.sm>"))
+  ) {
+    throw new Error(
+      "expected the bound Cv25519 correspondence subkey and mail identity"
+    )
+  }
+  return key.fingerprint
+}
+
+async function verifyCorrespondence(
+  mail: MailCertificate,
+  input: EvaluationInput,
+  out: Collector
+) {
+  const bytes = await input.reader.read(mail.certificate)
+  if (!bytes || sha256Hex(bytes) !== mail.certificateSha256) {
+    out.error(
+      "CERTIFICATE_MISMATCH",
+      mail.certificate,
+      "correspondence certificate bytes differ from the policy"
+    )
+    return
+  }
+  let key: Uint8Array
+  try {
+    const facts = await input.checker.inspectCertificate("classical", bytes)
+    if (
+      facts.fingerprint !== mail.fingerprint ||
+      legacyMailSubkey(facts) !== mail.encryptionKey
+    ) {
+      throw new Error("correspondence identity differs from the policy")
+    }
+    key = await binaryFromPublicKey(
+      new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+    )
+  } catch (error) {
+    out.error(
+      error instanceof VerifierUnavailableError
+        ? "VERIFIER_UNAVAILABLE"
+        : "CERTIFICATE_MISMATCH",
+      mail.certificate,
+      String(error)
+    )
+    return
+  }
+  const path = wkdKeyHref("mail@fiona.sm")
+  const wkd = await input.reader.read(path)
+  if (!wkd || Buffer.compare(key, wkd) !== 0) {
+    out.error(
+      "CERTIFICATE_MISMATCH",
+      path,
+      "WKD differs from the authenticated correspondence certificate"
+    )
+  }
 }
 
 async function verifyArtifacts(
   policy: TrustPolicy,
   input: EvaluationInput,
   out: Collector
-): Promise<VerifierState["artifacts"]> {
+) {
+  const checks: Record<string, ArtifactCheck> = {}
+  if (policy.correspondence)
+    await verifyCorrespondence(policy.correspondence, input, out)
   const remembered: Record<string, ArtifactRecord> = {}
   const certificates = new Map<IdentityRole, CertifiedIdentity | undefined>()
   for (const identity of policy.identities) {
     certificates.set(
       identity.role,
-      await certifiedIdentity(identity, input, out)
+      await certifiedIdentity(identity, input, out, policy.expires)
     )
   }
+  if (policy.version === 2) {
+    const classical = certificates.get("classical")
+    const publicCertificate = await input.reader.read("/fiona.asc")
+    if (
+      !classical ||
+      !publicCertificate ||
+      Buffer.compare(classical.bytes, publicCertificate) !== 0
+    ) {
+      out.error(
+        "CERTIFICATE_MISMATCH",
+        "/fiona.asc",
+        "the published signing certificate differs from its immutable policy pin"
+      )
+    }
+  }
   for (const artifact of policy.artifacts) {
+    const check: ArtifactCheck = {
+      signatures: "unverified",
+      statement: "unchecked",
+      ends: null,
+    }
+    checks[artifact.path] = check
     const data = await input.reader.read(artifact.path)
     if (!data) {
       out.error("ARTIFACT_MISSING", artifact.path, "listed by the policy")
@@ -658,22 +957,72 @@ async function verifyArtifacts(
       out.errorCount === errorsBefore &&
       artifact.signers.every((role) => certificates.get(role))
     if (authenticated && classical) {
-      await checkSubject(artifact.path, data, classical, policy, input, out)
+      check.signatures = "verified"
+      check.ends =
+        (await checkSubject(
+          artifact.path,
+          data,
+          classical,
+          policy,
+          input,
+          out
+        )) ?? null
+      check.statement = out.errorCount === errorsBefore ? "valid" : "invalid"
     }
     const entry = { sha256: sha256Hex(data), signedAt }
     checkFreshness(artifact.path, artifact.signers, entry, input, out)
     remembered[artifact.path] = entry
   }
-  return remembered
+  return { artifacts: remembered, checks }
 }
 
-export async function evaluate(input: EvaluationInput): Promise<Evaluation> {
+export async function evaluate(source: EvaluationInput): Promise<Evaluation> {
+  const started = performance.now()
+  let reads = 0
+  let bytes = 0
+  const input: EvaluationInput = {
+    ...source,
+    reader: {
+      async read(path) {
+        if (++reads > 192 || performance.now() - started > 120_000) {
+          throw new Error("verification request or time limit exceeded")
+        }
+        const data = await source.reader.read(path)
+        bytes += data?.byteLength ?? 0
+        if (bytes > 16 * 1024 * 1024)
+          throw new Error("verification byte limit exceeded")
+        return data
+      },
+    },
+  }
   const out = new Collector()
-  let current = await startingPolicy(input, out)
+  if (input.state?.version === 2) {
+    if (input.state.origin !== input.anchor.policy.origin) {
+      out.error(
+        "STATE_ORIGIN",
+        "state",
+        "remembered policy origin differs from the trust anchor"
+      )
+    }
+    if (
+      Date.parse(input.state.observedAt) >
+      input.now.getTime() + clockSkewMs
+    ) {
+      out.error(
+        "CLOCK_REGRESSION",
+        "clock",
+        "local time is behind the retained observation"
+      )
+    }
+  }
+  let current = out.failed ? undefined : await startingPolicy(input, out)
   if (current) {
+    const firstEpoch = current.policy.epoch
     for (;;) {
       const next = await readPolicy(input.reader, current.policy.epoch + 1, out)
       if (next === "absent") break
+      if (current.policy.epoch - firstEpoch >= 16)
+        throw new Error("policy hop limit exceeded")
       if (!next || !(await advance(current, next, input, out))) {
         current = undefined
         break
@@ -686,14 +1035,23 @@ export async function evaluate(input: EvaluationInput): Promise<Evaluation> {
       status: "failed",
       epoch: input.anchor.policy.epoch,
       phase: input.anchor.policy.phase,
+      artifactChecks: {},
+      policyValidity: "undetermined",
       policySha256: input.anchor.sha256,
-      witnessed: Boolean(input.state),
+      localHistory: input.state ? "retained" : "first-observation",
+      externalWitness: null,
       findings: out.findings,
       nextState: undefined,
     }
   }
   const { policy } = current
   const now = input.now.getTime()
+  const policyValidity =
+    now < Date.parse(policy.issued)
+      ? "future"
+      : now >= Date.parse(policy.expires)
+        ? "expired"
+        : "valid"
   if (now < Date.parse(policy.issued)) {
     out.error("NOT_YET_VALID", policyPath(policy.epoch), policy.issued)
   }
@@ -702,7 +1060,7 @@ export async function evaluate(input: EvaluationInput): Promise<Evaluation> {
   }
   if (!input.state) {
     out.notice(
-      "UNWITNESSED",
+      "NO_LOCAL_HISTORY",
       policyPath(policy.epoch),
       "no remembered state: a rollback to an older, fully signed site cannot be detected"
     )
@@ -717,25 +1075,40 @@ export async function evaluate(input: EvaluationInput): Promise<Evaluation> {
       status: out.failed ? "failed" : "not-activated",
       epoch: policy.epoch,
       phase: policy.phase,
+      policyValidity,
+      artifactChecks: {},
       policySha256: current.sha256,
-      witnessed: Boolean(input.state),
+      localHistory: input.state ? "retained" : "first-observation",
+      externalWitness: null,
       findings: out.findings,
       nextState: undefined,
     }
   }
-  const artifacts = await verifyArtifacts(policy, input, out)
+  const { artifacts, checks } = await verifyArtifacts(policy, input, out)
   const failed = out.failed
   return {
     status: failed ? "failed" : "authenticated",
+    policyValidity,
+    artifactChecks: checks,
     epoch: policy.epoch,
     phase: policy.phase,
     policySha256: current.sha256,
-    witnessed: Boolean(input.state),
+    localHistory: input.state ? "retained" : "first-observation",
+    externalWitness: null,
     findings: out.findings,
     nextState: failed
       ? undefined
       : {
-          version: 1,
+          version: 2,
+          origin: policy.origin,
+          observedAt: new Date(
+            Math.max(
+              now,
+              input.state?.version === 2
+                ? Date.parse(input.state.observedAt)
+                : now
+            )
+          ).toISOString(),
           epoch: policy.epoch,
           policySha256: current.sha256,
           artifacts,

@@ -17,6 +17,8 @@ import type {
   SiteReader,
 } from "@/lib/pqc/evaluate"
 import {
+  allowedClassicalHash,
+  classicalProfileProblem,
   clockSkewMs,
   evaluate,
   requiredPolicySigners,
@@ -25,6 +27,8 @@ import {
 import { loadAnchor, loadRoot } from "@/lib/pqc/anchor"
 import { runGate } from "@/lib/pqc/gate"
 import {
+  type ClassicalProfile,
+  type MailCertificate,
   type IdentityRole,
   artifactSignaturePath,
   identityRoles,
@@ -53,6 +57,12 @@ export type PlanInput = {
   readonly issued: string
   readonly expires: string
   readonly checker: Checker
+  readonly reader?: SiteReader
+  readonly rotation?: {
+    readonly profile: ClassicalProfile
+    readonly correspondence: MailCertificate
+    readonly candidateFiles?: ReadonlyMap<string, Uint8Array> | undefined
+  }
   readonly now?: Date
   readonly allowTestOnly?: boolean
 }
@@ -67,6 +77,7 @@ export type Plan = {
   readonly policy: ParsedPolicy
   readonly files: ReadonlyMap<string, Uint8Array>
   readonly steps: readonly SigningStep[]
+  readonly previousFiles: ReadonlyMap<string, Uint8Array>
 }
 
 export function certificatePath(fingerprint: string, sha256: string) {
@@ -85,7 +96,8 @@ async function pinnedIdentity(
   role: IdentityRole,
   certificate: Uint8Array,
   input: PlanInput,
-  files: Map<string, Uint8Array>
+  files: Map<string, Uint8Array>,
+  profile?: ClassicalProfile
 ): Promise<PolicyIdentity> {
   const facts = await input.checker.inspectCertificate(role, certificate)
   if (
@@ -103,6 +115,10 @@ async function pinnedIdentity(
       `the ${role} key ${facts.fingerprint} expires ${primary.expires}, before the policy's --expires ${input.expires}`
     )
   }
+  if (profile) {
+    const problem = classicalProfileProblem(facts, profile, input.expires)
+    if (problem) throw new Error(problem)
+  }
   const sha256 = sha256Hex(certificate)
   const path = certificatePath(facts.fingerprint, sha256)
   files.set(path, certificate)
@@ -110,6 +126,7 @@ async function pinnedIdentity(
     role,
     fingerprint: facts.fingerprint,
     algorithm: primary.algorithmId,
+    ...(profile ? { classicalProfile: profile } : {}),
     certificate: path,
     certificateSha256: sha256,
   }
@@ -133,9 +150,10 @@ export async function planActivation(input: PlanInput): Promise<Plan> {
     "classical",
     input.classicalCertificate,
     input,
-    files
+    files,
+    input.rotation?.profile ?? classical.classicalProfile
   )
-  if (frozen.fingerprint !== classical.fingerprint) {
+  if (!input.rotation && frozen.fingerprint !== classical.fingerprint) {
     throw new Error(
       `the classical certificate is ${frozen.fingerprint}, the policy names ${classical.fingerprint}`
     )
@@ -153,9 +171,12 @@ export async function planActivation(input: PlanInput): Promise<Plan> {
       : identityRoles.filter((role) => role !== "classical")
   const fingerprintOf = (role: IdentityRole) =>
     identities.find((identity) => identity.role === role)?.fingerprint ?? role
+  const correspondence =
+    input.rotation?.correspondence ?? current.correspondence
   const policy: TrustPolicy = {
     type: current.type,
-    version: current.version,
+    version: input.rotation ? 2 : current.version,
+    ...(correspondence ? { correspondence } : {}),
     origin: current.origin,
     epoch: current.epoch + 1,
     phase: input.phase,
@@ -186,9 +207,13 @@ export async function planActivation(input: PlanInput): Promise<Plan> {
   }
   files.set(policyPath(policy.epoch), parsed.bytes)
 
-  const known = new Set(
-    current.identities.map((identity) => identity.fingerprint)
-  )
+  const previousFiles = new Map<string, Uint8Array>()
+  for (const [path, bytes] of input.rotation?.candidateFiles ?? []) {
+    const previous = await input.reader?.read(path)
+    if (!previous) throw new Error(`missing published predecessor ${path}`)
+    previousFiles.set(path, previous)
+    files.set(path, bytes)
+  }
   const policySigners = requiredPolicySigners(current, policy)
   const steps: SigningStep[] = [...policySigners.values()].map((signer) => ({
     signer,
@@ -197,16 +222,41 @@ export async function planActivation(input: PlanInput): Promise<Plan> {
   }))
   for (const artifact of policy.artifacts) {
     const before = current.artifacts.find((a) => a.path === artifact.path)
+    const wrapper =
+      files.get(artifact.path) ?? (await input.reader?.read(artifact.path))
     for (const [role, output] of Object.entries(artifact.signatures)) {
       const signer = identities.find((identity) => identity.role === role)
       if (!signer || !output) continue
-      const unchanged =
-        known.has(signer.fingerprint) &&
-        before?.signatures[role as IdentityRole] === output
-      if (!unchanged) steps.push({ signer, input: artifact.path, output })
+      if (before?.signatures[signer.role] === output && input.reader) {
+        const previous = await input.reader.read(output)
+        if (previous) {
+          const certificate = files.get(signer.certificate)
+          if (wrapper && certificate) {
+            const result = await input.checker.verifyDetached(
+              signer.role,
+              certificate,
+              wrapper,
+              previous
+            )
+            if (
+              result.kind === "unavailable" ||
+              result.kind === "disagreement"
+            ) {
+              throw new Error(`${output}: ${result.detail}`)
+            }
+            if (
+              result.kind === "valid" &&
+              result.signers.includes(signer.fingerprint)
+            )
+              continue
+          }
+          previousFiles.set(output, previous)
+        }
+      }
+      steps.push({ signer, input: artifact.path, output })
     }
   }
-  return { policy: parsed, files, steps }
+  return { policy: parsed, files, steps, previousFiles }
 }
 
 export function overlaySite(staging: string, base: string): SiteReader {
@@ -220,6 +270,11 @@ export function overlaySite(staging: string, base: string): SiteReader {
 }
 
 export async function writeStaging(staging: string, plan: Plan) {
+  for (const [path, bytes] of plan.previousFiles) {
+    const target = join(staging + ".work", "previous", path)
+    await mkdir(dirname(target), { recursive: true, mode: 0o700 })
+    await writeFile(target, bytes, { flag: "wx", mode: 0o400, flush: true })
+  }
   for (const [path, bytes] of plan.files) {
     const target = join(staging, path)
     await mkdir(dirname(target), { recursive: true, mode: 0o755 })
@@ -409,17 +464,36 @@ export function signingCommands(
   const signers: PolicyIdentity[] = []
   const steps = plan.steps.map((step): ScriptStep => {
     const onSite = !step.input.startsWith("/crypto/")
-    const frozenInput = onSite ? frozen.get(step.input) : undefined
-    if (onSite && !frozenInput) {
+    const frozenInput = frozen.get(step.input)
+    if (!frozenInput) {
       throw new Error(`${step.input} has no verified copy to sign`)
     }
-    const source = frozenInput ?? join(stagingDir, step.input)
-    const live = onSite ? join(siteDir, step.input) : undefined
+    const source = frozenInput
+    const live = join(
+      onSite && !plan.files.has(step.input) ? siteDir : stagingDir,
+      step.input
+    )
     const output = join(stagingDir, step.output)
     if (step.signer.role === "classical") {
+      const profile = step.signer.classicalProfile
+      const selected =
+        (incoming.has(step.signer.fingerprint)
+          ? keys.incoming.classical
+          : keys.outgoing?.classical) ??
+        profile?.signingKeys[0] ??
+        step.signer.fingerprint
+      if (
+        profile
+          ? !profile.signingKeys.includes(selected.toLowerCase())
+          : selected.toLowerCase() !== step.signer.fingerprint
+      ) {
+        throw new Error(
+          `signing key ${selected} is outside the classical profile`
+        )
+      }
       return {
         command: (target) =>
-          `gpg --local-user ${step.signer.fingerprint.toUpperCase()}! --no-textmode --detach-sign --armor --output ${target} ${quote(source)}`,
+          `gpg ${profile ? "--digest-algo SHA512 " : ""}--local-user ${selected.toUpperCase()}! --no-textmode --detach-sign --armor --output ${target} ${quote(source)}`,
         output,
         live,
         frozen: frozenInput,
@@ -486,12 +560,15 @@ export function resignCommands(
 
 export async function freezeInputs(
   work: string,
-  verified: ReadonlyMap<string, Uint8Array>
+  verified: ReadonlyMap<string, Uint8Array>,
+  policy?: ParsedPolicy
 ): Promise<FrozenInputs> {
   await mkdir(join(work, "inputs"), { mode: 0o700 })
   const frozen = new Map<string, string>()
   let index = 0
-  for (const [path, bytes] of verified) {
+  const inputs = new Map(verified)
+  if (policy) inputs.set(policyPath(policy.policy.epoch), policy.bytes)
+  for (const [path, bytes] of inputs) {
     const file = join(resolve(work), "inputs", `${index}${extname(path)}`)
     await writeFile(file, bytes, { flag: "wx", mode: 0o400 })
     frozen.set(path, file)
@@ -504,7 +581,8 @@ export async function requireClassicallySigned(
   paths: readonly string[],
   reader: SiteReader,
   classicalCertificate: Uint8Array,
-  checker: Checker
+  checker: Checker,
+  profile?: ClassicalProfile
 ): Promise<Map<string, Uint8Array>> {
   const verified = new Map<string, Uint8Array>()
   for (const path of new Set(paths)) {
@@ -514,6 +592,16 @@ export async function requireClassicallySigned(
     if (outcome.kind !== "valid") {
       throw new Error(
         `refusing to print signing commands for ${path}: it is not a clearsigned statement that verifies against fiona.asc (${outcome.detail})`
+      )
+    }
+    if (
+      profile &&
+      (!outcome.signingFingerprint ||
+        !profile.signingKeys.includes(outcome.signingFingerprint) ||
+        !allowedClassicalHash(profile, outcome.hashAlgorithm))
+    ) {
+      throw new Error(
+        `${path}: unauthorized classical signing subkey or digest`
       )
     }
     verified.set(path, bytes)
@@ -562,6 +650,10 @@ function expectedFiles(
   next: TrustPolicy
 ): ReadonlySet<string> {
   const exact = new Set<string>([policyPath(next.epoch)])
+  if (next.version === 2) {
+    exact.add("/fiona.asc")
+    for (const artifact of next.artifacts) exact.add(artifact.path)
+  }
   for (const identity of next.identities) exact.add(identity.certificate)
   for (const artifact of next.artifacts) {
     for (const output of Object.values(artifact.signatures)) {
@@ -597,7 +689,7 @@ export type FinalizeInput = {
   readonly lockRoot: string
   readonly checker: Checker
   readonly now: Date
-  readonly onPinned?: ((pinned: ParsedPolicy) => Promise<void>) | undefined
+  readonly beforePin?: ((pinned: ParsedPolicy) => Promise<void>) | undefined
 }
 
 export type FinalizeDeps = {
@@ -613,9 +705,12 @@ export type FinalizeResult = {
   readonly files: readonly string[]
 }
 
-function problems(findings: Evaluation["findings"]): string {
+function releaseProblems(findings: Evaluation["findings"]): string {
   return findings
-    .filter((finding) => finding.severity === "error")
+    .filter(
+      (finding) =>
+        finding.severity === "error" || finding.code === "STATEMENT_ENDED"
+    )
     .map((finding) => `${finding.code} ${finding.subject}`)
     .join(", ")
 }
@@ -633,7 +728,9 @@ async function siteVerifies(
     input.now,
     root
   )
-  return gate.ok ? undefined : problems(gate.findings) || "the gate failed"
+  return (
+    releaseProblems(gate.findings) || (gate.ok ? undefined : "the gate failed")
+  )
 }
 
 const defaultFinalizeDeps: FinalizeDeps = {
@@ -722,19 +819,38 @@ export async function finalizeStaging(
       checker: input.checker,
       now: input.now,
     })
+    const problems = releaseProblems(evaluation.findings)
     if (
+      problems ||
       evaluation.status !== "authenticated" ||
       evaluation.epoch !== target ||
       evaluation.policySha256 !== parsed.sha256
     ) {
       throw new Error(
-        `the staging does not verify from epoch ${root.policy.epoch} to epoch ${target}; nothing was promoted (${problems(evaluation.findings) || evaluation.status})`
+        `the staging does not verify from epoch ${root.policy.epoch} to epoch ${target}; nothing was promoted (${problems || evaluation.status})`
       )
+    }
+    const previous = localSite(join(input.staging + ".work", "previous"))
+    const mutable = new Set(
+      anchor.policy.artifacts.flatMap((artifact) =>
+        Object.values(artifact.signatures)
+      )
+    )
+    if (parsed.policy.version === 2) {
+      mutable.add("/fiona.asc")
+      for (const artifact of anchor.policy.artifacts) mutable.add(artifact.path)
     }
     for (const [path, bytes] of contents) {
       await refuseSymlinks(input.site, path)
       const existing = await site.read(path)
-      if (existing && Buffer.compare(existing, bytes) !== 0) {
+      if (existing && Buffer.compare(existing, bytes) === 0) continue
+      const before = mutable.has(path) ? await previous.read(path) : undefined
+      if (before && (!existing || Buffer.compare(existing, before) !== 0)) {
+        throw new Error(
+          `${path} changed since planning; preserve the staging and review the current sidecar`
+        )
+      }
+      if (existing && !before) {
         throw new Error(`${path} already exists with different content`)
       }
     }
@@ -745,8 +861,11 @@ export async function finalizeStaging(
         `the promoted files do not verify as epoch ${target} (${failure}); the pin still names epoch ${pinnedEpoch}. Fix the cause and run finalize again`
       )
     }
+    await input.beforePin?.(parsed)
+    if (deps.loadAnchor(input.anchorDir).sha256 !== anchor.sha256) {
+      throw new Error("the active pin changed during finalize")
+    }
     await writePin(input.anchorDir, parsed)
-    await input.onPinned?.(parsed)
     return { kind: "promoted", epoch: target, files }
   })
 }
@@ -761,12 +880,12 @@ async function promoteFiles(
     const target = join(site, path)
     await mkdir(dirname(target), { recursive: true })
     const temporary = `${target}.tmp-${process.pid}`
-    await writeFile(temporary, bytes, { flag: "wx" })
+    await writeFile(temporary, bytes, { flag: "wx", flush: true })
     await rename(temporary, target)
   }
   const anchorFile = join(anchorDir, `${policy.policy.epoch}.json`)
   const anchorTemporary = `${anchorFile}.tmp-${process.pid}`
-  await writeFile(anchorTemporary, policy.bytes, { flag: "wx" })
+  await writeFile(anchorTemporary, policy.bytes, { flag: "wx", flush: true })
   try {
     await link(anchorTemporary, anchorFile)
   } catch (error) {
@@ -784,7 +903,7 @@ async function writePin(anchorDir: string, policy: ParsedPolicy) {
   await writeFile(
     pinTemporary,
     `${JSON.stringify({ epoch: policy.policy.epoch, sha256: policy.sha256 })}\n`,
-    { flag: "wx" }
+    { flag: "wx", flush: true }
   )
   await rename(pinTemporary, join(anchorDir, "pin.json"))
 }

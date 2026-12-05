@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it } from "vitest"
 
 import { SignerVerifierMap } from "@/components/blog/signer-verifier-map"
 import { extractArticleText } from "@/lib/manifest/article-text"
-import { formatVersion, verifierFloors } from "@/lib/pqc/checker"
 import { type TrustPolicy, artifactSignaturePath } from "@/lib/pqc/policy"
 import { readPolicyChain } from "@/lib/pqc/policy-chain"
 
@@ -97,14 +96,10 @@ describe("SignerVerifierMap", () => {
     }
   })
 
-  it("names the verifier floors the gate enforces", () => {
+  it("names the verifier floors in the signed activation revision", () => {
     const shown = text(figure(activation))
-    expect(shown).toContain(
-      `rpgp ${formatVersion(verifierFloors.rpgp)} or later`
-    )
-    expect(shown).toContain(
-      `sequoia ${formatVersion(verifierFloors.sequoia)} or later`
-    )
+    expect(shown).toContain("rpgp 0.21.1 or later")
+    expect(shown).toContain("sequoia 2.5.1 or later on openssl 3.5 or later")
   })
 
   it("lists the conditions that fail a file", () => {

@@ -67,7 +67,7 @@ describe("CanaryPage with an activated post-quantum policy", () => {
     const groups = postQuantumStepGroups(loadAnchor().policy)
 
     expect(rendered).toEqual(
-      [...groups.policy, ...groups.files, ...groups.checks, groups.state].map(
+      [groups.state, ...groups.policy, ...groups.files, ...groups.checks].map(
         (step) => step.command
       )
     )

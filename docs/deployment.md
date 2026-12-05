@@ -5,18 +5,19 @@
 ## Local commands
 
 ```sh
+nix develop .#agent -c fiona-run
 bun install --frozen-lockfile --ignore-scripts
 just cloudflare-build
 bun run start
 ```
 
-Every install, locally and in GitHub CI, uses `--ignore-scripts`: no dependency lifecycle script runs. A clean scriptless install on macOS started esbuild, workerd, Next, Wrangler and Vitest. CI is configured to exercise the same scriptless path on Linux; no run of that configuration has been observed yet. Playwright's browsers are installed separately (`bunx playwright install`).
+Every install, locally and in GitHub CI, uses `--ignore-scripts`: no dependency lifecycle script runs. A clean scriptless install on macOS started esbuild, workerd, Next, Wrangler and Vitest. CI is configured to exercise the same scriptless path on Linux; no run of that configuration has been observed yet. The project flake supplies Chromium for Playwright.
 
 `bun run start` serves the export through local Wrangler. `just bun-e2e` builds and tests that server. The owner checklist is [cloudflare-todo.md](cloudflare-todo.md).
 
 ## GitHub CI deploys production
 
-Pushing to `main` is the release. The `deploy` job in `.github/workflows/ci.yml` publishes a push to `main` after `check` (`just quality`: the source gates, the 320 px mobile-layout check, OSV and the secrets-history scan), `e2e` (the Playwright suite on the built export, with the post-quantum gate) and `admit` pass, and after its own `build:cloudflare` passes the canary, manifest and post-quantum gates. It builds `rsopv`, `sqop` and `pqc-openpgp` with Nix, runs `bun run build:cloudflare` with no token, then `wrangler deploy` with `CLOUDFLARE_API_TOKEN` in that step alone, then checks the published CV with `curl`. It runs in the `production` GitHub environment, whose `CLOUDFLARE_API_TOKEN` secret is a [Cloudflare API token](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) limited to **Account, Workers Scripts, Edit** on this account and **Zone, Workers Routes, Edit** on `fiona.sm`; `account_id` is in `wrangler.jsonc`. Cloudflare Workers Builds is disconnected: it deployed every push without waiting for CI, and its image cannot run the post-quantum gate.
+Pushing to `main` is the release. The `deploy` job in `.github/workflows/ci.yml` publishes a push to `main` after `check` (`just quality`: the source gates, the 320 px mobile-layout check, OSV and the secrets-history scan), `e2e` (the Playwright suite on the built export, with the post-quantum gate) and `admit` pass, and after its own `build:cloudflare` passes the canary, manifest and post-quantum gates. The Nix runner supplies all three PQ tools. The e2e job runs the TypeScript real-crypto activation fixtures. The deployment job runs `bun run build:cloudflare` with no token, then `wrangler deploy` with `CLOUDFLARE_API_TOKEN` in that step alone, then checks the published signed release and CV. The release check compares decoded bytes under both raw and Markdown Accept headers, including the policy chain, certificates, wrappers and sidecars. It requires the complete verifier to authenticate that epoch and digest with current statements. A challenge or verification failure stops the check. Missing or different bytes receive up to four complete attempts within the six-minute job-step limit. CI retains no durable verifier history. It runs in the `production` GitHub environment, whose `CLOUDFLARE_API_TOKEN` secret is a [Cloudflare API token](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) limited to **Account, Workers Scripts, Edit** on this account and **Zone, Workers Routes, Edit** on `fiona.sm`; `account_id` is in `wrangler.jsonc`. Cloudflare Workers Builds is disconnected: it deployed every push without waiting for CI, and its image cannot run the post-quantum gate.
 
 The canary bounds when a release is possible. `scripts/verify-asc.ts`, the first step of `build:cloudflare` and so of every deploy including `bun run deploy`, and `lib/canary/canary.test.ts`, part of `check`, admit a release only while at least 8 days (UTC dates) remain before the canary's renew-by date (`RENEWAL_WARNING_LEAD_DAYS` in `lib/canary/renewal-reminder.ts` is 7, the last refused count). The daily `canary renewal reminder` workflow starts failing on the same day, so releases close and the reminder fails together; the reminder does not run the release checks. It also fails from 60 days before the pinned post-quantum policy expires, because every deploy fails once that policy has expired. Renew before that day: with the 30-day renewal, within 22 days of signing, which keeps releases open on 23 of every 30 days. Renewal is `bun run canary renew`, then `just pqc-resign` while the post-quantum policy is active ([PQC_CEREMONY.md](security/PQC_CEREMONY.md)).
 
@@ -36,11 +37,11 @@ The public site contains only the validated, compiled Fiona PDF at
 `public/cv.pdf`. Its source files, build tools, private repository and any
 other person's resume must never be copied here.
 
-The private resume workflow publishes `public/cv.pdf` after its PDF/A and
-checksum checks. This repository does not fetch private GitHub content, store
-private-repository credentials or build the resume. Publication is an
-individual, idempotent contents update, and the CI `deploy` job publishes
-it once the gates pass.
+The private resume workflow takes Fiona’s PDF from its latest stable release,
+checks it against the release checksum and updates `public/cv.pdf` when the
+bytes change. The website CI deploys that commit after its gates pass and
+compares the live PDF with the committed bytes. All access to the private
+release stays in the resume repository.
 
 Cloudflare's static asset redirects route `/resume` and `/CV` to `/cv`
 with 308. `/cv` is a statically rendered HTML page with a self-hosted

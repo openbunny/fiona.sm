@@ -1,4 +1,6 @@
+import assert from "node:assert/strict"
 import {
+  mkdir,
   mkdtemp,
   readFile,
   readdir,
@@ -12,7 +14,7 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
 import type { VerifierState } from "@/lib/pqc/evaluate"
-import { lockState } from "@/lib/pqc/state"
+import { lockState, replaceState } from "@/lib/pqc/state"
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -73,6 +75,84 @@ describe("verifier state", () => {
     await expect(lockState(bad)).rejects.toThrow()
     expect(await readFile(bad, "utf8")).toContain("-1")
     expect(await readdir(dir)).toEqual(["bad.json"])
+  })
+
+  it("retains prior bytes through migration, import and deliberate reset", async () => {
+    const dir = await scratch()
+    const path = join(dir, "current")
+    await save(path, state)
+    const previous = await readFile(path)
+    const bound = {
+      ...state,
+      version: 2 as const,
+      origin: "https://fiona.sm",
+      observedAt: "2026-12-05T05:00:00.000Z",
+    }
+    await save(path, bound)
+    const backup = (await readdir(dir)).find((name) =>
+      name.startsWith("current.v1-")
+    )
+    assert(backup, "expected a retained state file")
+    expect(await readFile(join(dir, backup))).toEqual(previous)
+    const prior = await replaceState(path)
+    assert(prior, "expected a retained state file")
+    expect(JSON.parse(await readFile(prior, "utf8"))).toEqual(bound)
+    expect(await replaceState(path, prior)).toBeUndefined()
+    expect(JSON.parse(await readFile(path, "utf8"))).toEqual(bound)
+  })
+
+  it("rejects oversized state and invalid calendar dates", async () => {
+    const path = join(await scratch(), "state")
+    await writeFile(path, Buffer.alloc(128 * 1024 + 1))
+    await expect(lockState(path)).rejects.toThrow("exceeds")
+    await writeFile(
+      path,
+      JSON.stringify({
+        ...state,
+        artifacts: {
+          "/posts.asc": {
+            sha256: "a".repeat(64),
+            signedAt: { classical: "2026-02-31T12:00:00Z" },
+          },
+        },
+      })
+    )
+    await expect(lockState(path)).rejects.toThrow()
+  })
+
+  it("retains corrupt state bytes on explicit reset without decoding them", async () => {
+    const path = join(await scratch(), "bad")
+    const corrupt = Buffer.from([255, 254, 0])
+    await writeFile(path, corrupt)
+    await expect(lockState(path)).rejects.toThrow()
+    const archive = await replaceState(path)
+    assert(archive, "expected a retained state file")
+    expect(await readFile(archive)).toEqual(corrupt)
+  })
+
+  it("preserves the destination when an imported observation is missing or unbound", async () => {
+    const dir = await scratch()
+    const current = join(dir, "current")
+    const incoming = join(dir, "import")
+    await save(current, state)
+    const original = await readFile(current)
+    await expect(replaceState(current, incoming)).rejects.toThrow("missing")
+    await save(incoming, state)
+    await expect(replaceState(current, incoming)).rejects.toThrow(
+      "origin-bound"
+    )
+    expect(await readFile(current)).toEqual(original)
+    expect((await readdir(dir)).sort()).toEqual(["current", "import"])
+  })
+
+  it("refuses to reset absent or non-regular state and releases its lock", async () => {
+    const dir = await scratch()
+    const path = join(dir, "state")
+    await expect(replaceState(path)).rejects.toThrow("no monitoring state")
+    await mkdir(path)
+    await expect(replaceState(path)).rejects.toThrow("non-regular")
+    expect(await readdir(dir)).toEqual(["state"])
+    expect((await stat(path)).isDirectory()).toBe(true)
   })
 
   it("fails before reading when the state directory does not exist", async () => {

@@ -1,15 +1,17 @@
 import { randomUUID } from "node:crypto"
-import { open, readFile, rename, rm, writeFile } from "node:fs/promises"
+import { dirname } from "node:path"
+import { link, lstat, open, rename, rm } from "node:fs/promises"
 import { setTimeout as sleep } from "node:timers/promises"
 
 import { z } from "zod"
 
 import type { VerifierState } from "@/lib/pqc/evaluate"
+import { readRegularFile } from "@/lib/pqc/site"
 import { identityRoles } from "@/lib/pqc/policy"
 
 const hex64 = z.string().regex(/^[0-9a-f]{64}$/u)
 
-const stateSchema = z.strictObject({
+const legacyState = z.strictObject({
   version: z.literal(1),
   epoch: z.number().int().min(0),
   policySha256: hex64,
@@ -19,11 +21,22 @@ const stateSchema = z.strictObject({
       sha256: hex64,
       signedAt: z.partialRecord(
         z.enum(identityRoles),
-        z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u)
+        z.iso.datetime({ precision: 0 })
       ),
     })
   ),
 })
+
+const stateSchema = z.discriminatedUnion("version", [
+  legacyState,
+  legacyState.extend({
+    version: z.literal(2),
+    origin: z
+      .url({ protocol: /^https$/u })
+      .refine((value) => new URL(value).origin === value),
+    observedAt: z.iso.datetime({ precision: 3 }),
+  }),
+])
 
 export type StateLock = {
   readonly state: VerifierState | undefined
@@ -33,13 +46,11 @@ export type StateLock = {
 
 export type LockRetry = { readonly attempts: number; readonly delayMs: number }
 
+const stateByteLimit = 128 * 1024
+
 async function readText(path: string): Promise<string | undefined> {
-  try {
-    return await readFile(path, "utf8")
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined
-    throw error
-  }
+  const bytes = await readRegularFile(path, stateByteLimit)
+  return bytes && new TextDecoder("utf-8", { fatal: true }).decode(bytes)
 }
 
 async function acquire(lockPath: string, retry: LockRetry): Promise<void> {
@@ -92,6 +103,78 @@ function regression(
   return undefined
 }
 
+async function writeState(path: string, next: VerifierState) {
+  const temporary = `${path}.${randomUUID()}.tmp`
+  const handle = await open(temporary, "wx", 0o600)
+  try {
+    try {
+      await handle.writeFile(`${JSON.stringify(next, null, 2)}\n`)
+      await handle.sync()
+    } finally {
+      await handle.close()
+    }
+    await rename(temporary, path)
+  } finally {
+    await rm(temporary, { force: true })
+  }
+}
+
+async function syncDirectory(path: string) {
+  const directory = await open(dirname(path), "r")
+  try {
+    await directory.sync()
+  } finally {
+    await directory.close()
+  }
+}
+
+export async function replaceState(
+  path: string,
+  importPath?: string
+): Promise<string | undefined> {
+  const lockPath = `${path}.lock`
+  await acquire(lockPath, { attempts: 1, delayMs: 0 })
+  try {
+    let replacement
+    if (importPath !== undefined) {
+      const incoming = await readText(importPath)
+      if (!incoming) throw new Error("monitoring state to import is missing")
+      replacement = stateSchema.parse(JSON.parse(incoming))
+      if (replacement.version !== 2)
+        throw new Error("import requires origin-bound version 2 state")
+    }
+    const before = await lstat(path, { bigint: true }).catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return undefined
+        throw error
+      }
+    )
+    let archive: string | undefined
+    if (before !== undefined) {
+      if (!before.isFile())
+        throw new Error("refusing to archive non-regular state")
+      archive = `${path}.prior-${randomUUID()}`
+      await link(path, archive)
+      await syncDirectory(path)
+      const current = await lstat(path, { bigint: true })
+      if (
+        current.dev !== before.dev ||
+        current.ino !== before.ino ||
+        current.mtimeNs !== before.mtimeNs ||
+        current.size !== before.size
+      )
+        throw new Error("state changed while retaining prior evidence")
+    }
+    if (replacement) await writeState(path, replacement)
+    else if (before !== undefined) await rm(path)
+    else throw new Error("no monitoring state to reset")
+    await syncDirectory(path)
+    return archive
+  } finally {
+    await rm(lockPath)
+  }
+}
+
 export async function lockState(
   path: string,
   retry: LockRetry = { attempts: 50, delayMs: 100 }
@@ -107,6 +190,7 @@ export async function lockState(
       state,
       release,
       async commit(next) {
+        stateSchema.parse(next)
         if ((await readText(path)) !== text) {
           throw new Error(
             `${path} changed during verification; this result was not saved`
@@ -116,17 +200,12 @@ export async function lockState(
         if (behind) {
           throw new Error(`refusing to save state: ${behind}`)
         }
-        const temporary = `${path}.${randomUUID()}.tmp`
-        try {
-          await writeFile(temporary, `${JSON.stringify(next, null, 2)}\n`, {
-            mode: 0o600,
-            flag: "wx",
-          })
-          await rename(temporary, path)
-        } catch (error) {
-          await rm(temporary, { force: true })
-          throw error
+        if (state?.version === 1 && next.version === 2) {
+          await link(path, `${path}.v1-${randomUUID()}`)
+          await syncDirectory(path)
         }
+        await writeState(path, next)
+        await syncDirectory(path)
       },
     }
   } catch (error) {

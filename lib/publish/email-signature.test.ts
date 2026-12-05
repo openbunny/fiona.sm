@@ -1,5 +1,7 @@
 /** @vitest-environment jsdom */
-import { readFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 
 import { describe, expect, it } from "vitest"
 
@@ -9,16 +11,19 @@ import {
   emailSignatureHtmlPath,
   emailSignatureTextPath,
   signaturePolicy,
+  writeEmailSignatures,
 } from "@/lib/publish/email-signature"
-import { parsePolicy } from "@/lib/pqc/policy"
+import { parsePolicy, serializePolicy } from "@/lib/pqc/policy"
 
 const input = {
-  fingerprint: "4820FA938BA2573DE08E4FAD45B4B5460D72A034",
+  mailFingerprint: "4820FA938BA2573DE08E4FAD45B4B5460D72A034",
+  signingFingerprint: "4820FA938BA2573DE08E4FAD45B4B5460D72A034",
   siteOrigin: "https://fiona.sm",
 }
 
 const rotated = {
-  fingerprint: "1a2b3c4d5e6f708192a3b4c5d6e7f80912233445",
+  mailFingerprint: "1a2b3c4d5e6f708192a3b4c5d6e7f80912233445",
+  signingFingerprint: "9".repeat(64),
   siteOrigin: "https://fiona.sm",
 }
 
@@ -26,7 +31,7 @@ const approved = [
   "---",
   "",
   "Please find my PGP key attached. Other attachments may include signatures for transmitted files.",
-  "Fingerprint: 4820 FA93 8BA2 573D E08E  4FAD 45B4 B546 0D72 A034",
+  "Mail encryption and site signing fingerprint: 4820 FA93 8BA2 573D E08E  4FAD 45B4 B546 0D72 A034",
   "Key and signed canary: https://fiona.sm/canary",
   "",
   "This email contains confidential information. Unauthorized disclosure or distribution is prohibited. Opinions expressed are for informational purposes only and do not constitute investment, financial, tax, legal, or medical advice.",
@@ -58,7 +63,7 @@ describe("buildEmailSignatureText", () => {
 
   it("groups the fingerprint five and five with a double space", () => {
     expect(buildEmailSignatureText(rotated)).toContain(
-      "Fingerprint: 1A2B 3C4D 5E6F 7081 92A3  B4C5 D6E7 F809 1223 3445"
+      "Mail encryption fingerprint: 1A2B 3C4D 5E6F 7081 92A3  B4C5 D6E7 F809 1223 3445"
     )
   })
 
@@ -66,9 +71,9 @@ describe("buildEmailSignatureText", () => {
     expect(buildEmailSignatureText(rotated)).not.toContain("4820")
   })
 
-  it("rejects a fingerprint that is not forty hex characters", () => {
+  it("rejects a truncated fingerprint", () => {
     expect(() =>
-      buildEmailSignatureText({ ...input, fingerprint: "4820FA93" })
+      buildEmailSignatureText({ ...input, mailFingerprint: "4820FA93" })
     ).toThrow(/40 hex/)
   })
 })
@@ -172,16 +177,16 @@ describe("buildEmailSignatureHtml", () => {
     expect(html).not.toContain("Playfair")
     expect(html).not.toContain("JetBrains")
     expect(html.match(/https?:\/\/[^\s"<]+/g)).toStrictEqual([
-      input.siteOrigin,
-      input.siteOrigin,
+      `${input.siteOrigin}/canary`,
+      `${input.siteOrigin}/canary`,
     ])
   })
 
-  it("links the canary at the origin the canary publishes", () => {
+  it("links the same canary route as the plain-text form", () => {
     const link = parsed(buildEmailSignatureHtml(input)).body.querySelector("a")
 
-    expect(link?.getAttribute("href")).toBe(input.siteOrigin)
-    expect(link?.textContent).toBe(input.siteOrigin)
+    expect(link?.getAttribute("href")).toBe(`${input.siteOrigin}/canary`)
+    expect(link?.textContent).toBe(`${input.siteOrigin}/canary`)
   })
 
   it("keeps each half of the fingerprint unbreakable", () => {
@@ -239,6 +244,85 @@ describe("the disclaimer", () => {
 })
 
 describe("the signature files", () => {
+  it("prints a shared primary once when its input casing and spacing differ", () => {
+    const shared = {
+      ...input,
+      mailFingerprint: "4820 fa93 8ba2 573d e08e 4fad 45b4 b546 0d72 a034",
+    }
+    const html = parsed(buildEmailSignatureHtml(shared)).body.textContent ?? ""
+    for (const form of [
+      buildEmailSignatureText(shared),
+      html.replaceAll("\u00a0", " "),
+    ]) {
+      expect(
+        form.match(/4820 FA93 8BA2 573D E08E {2}4FAD 45B4 B546 0D72 A034/g)
+      ).toHaveLength(1)
+      expect(form).toContain(
+        "Mail encryption and site signing fingerprint: 4820 FA93"
+      )
+    }
+  })
+
+  it("writes the distinct correspondence and site-signing primaries of a successor policy", async () => {
+    const active = parsePolicy(readFileSync("lib/pqc/anchor/1.json"))
+    const old = active.policy.identities.find(
+      (identity) => identity.role === "classical"
+    )
+    if (!old?.certificateSha256)
+      throw new Error("Missing classical certificate in epoch 1")
+    const signingFingerprint = rotated.signingFingerprint
+    const next = parsePolicy(
+      Buffer.from(
+        serializePolicy({
+          ...active.policy,
+          version: 2,
+          epoch: 2,
+          predecessor: { epoch: 1, sha256: active.sha256 },
+          identities: active.policy.identities.map((identity) =>
+            identity === old
+              ? {
+                  ...old,
+                  algorithm: 19,
+                  fingerprint: signingFingerprint,
+                  certificate: `/crypto/keys/${signingFingerprint}/${old.certificateSha256}.asc`,
+                  classicalProfile: {
+                    curve: "nist-p521",
+                    keyVersion: 6,
+                    signingKeys: ["8".repeat(64)],
+                  },
+                }
+              : identity
+          ),
+          correspondence: {
+            fingerprint: old.fingerprint,
+            encryptionKey: "7".repeat(40),
+            algorithm: 18,
+            certificate: old.certificate,
+            certificateSha256: old.certificateSha256,
+          },
+        })
+      )
+    )
+    const dir = mkdtempSync(join(tmpdir(), "email-signature-"))
+    try {
+      await writeEmailSignatures(dir, next)
+      const text = readFileSync(join(dir, emailSignatureTextPath), "utf8")
+      const html =
+        parsed(readFileSync(join(dir, emailSignatureHtmlPath), "utf8")).body
+          .textContent ?? ""
+      for (const form of [text, html.replaceAll("\u00a0", " ")]) {
+        expect(form).toContain(
+          "Mail encryption fingerprint: 4820 FA93 8BA2 573D E08E  4FAD 45B4 B546 0D72 A034"
+        )
+        const half = Array<string>(8).fill("9999").join(" ")
+        expect(form).toContain(`Site signing fingerprint: ${half}  ${half}`)
+        expect(form).toContain(next.sha256)
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it("sit at the repository root, not under public/", () => {
     expect(emailSignatureTextPath).toBe("signature.txt")
     expect(emailSignatureHtmlPath).toBe("signature.html")

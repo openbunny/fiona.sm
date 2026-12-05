@@ -13,15 +13,30 @@ export type SignaturePolicy = {
 }
 
 export type EmailSignatureInput = {
-  readonly fingerprint: string
+  readonly mailFingerprint: string
+  readonly signingFingerprint: string
   readonly siteOrigin: string
   readonly policy?: SignaturePolicy | undefined
 }
 
 export async function writeEmailSignatures(
   root: string,
-  input: EmailSignatureInput
+  pinned: ParsedPolicy
 ): Promise<void> {
+  const classical = pinned.policy.identities.find(
+    ({ role }) => role === "classical"
+  )
+  if (!classical)
+    throw new Error(
+      "Cannot publish an email signature without the classical signing certificate"
+    )
+  const input = {
+    mailFingerprint:
+      pinned.policy.correspondence?.fingerprint ?? classical.fingerprint,
+    signingFingerprint: classical.fingerprint,
+    siteOrigin: pinned.policy.origin,
+    policy: signaturePolicy(pinned),
+  }
   await writeFile(
     join(root, emailSignatureTextPath),
     buildEmailSignatureText(input)
@@ -80,14 +95,26 @@ function assertOrigin(siteOrigin: string): string {
   return siteOrigin
 }
 
-export function buildEmailSignatureText(input: EmailSignatureInput): string {
-  const rows = fingerprintRows(input.fingerprint)
+function fingerprintFields(input: EmailSignatureInput) {
+  const mail = fingerprintRows(input.mailFingerprint)
+  const signing = fingerprintRows(input.signingFingerprint)
+  if (mail.top === signing.top && mail.bottom === signing.bottom) {
+    return [{ label: "Mail encryption and site signing fingerprint", ...mail }]
+  }
+  return [
+    { label: "Mail encryption fingerprint", ...mail },
+    { label: "Site signing fingerprint", ...signing },
+  ]
+}
 
+export function buildEmailSignatureText(input: EmailSignatureInput): string {
   return [
     "---",
     "",
     "Please find my PGP key attached. Other attachments may include signatures for transmitted files.",
-    `Fingerprint: ${rows.top}  ${rows.bottom}`,
+    ...fingerprintFields(input).map(
+      ({ label, top, bottom }) => `${label}: ${top}  ${bottom}`
+    ),
     `${canaryLabel}${assertOrigin(input.siteOrigin)}/canary`,
     ...(input.policy
       ? ["", `Post-quantum ${policyLine(input.siteOrigin, input.policy)}`]
@@ -99,8 +126,8 @@ export function buildEmailSignatureText(input: EmailSignatureInput): string {
 }
 
 export function buildEmailSignatureHtml(input: EmailSignatureInput): string {
-  const rows = fingerprintRows(input.fingerprint)
   const origin = assertOrigin(input.siteOrigin)
+  const canaryUrl = `${origin}/canary`
   const half = (group: string): string =>
     `<span style="${fingerprintStyle}">${group}</span>`
 
@@ -108,8 +135,11 @@ export function buildEmailSignatureHtml(input: EmailSignatureInput): string {
     `<div style="${proseStyle}">`,
     `  <p style="margin: 0 0 14px">--</p>`,
     `  <p style="margin: 0 0 3px">${attachmentLine}</p>`,
-    `  <p style="margin: 0 0 3px">Fingerprint: ${half(rows.top)}&nbsp; ${half(rows.bottom)}</p>`,
-    `  <p style="margin: 0 0 14px">${canaryLabel}<a href="${origin}">${origin}</a></p>`,
+    ...fingerprintFields(input).map(
+      ({ label, top, bottom }) =>
+        `  <p style="margin: 0 0 3px">${label}: ${half(top)}&nbsp; ${half(bottom)}</p>`
+    ),
+    `  <p style="margin: 0 0 14px">${canaryLabel}<a href="${canaryUrl}">${canaryUrl}</a></p>`,
     ...(input.policy
       ? [
           `  <p style="margin: 0 0 14px">post-quantum ${policyLine(origin, input.policy).replace(/sha256 ([0-9a-f]{64})$/u, `sha256 <span style="${digestStyle}">$1</span>`)}</p>`,

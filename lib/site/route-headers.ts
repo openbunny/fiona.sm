@@ -280,4 +280,32 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
     source: "/crypto/*",
     headers: crossOriginRead,
   },
+  {
+    source: "/crypto/keys/:fingerprint/:digest.asc",
+    headers: [
+      { key: "Content-Type", value: "application/pgp-keys" },
+      { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+    ],
+  },
+  {
+    source: "/crypto/policy/:epoch.json",
+    headers: [
+      { key: "Content-Type", value: "application/json" },
+      { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
+    ],
+  },
+  {
+    source: "/crypto/policy/:name.sig",
+    headers: [
+      { key: "Content-Type", value: "application/pgp-signature" },
+      { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
+    ],
+  },
+  {
+    source: "/crypto/signatures/*",
+    headers: [
+      { key: "Content-Type", value: "application/pgp-signature" },
+      { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
+    ],
+  },
 ]

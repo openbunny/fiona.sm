@@ -19,16 +19,23 @@ import {
   verifyStaging,
   writeStaging,
 } from "@/lib/pqc/ceremony"
+import {
+  assertOwnedPublicSite,
+  assertPrivateStaging,
+} from "@/lib/pqc/ceremony-paths"
+import { planClassicalRotation } from "@/lib/pqc/classical-rotation"
 import { sopChecker } from "@/lib/pqc/checker"
 import { type Evaluation, type Finding, evaluate } from "@/lib/pqc/evaluate"
 import { runGate } from "@/lib/pqc/gate"
-import { algorithmNames, parsePolicy, sha256Hex } from "@/lib/pqc/policy"
-import { localSite, remoteSite } from "@/lib/pqc/site"
-import { lockState } from "@/lib/pqc/state"
 import {
-  signaturePolicy,
-  writeEmailSignatures,
-} from "@/lib/publish/email-signature"
+  algorithmNames,
+  maxPolicyBytes,
+  parsePolicy,
+  sha256Hex,
+} from "@/lib/pqc/policy"
+import { localSite, readRegularFile, remoteSite } from "@/lib/pqc/site"
+import { lockState, replaceState } from "@/lib/pqc/state"
+import { writeEmailSignatures } from "@/lib/publish/email-signature"
 
 const log = consola
   .create({ stdout: process.stderr, stderr: process.stderr })
@@ -86,6 +93,8 @@ async function keyExpiryWarnings(site: string, now: Date) {
 }
 
 function keyPaths(options: {
+  classicalSigningSubkey?: string
+  outgoingClassicalSigningSubkey?: string
   compositeKey?: string
   hashKey?: string
   outgoingCompositeKey?: string
@@ -93,23 +102,35 @@ function keyPaths(options: {
 }): KeyPaths {
   return {
     incoming: {
+      ...(options.classicalSigningSubkey
+        ? { classical: options.classicalSigningSubkey }
+        : {}),
       composite: options.compositeKey,
       "hash-based": options.hashKey,
     },
     outgoing: {
+      ...(options.outgoingClassicalSigningSubkey
+        ? { classical: options.outgoingClassicalSigningSubkey }
+        : {}),
       composite: options.outgoingCompositeKey,
       "hash-based": options.outgoingHashKey,
     },
   }
 }
 
-function report(evaluation: Evaluation, json: boolean) {
+function report(
+  evaluation: Evaluation,
+  json: boolean,
+  details?: Record<string, unknown>
+) {
   if (json) {
-    process.stdout.write(`${JSON.stringify(evaluation, null, 2)}\n`)
+    process.stdout.write(
+      `${JSON.stringify({ ...evaluation, ...details }, null, 2)}\n`
+    )
     return
   }
   printFindings(evaluation.findings)
-  const summary = `policy epoch ${evaluation.epoch} (${evaluation.phase}), ${evaluation.status}${evaluation.witnessed ? "" : ", unwitnessed"}`
+  const summary = `policy epoch ${evaluation.epoch} (${evaluation.phase}), ${evaluation.status}, local history: ${evaluation.localHistory}`
   if (evaluation.status === "failed") log.error(summary)
   else log.success(summary)
 }
@@ -215,6 +236,12 @@ program
     })
   )
 
+async function readAnchorFile(path: string) {
+  const bytes = await readRegularFile(path, maxPolicyBytes)
+  if (!bytes) throw new Error(`anchor file missing: ${path}`)
+  return parsePolicy(bytes)
+}
+
 program
   .command("verify")
   .description("Verify a site against a trust anchor and remembered state")
@@ -237,66 +264,205 @@ program
     "--trust-anchor-sha256 <hex>",
     "SHA-256 of --trust-anchor recorded out of band; the run fails on a mismatch"
   )
+  .option(
+    "--require-current",
+    "Fail unless all required statements are authenticated and current on the local clock"
+  )
+  .option(
+    "--require-existing-state",
+    "Require a previous observation in --state"
+  )
+  .option(
+    "--migrate-state",
+    "Bind version 1 history to the verified policy origin and retain the original file"
+  )
   .option("--json", "Machine-readable output")
   .action(
     (options: {
       site?: string
       remote?: string
       trustAnchor?: string
+      requireCurrent?: boolean
+      requireExistingState?: boolean
+      migrateState?: boolean
       trustAnchorSha256?: string
       state?: string
       json?: boolean
     }) =>
       guarded(async () => {
-        if (!options.site && !options.remote) {
-          throw new Error("pass --site <dir> or --remote <origin>")
-        }
-        if (options.trustAnchorSha256 !== undefined) {
-          if (!/^[0-9a-f]{64}$/iu.test(options.trustAnchorSha256)) {
+        let stage = "arguments"
+        const anchorSource = options.trustAnchor
+          ? "supplied-file"
+          : "repository-pin"
+        const expectedDigest = options.trustAnchorSha256?.toLowerCase() ?? null
+        let actualDigest: string | null = null
+        const anchorEvidence = () => ({
+          source: anchorSource,
+          expectedDigest,
+          actualDigest,
+          matchesExpected:
+            expectedDigest === null || actualDigest === null
+              ? null
+              : expectedDigest === actualDigest,
+          independentAcquisition: "unverified",
+        })
+        try {
+          if (
+            (options.requireExistingState || options.migrateState) &&
+            !options.state
+          ) {
+            throw new Error("state options require --state")
+          }
+          if (!options.site && !options.remote) {
+            throw new Error("pass --site <dir> or --remote <origin>")
+          }
+          if (options.trustAnchorSha256 !== undefined) {
+            if (!/^[0-9a-f]{64}$/iu.test(options.trustAnchorSha256)) {
+              throw new Error(
+                `--trust-anchor-sha256 must be 64 hexadecimal digits, not ${JSON.stringify(options.trustAnchorSha256)}`
+              )
+            }
+            if (!options.trustAnchor) {
+              throw new Error("--trust-anchor-sha256 needs --trust-anchor")
+            }
+          }
+          stage = "anchor"
+          const anchor = options.trustAnchor
+            ? await readAnchorFile(options.trustAnchor)
+            : loadAnchor()
+          actualDigest = anchor.sha256
+          if (
+            options.trustAnchorSha256 !== undefined &&
+            anchor.sha256 !== options.trustAnchorSha256.toLowerCase()
+          ) {
             throw new Error(
-              `--trust-anchor-sha256 must be 64 hexadecimal digits, not ${JSON.stringify(options.trustAnchorSha256)}`
+              `--trust-anchor hashes to ${anchor.sha256}, not the recorded ${options.trustAnchorSha256}`
             )
           }
-          if (!options.trustAnchor) {
-            throw new Error("--trust-anchor-sha256 needs --trust-anchor")
+          if (!options.trustAnchor && !options.json) {
+            log.warn(
+              "using the repository's pinned anchor; pass --trust-anchor with independently obtained bytes for an independent check"
+            )
           }
-        }
-        const anchor = options.trustAnchor
-          ? parsePolicy(readFileSync(options.trustAnchor))
-          : loadAnchor()
-        if (
-          options.trustAnchorSha256 !== undefined &&
-          anchor.sha256 !== options.trustAnchorSha256.toLowerCase()
-        ) {
-          throw new Error(
-            `--trust-anchor hashes to ${anchor.sha256}, not the recorded ${options.trustAnchorSha256}`
-          )
-        }
-        if (!options.trustAnchor && !options.json) {
-          log.warn(
-            "using the repository's pinned anchor; pass --trust-anchor with independently obtained bytes for an independent check"
-          )
-        }
-        const lock = options.state ? await lockState(options.state) : undefined
-        try {
-          const evaluation = await evaluate({
-            anchor,
-            reader: options.remote
-              ? remoteSite(options.remote)
-              : localSite(options.site ?? "out"),
-            checker: sopChecker(),
-            now: new Date(),
-            state: lock?.state,
-          })
-          if (lock && evaluation.nextState) {
-            await lock.commit(evaluation.nextState)
+          stage = "state-read"
+          const lock = options.state
+            ? await lockState(options.state)
+            : undefined
+          let result: Evaluation
+          let details: Record<string, unknown>
+          let admitted: boolean
+          try {
+            if (options.migrateState && lock?.state?.version !== 1)
+              throw new Error("migration requires an existing version 1 state")
+            if (options.requireExistingState && !lock?.state) {
+              throw new Error("previous monitoring state is missing")
+            }
+            if (lock?.state?.version === 1 && !options.migrateState) {
+              throw new Error(
+                "version 1 state needs an explicit --migrate-state to bind its verified lineage to this origin"
+              )
+            }
+            stage = "verification"
+            const now = new Date()
+            const evaluation = await evaluate({
+              anchor,
+              reader: options.remote
+                ? remoteSite(options.remote)
+                : localSite(options.site ?? "out"),
+              checker: sopChecker(),
+              now,
+              state: lock?.state,
+            })
+            const ended = evaluation.findings
+              .filter((finding) => finding.code === "STATEMENT_ENDED")
+              .map((finding) => finding.subject)
+            const freshness =
+              evaluation.status !== "authenticated"
+                ? "undetermined"
+                : ended.length
+                  ? "ended"
+                  : "current"
+            admitted =
+              evaluation.status !== "failed" &&
+              (!options.requireCurrent || freshness === "current")
+            let persistence = lock ? "skipped" : "disabled"
+            if (lock && admitted && evaluation.nextState) {
+              stage = "state-write"
+              await lock.commit(evaluation.nextState)
+              persistence = "saved"
+            }
+            result = evaluation
+            details = {
+              anchor: anchorEvidence(),
+              mode: options.requireCurrent ? "require-current" : "verify",
+              admitted,
+              freshness,
+              ended,
+              clock: { source: "local", observedAt: now.toISOString() },
+              persistence,
+            }
+          } finally {
+            try {
+              await lock?.release()
+            } catch (error) {
+              stage = "state-release"
+              throw error
+            }
           }
-          report(evaluation, Boolean(options.json))
-          return evaluation.status === "failed" ? exitFailed : 0
-        } finally {
-          await lock?.release()
+          report(result, Boolean(options.json), details)
+          if (!admitted && options.requireCurrent && !options.json)
+            log.error("current authentication required")
+          return admitted ? 0 : exitFailed
+        } catch (error) {
+          if (!options.json) throw error
+          process.stdout.write(
+            JSON.stringify({
+              status: "failed",
+              admitted: false,
+              stage,
+              anchor: anchorEvidence(),
+              reason: error instanceof Error ? error.message : String(error),
+              persistence:
+                stage === "state-write" || stage === "state-release"
+                  ? "uncertain"
+                  : "skipped",
+            }) + "\n"
+          )
+          return exitUsage
         }
       })
+  )
+
+const state = program
+  .command("state")
+  .description("Manage local monitoring evidence")
+state
+  .command("reset <path>")
+  .description("Archive local history and start a new observation sequence")
+  .action((path: string) =>
+    guarded(async () => {
+      const archive = await replaceState(path)
+      log.info(
+        `prior history retained at ${archive}; the next observation initializes new history`
+      )
+      return 0
+    })
+  )
+state
+  .command("import <source> <path>")
+  .description(
+    "Import trusted origin-bound local evidence and archive the previous state"
+  )
+  .action((source: string, path: string) =>
+    guarded(async () => {
+      const archive = await replaceState(path, source)
+      log.info(
+        archive
+          ? `imported local history; previous state retained at ${archive}`
+          : "imported local history"
+      )
+      return 0
+    })
   )
 
 program
@@ -304,7 +470,7 @@ program
   .description("Parse a policy file strictly and print it with its SHA-256")
   .action((file: string) =>
     guarded(async () => {
-      const parsed = parsePolicy(readFileSync(file))
+      const parsed = await readAnchorFile(file)
       process.stdout.write(
         `${JSON.stringify({ sha256: parsed.sha256, policy: parsed.policy }, null, 2)}\n`
       )
@@ -329,6 +495,7 @@ program
       hashKey?: string
     }) =>
       guarded(async () => {
+        assertOwnedPublicSite(checkoutRoot, options.site)
         const pinned = loadAnchor()
         const { policy } = pinned
         if (policy.phase === "legacy") {
@@ -365,7 +532,10 @@ program
           paths,
           reader,
           certificate,
-          checker
+          checker,
+          ...(classical.classicalProfile
+            ? ([classical.classicalProfile] as const)
+            : [])
         )
         const pin = await checkedPin(anchorDir, pinned)
         const work = await mkdtemp(
@@ -401,11 +571,81 @@ const ceremony = program
   )
 
 ceremony
+  .command("prepare-policy")
+  .description(
+    "Write the canonical classical-rotation proposal before the owner signs any artifact"
+  )
+  .requiredOption("--classical-cert <file>", "Incoming public certificate")
+  .addOption(
+    new Option(
+      "--classical-profile <curve>",
+      "Required curve for the certification primary and every signer"
+    )
+      .choices(["nist-p521", "nist-p384"])
+      .makeOptionMandatory()
+  )
+  .requiredOption(
+    "--signing-subkey <fingerprint>",
+    "Full fingerprint of the daily signing subkey"
+  )
+  .option(
+    "--spare-signing-subkey <fingerprint>",
+    "Full fingerprint of a pre-authorized spare"
+  )
+  .requiredOption("--issued <instant>", "Policy start")
+  .requiredOption("--expires <instant>", "Policy end")
+  .option("--site <dir>", "Existing signed site", "public")
+  .action(
+    (options: {
+      classicalCert: string
+      classicalProfile: "nist-p521" | "nist-p384"
+      signingSubkey: string
+      spareSigningSubkey?: string
+      issued: string
+      expires: string
+      site: string
+    }) =>
+      guarded(async () => {
+        const plan = await planClassicalRotation({
+          anchor: loadAnchor(),
+          reader: localSite(options.site),
+          checker: sopChecker(),
+          classicalCertificate: readFileSync(options.classicalCert),
+          curve: options.classicalProfile,
+          signingKeys: [
+            options.signingSubkey,
+            ...(options.spareSigningSubkey ? [options.spareSigningSubkey] : []),
+          ],
+          issued: options.issued,
+          expires: options.expires,
+        })
+        process.stdout.write(plan.policy.bytes)
+        return 0
+      })
+  )
+
+ceremony
   .command("plan")
   .description("Stage the next policy epoch and print the signing commands")
   .requiredOption("--staging <dir>", "New, empty staging directory")
-  .requiredOption("--composite-cert <file>", "ML-DSA+EdDSA public certificate")
-  .requiredOption("--hash-cert <file>", "SLH-DSA public certificate")
+  .option(
+    "--candidate-policy <file>",
+    "Reviewed canonical proposal from prepare-policy"
+  )
+  .option(
+    "--candidate-site <dir>",
+    "Private directory containing the new wrappers and fiona.asc"
+  )
+  .option(
+    "--classical-signing-subkey <fingerprint>",
+    "Select an authorized incoming or retained signing subkey"
+  )
+  .option(
+    "--outgoing-classical-signing-subkey <fingerprint>",
+    "Select an outgoing authorized signing subkey"
+  )
+  .option("--composite-cert <file>", "ML-DSA+EdDSA public certificate")
+  .option("--hash-cert <file>", "SLH-DSA public certificate")
   .option("--composite-key <file>", "Secret key path to print in commands")
   .option("--hash-key <file>", "Secret key path to print in commands")
   .option(
@@ -422,53 +662,123 @@ ceremony
       "Policy phase (default: the pinned phase, or dual when it is legacy)"
     ).choices(["dual", "pq"])
   )
-  .requiredOption("--issued <instant>", "Policy start, YYYY-MM-DDTHH:MM:SSZ")
-  .requiredOption("--expires <instant>", "Policy end, at most 400 days later")
+  .option("--issued <instant>", "Policy start, YYYY-MM-DDTHH:MM:SSZ")
+  .option("--expires <instant>", "Policy end, at most 400 days later")
   .option("--site <dir>", "Directory holding the signed artifacts", "public")
   .action(
     (options: {
       staging: string
-      compositeCert: string
-      hashCert: string
+      compositeCert?: string
+      hashCert?: string
+      candidatePolicy?: string
+      candidateSite?: string
+      classicalSigningSubkey?: string
+      outgoingClassicalSigningSubkey?: string
       compositeKey?: string
       hashKey?: string
       outgoingCompositeKey?: string
       outgoingHashKey?: string
       phase?: "dual" | "pq"
-      issued: string
-      expires: string
+      issued?: string
+      expires?: string
       site: string
     }) =>
       guarded(async () => {
+        assertPrivateStaging(checkoutRoot, options.staging)
         const anchor = loadAnchor()
+        const checker = sopChecker()
+        const reader = localSite(options.site)
+        const candidate =
+          options.candidateSite && localSite(options.candidateSite)
         const classicalCertificate = readFileSync(
-          join(options.site, "fiona.asc")
+          join(options.candidateSite ?? options.site, "fiona.asc")
         )
-        const plan = await planActivation({
-          anchor,
-          classicalCertificate,
-          identities: [
-            {
-              role: "composite",
-              certificate: readFileSync(options.compositeCert),
-            },
-            { role: "hash-based", certificate: readFileSync(options.hashCert) },
-          ],
-          phase:
-            options.phase ??
-            (anchor.policy.phase === "legacy" ? "dual" : anchor.policy.phase),
-          issued: options.issued,
-          expires: options.expires,
-          checker: sopChecker(),
-        })
-        const verified = await requireClassicallySigned(
-          plan.steps
-            .map((step) => step.input)
-            .filter((path) => !path.startsWith("/crypto/")),
-          localSite(options.site),
-          classicalCertificate,
-          sopChecker()
-        )
+        const prepare = async () => {
+          if (options.candidatePolicy || options.candidateSite) {
+            if (!options.candidatePolicy || !candidate)
+              throw new Error(
+                "classical rotation requires both --candidate-policy and --candidate-site"
+              )
+            if (
+              options.compositeCert ||
+              options.hashCert ||
+              options.issued ||
+              options.expires ||
+              options.phase
+            ) {
+              throw new Error(
+                "the reviewed candidate policy supplies the certificates, phase and dates"
+              )
+            }
+            const proposed = parsePolicy(readFileSync(options.candidatePolicy))
+            const profile = proposed.policy.identities.find(
+              (identity) => identity.role === "classical"
+            )?.classicalProfile
+            if (!profile)
+              throw new Error("candidate policy has no classical profile")
+            const plan = await planClassicalRotation({
+              anchor,
+              reader,
+              checker,
+              classicalCertificate,
+              candidate,
+              curve: profile.curve,
+              signingKeys: profile.signingKeys,
+              issued: proposed.policy.issued,
+              expires: proposed.policy.expires,
+            })
+            if (plan.policy.sha256 !== proposed.sha256)
+              throw new Error(
+                "the candidate certificate, predecessor or policy fields changed since prepare-policy"
+              )
+            return plan
+          }
+          if (
+            !options.compositeCert ||
+            !options.hashCert ||
+            !options.issued ||
+            !options.expires
+          ) {
+            throw new Error(
+              "supply the certificates and dates, or a reviewed classical rotation proposal"
+            )
+          }
+          return planActivation({
+            anchor,
+            classicalCertificate,
+            reader,
+            identities: [
+              {
+                role: "composite",
+                certificate: readFileSync(options.compositeCert),
+              },
+              {
+                role: "hash-based",
+                certificate: readFileSync(options.hashCert),
+              },
+            ],
+            phase:
+              options.phase ??
+              (anchor.policy.phase === "legacy" ? "dual" : anchor.policy.phase),
+            issued: options.issued,
+            expires: options.expires,
+            checker,
+          })
+        }
+        const plan = await prepare()
+        const verified = candidate
+          ? new Map(
+              [...plan.files].filter(([path]) => !path.startsWith("/crypto/"))
+            )
+          : await requireClassicallySigned(
+              anchor.policy.artifacts.map((artifact) => artifact.path),
+              reader,
+              classicalCertificate,
+              checker,
+              anchor.policy.identities.find(
+                (identity) => identity.role === "classical"
+              )?.classicalProfile
+            )
         const pin = await checkedPin(anchorDir, anchor)
         const work = `${resolve(options.staging)}.work`
         try {
@@ -490,7 +800,7 @@ ceremony
             options.site,
             keyPaths(options),
             work,
-            await freezeInputs(work, verified),
+            await freezeInputs(work, verified, plan.policy),
             anchor.policy,
             { lockRoot: checkoutRoot, pin: await freezePin(work, pin) }
           )
@@ -552,6 +862,8 @@ ceremony
   .option("--site <dir>", "Directory to promote into", "public")
   .action((options: { staging: string; site: string }) =>
     guarded(async () => {
+      assertOwnedPublicSite(checkoutRoot, options.site)
+      assertPrivateStaging(checkoutRoot, options.staging)
       const result = await finalizeStaging({
         staging: options.staging,
         site: options.site,
@@ -559,14 +871,7 @@ ceremony
         lockRoot: checkoutRoot,
         checker: sopChecker(),
         now: new Date(),
-        onPinned: async (pinned) => {
-          const { canary } = await import("@/lib/canary/canary")
-          await writeEmailSignatures(checkoutRoot, {
-            fingerprint: canary.fingerprint,
-            siteOrigin: canary.siteOrigin,
-            policy: signaturePolicy(pinned),
-          })
-        },
+        beforePin: (pinned) => writeEmailSignatures(checkoutRoot, pinned),
       })
       log.success(
         result.kind === "promoted"

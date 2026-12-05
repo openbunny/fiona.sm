@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { readSignature } from "openpgp"
 import { describe, expect, it } from "vitest"
 
 import { canary } from "@/lib/canary/canary"
@@ -16,7 +15,7 @@ import { fingerprintRows } from "@/lib/canary/fingerprint"
 import { formatLongDateTime } from "@/lib/iso-date"
 import {
   binaryFromPublicKey,
-  verifiedClearsignedArmor,
+  verifiedClearsigned,
   verifyClearsigned,
 } from "@/lib/openpgp-armor"
 import {
@@ -28,7 +27,10 @@ import { buildWkdPolicy, wkdKeyHref, wkdPolicyHref } from "@/lib/publish/wkd"
 
 const root = process.cwd()
 const isoInstant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/
-const signatureBegin = "-----BEGIN PGP SIGNATURE-----"
+const { policy } = loadAnchor()
+const mailFingerprint =
+  policy.correspondence?.fingerprint.toUpperCase() ?? canary.fingerprint
+const mailHref = policy.correspondence?.certificate ?? canary.publicKeyHref
 
 function asOfLines(statement: string): (string | undefined)[] {
   return [...statement.matchAll(/^as of (.+):$/gm)].map((match) => match[1])
@@ -36,26 +38,11 @@ function asOfLines(statement: string): (string | undefined)[] {
 
 async function signatureCreatedAt(path: string): Promise<Date> {
   const publicKey = readFileSync(join(root, "public/fiona.asc"), "utf8")
-  const armored = await verifiedClearsignedArmor(
+  const verified = await verifiedClearsigned(
     readFileSync(join(root, path), "utf8"),
     publicKey
   )
-  const begin = armored.indexOf(signatureBegin)
-
-  if (begin === -1) {
-    throw new Error(`No signature block in ${path}`)
-  }
-
-  const signature = await readSignature({
-    armoredSignature: armored.slice(begin),
-  })
-  const created = signature.packets.at(0)?.created
-
-  if (!(created instanceof Date)) {
-    throw new Error(`No signature creation time in ${path}`)
-  }
-
-  return created
+  return new Date(verified.signatureCreatedAt)
 }
 
 async function cleartextOf(path: string): Promise<string> {
@@ -92,9 +79,9 @@ describe("published files track lib/canary/canary.ts", () => {
     expect(served.trimEnd()).toBe(
       buildSecurityTxt({
         email: canary.email,
-        fingerprint: canary.fingerprint,
+        fingerprint: mailFingerprint,
         siteOrigin: canary.siteOrigin,
-        publicKeyHref: canary.publicKeyHref,
+        publicKeyHref: mailHref,
         expires: canary.renewBy,
         policyUrl: `${canary.siteOrigin}${securityPolicyHref}`,
       }).trimEnd()
@@ -111,9 +98,9 @@ describe("published files track lib/canary/canary.ts", () => {
       buildSecurityPolicy({
         name: canary.name,
         email: canary.email,
-        fingerprint: canary.fingerprint,
+        fingerprint: mailFingerprint,
         siteOrigin: canary.siteOrigin,
-        publicKeyHref: canary.publicKeyHref,
+        publicKeyHref: mailHref,
         statementHref: canary.statementHref,
       }).trimEnd()
     )
@@ -121,7 +108,8 @@ describe("published files track lib/canary/canary.ts", () => {
 
   it("the pasteable signature files match the canary", () => {
     const input = {
-      fingerprint: canary.fingerprint,
+      mailFingerprint,
+      signingFingerprint: canary.fingerprint,
       siteOrigin: canary.siteOrigin,
       policy: signaturePolicy(loadAnchor()),
     }
@@ -140,7 +128,12 @@ describe("published files track lib/canary/canary.ts", () => {
     expect(served).toContain(`Name: ${canary.displayName}`)
     expect(served).toContain(`Contact: ${canary.email}`)
     expect(served).toContain(`Site: ${canary.siteOrigin}`)
-    expect(served).toContain(`Key: ${canary.algorithm}`)
+    expect(served).toContain(
+      `classical signing certificate: ${canary.publicKeyHref}`
+    )
+    expect(served).toContain("/canary#post-quantum")
+    expect(served).toContain("/posts.asc")
+    expect(served).toContain("/.well-known/security.txt")
     expect(served).toContain(canary.statementHref)
     expect(served).toContain(canary.publicKeyHref)
     expect(served).toContain(securityPolicyHref)
@@ -162,10 +155,12 @@ describe("published files track lib/canary/canary.ts", () => {
     expect(served).not.toMatch(/\d{4}-\d{2}-\d{2}/)
   })
 
-  it("the wkd key is the binary form of the published key", async () => {
+  it("the wkd key is the binary form of the correspondence certificate", async () => {
     const served = readFileSync(join(root, `public${wkdKeyHref(canary.email)}`))
     expect(new Uint8Array(served)).toStrictEqual(
-      await binaryFromPublicKey(canary.publicKey)
+      await binaryFromPublicKey(
+        readFileSync(join(root, "public", mailHref), "utf8")
+      )
     )
   })
 

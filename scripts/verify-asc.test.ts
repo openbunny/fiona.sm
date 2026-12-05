@@ -22,6 +22,9 @@ import { archiveKeyName } from "@/lib/canary/canary-history"
 import { buildCanaryPlaintext } from "@/lib/renew/canary-text"
 import { formatLongDate, formatLongDateTime } from "@/lib/iso-date"
 
+import { loadAnchor } from "@/lib/pqc/anchor"
+import { serializePolicy } from "@/lib/pqc/policy"
+
 const root = process.cwd()
 const script = join(root, "scripts/verify-asc.ts")
 const signedOn = canary.signedOn
@@ -37,6 +40,9 @@ afterEach(() => {
 function fixtureRoot(): string {
   const dir = mkdtempSync(join(tmpdir(), "verify-asc-"))
   fixtures.push(dir)
+  cpSync(join(root, "lib/pqc/anchor"), join(dir, "lib/pqc/anchor"), {
+    recursive: true,
+  })
 
   mkdirSync(join(dir, "public/.well-known"), { recursive: true })
   mkdirSync(join(dir, "public/canary"), { recursive: true })
@@ -74,7 +80,12 @@ function archive(dir: string, statement: string, key?: string): void {
 async function runVerify(
   cwd: string
 ): Promise<{ exitCode: number | undefined; stdout: string; stderr: string }> {
-  const result = await execa("bun", ["run", script], { cwd, reject: false })
+  const fixtureConfig = join(cwd, "fixture-canary.ts")
+  const args = existsSync(fixtureConfig) ? ["--preload", fixtureConfig] : []
+  const result = await execa("bun", ["run", ...args, script], {
+    cwd,
+    reject: false,
+  })
   return {
     exitCode: result.exitCode,
     stdout: String(result.stdout),
@@ -121,6 +132,7 @@ const wellKnownHref = "/.well-known/security.txt"
 type SignedFields = {
   readonly canonical?: readonly string[]
   readonly encryption?: readonly string[]
+  readonly mailFingerprint?: string
 }
 
 function signedSecurityTxt(fields: SignedFields): string {
@@ -130,7 +142,7 @@ function signedSecurityTxt(fields: SignedFields): string {
     ...(fields.encryption ?? [
       `Encryption: ${canary.siteOrigin}${canary.publicKeyHref}`,
     ]),
-    `Encryption: openpgp4fpr:${canary.fingerprint.toLowerCase()}`,
+    `Encryption: openpgp4fpr:${fields.mailFingerprint ?? canary.fingerprint.toLowerCase()}`,
     ...(fields.canonical ?? [
       `Canonical: ${canary.siteOrigin}${wellKnownHref}`,
     ]),
@@ -285,7 +297,23 @@ async function signedChain(
     date: new Date(canary.signedAt),
   })
   writeFileSync(join(dir, "public/canary.asc"), head)
-
+  const fingerprint = pair.publicKey.getFingerprint().toUpperCase()
+  writeFileSync(
+    join(dir, "public/.well-known/security.txt"),
+    await sign({
+      message: await createCleartextMessage({
+        text: signedSecurityTxt({ mailFingerprint: fingerprint.toLowerCase() }),
+      }),
+      signingKeys: pair.privateKey,
+    })
+  )
+  writeFileSync(
+    join(dir, "fixture-canary.ts"),
+    [
+      `import { canary } from ${JSON.stringify(join(root, "lib/canary/canary.ts"))}`,
+      `Object.assign(canary, ${JSON.stringify({ fingerprint, previousStatementHash })})`,
+    ].join("\n")
+  )
   return statements
 }
 
@@ -656,6 +684,69 @@ describe("verify-asc public key location", () => {
   )
 })
 
+describe("verify-asc correspondence under a version 2 policy", () => {
+  it(
+    "uses the pinned mail certificate and rejects substitution of the site signer",
+    async () => {
+      const dir = fixtureRoot()
+      const { policy, sha256 } = loadAnchor()
+      const fingerprint = "b".repeat(40)
+      const certificateSha256 = "d".repeat(64)
+      const certificate = `/crypto/keys/${fingerprint}/${certificateSha256}.asc`
+      const candidate = serializePolicy({
+        ...policy,
+        version: 2,
+        epoch: policy.epoch + 1,
+        predecessor: { epoch: policy.epoch, sha256 },
+        correspondence: {
+          fingerprint,
+          encryptionKey: "c".repeat(40),
+          algorithm: 18,
+          certificate,
+          certificateSha256,
+        },
+        identities: policy.identities.map((identity) =>
+          identity.role === "classical"
+            ? {
+                ...identity,
+                algorithm: 19,
+                classicalProfile: {
+                  curve: "nist-p521",
+                  keyVersion: 4,
+                  signingKeys: ["e".repeat(40)],
+                },
+              }
+            : identity
+        ),
+      })
+      const anchor = join(dir, "lib/pqc/anchor")
+      writeFileSync(join(anchor, `${policy.epoch + 1}.json`), candidate)
+      writeFileSync(
+        join(anchor, "pin.json"),
+        JSON.stringify({
+          epoch: policy.epoch + 1,
+          sha256: sha256Hex(candidate),
+        })
+      )
+
+      await securityTxtDeclaring(dir, {
+        mailFingerprint: fingerprint,
+        encryption: [`Encryption: ${canary.siteOrigin}${certificate}`],
+      })
+      const accepted = await runVerify(dir)
+      expect(accepted.stderr).toContain("canary.fingerprint")
+      expect(accepted.stderr).not.toContain("public/.well-known/security.txt")
+      await securityTxtDeclaring(dir, {})
+      const rejected = await runVerify(dir)
+      expect(rejected.exitCode).not.toBe(0)
+      expect(rejected.stderr).toContain(
+        `no Encryption field names openpgp4fpr:${fingerprint}`
+      )
+    },
+    timeout
+  )
+})
+
 describe("verify-asc chain", () => {
   const newest = "2026-07-26"
   const middle = "2026-06-26"
@@ -670,7 +761,30 @@ describe("verify-asc chain", () => {
 
       const result = await runVerify(dir)
 
-      expect(chainFailures(result.stderr)).toEqual([])
+      expect(result.stderr).toBe("")
+      expect(result.exitCode).toBe(0)
+    },
+    timeout
+  )
+
+  it(
+    "reads the predecessor only from authenticated cleartext",
+    async () => {
+      const dir = fixtureRoot()
+      await signedChain(dir, dates)
+      const head = join(dir, "public/canary.asc")
+      const original = readFileSync(head, "utf8")
+      const marker = "-----BEGIN PGP SIGNATURE-----"
+      writeFileSync(
+        head,
+        original.replace(
+          marker,
+          `${marker}\nprevious statement: sha256:${"f".repeat(64)}`
+        )
+      )
+      const result = await runVerify(dir)
+      expect(result.stderr).toBe("")
+      expect(result.exitCode).toBe(0)
     },
     timeout
   )

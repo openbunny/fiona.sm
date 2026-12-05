@@ -12,6 +12,13 @@ describe("fingerprintRows", () => {
     })
   })
 
+  it("preserves all 32 octets in v6 display rows", () => {
+    const fpr = "1234abcd".repeat(8)
+    const { top, bottom } = fingerprintRows(fpr)
+    expect(top.length).toBe(bottom.length)
+    expect((top + bottom).replaceAll(" ", "")).toBe(fpr.toUpperCase())
+  })
+
   it("accepts lowercase hex and internal whitespace", () => {
     expect(
       fingerprintRows("ae1b 22ce 50a9 bf41 8806 db1d 7206 8ec0 1b6a 2cf8")

@@ -1,12 +1,16 @@
 function fingerprintGroups(fingerprint: string): ReadonlyArray<string> {
   const clean = fingerprint.replaceAll(/\s/g, "").toUpperCase()
-  if (!/^[0-9A-F]{40}$/.test(clean)) {
-    throw new Error("OpenPGP v4 fingerprint must be 40 hex characters")
+  if (!/^(?:[0-9A-F]{40}|[0-9A-F]{64})$/.test(clean)) {
+    throw new Error(
+      "Expected a fingerprint with 40 hex characters for v4 or 64 for v6"
+    )
   }
 
   const groups = clean.match(/.{4}/g)
-  if (!groups || groups.length !== 10) {
-    throw new Error("OpenPGP v4 fingerprint must be 40 hex characters")
+  if (!groups) {
+    throw new Error(
+      "Expected a fingerprint with 40 hex characters for v4 or 64 for v6"
+    )
   }
 
   return groups
@@ -18,8 +22,8 @@ export function fingerprintRows(fingerprint: string): {
 } {
   const groups = fingerprintGroups(fingerprint)
   return {
-    top: groups.slice(0, 5).join(" "),
-    bottom: groups.slice(5).join(" "),
+    top: groups.slice(0, groups.length / 2).join(" "),
+    bottom: groups.slice(groups.length / 2).join(" "),
   }
 }
 

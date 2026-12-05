@@ -8,4 +8,8 @@
 # was extracted from, there is only one tree here, so it always runs.
 set -eu
 
+if [ "${FIONA_NIX_RUNNER:-}" != 1 ]; then
+    exec nix develop .#agent -c fiona-run sh "$0" "$@"
+fi
+
 just check

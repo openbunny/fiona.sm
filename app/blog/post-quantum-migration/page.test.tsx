@@ -2,12 +2,12 @@
 
 import { cleanup, screen } from "@testing-library/react"
 import { renderToReadableStream } from "react-dom/server"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { requirePostBySlug } from "@/lib/blog/posts"
 import { POST_QUANTUM_MIGRATION_PLATE } from "@/lib/images/plates"
-import { loadAnchor } from "@/lib/pqc/anchor"
-import { formatVersion, verifierFloors } from "@/lib/pqc/checker"
+import * as anchor from "@/lib/pqc/anchor"
+import { extractArticleText } from "@/lib/manifest/article-text"
 import { readPolicyChain } from "@/lib/pqc/policy-chain"
 
 const slug = "post-quantum-migration"
@@ -88,13 +88,15 @@ describe("PostQuantumMigrationPage", () => {
     }
   })
 
-  it("states the epoch and digest the site pins", async () => {
+  it("renders the signed activation revision after the active pin advances", async () => {
     await renderPost()
-    const pinned = loadAnchor()
-    const text = articleText()
-    expect(text).toContain(`epoch ${String(pinned.policy.epoch)}, sha-256`)
-    expect(text.replaceAll(/\s+/gu, " ")).toContain(pinned.sha256)
-    expect(text).toContain("is pinned on main in commit 5828a6d")
+    const before = extractArticleText(document.body.innerHTML)
+    vi.spyOn(anchor, "readPin").mockReturnValue({
+      epoch: 2,
+      sha256: "ab".repeat(32),
+    })
+    await renderPost()
+    expect(extractArticleText(document.body.innerHTML)).toBe(before)
   })
 
   it("draws the activation chain from the published policies", async () => {
@@ -111,11 +113,11 @@ describe("PostQuantumMigrationPage", () => {
     }
   })
 
-  it("names the same verifier floors in its prose as the gate enforces", async () => {
+  it("names the verifier floors at activation", async () => {
     await renderPost()
     const text = articleText().replaceAll(/\s+/gu, " ")
-    expect(text).toContain(`rpgp ${formatVersion(verifierFloors.rpgp)}`)
-    expect(text).toContain(`sequoia ${formatVersion(verifierFloors.sequoia)}`)
+    expect(text).toContain("rpgp 0.21.1")
+    expect(text).toContain("sequoia 2.5.1")
   })
 
   it("typesets its mathematics as svg named by its tex and keeps the prose lowercase", async () => {

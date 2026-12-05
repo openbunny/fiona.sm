@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
+import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
@@ -21,12 +21,12 @@ describe("cv publication", () => {
 
     const files = paths("public")
     expect(files.filter((file) => /\.typ$/u.test(file))).toEqual([])
-    expect(files.filter((file) => /\.pdf$/u.test(file))).toEqual(
-      existsSync("public/cv.pdf") ? ["public/cv.pdf"] : []
-    )
+    expect(files.filter((file) => /\.pdf$/u.test(file))).toEqual([
+      "public/cv.pdf",
+    ])
   })
 
-  it.skipIf(!existsSync("public/cv.pdf"))("validates the published PDF", () => {
+  it("validates the published PDF", () => {
     const pdf = readFileSync("public/cv.pdf")
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-")
     expect(pdf.length).toBeGreaterThan(1024)

@@ -10,6 +10,11 @@ what the result does and does not prove.
 
 ## Usage
 
+The numbered procedure records the original epoch 0 activation. For a new
+classical rotation, use the [transition procedure](DECEMBER_5_TRANSITION.md).
+Review and sign all final candidate bytes, verify and finalize the public
+outputs, and pass the full release gate before the owner's single commit.
+
 Prerequisites: the Nix shell, the YubiKey, and an encrypted location for the
 new keys on a machine you trust, outside the repository and any synced
 folder. The YubiKey cannot hold ML-DSA or SLH-DSA keys; the new keys are
@@ -120,20 +125,10 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
 
    `just pqc` must pass its Rust interop suite and its integration tests.
 
-7. Create and mount an AES-256 encrypted APFS volume for the key material.
-   It lives in `~/fiona-pqc.sparsebundle`, outside the repository and any
-   synced folder, and asks for its own password:
-
-   ```bash
-   diskutil image create blank --encrypt --size 64m --fs APFS --volumeName fiona-pqc ~/fiona-pqc.sparsebundle
-   ```
-
-   ```bash
-   just pqc-volume-attach
-   ```
-
-   `just pqc-volume-eject` unmounts it; every later session starts with
-   `just pqc-volume-attach`.
+7. The owner provisions an encrypted APFS volume in macOS Disk Utility and
+   mounts it in Finder before entering the project runner. Use the reviewed
+   volume name the following commands expect. The project runner performs
+   no storage activation.
 
 8. Generate the composite key. The password is read silently from the
    terminal and passed on a file descriptor, never on the command line. It
@@ -257,11 +252,7 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
     bun run build:cloudflare && bun run pqc verify --site out --state ~/fiona-pqc-state.json
     ```
 
-18. Detach the volume:
-
-    ```bash
-    just pqc-volume-eject
-    ```
+18. Eject the volume in Finder.
 
 19. Publish the policy SHA-256 from step 12 through a channel the site does
     not control, such as a profile on another service. Readers who check the
@@ -317,7 +308,7 @@ the certificate the pinned policy names before it replaces a published file
 the script, for review):
 
 ```bash
-just pqc-volume-attach && just pqc-resign
+just pqc-resign
 ```
 
 Historical post-quantum proof is not kept. `canary renew` archives the
@@ -357,8 +348,10 @@ it to one file.
 A policy is valid for at most 400 days, and `bun run pqc status` warns when
 fewer than 60 remain. Renew by mounting the volume in the Nix shell and repeating
 steps 12 to 15 and 17 to 22 with the same
-certificates and a new staging directory for the new epoch: the plan then lists only the new policy's signatures, because
-the existing artifact signatures stay valid. Keys are generated with 730-day
+certificates and a new staging directory for the new epoch. Both verifiers
+check each existing sidecar against the exact artifact bytes. A sidecar
+that fails needs a new signature. Re-clearsigning the same text changes the
+wrapper and requires both PQ keys again. Keys are generated with 730-day
 validity, and `pqc status` warns 60 days before one expires. Plan a rotation
 epoch with newly generated keys well before that, while the old keys can still
 sign it: a rotation needs signatures from both the outgoing and the incoming
@@ -383,17 +376,26 @@ so the old epoch's files stay as they were. `finalize` also rewrites
 `signature.txt` and `signature.html` with the new policy digest; paste them
 into the mail signature again.
 
-In the post-quantum evaluator, the `pq` phase stops requiring the YubiKey's
-signature on the artifacts; the build's classical gates (`verify-asc` and
-`manifest verify`) still require the canary's and the manifest's
-clearsignatures in every phase. The evaluator keeps requiring it
-on the policy: the classical key co-signs every policy epoch in every
-phase. Losing it therefore blocks policy changes the same way losing a PQ key
-does. Replacing the classical key is not supported by these commands: while a
-policy is pinned, `bun run canary renew --rotate` refuses before any key use,
-with `.signing.lock` already taken, and `ceremony plan` refuses a classical certificate whose fingerprint
-differs from the pinned one. A classical rotation or recovery needs a design
-and an owner decision first.
+The current policy requires all three roles on every artifact. Successors
+must retain them. The verifier can still parse older schema versions and
+independently pinned historical phase values.
+
+For classical rotation, `ceremony prepare-policy` writes the unsigned version
+2 successor to standard output. Its inputs are the incoming public certificate,
+the selected curve, the full daily signing subkey fingerprint, any spare, and
+the validity window. Save it outside the checkout. The policy pins the existing
+mail certificate and both PQ certificates and names every allowed classical
+signing subkey. Update verifiers before activation. Version 1 readers reject
+the new schema.
+
+After the owner creates the three new clearsigned wrappers in a private
+candidate site, pass that directory and the reviewed proposal to `ceremony
+plan`. The command derives the policy again from the exact public inputs and
+checks its digest against the proposal. Each outgoing policy authority and
+the incoming classical authority signs the proposal. Both PQ keys sign each
+changed wrapper. The signing script takes its policy and wrapper inputs from
+private frozen copies. Retain the staging directory and its sibling `.work`
+until final verification.
 
 ### Deploy paths
 
@@ -408,7 +410,10 @@ commit reaches `main`.
 
 `plan` creates the staging directory only after planning succeeds and never
 overwrites a file. The printed signing script takes `.signing.lock` at the
-checkout root, the same file whatever `--site` points to, so it never runs alongside `canary renew`, `manifest generate`,
+checkout root. Site writes through `resign` and `finalize` require that checkout's
+canonical `public` directory. A symlink or another checkout's public tree is
+refused. Read-only verification and planning can read another export. Keep the
+staging directory outside the checkout. The signing script never runs alongside `canary renew`, `manifest generate`,
 `manifest sign` or `finalize`, and releases it when it exits. Before asking for
 any password it compares the frozen copy of every input and of `pin.json` with
 the live file and stops if one changed; nothing is signed then. It creates a
@@ -430,11 +435,15 @@ reads every staged file once and verifies those exact bytes from epoch 0
 through the pinned epoch to the staged one before it writes anything. It
 refuses `.partial` and `.tmp-*` leftovers in the staging, `public/crypto/` and
 `lib/pqc/anchor/`, a staging that is not the pinned epoch's successor,
-symbolic links and files with different content. It writes the site files
-first, then the anchor, verifies the site again as the new epoch, and writes
-the pin last, then rewrites `signature.txt` and `signature.html` with the new
-policy digest; if that check fails, the pin still names the previous epoch and
-`finalize` can be rerun once the cause is fixed. Identical files and an
+symbolic links and changes to immutable files. A mutable wrapper, signing
+certificate or sidecar can be replaced only if its current bytes match the
+private predecessor snapshot or already equal the verified output. Preserve
+the old bytes in `.work/previous` for review. The command writes the public
+files and anchor, checks the promoted policy, updates the email signatures,
+then advances the active pin. A failure before that last write leaves the old
+pin in place. Rerun after correcting the cause. The file set is recoverable
+across interruption and uses a cooperative lock. Parent-directory checks do
+not protect a checkout against a concurrent writer bypassing that lock. Identical files and an
 identical anchor are accepted on a rerun, and a staging that is already pinned
 is reported as finalized only if the published site still verifies.
 Until the pin is written, `pqc gate` fails because `/crypto/` exists under a
@@ -453,9 +462,8 @@ production key.
 
 Recovering on a new machine from the step 11 backup:
 
-1. Copy the backed-up `fiona-pqc.sparsebundle` to `~/fiona-pqc.sparsebundle`,
-   then `just pqc-volume-attach`; it mounts at `/Volumes/fiona-pqc` with the
-   same file names, so every recipe works unchanged.
+1. The owner mounts the recovery copy in Finder under the volume name the
+   reviewed ceremony expects.
 2. In the Nix shell, rerun the step 11 drill against `/Volumes/fiona-pqc`
    for both keys, and compare both fingerprints (step 10) with the pinned
    policy (`bun run pqc status`).

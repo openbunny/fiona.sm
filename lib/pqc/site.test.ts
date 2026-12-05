@@ -30,7 +30,11 @@ beforeAll(async () => {
     else if (request.url === "/redirect") {
       response.writeHead(302, { location: "/canary.asc" }).end()
     } else if (request.url === "/error") response.writeHead(500).end()
-    else if (request.url === "/huge") {
+    else if (request.url === "/declared-large") {
+      response.writeHead(200, { "content-length": maxArtifactBytes + 1 })
+      response.flushHeaders()
+      response.end()
+    } else if (request.url === "/huge") {
       response.writeHead(200)
       response.end(Buffer.alloc(maxArtifactBytes + 1))
     } else response.writeHead(404).end()
@@ -125,6 +129,20 @@ describe("remoteSite", () => {
     expect(() => remoteSite("http://127.0.0.1:9")).not.toThrow()
   })
 
+  it("requires a canonical transport origin and literal asset path", async () => {
+    for (const value of [
+      "https://user@site.test",
+      "https://site.test/a",
+      "https://site.test?x",
+      "https://site.test/#a",
+    ]) {
+      expect(() => remoteSite(value)).toThrow("canonical origin")
+    }
+    for (const value of ["/%2e%2e/file", "/a?b", "/a#b", "/./file", "/a//b"]) {
+      await expect(remoteSite(origin).read(value)).rejects.toThrow("site path")
+    }
+  })
+
   it("reads, reports 404 as absent and refuses errors, redirects and oversize", async () => {
     const site = remoteSite(origin)
     expect(new TextDecoder().decode(await site.read("/canary.asc"))).toBe(
@@ -134,5 +152,6 @@ describe("remoteSite", () => {
     await expect(site.read("/error")).rejects.toThrow(/HTTP 500/u)
     await expect(site.read("/redirect")).rejects.toThrow()
     await expect(site.read("/huge")).rejects.toThrow(/exceeds/u)
+    await expect(site.read("/declared-large")).rejects.toThrow(/exceeds/u)
   })
 })

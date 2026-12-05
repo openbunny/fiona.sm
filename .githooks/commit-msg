@@ -6,6 +6,10 @@
 
 set -eu
 
+if [ "${FIONA_NIX_RUNNER:-}" != 1 ]; then
+    exec nix develop .#agent -c fiona-run sh "$0" "$@"
+fi
+
 if [ -x node_modules/.bin/commitlint ]; then
     node_modules/.bin/commitlint --config commitlint.config.mjs --edit "$1"
 fi

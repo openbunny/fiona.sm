@@ -189,7 +189,8 @@ describe("TickerboxCliPage", () => {
     const entry = manifestEntryForSlug("tickerbox-cli", readManifestLookup())
 
     if (entry !== undefined) {
-      expect(screen.getByText(entry.sha256)).toBeTruthy()
+      const note = document.querySelector("aside")
+      expect(note?.textContent).toContain(entry.sha256)
     }
 
     expect(

@@ -6,13 +6,28 @@ import {
   readSignature,
   verify,
 } from "openpgp"
-import type { Key } from "openpgp"
+import type { Key, KeyID } from "openpgp"
 
 const clearsignedBegin = "-----BEGIN PGP SIGNED MESSAGE-----"
 const signatureBegin = "-----BEGIN PGP SIGNATURE-----"
 const signatureEnd = "-----END PGP SIGNATURE-----"
 const publicKeyBegin = "-----BEGIN PGP PUBLIC KEY BLOCK-----"
 const publicKeyEnd = "-----END PGP PUBLIC KEY BLOCK-----"
+
+const parserLimits = {
+  maxDecompressedMessageSize: 4 * 1024 * 1024,
+  ignoreMalformedPackets: false,
+  ignoreUnsupportedPackets: false,
+}
+
+function checkReadableText(input: string): void {
+  if (
+    /\r(?!\n)|\p{Bidi_Control}/u.test(input) ||
+    /(?![\t\n\r])\p{Cc}/u.test(input)
+  ) {
+    throw new Error("OpenPGP text contains unsupported control characters")
+  }
+}
 
 function mapAlgorithm(name: string): string {
   if (name === "ed25519" || name === "eddsaLegacy") {
@@ -61,6 +76,9 @@ function onlyArmoredBlock(
   ends: readonly string[],
   label: string
 ): string {
+  if (input.length > 4 * 1024 * 1024)
+    throw new Error("OpenPGP armor exceeds size limit")
+  checkReadableText(input)
   const armored = input.trim()
   const first = begins.at(0)
   const last = ends.at(-1)
@@ -90,7 +108,7 @@ async function parsePublicKey(
     [publicKeyEnd],
     "Public key"
   )
-  const keys = await readKeys({ armoredKeys: armored })
+  const keys = await readKeys({ armoredKeys: armored, config: parserLimits })
   const key = keys.at(0)
 
   if (keys.length !== 1 || key === undefined) {
@@ -102,14 +120,30 @@ async function parsePublicKey(
   return { key, armored }
 }
 
-async function verifyClearsignedBlock(
+type VerifiedSignature = {
+  readonly primaryFingerprint: string
+  readonly signerFingerprint: string
+  readonly signatureCreatedAt: string
+  readonly hashAlgorithm: number
+}
+
+function verifiedSigner(key: Key, keyID: KeyID) {
+  const keys = key.getKeys(keyID)
+  if (keys.length !== 1 || !keys[0]) {
+    throw new Error(
+      "Verified signature has no unambiguous signing key in the certificate"
+    )
+  }
+  return {
+    primaryFingerprint: key.getFingerprint().toLowerCase(),
+    signerFingerprint: keys[0].getFingerprint().toLowerCase(),
+  }
+}
+
+export async function verifyClearsignedBlock(
   clearsigned: string,
   armoredKey: string
-): Promise<{
-  cleartext: string
-  armored: string
-  signatureCreatedAt: string
-}> {
+): Promise<VerifiedSignature & { cleartext: string; armored: string }> {
   const armored = onlyArmoredBlock(
     clearsigned,
     [clearsignedBegin, signatureBegin],
@@ -117,11 +151,15 @@ async function verifyClearsignedBlock(
     "Clearsigned message"
   )
   const { key } = await parsePublicKey(armoredKey)
-  const message = await readCleartextMessage({ cleartextMessage: armored })
+  const message = await readCleartextMessage({
+    cleartextMessage: armored,
+    config: parserLimits,
+  })
   const result = await verify({
     message,
     verificationKeys: key,
     expectSigned: true,
+    config: parserLimits,
   })
   const verifiedSignature = result.signatures.at(0)
   if (result.signatures.length !== 1 || verifiedSignature === undefined) {
@@ -136,6 +174,8 @@ async function verifyClearsignedBlock(
   const created = packet?.created
   if (
     signature.packets.length !== 1 ||
+    !packet ||
+    packet.hashAlgorithm === null ||
     created === null ||
     created === undefined
   ) {
@@ -143,6 +183,8 @@ async function verifyClearsignedBlock(
   }
 
   return {
+    ...verifiedSigner(key, verifiedSignature.keyID),
+    hashAlgorithm: packet.hashAlgorithm,
     cleartext: result.data,
     armored,
     signatureCreatedAt: `${created.toISOString().slice(0, 19)}Z`,
@@ -219,7 +261,12 @@ export async function clearsignedCleartext(
     [signatureEnd],
     "Clearsigned message"
   )
-  return (await readCleartextMessage({ cleartextMessage: armored })).getText()
+  return (
+    await readCleartextMessage({
+      cleartextMessage: armored,
+      config: parserLimits,
+    })
+  ).getText()
 }
 
 export async function verifiedClearsignedArmor(
@@ -234,9 +281,17 @@ export async function verifiedDetachedSignature(
   data: Uint8Array,
   armoredSignature: string,
   armoredKey: string
-): Promise<{ signerFingerprint: string; signatureCreatedAt: string }> {
+): Promise<VerifiedSignature> {
   const { key } = await parsePublicKey(armoredKey)
-  const signature = await readSignature({ armoredSignature })
+  const signature = await readSignature({
+    armoredSignature: onlyArmoredBlock(
+      armoredSignature,
+      [signatureBegin],
+      [signatureEnd],
+      "Detached signature"
+    ),
+    config: parserLimits,
+  })
   if (signature.packets.length !== 1) {
     throw new Error(
       `Detached signature has ${signature.packets.length} packets, expected exactly one`
@@ -253,6 +308,7 @@ export async function verifiedDetachedSignature(
     signature,
     verificationKeys: key,
     expectSigned: true,
+    config: parserLimits,
     format: "binary",
   })
   const verified = result.signatures.at(0)
@@ -260,12 +316,19 @@ export async function verifiedDetachedSignature(
     throw new Error("Detached signature verification produced no result")
   }
   await verified.verified
-  const created = signature.packets.at(0)?.created
-  if (created === null || created === undefined) {
+  const packet = signature.packets.at(0)
+  const created = packet?.created
+  if (
+    !packet ||
+    packet.hashAlgorithm === null ||
+    created === null ||
+    created === undefined
+  ) {
     throw new Error("Verified signature has no creation time")
   }
   return {
-    signerFingerprint: key.getFingerprint().toLowerCase(),
+    ...verifiedSigner(key, verified.keyID),
+    hashAlgorithm: packet.hashAlgorithm,
     signatureCreatedAt: `${created.toISOString().slice(0, 19)}Z`,
   }
 }

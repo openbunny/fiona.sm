@@ -13,7 +13,6 @@ import {
   PostArticle,
 } from "@/components/blog/post-article"
 import { postMetadata } from "@/lib/blog/post-metadata"
-import { readPin } from "@/lib/pqc/anchor"
 import { type TrustPolicy, algorithmNames } from "@/lib/pqc/policy"
 import { readPolicyChain } from "@/lib/pqc/policy-chain"
 
@@ -754,7 +753,10 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
             display
             tex="\begin{aligned} & \mathrm{accept}(P_{n+1}) \\ \iff{} & \mathrm{pred}(P_{n+1}) = \bigl(n, \mathrm{SHA256}(P_n)\bigr) \\ & {} \land P_n \preceq P_{n+1} \\ & {} \land \forall k \in S_n \cup (K_{n+1} \setminus K_n) : \mathrm{Vrfy}_k(P_{n+1}) \end{aligned}"
           />
-          <PolicyEpochChain chain={chain} pin={readPin()} />
+          <PolicyEpochChain
+            chain={chain}
+            pin={{ epoch: ACTIVATION_EPOCH, sha256: activation.sha256 }}
+          />
           <Paragraph>
             epoch 0 names only the yubikey, so epoch 1 needs all three keys. the
             classical key stays in <MathFormula tex="S_n" /> in every phase.

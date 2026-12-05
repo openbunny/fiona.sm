@@ -16,6 +16,8 @@ export type SubjectIdentity = {
   readonly origin: string
   readonly fingerprint: string
   readonly userIds: readonly string[]
+  readonly correspondence?:
+    { readonly fingerprint: string; readonly certificate: string } | undefined
 }
 
 type SubjectCheck = (cleartext: string, identity: SubjectIdentity) => void
@@ -102,9 +104,21 @@ const securityTxt: SubjectCheck = (text, identity) => {
   if (!values("canonical").includes(canonical)) {
     throw new Error(`no Canonical field names ${canonical}`)
   }
-  if (!values("encryption").includes(`openpgp4fpr:${identity.fingerprint}`)) {
+  const fingerprint =
+    identity.correspondence?.fingerprint ?? identity.fingerprint
+  const encryption = values("encryption")
+  if (!encryption.includes(`openpgp4fpr:${fingerprint}`)) {
+    throw new Error(`no Encryption field names openpgp4fpr:${fingerprint}`)
+  }
+  if (
+    identity.correspondence &&
+    (encryption.length !== 2 ||
+      !encryption.includes(
+        joinOrigin(identity.origin, identity.correspondence.certificate)
+      ))
+  ) {
     throw new Error(
-      `no Encryption field names openpgp4fpr:${identity.fingerprint}`
+      "Encryption must name the policy's correspondence certificate and its fingerprint"
     )
   }
 }

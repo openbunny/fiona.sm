@@ -36,29 +36,55 @@ function sop(version: string, verify: string) {
   return `if [ "$1" = version ]; then ${version}; else ${verify}; fi`
 }
 
+const signingFingerprint = "a".repeat(64)
+const primaryFingerprint = "b".repeat(64)
+const otherFingerprint = "c".repeat(64)
+
 beforeAll(async () => {
   bin = await mkdtemp(join(tmpdir(), "pqc-checker-"))
-  const binary = 'echo "2026-12-04T00:00:00Z AAAA BBBB mode:binary"'
+  const binary = `echo "2026-12-04T00:00:00Z ${signingFingerprint.toUpperCase()} ${primaryFingerprint.toUpperCase()} mode:binary"`
   await tool("good-rsopv", sop(rsopvVersion, binary))
   await tool(
     "good-sqop",
-    sop(sqopVersion, 'echo "2026-12-04T00:00:00Z aaaa bbbb mode:binary"')
+    sop(
+      sqopVersion,
+      `echo "2026-12-04T00:00:00Z ${signingFingerprint} ${primaryFingerprint} mode:binary"`
+    )
   )
   await tool(
     "text-sqop",
-    sop(sqopVersion, 'echo "2026-12-04T00:00:00Z aaaa bbbb mode:text"')
+    sop(
+      sqopVersion,
+      `echo "2026-12-04T00:00:00Z ${signingFingerprint} ${primaryFingerprint} mode:text"`
+    )
   )
   await tool(
     "text-rsopv",
-    sop(rsopvVersion, 'echo "2026-12-04T00:00:00Z aaaa bbbb mode:text"')
+    sop(
+      rsopvVersion,
+      `echo "2026-12-04T00:00:00Z ${signingFingerprint} ${primaryFingerprint} mode:text"`
+    )
   )
   await tool(
     "other-sqop",
-    sop(sqopVersion, 'echo "2026-12-04T00:00:00Z cccc bbbb mode:binary"')
+    sop(
+      sqopVersion,
+      `echo "2026-12-04T00:00:00Z ${otherFingerprint} ${primaryFingerprint} mode:binary"`
+    )
+  )
+  await tool(
+    "reversed-sqop",
+    sop(
+      sqopVersion,
+      `echo "2026-12-04T00:00:00Z ${primaryFingerprint} ${signingFingerprint} mode:binary"`
+    )
   )
   await tool(
     "later-sqop",
-    sop(sqopVersion, 'echo "2026-12-05T00:00:00Z aaaa bbbb mode:binary"')
+    sop(
+      sqopVersion,
+      `echo "2026-12-05T00:00:00Z ${signingFingerprint} ${primaryFingerprint} mode:binary"`
+    )
   )
   await tool(
     "nettle-sqop",
@@ -80,16 +106,22 @@ beforeAll(async () => {
     "double-rsopv",
     sop(
       rsopvVersion,
-      'echo "2026-12-04T00:00:00Z aaaa bbbb mode:binary"; echo "2026-12-04T00:00:00Z cccc dddd mode:binary"'
+      `echo "2026-12-04T00:00:00Z ${signingFingerprint} ${primaryFingerprint} mode:binary"; echo "2026-12-04T00:00:00Z ${otherFingerprint} ${primaryFingerprint} mode:binary"`
     )
   )
   await tool(
     "timeless-rsopv",
-    sop(rsopvVersion, 'echo "yesterday aaaa bbbb mode:binary"')
+    sop(
+      rsopvVersion,
+      `echo "yesterday ${signingFingerprint} ${primaryFingerprint} mode:binary"`
+    )
   )
   await tool(
     "timeless-sqop",
-    sop(sqopVersion, 'echo "yesterday aaaa bbbb mode:binary"')
+    sop(
+      sqopVersion,
+      `echo "yesterday ${signingFingerprint} ${primaryFingerprint} mode:binary"`
+    )
   )
   await tool("reject-rsopv", sop(rsopvVersion, "exit 3"))
   await tool("reject-sqop", sop(sqopVersion, "exit 3"))
@@ -111,6 +143,16 @@ afterAll(async () => {
 const bytes = encoder.encode("x")
 
 describe("combineToolResults", () => {
+  it("requires a result from each verifier even when one has already accepted", () => {
+    expect(
+      combineToolResults([
+        { kind: "valid", signers: ["a"], createdAt: undefined },
+      ])
+    ).toMatchObject({
+      kind: "unavailable",
+    })
+  })
+
   it("requires both implementations to agree", () => {
     expect(
       combineToolResults([
@@ -174,7 +216,8 @@ describe("sopChecker", () => {
   it("accepts a signature both implementations verify with the same signers", async () => {
     expect(await verify("good-rsopv", "good-sqop")).toEqual({
       kind: "valid",
-      signers: ["aaaa", "bbbb"],
+      signers: [primaryFingerprint],
+      signingFingerprint: signingFingerprint,
       createdAt: "2026-12-04T00:00:00Z",
     })
   })
@@ -182,6 +225,12 @@ describe("sopChecker", () => {
   it("reports disagreement on different signature times or signers", async () => {
     expect((await verify("good-rsopv", "later-sqop")).kind).toBe("disagreement")
     expect((await verify("good-rsopv", "other-sqop")).kind).toBe("disagreement")
+  })
+
+  it("requires the same signing and primary fingerprints in their respective positions", async () => {
+    expect((await verify("good-rsopv", "reversed-sqop")).kind).toBe(
+      "disagreement"
+    )
   })
 
   it("reports one rejection as disagreement and two as invalid", async () => {

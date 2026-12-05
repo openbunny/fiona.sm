@@ -30,7 +30,9 @@ to a `<li id="ref-<id>">` in a trailing `<References>` list, with one
 back-link anchor per occurrence for a source cited more than once. `Cite`,
 `CiteGroup`, `References`, `createCitationRegistry` and the `Reference` type
 come from `@openbunny/react`; the data does not — each post declares its own
-`references` array next to the prose that cites it. `PostArticle`
+`references` array next to the prose that cites it. External sources stay in
+that array. A citation of another post on this site is a `relations` entry,
+covered below. `PostArticle`
 (`components/blog/post-article.tsx`) builds one registry per render and
 passes it explicitly to the post body and to `References`, never holding it
 in module-level state, so citation numbers cannot leak or collide between
@@ -40,6 +42,27 @@ capitalised defaults. A back-link anchor for a source cited only once still need
 accessible name (an `aria-label` naming which citation it returns to): a bare
 `^` glyph as the only accessible name is indistinguishable, to assistive tech,
 from every other once-cited source's back-link on the same page.
+
+## Follow-ups and self-cites
+
+A later post names an earlier one in `relations` on its `BlogPost`
+(`lib/blog/posts.ts`). Each entry is `{ role, slug, sha256 }`. `role` is
+`follows` (this post continues that one), `supersedes` (this post replaces
+that one), or `cites` (a reference that is neither). The slug is another
+published post. The sha-256 is an archived revision:
+`public/posts/<slug>/<sha-256>.txt` must exist and hash to that name. One
+post names another at most once. `follows` and `supersedes` are acyclic.
+`cites` may run in both directions.
+
+`lib/blog/self-cite.ts` turns each relation into the `Reference` that
+`PostArticle` prepends to the page's own list. Its id is `self-<slug>`, its
+url is the absolute archive url, and the body cites that id with `Cite`. A
+declared relation the body does not cite fails the render. Inbound lines are
+derived from other posts' `relations`, so the earlier post is not edited and
+its signed `<article>` does not change. `PostRelations` renders both
+directions outside `<article>`.
+
+`docs/adding-a-post.md` is the procedure for declaring one.
 
 ## The `/blog/page/[page]` route template stays in the build manifest at any post count
 

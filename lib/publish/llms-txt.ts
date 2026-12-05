@@ -16,6 +16,8 @@ export type LlmsTxtInput = {
   readonly archiveHrefs: ReadonlyArray<string>
   readonly posts: readonly BlogPost[]
   readonly digests?: ReadonlyMap<string, string>
+  readonly correspondence?:
+    { readonly fingerprint: string; readonly certificate: string } | undefined
   readonly policyHref?: string | undefined
 }
 
@@ -27,7 +29,7 @@ export function buildLlmsTxt(input: LlmsTxtInput): string {
     "",
     `> personal site for ${input.name}, with a blog and a pgp key canary at ${url("/canary")}.`,
     "",
-    `${input.name} publishes a clearsigned statement asserting sole control of one openpgp key. the live document is the signed statement, not this page: verify ${input.statementHref} against the public key at ${input.publicKeyHref}.`,
+    `${input.name} publishes a key canary. read the signed statement at ${input.statementHref} for its assertions and renewal date.`,
     "",
     `- name: ${input.name}`,
     `- email: ${input.email}`,
@@ -53,16 +55,21 @@ export function buildLlmsTxt(input: LlmsTxtInput): string {
           `- [feed](${url(site.feedPath)}): atom feed of posts, most recent first`,
         ]
       : []),
-    `- [public key](${url(input.publicKeyHref)}): openpgp public key (${input.algorithm})`,
-    `- [signed statement](${url(input.statementHref)}): current clearsigned statement`,
+    `- [public key](${url(input.publicKeyHref)}): classical site-signing certificate (${input.algorithm})`,
+    `- [signed statement](${url(input.statementHref)}): published clearsigned statement`,
     `- [disclosure policy](${url(securityPolicyHref)}): where a vulnerability disclosure goes, what is in scope, and the rules`,
-    `- [security.txt](${url(securityTxtHref)}): clearsigned RFC 9116 contact file, naming the disclosure policy above`,
-    `- [web key directory key](${url(wkdKeyHref(input.email))}): the public key in binary form, for gpg --locate-keys ${input.email}`,
+    `- [security.txt](${url(securityTxtHref)}): clearsigned rfc 9116 contact file, naming the disclosure policy above`,
+    ...(input.correspondence
+      ? [
+          `- [correspondence certificate](${url(input.correspondence.certificate)}): encryption for ${input.email}, primary fingerprint ${input.correspondence.fingerprint}`,
+        ]
+      : []),
+    `- [web key directory key](${url(wkdKeyHref(input.email))}): the correspondence certificate in binary form, for gpg --locate-keys ${input.email}`,
     `- [web key directory policy](${url(wkdPolicyHref)}): the policy flags file the direct method requires`,
     ...(input.policyHref === undefined
       ? []
       : [
-          `- [post-quantum trust policy](${url(input.policyHref)}): the pinned rfc 9980 policy naming the keys that sign the canary and the post manifest`,
+          `- [post-quantum trust policy](${url(input.policyHref)}): the canary, post manifest and security.txt each require the classical, composite and hash-based signatures. authentication and expiry are separate checks`,
         ]),
   ]
 

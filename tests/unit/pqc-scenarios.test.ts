@@ -322,7 +322,7 @@ describe("before activation", () => {
     const evaluation = await run(baseSite())
     expect(evaluation.status).toBe("not-activated")
     expect(evaluation.findings.map((f) => f.code)).toEqual([
-      "UNWITNESSED",
+      "NO_LOCAL_HISTORY",
       "NOT_YET_ACTIVE",
     ])
     expect(evaluation.nextState).toBeUndefined()
@@ -342,6 +342,22 @@ describe("activation", () => {
       composite: "2026-12-05T00:00:00Z",
       "hash-based": "2026-12-05T00:00:00Z",
     })
+  })
+
+  it("rejects state bound to another policy origin and a regressed observer clock", async () => {
+    const { files } = await activatedSite()
+    const first = (await run(files)).nextState
+    if (first?.version !== 2) throw new Error("expected bound monitoring state")
+    const foreign = await run(files, {
+      state: { ...first, origin: "https://other.invalid" },
+    })
+    expect(codes(foreign)).toContain("STATE_ORIGIN")
+    const regressed = await run(files, {
+      state: first,
+      at: new Date(Date.parse(first.observedAt) - 600_000),
+    })
+    expect(codes(regressed)).toContain("CLOCK_REGRESSION")
+    expect(regressed.nextState).toBeUndefined()
   })
 
   it("reports a canary past its renew-by date without failing authentication", async () => {
@@ -620,7 +636,8 @@ describe("after activation", () => {
     }
     const evaluation = await run(files, { state })
     expect(codes(evaluation)).toEqual(["ARTIFACT_ROLLBACK"])
-    expect(evaluation.witnessed).toBe(true)
+    expect(evaluation.localHistory).toBe("retained")
+    expect(evaluation.externalWitness).toBeNull()
   })
 
   it("detects one replayed signature even when another signer is newer", async () => {
@@ -781,7 +798,17 @@ describe("coverage of the remaining codes", () => {
       })),
     })
     publishSigned(files, pq, 2, [classical, composite, hashBased])
-    const first = await run(files)
+    expect(codes(await run(files))).toEqual(["POLICY_DOWNGRADE"])
+    const historical = parsePolicy(pq)
+    const verifyHistorical = (state?: VerifierState) =>
+      evaluate({
+        anchor: historical,
+        reader: site(files),
+        checker: checker(),
+        now,
+        state,
+      })
+    const first = await verifyHistorical()
     expect(codes(first)).toEqual([])
     expect(first.nextState?.artifacts["/canary.asc"]?.signedAt).toEqual({
       composite: "2026-12-05T00:00:00Z",
@@ -796,7 +823,7 @@ describe("coverage of the remaining codes", () => {
         },
       },
     }
-    expect(codes(await run(files, { state }))).toEqual(["ARTIFACT_ROLLBACK"])
+    expect(codes(await verifyHistorical(state))).toEqual(["ARTIFACT_ROLLBACK"])
   })
 
   it("keeps the hardware key as a policy signer in the pq phase", async () => {
@@ -1234,7 +1261,7 @@ describe("remembered state under concurrent verification", () => {
       open()
       const [held, waited] = await Promise.all([holder, waiter])
       expect(held.status).toBe("authenticated")
-      expect(waited.witnessed).toBe(true)
+      expect(waited.localHistory).toBe("retained")
       expect([...new Set(codes(waited))]).toEqual(
         olderFirst ? [] : ["ARTIFACT_ROLLBACK"]
       )

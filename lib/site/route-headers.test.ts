@@ -35,6 +35,7 @@ const contentAddressed = [
   "/posts/:slug/:digest.txt",
   "/img/:name",
   ...shareCards,
+  "/crypto/keys/:fingerprint/:digest.asc",
 ]
 
 describe("indexing policy", () => {

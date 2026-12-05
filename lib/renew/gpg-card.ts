@@ -68,14 +68,18 @@ export async function clearsignWithCard(
   label: string,
   logger: Logger = silentLogger
 ): Promise<string> {
-  const serial = cardSerialForKey(await secretKeyListing(key), key)
+  cardSerialForKey(await secretKeyListing(key), key)
   const dir = await mkdtemp(join(tmpdir(), "fiona-canary-"))
   const unsignedPath = join(dir, "statement.txt")
   const signedPath = join(dir, "statement.asc")
 
   try {
-    await writeFile(unsignedPath, plaintext, { encoding: "utf8" })
-    logger.info(`Signing ${label} with card ${serial}`)
+    await writeFile(unsignedPath, plaintext, {
+      encoding: "utf8",
+      mode: 0o600,
+      flag: "wx",
+    })
+    logger.info(`Signing ${label} with ${key}`)
     logger.info("Enter your OpenPGP user PIN when pinentry appears\u2026")
     logger.info("Touch the YubiKey when it blinks (signature UIF is on)\u2026")
     await execa(
@@ -83,6 +87,8 @@ export async function clearsignWithCard(
       [
         "--clearsign",
         "--armor",
+        "--digest-algo",
+        "SHA512",
         "--local-user",
         `${key}!`,
         "--output",

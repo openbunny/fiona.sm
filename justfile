@@ -1,7 +1,5 @@
 set shell := ["bash", "-uc"]
 
-export PATH := `mise bin-paths 2>/dev/null | tr '\n' ':'` + env('PATH')
-
 check_gates := "bun spelling renovate semgrep"
 quality_gates := "bun mobile-layout spelling renovate semgrep osv secrets-history"
 exhaustive_gates := "bun mobile-layout spelling renovate semgrep osv secrets-history bun-e2e pqc"
@@ -66,27 +64,24 @@ osv:
 pqc:
     #!/usr/bin/env bash
     set -euo pipefail
-    cargo test --locked --manifest-path tools/pqc-openpgp/Cargo.toml
-    PQC_INTEGRATION=1 bunx vitest run --project pqc-integration
+    cargo test --offline --locked --manifest-path tools/pqc-openpgp/Cargo.toml
+    just pqc-fixtures
+
+pqc-fixtures:
+    bash scripts/test-classical-recovery.sh
+    PQC_INTEGRATION=1 bun x --no-install vitest run --project pqc-integration
 
 pqc_volume := "/Volumes/fiona-pqc"
-pqc_bundle := "~/fiona-pqc.sparsebundle"
-
-# Mount the encrypted key volume at /Volumes/fiona-pqc.
-pqc-volume-attach:
-    diskutil image attach {{pqc_bundle}}
-
-# Unmount the encrypted key volume.
-pqc-volume-eject:
-    diskutil eject {{pqc_volume}}
-
 # After each canary renewal or post change: re-sign the changed artifacts with both post-quantum keys.
-pqc-resign artifact="" composite="composite" hash="hash-based":
+pqc-resign $artifact="" $composite="composite" $hash="hash-based":
     #!/usr/bin/env bash
     set -euo pipefail
+    umask 077
     commands="$(mktemp)"
     trap 'rm -f "$commands"' EXIT
-    bun run --silent pqc resign {{ if artifact == "" { "" } else { "--artifact " + artifact } }} --composite-key {{pqc_volume}}/{{composite}}.key --hash-key {{pqc_volume}}/{{hash}}.key > "$commands"
+    args=()
+    if [[ -n "$artifact" ]]; then args+=(--artifact "$artifact"); fi
+    bun run --silent pqc resign "${args[@]}" --composite-key "{{pqc_volume}}/$composite.key" --hash-key "{{pqc_volume}}/$hash.key" > "$commands"
     if [[ ! -s "$commands" ]]; then
         echo "pqc resign printed no signing commands; nothing was signed" >&2
         exit 1
@@ -94,42 +89,49 @@ pqc-resign artifact="" composite="composite" hash="hash-based":
     bash -euo pipefail "$commands"
 
 # Stage a policy epoch (activation, rotation, renewal) and save its signing commands beside the staging directory.
-pqc-plan epoch issued=`bun -e 'console.log(new Date().toISOString().slice(0, 16) + ":00Z")'` expires=`bun -e 'console.log(new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 16) + ":00Z")'` composite="composite" hash="hash-based" outgoing_composite="" outgoing_hash="":
+pqc-plan $epoch $issued=`bun -e 'console.log(new Date().toISOString().slice(0, 16) + ":00Z")'` $expires=`bun -e 'console.log(new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 16) + ":00Z")'` $composite="composite" $hash="hash-based" $outgoing_composite="" $outgoing_hash="":
     #!/usr/bin/env bash
     set -euo pipefail
-    accepted={{pqc_volume}}/staging-{{epoch}}.commands
-    if [[ -e "$accepted" ]]; then
-        echo "$accepted already holds a plan; sign it with just pqc-sign {{epoch}}, or plan a new epoch" >&2
+    umask 077
+    [[ "$epoch" =~ ^[0-9]+$ ]] || { echo "Expected a numeric epoch." >&2; exit 2; }
+    base="{{pqc_volume}}/staging-$epoch"
+    accepted="$base.commands"
+    if [[ -e "$accepted" || -L "$accepted" ]]; then
+        echo "$accepted already holds a plan; review it before signing" >&2
         exit 1
     fi
-    pending="$(mktemp {{pqc_volume}}/.staging-{{epoch}}.commands.XXXXXX)"
-    trap 'rm -f "$pending"' EXIT
-    bun run --silent pqc ceremony plan --staging {{pqc_volume}}/staging-{{epoch}} --composite-cert {{pqc_volume}}/{{composite}}.asc --hash-cert {{pqc_volume}}/{{hash}}.asc --composite-key {{pqc_volume}}/{{composite}}.key --hash-key {{pqc_volume}}/{{hash}}.key {{ if outgoing_composite == "" { "" } else { "--outgoing-composite-key " + pqc_volume + "/" + outgoing_composite + ".key" } }} {{ if outgoing_hash == "" { "" } else { "--outgoing-hash-key " + pqc_volume + "/" + outgoing_hash + ".key" } }} --issued {{issued}} --expires {{expires}} > "$pending"
+    pending="$(mktemp "{{pqc_volume}}/.staging-$epoch.commands.XXXXXX")"
+    trap 'rm -f -- "$pending"' EXIT
+    args=()
+    if [[ -n "$outgoing_composite" ]]; then args+=(--outgoing-composite-key "{{pqc_volume}}/$outgoing_composite.key"); fi
+    if [[ -n "$outgoing_hash" ]]; then args+=(--outgoing-hash-key "{{pqc_volume}}/$outgoing_hash.key"); fi
+    bun run --silent pqc ceremony plan --staging "$base" --composite-cert "{{pqc_volume}}/$composite.asc" --hash-cert "{{pqc_volume}}/$hash.asc" --composite-key "{{pqc_volume}}/$composite.key" --hash-key "{{pqc_volume}}/$hash.key" "${args[@]}" --issued "$issued" --expires "$expires" > "$pending"
     if [[ ! -s "$pending" ]]; then
         echo "the planner printed no signing commands; nothing was saved" >&2
         exit 1
     fi
-    ln "$pending" "$accepted"
+    ln -T -- "$pending" "$accepted"
     cat "$accepted"
 
-# Sign a staged epoch: run the saved signing commands in order, stopping at the first failure.
-pqc-sign epoch:
+# Run the owner's reviewed signing commands from the dedicated volume.
+pqc-sign $epoch:
     #!/usr/bin/env bash
     set -euo pipefail
-    script={{pqc_volume}}/staging-{{epoch}}.commands
-    if [[ ! -s "$script" ]]; then
-        echo "$script is missing or empty; run just pqc-plan {{epoch}} first" >&2
+    [[ "$epoch" =~ ^[0-9]+$ ]] || { echo "Expected a numeric epoch." >&2; exit 2; }
+    script="{{pqc_volume}}/staging-$epoch.commands"
+    if [[ ! -f "$script" || -L "$script" || ! -s "$script" ]]; then
+        echo "$script must be a nonempty regular file" >&2
         exit 1
     fi
     bash -euo pipefail "$script"
 
 # Verify a staged epoch as if it were published.
-pqc-verify epoch:
-    bun run pqc ceremony verify --staging {{pqc_volume}}/staging-{{epoch}}
+pqc-verify $epoch:
+    [[ "$epoch" =~ ^[0-9]+$ ]] && bun run pqc ceremony verify --staging "{{pqc_volume}}/staging-$epoch"
 
 # Promote a staged epoch into public/crypto and pin it.
-pqc-finalize epoch:
-    bun run pqc ceremony finalize --staging {{pqc_volume}}/staging-{{epoch}}
+pqc-finalize $epoch:
+    [[ "$epoch" =~ ^[0-9]+$ ]] && bun run pqc ceremony finalize --staging "{{pqc_volume}}/staging-$epoch"
 
 # Cost scales with history, not the tree, hence `quality` not `check`.
 secrets-history:

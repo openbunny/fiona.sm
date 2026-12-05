@@ -13,8 +13,8 @@ export type ManifestDocument = {
 const sha256Pattern = /^[0-9a-f]{64}$/
 const slugPattern = /^[a-z0-9-]+$/
 const entryLinePattern = /^([0-9a-f]{64}) {2}(\S+)$/gm
-const fingerprintLinePattern =
-  /^key fingerprint: ([0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4})$/m
+const fingerprintLinePattern = /^key fingerprint: ([0-9a-f ]+)$/m
+const fingerprintGroupPattern = /^[0-9a-f]{4}$/u
 
 const columnHeader = `sha256${" ".repeat(64 - "sha256".length)}  slug`
 
@@ -41,8 +41,11 @@ function assertSortedUniqueSlugs(entries: readonly ManifestEntry[]): void {
 
 export function buildManifestText(document: ManifestDocument): string {
   assertSortedUniqueSlugs(document.entries)
-  const { top, bottom } = fingerprintRows(document.fingerprint)
-  const fingerprintLine = `${top} ${bottom}`.toLowerCase()
+  const fingerprintLine = /^[0-9a-f]{64}$/iu.test(document.fingerprint)
+    ? document.fingerprint.toLowerCase().replaceAll(/(.{4})(?=.)/gu, "$1 ")
+    : Object.values(fingerprintRows(document.fingerprint))
+        .join(" ")
+        .toLowerCase()
 
   return [
     "post content manifest for fiona <mail@fiona.sm>",
@@ -67,13 +70,17 @@ export function buildManifestText(document: ManifestDocument): string {
 
 export function parseManifestFingerprint(manifestText: string): string {
   const match = fingerprintLinePattern.exec(manifestText)
-  if (match?.[1] === undefined) {
+  const groups = match?.[1]?.split(" ") ?? []
+  if (
+    ![10, 16].includes(groups.length) ||
+    !groups.every((group) => fingerprintGroupPattern.test(group))
+  ) {
     throw new Error(
       'Manifest carries no "key fingerprint: <hex>" line in the expected format'
     )
   }
 
-  return match[1].replaceAll(" ", "").toUpperCase()
+  return groups.join("").toUpperCase()
 }
 
 export function parseManifestEntries(

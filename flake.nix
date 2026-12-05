@@ -12,10 +12,6 @@
       ];
       forEachSystem = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
 
-      # mise.toml and mise.lock stay the version authority for CI's gate
-      # tools. This revision matches them for bun, just, typos, gitleaks,
-      # lychee, actionlint and editorconfig-checker; semgrep, renovate,
-      # osv-scanner, pinact, zizmor and act trail or lead by a patch or minor.
       bunVersion = (builtins.fromJSON (builtins.readFile ./package.json)).engines.bun;
       # Release archives for an engines.bun that nixpkgs has not packaged yet.
       bunReleases."1.4.5" = {
@@ -66,8 +62,6 @@
         pkgs.zizmor
         pkgs.act
         pkgs.editorconfig-checker
-        # Installs the exact mise.lock pins and regenerates .mise/locks/.
-        pkgs.mise
         # `act -n` in `just actions-events` needs a Docker daemon; colima
         # runs one in a Linux VM (`colima start`, `colima stop`).
         pkgs.colima
@@ -76,7 +70,54 @@
 
       # Cloudflare's CLI for zone, bot and certificate settings, which
       # wrangler and cloudflared do not cover (docs/cloudflare-todo.md).
-      opsTools = pkgs: [ pkgs.cf ];
+      gnupgFor =
+        pkgs:
+        pkgs.gnupg.overrideAttrs (old: {
+          version = "2.5.24";
+          src = pkgs.fetchurl {
+            url = "https://gnupg.org/ftp/gcrypt/gnupg/gnupg-2.5.24.tar.bz2";
+            hash = "sha256-vxSdAaK5/MDkWJuK6Gl9PVxVfqSO2Vo/pV3TsRh+YDk=";
+          };
+          # The FreePG patch series and generated configure patch target 2.4.
+          patches = [ (pkgs.path + "/pkgs/by-name/gn/gnupg/fix-libusb-include-path.patch") ];
+          postPatch = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+            substituteInPlace scd/scdaemon.c \
+              --replace-fail '"libpcsclite.so.1"' '"${pkgs.lib.getLib pkgs.pcsclite}/lib/libpcsclite.so.1"'
+          '';
+          # Keep project binaries independent of host GnuPG system policy.
+          configureFlags = builtins.filter (flag: flag != "--sysconfdir=/etc") old.configureFlags;
+        });
+
+      # Bash can read startup files for a noninteractive shell with a socket on stdin.
+      bashFor =
+        pkgs:
+        pkgs.runCommand "fiona-bash" { nativeBuildInputs = [ pkgs.makeBinaryWrapper ]; } ''
+          mkdir -p "$out/bin"
+          makeBinaryWrapper ${pkgs.bash}/bin/bash "$out/bin/bash" --add-flags "--noprofile --norc"
+          makeBinaryWrapper ${pkgs.bash}/bin/bash "$out/bin/sh" --add-flags "--noprofile --norc --posix"
+        '';
+
+      opsTools = pkgs: [
+        pkgs.cf
+        (gnupgFor pkgs)
+        (if pkgs.stdenv.hostPlatform.isDarwin then pkgs.pinentry_mac else pkgs.pinentry-curses)
+        pkgs.yubikey-manager
+        pkgs.openssh
+        pkgs.git
+        (bashFor pkgs)
+        pkgs.coreutils
+        pkgs.gnugrep
+        pkgs.gnused
+        pkgs.gnutar
+        pkgs.gawk
+        pkgs.findutils
+        pkgs.diffutils
+        pkgs.perl
+        pkgs.curl
+        pkgs.cacert
+        pkgs.python3
+        pkgs.bind.dnsutils
+      ];
 
       # Commands docs/adding-a-post.md and docs/architecture.md run.
       authoringTools = pkgs: [
@@ -182,19 +223,86 @@
         pkgs.expect
       ];
 
+      browserFor =
+        pkgs:
+        let
+          inherit (pkgs.stdenv.hostPlatform) system isDarwin;
+          version = "159.0.8154.6";
+          platform = if isDarwin then "mac-arm64" else "linux64";
+          hash =
+            {
+              aarch64-darwin = "sha256-sI576vAqGeLuXtaVX5w4U6uRds1btXuoevu4Lp+BzCk=";
+              x86_64-linux = "sha256-d6ZEL9PIrNO++eEGf8JvXvRkJ30i8OjLWNw+QHej5Fg=";
+            }
+            .${system};
+          src = pkgs.fetchurl {
+            url = "https://cdn.playwright.dev/builds/cft/${version}/${platform}/chrome-headless-shell-${platform}.zip";
+            inherit hash;
+          };
+          unpacked = pkgs.runCommand "chromium-headless-shell-${version}" { } ''
+            mkdir "$out"
+            ${pkgs.unzip}/bin/unzip -q ${src} -d "$out"
+          '';
+          shell =
+            if isDarwin then
+              unpacked
+            else
+              pkgs.playwright-driver.components.chromium-headless-shell.overrideAttrs {
+                src = unpacked;
+              };
+        in
+        pkgs.linkFarm "fiona-playwright-browsers" {
+          chromium_headless_shell-1255 = shell;
+        };
+
+      projectTools =
+        pkgs:
+        gateTools pkgs
+        ++ opsTools pkgs
+        ++ authoringTools pkgs
+        ++ pqcTools pkgs
+        ++ [
+          pkgs.stdenv.cc
+          pkgs.gnumake
+          pkgs.file
+          pkgs.which
+          pkgs.unzip
+          pkgs.taplo
+        ];
+
+      runnerFor =
+        pkgs:
+        pkgs.writeTextFile {
+          name = "fiona-run";
+          destination = "/bin/fiona-run";
+          executable = true;
+          text = ''
+            #!${pkgs.bash}/bin/bash -p
+                        set -euo pipefail
+                        export PATH=${
+                          pkgs.lib.makeBinPath (projectTools pkgs ++ languageServers pkgs ++ nixTools pkgs)
+                        }
+                        export FIONA_PINENTRY=${
+                          if pkgs.stdenv.hostPlatform.isDarwin then
+                            "${pkgs.pinentry_mac}/bin/pinentry-mac"
+                          else
+                            "${pkgs.pinentry-curses}/bin/pinentry"
+                        }
+                        export FIONA_CARGO_VENDOR=${
+                          pkgs.rustPlatform.importCargoLock { lockFile = ./tools/pqc-openpgp/Cargo.lock; }
+                        }
+                        export PLAYWRIGHT_BROWSERS_PATH=${browserFor pkgs}
+                        export SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt
+                        export GIT_SSH=${pkgs.openssh}/bin/ssh
+                        ${builtins.readFile ./scripts/project-environment.sh}
+          '';
+        };
+
       shellFor =
         pkgs:
         pkgs.mkShell {
-          packages =
-            gateTools pkgs
-            ++ opsTools pkgs
-            ++ authoringTools pkgs
-            ++ pqcTools pkgs
-            ++ languageServers pkgs
-            ++ nixTools pkgs;
-          # mise.toml's [env]: browsers live under node_modules, not a
-          # machine-wide cache.
-          PLAYWRIGHT_BROWSERS_PATH = "0";
+          packages = projectTools pkgs ++ languageServers pkgs ++ nixTools pkgs ++ [ (runnerFor pkgs) ];
+          PLAYWRIGHT_BROWSERS_PATH = browserFor pkgs;
           OPENSSL_NO_VENDOR = "1";
         };
     in
@@ -206,6 +314,7 @@
 
       packages = forEachSystem (pkgs: {
         pqc-openpgp = pqcOpenpgpFor pkgs;
+        gnupg = gnupgFor pkgs;
       });
 
       # Building the package runs `cargo test`: the RFC 9980 interop suite

@@ -1,16 +1,28 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
 import { execa } from "execa"
+import {
+  createMessage,
+  createCleartextMessage,
+  enums,
+  readPrivateKey,
+  sign,
+} from "openpgp"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
+import { loadAnchor } from "@/lib/pqc/anchor"
+import { binaryFromPublicKey, verifyClearsigned } from "@/lib/openpgp-armor"
 import { buildManifestText } from "@/lib/manifest/manifest-text"
 import {
   finalizeStaging,
+  verifyStaging,
   planActivation,
   writeStaging,
 } from "@/lib/pqc/ceremony"
+import { wkdKeyHref } from "@/lib/publish/wkd"
+import { planClassicalRotation } from "@/lib/pqc/classical-rotation"
 import { sopChecker } from "@/lib/pqc/checker"
 import { type Evaluation, evaluate } from "@/lib/pqc/evaluate"
 import {
@@ -32,6 +44,9 @@ let classicalFingerprint: string
 let signaturePaths: Record<"composite" | "hash-based", string>
 const keys: Record<string, string> = {}
 const now = new Date()
+const renewBy = new Date(now.getTime() + 30 * 86_400_000)
+  .toISOString()
+  .slice(0, 10)
 
 async function run(
   command: string,
@@ -49,6 +64,12 @@ async function run(
 async function put(root: string, path: string, bytes: Uint8Array | string) {
   await mkdir(dirname(join(root, path)), { recursive: true })
   await writeFile(join(root, path), bytes)
+}
+
+function fixtureKey(role: string) {
+  const key = keys[role]
+  if (!key) throw new Error(`missing fixture key for ${role}`)
+  return key
 }
 
 async function signFile(tool: string, key: string, file: string) {
@@ -75,7 +96,7 @@ beforeAll(async () => {
       "generate-key",
       "--profile",
       "default",
-      "TEST-ONLY classical <test@invalid>",
+      "TEST-ONLY classical <mail@fiona.sm>",
     ]),
     { mode: 0o600 }
   )
@@ -85,6 +106,11 @@ beforeAll(async () => {
     await readFile(keys["classical"])
   )
   await put(site, "/fiona.asc", classicalCert)
+  await put(
+    site,
+    wkdKeyHref("mail@fiona.sm"),
+    await binaryFromPublicKey(new TextDecoder().decode(classicalCert))
+  )
   await writeFile(join(work, "classical.cert"), classicalCert)
   const inspected = JSON.parse(
     new TextDecoder().decode(
@@ -92,15 +118,15 @@ beforeAll(async () => {
     )
   ) as { fingerprint: string }
   classicalFingerprint = inspected.fingerprint.toLowerCase()
-  const userId = "TEST-ONLY classical <test@invalid>"
+  const userId = "TEST-ONLY classical <mail@fiona.sm>"
   for (const [name, body] of [
     [
       "/canary.asc",
       buildCanaryPlaintext({
         name: "TEST-ONLY classical",
-        email: "test@invalid",
-        signedAt: "2026-12-04T10:00:00Z",
-        renewBy: "2027-01-03",
+        email: "mail@fiona.sm",
+        signedAt: now.toISOString().slice(0, 19) + "Z",
+        renewBy,
         moneroBlockHeight: 1,
         moneroBlockHash: "f".repeat(64),
       }),
@@ -115,11 +141,11 @@ beforeAll(async () => {
     [
       "/.well-known/security.txt",
       buildSecurityTxt({
-        email: "test@invalid",
+        email: "mail@fiona.sm",
         fingerprint: classicalFingerprint,
         siteOrigin: "https://fiona.sm",
         publicKeyHref: "/fiona.asc",
-        expires: "2027-01-03",
+        expires: renewBy,
         policyUrl: "https://fiona.sm/security-policy.txt",
       }),
     ],
@@ -268,6 +294,314 @@ describe("RFC 9980 activation with two independent implementations", () => {
     expect(published.status).toBe("authenticated")
   }, 300_000)
 
+  it("renews sidecars over a new classical wrapper even when its cleartext and PQ keys stay the same", async () => {
+    const renewedSite = join(work, "renewed-site")
+    const anchors = join(work, "renewed-anchor")
+    const stage = join(work, "renewal")
+    await cp(site, renewedSite, { recursive: true })
+    await cp(anchorDir, anchors, { recursive: true })
+    const previous = loadAnchor(anchors)
+    const classicalCertificate = await readFile(join(renewedSite, "fiona.asc"))
+    const old = await readFile(join(renewedSite, "canary.asc"), "utf8")
+    const text = await verifyClearsigned(
+      old,
+      classicalCertificate.toString("utf8")
+    )
+    const wrapper = await run(
+      "sqop",
+      ["inline-sign", "--as", "clearsigned", fixtureKey("classical")],
+      text
+    )
+    expect(Buffer.from(wrapper).equals(Buffer.from(old))).toBe(false)
+    await put(renewedSite, "/canary.asc", wrapper)
+    const checker = sopChecker()
+    const reader = localSite(renewedSite)
+    const planned = await planActivation({
+      anchor: previous,
+      classicalCertificate,
+      identities: [
+        {
+          role: "composite",
+          certificate: await readFile(join(work, "composite.cert")),
+        },
+        {
+          role: "hash-based",
+          certificate: await readFile(join(work, "hash-based.cert")),
+        },
+      ],
+      reader,
+      phase: "dual",
+      issued: previous.policy.issued,
+      expires: previous.policy.expires,
+      checker,
+      allowTestOnly: true,
+    })
+    expect(
+      planned.steps
+        .filter((step) => !step.input.startsWith("/crypto/"))
+        .map((step) => step.output)
+        .sort()
+    ).toEqual(Object.values(signaturePaths).sort())
+    await mkdir(stage, { mode: 0o700 })
+    await writeStaging(stage, planned)
+    for (const step of planned.steps) {
+      const file = join(
+        step.input.startsWith("/crypto/") ? stage : renewedSite,
+        step.input
+      )
+      await put(
+        stage,
+        step.output,
+        await signFile("sqop", fixtureKey(step.signer.role), file)
+      )
+    }
+    const sig = signaturePaths.composite
+    const saved = await readFile(join(renewedSite, sig))
+    await put(renewedSite, sig, "a concurrent write")
+    const finalize = () =>
+      finalizeStaging({
+        staging: stage,
+        site: renewedSite,
+        anchorDir: anchors,
+        lockRoot: work,
+        checker,
+        now,
+      })
+    await expect(finalize()).rejects.toThrow(/changed since planning/u)
+    expect(loadAnchor(anchors).sha256).toBe(previous.sha256)
+    await put(renewedSite, sig, saved)
+    expect((await finalize()).epoch).toBe(2)
+    expect((await evaluate({ anchor, reader, checker, now })).status).toBe(
+      "authenticated"
+    )
+  }, 300_000)
+
+  it.each([
+    ["p521", "v4"],
+    ["p521", "v6"],
+    ["p384", "v4"],
+    ["p384", "v6"],
+  ] as const)(
+    "rotates the classical role to %s %s with two authorized subkeys",
+    async (curve, version) => {
+      const runDir = join(work, curve + version)
+      const replacement = join(runDir, "wrapper")
+      const release = join(runDir, "site")
+      const stage = join(runDir, "stage")
+      const anchors = join(runDir, "anchor")
+      await mkdir(runDir, { mode: 0o700 })
+      await cp(site, release, { recursive: true })
+      await cp(anchorDir, anchors, { recursive: true })
+      const keyPath = join(runDir, "fixture.key")
+      const certPath = join(runDir, "fixture.asc")
+      await run("pqc-openpgp", [
+        "classical-fixture",
+        "--curve",
+        curve,
+        "--version",
+        version,
+        "--key-out",
+        keyPath,
+        "--cert-out",
+        certPath,
+      ])
+      const classicalCertificate = await readFile(certPath)
+      const privateKey = await readPrivateKey({
+        armoredKey: await readFile(keyPath, "utf8"),
+      })
+      const checker = sopChecker()
+      const facts = await checker.inspectCertificate(
+        "classical",
+        classicalCertificate
+      )
+      const signingKeys = facts.keys
+        .filter((key) => key.signing)
+        .map((key) => key.fingerprint)
+      expect(signingKeys).toHaveLength(2)
+      const signer = (index: number) => {
+        const key = privateKey
+          .getSubkeys()
+          .find((key) => key.getFingerprint() === signingKeys[index])
+        if (!key) throw new Error("no matching fixture signer")
+        return key.getKeyID()
+      }
+      const previous = loadAnchor(anchors)
+      const request = {
+        anchor: previous,
+        reader: localSite(release),
+        checker,
+        classicalCertificate,
+        curve:
+          curve === "p521" ? ("nist-p521" as const) : ("nist-p384" as const),
+        signingKeys,
+        issued: new Date().toISOString().slice(0, 19) + "Z",
+        expires: previous.policy.expires,
+        allowTestOnly: true,
+      }
+      const proposal = await planClassicalRotation(request)
+      expect(
+        proposal.policy.policy.identities.filter((i) => i.role !== "classical")
+      ).toEqual(
+        previous.policy.identities.filter((i) => i.role !== "classical")
+      )
+      const old = await readFile(join(release, "fiona.asc"), "utf8")
+      const mail = proposal.policy.policy.correspondence
+      if (!mail)
+        throw new Error("the rotation lacks a correspondence certificate")
+      const digest = curve === "p521" ? enums.hash.sha512 : enums.hash.sha384
+      const config = { preferredHashAlgorithm: digest }
+      await put(replacement, "/fiona.asc", classicalCertificate)
+      for (const artifact of previous.policy.artifacts) {
+        let cleartext = await verifyClearsigned(
+          await readFile(join(release, artifact.path), "utf8"),
+          old
+        )
+        if (artifact.path === "/posts.asc")
+          cleartext = buildManifestText({
+            fingerprint: facts.fingerprint,
+            entries: [{ slug: "a-post", sha256: "9".repeat(64) }],
+          }).replace(
+            "fiona <mail@fiona.sm>",
+            "TEST-ONLY classical <mail@fiona.sm>"
+          )
+        if (artifact.path === "/.well-known/security.txt")
+          cleartext = buildSecurityTxt({
+            email: "mail@fiona.sm",
+            fingerprint: mail.fingerprint,
+            siteOrigin: previous.policy.origin,
+            publicKeyHref: mail.certificate,
+            expires: renewBy,
+            policyUrl: "https://fiona.sm/security-policy.txt",
+          })
+        const wrapper = await sign({
+          message: await createCleartextMessage({ text: cleartext }),
+          signingKeys: privateKey,
+          signingKeyIDs: signer(artifact.path === "/canary.asc" ? 1 : 0),
+          config,
+        })
+        await put(replacement, artifact.path, wrapper)
+      }
+      const plan = await planClassicalRotation({
+        ...request,
+        candidate: localSite(replacement),
+      })
+      expect(plan.policy.sha256).toBe(proposal.policy.sha256)
+      await mkdir(stage, { mode: 0o700 })
+      await writeStaging(stage, plan)
+      for (const step of plan.steps) {
+        const source = await readFile(join(stage, step.input))
+        const signed =
+          step.signer.fingerprint === facts.fingerprint
+            ? await sign({
+                message: await createMessage({ binary: source }),
+                signingKeys: privateKey,
+                signingKeyIDs: signer(0),
+                config,
+                detached: true,
+              })
+            : await run("sqop", ["sign", fixtureKey(step.signer.role)], source)
+        await put(stage, step.output, signed)
+      }
+      const verify = () =>
+        verifyStaging(stage, release, anchor, checker, new Date())
+      for (const fp of [
+        facts.fingerprint,
+        ...previous.policy.identities.map((i) => i.fingerprint),
+      ]) {
+        const path = plan.steps.find(
+          (step) =>
+            step.signer.fingerprint === fp &&
+            step.input === "/crypto/policy/2.json"
+        )?.output
+        if (!path) throw new Error(`missing policy signature step for ${fp}`)
+        const signed = await readFile(join(stage, path))
+        await rm(join(stage, path))
+        expect(codes(await verify())).toContain("MISSING_SIGNATURE")
+        await put(stage, path, signed)
+      }
+      const checked = await verify()
+      expect(checked.findings.filter((f) => f.severity === "error")).toEqual([])
+      expect(
+        (
+          await finalizeStaging({
+            staging: stage,
+            site: release,
+            anchorDir: anchors,
+            lockRoot: runDir,
+            checker,
+            now: new Date(),
+          })
+        ).epoch
+      ).toBe(2)
+      const renewed = await planActivation({
+        ...request,
+        anchor: plan.policy,
+        reader: localSite(release),
+        phase: "dual",
+        identities: [
+          {
+            role: "composite",
+            certificate: await readFile(join(work, "composite.cert")),
+          },
+          {
+            role: "hash-based",
+            certificate: await readFile(join(work, "hash-based.cert")),
+          },
+        ],
+      })
+      expect(renewed.policy.policy.epoch).toBe(3)
+      expect(renewed.policy.policy.correspondence).toEqual(mail)
+      expect(renewed.policy.policy.identities).toEqual(
+        plan.policy.policy.identities
+      )
+      const transient = new Error("WKD unavailable during propagation")
+      const published = localSite(release)
+      const shortLived = await evaluate({
+        anchor: plan.policy,
+        reader: published,
+        now: new Date(),
+        checker: {
+          ...checker,
+          async inspectCertificate(...args) {
+            const facts = await checker.inspectCertificate(...args)
+            if (facts.fingerprint !== privateKey.getFingerprint()) return facts
+            return {
+              ...facts,
+              keys: facts.keys.map((key) =>
+                key.signing
+                  ? {
+                      ...key,
+                      expires: new Date(
+                        Date.parse(plan.policy.policy.expires) - 1000
+                      ).toISOString(),
+                    }
+                  : key
+              ),
+            }
+          },
+        },
+      })
+      expect(codes(shortLived)).toContain("CERTIFICATE_MISMATCH")
+      await expect(
+        evaluate({
+          anchor: plan.policy,
+          now: new Date(),
+          checker,
+          reader: {
+            async read(path) {
+              if (path === wkdKeyHref("mail@fiona.sm")) throw transient
+              return published.read(path)
+            },
+          },
+        })
+      ).rejects.toBe(transient)
+      expect(
+        await readFile(join(release, wkdKeyHref("mail@fiona.sm")))
+      ).toEqual(await readFile(join(site, wkdKeyHref("mail@fiona.sm"))))
+    },
+    300_000
+  )
+
   it("rejects a stripped SLH-DSA signature", async () => {
     const path = join(site, signaturePaths["hash-based"])
     const saved = await readFile(path)
@@ -284,6 +618,47 @@ describe("RFC 9980 activation with two independent implementations", () => {
       await writeFile(path, saved)
     }
   }, 300_000)
+
+  it("authenticates the exact signed release delivered under raw and markdown Accept headers", async () => {
+    const { awaitRelease, verifyRelease } = await import("@/lib/pqc/release")
+    const expected = localSite(site)
+    let attempts = 0
+    const result = await awaitRelease(
+      () => {
+        attempts++
+        return verifyRelease({
+          expected,
+          checker: sopChecker(),
+          pin: loadAnchor(anchorDir),
+          root: anchor,
+          now,
+          async request(path) {
+            if (attempts === 1 && path === "/crypto/policy/1.json")
+              return new Response(null, { status: 503 })
+            const bytes = await expected.read(path)
+            if (!bytes) return new Response(null, { status: 404 })
+            let type = "text/plain"
+            if (path.endsWith(".json")) type = "application/json"
+            if (path.endsWith(".sig")) type = "application/pgp-signature"
+            if (path.startsWith("/crypto/keys/") || path === "/fiona.asc") {
+              type = "application/pgp-keys"
+            }
+            return new Response(Buffer.from(bytes), {
+              headers: {
+                "content-type": type,
+                "cache-control": "public, max-age=0, must-revalidate",
+              },
+            })
+          },
+        })
+      },
+      async () => {},
+      () => true
+    )
+    expect(attempts).toBe(2)
+    expect(result.policySha256).toBe(loadAnchor(anchorDir).sha256)
+    expect(result.paths).toBeGreaterThan(12)
+  })
 
   it("rejects a canary changed after signing", async () => {
     const path = join(site, "/canary.asc")
@@ -447,7 +822,7 @@ describe("the printed ceremony commands", () => {
       site,
       { incoming: encrypted },
       signingWork,
-      await freezeInputs(signingWork, siteInputs),
+      await freezeInputs(signingWork, siteInputs, plan.policy),
       undefined,
       { lockRoot: work }
     )

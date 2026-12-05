@@ -56,11 +56,25 @@ describe("PostArticle structured data", () => {
 })
 
 describe("PostArticle reading guide", () => {
-  it.each(posts.filter((post) => post.slug !== "post-quantum-migration"))(
-    "renders no reading guide for $slug, which declares no contents",
+  it.each(posts)(
+    "links to the declared sections of $slug when it has a reading guide",
     async (post) => {
       const document = await renderPost(post.slug)
-      expect(document.querySelector('nav[aria-label="contents"]')).toBeNull()
+      const guide = document.querySelector('nav[aria-label="contents"]')
+      if (
+        ["post-quantum-migration", "what-a-key-transition-preserves"].includes(
+          post.slug
+        )
+      ) {
+        expect(guide).toBeTruthy()
+        const links = guide?.querySelectorAll<HTMLAnchorElement>("a") ?? []
+        expect(links.length).toBeGreaterThan(0)
+        for (const link of links) {
+          expect(document.getElementById(link.hash.slice(1))).toBeTruthy()
+        }
+      } else {
+        expect(guide).toBeNull()
+      }
     }
   )
 })

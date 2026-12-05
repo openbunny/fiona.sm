@@ -373,6 +373,15 @@ describe("verifyClearsigned rejects a signature that does not verify", () => {
 })
 
 describe("verifiedClearsigned", () => {
+  it.each(["\u0000", "\r", "\u001b", "\u202e"])(
+    "rejects unsupported display controls",
+    async (control) => {
+      await expect(
+        verifiedClearsigned(control + statement, fixturePublicKey)
+      ).rejects.toThrow("control characters")
+    }
+  )
+
   it("returns the creation time of the verified signature", async () => {
     const created = new Date("2024-01-02T03:04:05Z")
     const pair = await generateKey({

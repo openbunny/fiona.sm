@@ -10,10 +10,21 @@ import {
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { basename, join } from "node:path"
+import * as readline from "node:readline/promises"
+import { PassThrough } from "node:stream"
+import { createCleartextMessage, generateKey, sign } from "openpgp"
+import * as profile from "@/lib/renew/signing-profile"
+import { loadAnchor } from "@/lib/pqc/anchor"
+import {
+  binaryFromPublicKey,
+  fingerprintFromPublicKey,
+} from "@/lib/openpgp-armor"
+import { sha256Hex } from "@/lib/pqc/policy"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { canary } from "@/lib/canary/canary"
+import { fingerprintLine } from "@/lib/canary/fingerprint"
 import {
   formatCanaryModuleWithPrettier,
   renewCanary,
@@ -162,7 +173,10 @@ function stubDeps(
       return `-----BEGIN PGP SIGNED MESSAGE-----\n\n${plaintext}\n-----BEGIN PGP SIGNATURE-----\nstub\n-----END PGP SIGNATURE-----\n`
     },
     verifyClearsigned: async (clearsigned) => ({
-      cleartext: clearsigned,
+      cleartext: clearsigned.slice(
+        "-----BEGIN PGP SIGNED MESSAGE-----\n\n".length,
+        clearsigned.indexOf("\n-----BEGIN PGP SIGNATURE-----")
+      ),
       signatureCreatedAt: nowIsoUtc(),
     }),
     fingerprintFromPublicKey: async () => canary.fingerprint,
@@ -249,7 +263,10 @@ describe("renewCanary", () => {
     const root = fixtureRoot()
     const { deps, signed } = stubDeps(root, {
       verifyClearsigned: async (clearsigned) => ({
-        cleartext: clearsigned,
+        cleartext: clearsigned.slice(
+          "-----BEGIN PGP SIGNED MESSAGE-----\n\n".length,
+          clearsigned.indexOf("\n-----BEGIN PGP SIGNATURE-----")
+        ),
         signatureCreatedAt: "1999-01-01T00:00:00Z",
       }),
     })
@@ -368,7 +385,10 @@ describe("renewCanary", () => {
     const root = fixtureRoot()
     const { deps, signed } = stubDeps(root, {
       verifyClearsigned: async (clearsigned) => ({
-        cleartext: clearsigned,
+        cleartext: clearsigned.slice(
+          "-----BEGIN PGP SIGNED MESSAGE-----\n\n".length,
+          clearsigned.indexOf("\n-----BEGIN PGP SIGNATURE-----")
+        ),
         signatureCreatedAt: packetSignedAt,
       }),
     })
@@ -396,7 +416,10 @@ describe("renewCanary", () => {
     const root = fixtureRoot()
     const { deps, signed } = stubDeps(root, {
       verifyClearsigned: async (clearsigned) => ({
-        cleartext: clearsigned,
+        cleartext: clearsigned.slice(
+          "-----BEGIN PGP SIGNED MESSAGE-----\n\n".length,
+          clearsigned.indexOf("\n-----BEGIN PGP SIGNATURE-----")
+        ),
         signatureCreatedAt: "2026-08-26T12:01:00Z",
       }),
     })
@@ -1074,6 +1097,247 @@ describe("renewCanary", () => {
     expect(cardQueries).toEqual([])
     expect(signed).toEqual([])
     expect(read(root, "public/canary.asc")).toBe(outgoingStatement)
+  })
+})
+
+describe("candidate canary renewal", () => {
+  async function prepare() {
+    const source = fixtureRoot()
+    const candidate = fixtureRoot()
+    const userIDs = [{ name: "TEST-ONLY", email: "fixture@example.invalid" }]
+    const { publicKey: mailArmor } = await generateKey({
+      type: "curve25519",
+      userIDs,
+    })
+    const mail = await fingerprintFromPublicKey(mailArmor)
+    const mailPath = "/retained-mail.asc"
+    writeFileSync(join(candidate, "public", mailPath), mailArmor)
+    const key = await generateKey({
+      type: "ecc",
+      curve: "nistP521",
+      userIDs,
+      subkeys: [{ sign: true }, { sign: true }],
+      format: "object",
+    })
+    const [subkey, spare] = key.publicKey.getSubkeys()
+    if (!subkey || !spare) throw new Error("Missing fixture signing subkey")
+    const primary = key.publicKey.getFingerprint().toUpperCase()
+    const selected = subkey.getFingerprint().toUpperCase()
+    const anchor = loadAnchor()
+    const pinned = {
+      ...anchor,
+      policy: {
+        ...anchor.policy,
+        correspondence: {
+          fingerprint: mail.toLowerCase(),
+          certificate: mailPath,
+          certificateSha256: sha256Hex(Buffer.from(mailArmor)),
+          encryptionKey: "c".repeat(40),
+          algorithm: 18 as const,
+        },
+      },
+    }
+    const context = {
+      root: candidate,
+      pinned,
+      primary,
+      selected,
+      certificate: key.publicKey.armor(),
+    }
+    const load = vi
+      .spyOn(profile, "loadSigningContext")
+      .mockResolvedValue(context)
+    const signFixture = vi.fn(async (text: string, signer = subkey) =>
+      sign({
+        message: await createCleartextMessage({ text }),
+        signingKeys: key.privateKey,
+        signingKeyIDs: [signer.getKeyID()],
+      })
+    )
+    const { deps } = stubDeps(source, {
+      cardSigningKey: async () => selected,
+      exportPublicKey: async () => key.publicKey.armor(),
+      fingerprintFromPublicKey,
+      binaryFromPublicKey,
+      clearsignWithCard: (text) => signFixture(text),
+    })
+    return {
+      options: { ...live, candidateRoot: candidate },
+      source,
+      candidate,
+      context,
+      load,
+      signFixture,
+      spare,
+      deps,
+      mailArmor,
+      mailPath,
+    }
+  }
+
+  function terminal(answer: (question: string) => string) {
+    const io = new PassThrough()
+    Object.defineProperty(io, "isTTY", { value: true })
+    vi.spyOn(process, "stdin", "get").mockReturnValue(
+      io as unknown as typeof process.stdin
+    )
+    vi.spyOn(process, "stderr", "get").mockReturnValue(
+      io as unknown as typeof process.stderr
+    )
+    vi.spyOn(readline.Interface.prototype, "question").mockImplementation(
+      async (question) => answer(question)
+    )
+  }
+
+  function reviewedDigest(question: string) {
+    const digest = /SHA-256 ([0-9a-f]{64})/u.exec(question)?.[1]
+    if (!digest) throw new Error("Missing review digest")
+    return digest
+  }
+
+  it("rejects a plain rotation flag or a pin change before contacting a signer", async () => {
+    const f = await prepare()
+    await expect(
+      renewCanary({ ...f.options, rotate: true }, f.deps)
+    ).rejects.toThrow("without --rotate")
+    expect(f.load).not.toHaveBeenCalled()
+    f.load.mockResolvedValueOnce(f.context).mockResolvedValueOnce({
+      ...f.context,
+      pinned: { ...f.context.pinned, sha256: "f".repeat(64) },
+    })
+    await expect(renewCanary(f.options, f.deps)).rejects.toThrow(
+      "policy changed"
+    )
+    expect(f.signFixture).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    "slot",
+    "primary",
+    "mail bytes",
+    "missing mail",
+    "mail fingerprint",
+  ] as const)("rejects an incorrect %s before signing", async (detail) => {
+    const f = await prepare()
+    const fingerprint =
+      detail === "primary"
+        ? async () => canary.fingerprint
+        : async (armor: string) =>
+            detail === "mail fingerprint" && armor === f.mailArmor
+              ? f.context.primary
+              : fingerprintFromPublicKey(armor)
+    if (detail === "mail bytes")
+      writeFileSync(join(f.candidate, "public", f.mailPath), "changed")
+    if (detail === "missing mail")
+      rmSync(join(f.candidate, "public", f.mailPath))
+    const deps = {
+      ...f.deps,
+      fingerprintFromPublicKey: fingerprint,
+      ...(detail === "slot"
+        ? { cardSigningKey: async () => f.context.primary }
+        : {}),
+    }
+    await expect(renewCanary(f.options, deps)).rejects.toThrow(
+      /card signing slot and primary|correspondence certificate differs|correspondence primary differs/u
+    )
+    expect(f.signFixture).not.toHaveBeenCalled()
+    expect(read(f.source, "public/canary.asc")).toBe(outgoingStatement)
+  })
+
+  it.each(["no terminal", "wrong digest", "changed input"] as const)(
+    "preserves the candidate and source on %s",
+    async (cause) => {
+      const f = await prepare()
+      if (cause === "no terminal") {
+        vi.spyOn(process, "stdin", "get").mockReturnValue(
+          new PassThrough() as unknown as typeof process.stdin
+        )
+      } else {
+        terminal((question) => {
+          if (cause === "wrong digest") return "unreviewed"
+          const file = /Review (.+) with an independent viewer/u.exec(
+            question
+          )?.[1]
+          if (!file) throw new Error("Missing frozen input path")
+          rmSync(file)
+          writeFileSync(file, "changed")
+          return reviewedDigest(question)
+        })
+      }
+      await expect(renewCanary(f.options, f.deps)).rejects.toThrow(
+        /interactive owner terminal|reviewed digest differs|frozen input changed/u
+      )
+      expect(f.signFixture).not.toHaveBeenCalled()
+      for (const root of [f.source, f.candidate])
+        expect(read(root, "public/canary.asc")).toBe(outgoingStatement)
+    }
+  )
+
+  it("writes the exact reviewed inputs, signed wrappers and digests only to the candidate while retaining mail discovery", async () => {
+    const f = await prepare()
+    terminal(reviewedDigest)
+    await renewCanary(f.options, f.deps)
+    expect(f.signFixture).toHaveBeenCalledTimes(2)
+    const review = readdirSync(f.candidate).find((path) =>
+      path.startsWith("canary-review-")
+    )
+    if (!review) throw new Error("Missing candidate review files")
+    for (const [index, path] of [
+      "public/canary.asc",
+      "public/.well-known/security.txt",
+    ].entries()) {
+      const frozen = join(review, basename(path))
+      const wrapper = read(f.candidate, path)
+      expect(read(f.candidate, frozen + ".unsigned")).toBe(
+        f.signFixture.mock.calls[index]?.[0]
+      )
+      expect(read(f.candidate, frozen + ".signed")).toBe(wrapper)
+      expect(read(f.candidate, frozen + ".sha256")).toBe(
+        sha256Hex(Buffer.from(wrapper)) + "\n"
+      )
+    }
+    const signature = read(f.candidate, "signature.txt").replaceAll("  ", " ")
+    expect(signature).toContain(
+      `Mail encryption fingerprint: ${fingerprintLine(await fingerprintFromPublicKey(f.mailArmor))}`
+    )
+    expect(signature).toContain(
+      `Site signing fingerprint: ${fingerprintLine(f.context.primary)}`
+    )
+    expect(read(f.candidate, "public/fiona.asc")).toBe(f.context.certificate)
+    expect(read(f.candidate, "public/.well-known/security.txt")).toContain(
+      f.mailPath
+    )
+    expect(
+      readFileSync(join(f.candidate, "public", wkdKeyHref(canary.email)))
+    ).toEqual(Buffer.from(await binaryFromPublicKey(f.mailArmor)))
+    expect(read(f.source, "public/canary.asc")).toBe(outgoingStatement)
+    expect(read(f.source, "public/fiona.asc")).toBe(outgoingKey)
+  })
+
+  it("rejects a valid signature from the spare when the daily subkey was selected", async () => {
+    const f = await prepare()
+    terminal(reviewedDigest)
+    const deps = {
+      ...f.deps,
+      clearsignWithCard: (text: string) => f.signFixture(text, f.spare),
+    }
+    await expect(renewCanary(f.options, deps)).rejects.toThrow(
+      "verified signer or digest differs"
+    )
+    expect(read(f.candidate, "public/canary.asc")).toBe(outgoingStatement)
+  })
+
+  it("rejects a valid signature over different plaintext before publication", async () => {
+    const f = await prepare()
+    terminal(reviewedDigest)
+    const deps = {
+      ...f.deps,
+      clearsignWithCard: () => f.signFixture("different text"),
+    }
+    await expect(renewCanary(f.options, deps)).rejects.toThrow(
+      "signed text differs"
+    )
+    expect(read(f.candidate, "public/canary.asc")).toBe(outgoingStatement)
   })
 })
 

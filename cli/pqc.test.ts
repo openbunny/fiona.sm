@@ -4,7 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type * as AnchorModule from "@/lib/pqc/anchor"
 import { anchorDir, checkoutRoot } from "@/lib/pqc/anchor"
-import { type ParsedPolicy, parsePolicy, sha256Hex } from "@/lib/pqc/policy"
+import {
+  type ParsedPolicy,
+  parsePolicy,
+  serializePolicy,
+  sha256Hex,
+} from "@/lib/pqc/policy"
 import type * as SiteModule from "@/lib/pqc/site"
 import type { Evaluation } from "@/lib/pqc/evaluate"
 import type { GateResult } from "@/lib/pqc/gate"
@@ -18,6 +23,9 @@ const stubs = vi.hoisted(() => ({
   lockState: vi.fn(),
   commit: vi.fn(),
   release: vi.fn(),
+  replaceState: vi.fn(),
+  planClassicalRotation: vi.fn(),
+  rm: vi.fn(),
   planActivation: vi.fn(),
   writeStaging: vi.fn(),
   signingCommands: vi.fn<() => string[]>(),
@@ -53,9 +61,16 @@ vi.mock("@/lib/pqc/anchor", async (original) => {
 vi.mock("@/lib/pqc/site", async (original) => ({
   ...(await original<typeof SiteModule>()),
   localSite: () => ({ read: stubs.siteRead }),
+  readRegularFile: async (path: string) => stubs.readFileSync(path),
 }))
 vi.mock("@/lib/pqc/evaluate", () => ({ evaluate: stubs.evaluate }))
-vi.mock("@/lib/pqc/state", () => ({ lockState: stubs.lockState }))
+vi.mock("@/lib/pqc/state", () => ({
+  lockState: stubs.lockState,
+  replaceState: stubs.replaceState,
+}))
+vi.mock("@/lib/pqc/classical-rotation", () => ({
+  planClassicalRotation: stubs.planClassicalRotation,
+}))
 vi.mock("@/lib/pqc/checker", () => ({
   sopChecker: () => ({ inspectCertificate: stubs.inspectCertificate }),
 }))
@@ -73,6 +88,7 @@ vi.mock("@/lib/pqc/ceremony", () => ({
   overlaySite: () => ({ read: async () => undefined }),
 }))
 vi.mock("node:fs/promises", () => ({
+  rm: stubs.rm,
   mkdir: stubs.mkdir,
   mkdtemp: stubs.mkdtemp,
 }))
@@ -98,9 +114,17 @@ function evaluation(overrides: Partial<Evaluation> = {}): Evaluation {
     epoch: 1,
     phase: "dual",
     policySha256: "a".repeat(64),
-    witnessed: false,
+    localHistory: "first-observation",
+    externalWitness: null,
+    policyValidity: "valid",
+    artifactChecks: {},
     findings: [
-      { code: "UNWITNESSED", severity: "notice", subject: "/x", detail: "d" },
+      {
+        code: "NO_LOCAL_HISTORY",
+        severity: "notice",
+        subject: "/x",
+        detail: "d",
+      },
     ],
     nextState: {
       version: 1,
@@ -272,6 +296,44 @@ describe("pqc verify", () => {
     expect(stubs.commit).not.toHaveBeenCalled()
   })
 
+  it("reports an authenticated expired statement but fails monitoring without saving it", async () => {
+    stubs.evaluate.mockResolvedValue(
+      evaluation({
+        findings: [
+          {
+            code: "STATEMENT_ENDED",
+            severity: "notice",
+            subject: "/canary.asc",
+            detail: "ended",
+          },
+        ],
+      })
+    )
+    lockedState()
+    const result = await runCli([...stateArgs, "--require-current"])
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      status: "authenticated",
+      admitted: false,
+      freshness: "ended",
+      persistence: "skipped",
+      externalWitness: null,
+      anchor: { source: "repository-pin", matchesExpected: null },
+    })
+    expect(stubs.commit).not.toHaveBeenCalled()
+  })
+
+  it("refuses a missing history in strict monitoring", async () => {
+    lockedState()
+    const result = await runCli([...stateArgs, "--require-existing-state"])
+    expect(result.exitCode).toBe(2)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      stage: "state-read",
+      admitted: false,
+    })
+    expect(stubs.evaluate).not.toHaveBeenCalled()
+  })
+
   it("reports nothing authenticated when the state cannot be saved", async () => {
     stubs.evaluate.mockResolvedValue(evaluation())
     lockedState()
@@ -288,7 +350,10 @@ describe("pqc verify", () => {
     )
     const run = await runCli(stateArgs)
     expect(run.exitCode).toBe(2)
-    expect(run.stdout).toBe("")
+    expect(JSON.parse(run.stdout)).toMatchObject({
+      stage: "state-read",
+      admitted: false,
+    })
     expect(stubs.evaluate).not.toHaveBeenCalled()
   })
 
@@ -379,7 +444,8 @@ describe("pqc ceremony", () => {
     )
     expect(stubs.freezeInputs).toHaveBeenCalledWith(
       "/tmp/s.work",
-      verifiedInputs
+      verifiedInputs,
+      expect.objectContaining({ sha256: "b".repeat(64) })
     )
     expect(stubs.mkdir).toHaveBeenCalledWith("/tmp/s", { mode: 0o700 })
     expect(stubs.mkdir).toHaveBeenCalledWith("/tmp/s.work", { mode: 0o700 })
@@ -591,5 +657,329 @@ describe("review hardening", () => {
     ])
     expect(run.exitCode).toBe(2)
     expect(stubs.mkdir).not.toHaveBeenCalled()
+  })
+})
+
+describe("monitoring evidence at the CLI", () => {
+  const args = ["verify", "--site", "public", "--json"]
+  const history = "/fixture/retained.json"
+  const prior = evaluation().nextState
+
+  it.each(["--migrate-state", "--require-existing-state"])(
+    "requires a state path for %s",
+    async (flag) => {
+      const run = await runCli([...args, flag])
+      expect(run.exitCode).toBe(2)
+      expect(JSON.parse(run.stdout)).toMatchObject({
+        admitted: false,
+        reason: "state options require --state",
+      })
+      expect(stubs.evaluate).not.toHaveBeenCalled()
+    }
+  )
+
+  it("migrates only previously retained v1 observations and preserves history on refusal", async () => {
+    stubs.lockState.mockResolvedValue({
+      state: prior,
+      commit: stubs.commit,
+      release: stubs.release,
+    })
+    const before = await runCli([...args, "--state", history])
+    expect(JSON.parse(before.stdout)).toMatchObject({
+      stage: "state-read",
+      reason: expect.stringContaining("--migrate-state"),
+    })
+    expect(stubs.commit).not.toHaveBeenCalled()
+    const migrated = {
+      ...prior,
+      version: 2 as const,
+      origin: "https://fiona.sm",
+      observedAt: "2026-12-05T00:00:00.000Z",
+    }
+    stubs.evaluate.mockResolvedValue(
+      evaluation({
+        nextState: migrated as NonNullable<Evaluation["nextState"]>,
+      })
+    )
+    const success = await runCli([
+      ...args,
+      "--state",
+      history,
+      "--migrate-state",
+    ])
+    expect(success.exitCode).toBe(0)
+    expect(stubs.evaluate).toHaveBeenCalledWith(
+      expect.objectContaining({ state: prior })
+    )
+    expect(stubs.commit).toHaveBeenCalledWith(migrated)
+    stubs.lockState.mockResolvedValue({
+      state: migrated,
+      release: stubs.release,
+      commit: stubs.commit,
+    })
+    const duplicate = await runCli([
+      ...args,
+      "--state",
+      history,
+      "--migrate-state",
+    ])
+    expect(JSON.parse(duplicate.stdout)).toMatchObject({
+      admitted: false,
+      persistence: "skipped",
+      stage: "state-read",
+    })
+    expect(stubs.commit).toHaveBeenCalledTimes(1)
+    expect(stubs.release).toHaveBeenCalledTimes(3)
+  })
+
+  it("reports uncertain persistence when the lock cannot be released after commit", async () => {
+    stubs.lockState.mockResolvedValue({
+      state: undefined,
+      commit: stubs.commit,
+      release: stubs.release,
+    })
+    stubs.evaluate.mockResolvedValue(evaluation())
+    stubs.release.mockRejectedValue(new Error("lost lock"))
+    const run = await runCli([...args, "--state", history])
+    expect(run.exitCode).toBe(2)
+    expect(stubs.commit).toHaveBeenCalledOnce()
+    expect(JSON.parse(run.stdout)).toMatchObject({
+      admitted: false,
+      stage: "state-release",
+      persistence: "uncertain",
+      reason: "lost lock",
+    })
+  })
+
+  it("records digest agreement separately from independent acquisition", async () => {
+    const sha256 = sha256Hex(anchorBytes)
+    stubs.evaluate.mockResolvedValue(evaluation())
+    const run = await runCli([
+      ...args,
+      "--trust-anchor",
+      "/fixture/anchor",
+      "--trust-anchor-sha256",
+      sha256.toUpperCase(),
+    ])
+    expect(run.exitCode).toBe(0)
+    expect(JSON.parse(run.stdout).anchor).toEqual({
+      source: "supplied-file",
+      expectedDigest: sha256,
+      actualDigest: sha256,
+      matchesExpected: true,
+      independentAcquisition: "unverified",
+    })
+  })
+
+  it("archives the selected file on reset and imports trusted history in source/destination order", async () => {
+    stubs.replaceState
+      .mockResolvedValueOnce("previous")
+      .mockResolvedValueOnce("older")
+      .mockResolvedValueOnce(undefined)
+    expect((await runCli(["state", "reset", history])).exitCode).toBe(0)
+    expect(
+      (await runCli(["state", "import", "/fixture/trusted", history])).exitCode
+    ).toBe(0)
+    expect(
+      (await runCli(["state", "import", "/fixture/trusted", "/fixture/new"]))
+        .exitCode
+    ).toBe(0)
+    expect(stubs.replaceState.mock.calls).toEqual([
+      [history],
+      [history, "/fixture/trusted"],
+      ["/fixture/new", "/fixture/trusted"],
+    ])
+    expect(stubs.evaluate).not.toHaveBeenCalled()
+  })
+})
+
+describe("reviewed successor at the CLI", () => {
+  const activated = parsePolicy(actualFs.readFileSync("lib/pqc/anchor/1.json"))
+  const previous = activated.policy.identities.find(
+    (identity) => identity.role === "classical"
+  )
+  if (!previous?.certificateSha256)
+    throw new Error("expected a pinned classical predecessor")
+  const daily = "a".repeat(40)
+  const spare = "b".repeat(40)
+  const sha256 = "d".repeat(64)
+  const fingerprint = "c".repeat(40)
+  const profile = {
+    curve: "nist-p521" as const,
+    keyVersion: 4 as const,
+    signingKeys: [daily, spare],
+  }
+  const bytes = Buffer.from(
+    serializePolicy({
+      ...activated.policy,
+      epoch: 2,
+      version: 2,
+      predecessor: { epoch: 1, sha256: activated.sha256 },
+      identities: activated.policy.identities.map((identity) =>
+        identity.role !== "classical"
+          ? identity
+          : {
+              ...identity,
+              algorithm: 19,
+              fingerprint,
+              certificate: `/crypto/keys/${fingerprint}/${sha256}.asc`,
+              certificateSha256: sha256,
+              classicalProfile: profile,
+            }
+      ),
+      correspondence: {
+        fingerprint: previous.fingerprint,
+        certificate: previous.certificate,
+        certificateSha256: previous.certificateSha256,
+        encryptionKey: "3".repeat(40),
+        algorithm: 18,
+      },
+    })
+  )
+  const proposed = parsePolicy(bytes)
+  const candidateArgs = [
+    "ceremony",
+    "plan",
+    "--site",
+    "/fixture/site",
+    "--staging",
+    "/tmp/s",
+    "--candidate-policy",
+    "/fixture/reviewed",
+    "--candidate-site",
+    "/fixture/candidate",
+  ]
+  const wrapper = Buffer.from("reviewed wrapper")
+  const planned = {
+    policy: proposed,
+    files: new Map([
+      ["/canary.asc", wrapper],
+      ["/crypto/policy/2.json", bytes],
+    ]),
+    steps: [],
+  }
+  beforeEach(() => {
+    stubs.activeAnchor.mockReturnValue(activated)
+    stubs.readFileSync.mockImplementation((path) =>
+      path === "/fixture/reviewed" ? bytes : Buffer.from("certificate")
+    )
+    stubs.planClassicalRotation.mockResolvedValue(planned)
+    stubs.signingCommands.mockReturnValue(["reviewed owner command"])
+  })
+  it.each([[], ["--spare-signing-subkey", spare]])(
+    "emits canonical policy bytes for the selected signing subkeys %#",
+    async (...spareArgs) => {
+      const run = await runCli([
+        "ceremony",
+        "prepare-policy",
+        "--classical-cert",
+        "/fixture/incoming",
+        "--classical-profile",
+        "nist-p521",
+        "--signing-subkey",
+        daily,
+        "--issued",
+        proposed.policy.issued,
+        "--expires",
+        proposed.policy.expires,
+        ...spareArgs,
+      ])
+      expect(run.exitCode).toBe(0)
+      expect(run.stdout).toBe(bytes.toString())
+      expect(stubs.planClassicalRotation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          signingKeys: spareArgs.length ? [daily, spare] : [daily],
+        })
+      )
+      expect(stubs.mkdir).not.toHaveBeenCalled()
+    }
+  )
+  it.each([
+    "--composite-cert",
+    "--hash-cert",
+    "--issued",
+    "--expires",
+    "--phase",
+  ])("rejects a second source for reviewed settings via %s", async (flag) => {
+    const run = await runCli([
+      ...candidateArgs,
+      flag,
+      flag === "--phase" ? "dual" : "/fixture/other",
+    ])
+    expect(run.exitCode).toBe(2)
+    expect(stubs.planClassicalRotation).not.toHaveBeenCalled()
+    expect(stubs.mkdir).not.toHaveBeenCalled()
+  })
+  it("freezes candidate artifacts separately from canonical policy and forwards both exact subkeys", async () => {
+    const run = await runCli([
+      ...candidateArgs,
+      "--classical-signing-subkey",
+      daily,
+      "--outgoing-classical-signing-subkey",
+      previous.fingerprint,
+    ])
+    expect(run.exitCode).toBe(0)
+    expect(run.stdout).toBe("reviewed owner command\n")
+    expect(stubs.freezeInputs).toHaveBeenCalledWith(
+      "/tmp/s.work",
+      new Map([["/canary.asc", wrapper]]),
+      proposed
+    )
+    expect(stubs.signingCommands.mock.calls[0]).toContainEqual(
+      expect.objectContaining({
+        incoming: expect.objectContaining({ classical: daily }),
+        outgoing: expect.objectContaining({ classical: previous.fingerprint }),
+      })
+    )
+  })
+  it("holds the staging directory until the candidate reproduces the reviewed digest", async () => {
+    stubs.planClassicalRotation.mockResolvedValue({
+      ...planned,
+      policy: activated,
+    })
+    expect((await runCli(candidateArgs)).exitCode).toBe(2)
+    expect(stubs.mkdir).not.toHaveBeenCalled()
+    expect(stubs.signingCommands).not.toHaveBeenCalled()
+  })
+  it.each([
+    ["--candidate-site", "/fixture/candidate"],
+    ["--candidate-policy", "/fixture/reviewed"],
+    [],
+  ])("refuses incomplete selection %#", async (...options) => {
+    const run = await runCli([
+      "ceremony",
+      "plan",
+      "--site",
+      "/fixture/site",
+      "--staging",
+      "/tmp/s",
+      ...options,
+    ])
+    expect(run.exitCode).toBe(2)
+    expect(stubs.mkdir).not.toHaveBeenCalled()
+  })
+  it("requires a classical profile before staging and preserves existing staging on collision", async () => {
+    stubs.readFileSync
+      .mockReturnValueOnce(Buffer.from("certificate"))
+      .mockReturnValueOnce(activated.bytes)
+    expect((await runCli(candidateArgs)).exitCode).toBe(2)
+    expect(stubs.mkdir).not.toHaveBeenCalled()
+    stubs.mkdir.mockRejectedValueOnce(
+      Object.assign(new Error("exists"), { code: "EEXIST" })
+    )
+    expect((await runCli(candidateArgs)).exitCode).toBe(2)
+    expect(stubs.rm).not.toHaveBeenCalled()
+    expect(stubs.signingCommands).not.toHaveBeenCalled()
+  })
+  it("cleans up both newly created directories if freezing fails before any commands print", async () => {
+    stubs.freezeInputs.mockRejectedValue(new Error("cannot freeze"))
+    const run = await runCli(candidateArgs)
+    expect(run.exitCode).toBe(2)
+    expect(run.stdout).toBe("")
+    expect(stubs.rm.mock.calls.map(([path]) => path)).toEqual([
+      "/tmp/s",
+      "/tmp/s.work",
+    ])
+    expect(stubs.signingCommands).not.toHaveBeenCalled()
   })
 })

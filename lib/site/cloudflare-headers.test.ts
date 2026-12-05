@@ -195,13 +195,37 @@ describe("cloudflareHeaders", () => {
         undefined
       )
     }
-    const cryptoRules = parseRules(headers).filter((rule) =>
-      rule.path.startsWith("/crypto/")
-    )
-    expect(cryptoRules.map((rule) => rule.path)).toEqual(["/crypto/*"])
-    expect(
-      servedHeaders(headers, "/crypto/policy/1.json").get("cache-control")
-    ).toEqual(["public, max-age=0, must-revalidate"])
+    for (const [path, contentType, immutable] of [
+      ["/crypto/policy/1.json", "application/json", false],
+      [
+        `/crypto/policy/1.json.${"a".repeat(64)}.sig`,
+        "application/pgp-signature",
+        false,
+      ],
+      [
+        `/crypto/keys/${"a".repeat(64)}/${"b".repeat(64)}.asc`,
+        "application/pgp-keys",
+        true,
+      ],
+      [
+        `/crypto/signatures/posts.asc.${"a".repeat(64)}.sig`,
+        "application/pgp-signature",
+        false,
+      ],
+      [
+        `/crypto/signatures/.well-known/security.txt.${"a".repeat(64)}.sig`,
+        "application/pgp-signature",
+        false,
+      ],
+    ] as const) {
+      const served = servedHeaders(headers, path)
+      expect(served.get("content-type"), path).toEqual([contentType])
+      expect(served.get("cache-control"), path).toEqual([
+        immutable
+          ? "public, max-age=31536000, immutable"
+          : "public, max-age=0, must-revalidate",
+      ])
+    }
     for (const page of ["/", "/cv", "/blog/tickerbox-cli"]) {
       const served = servedHeaders(headers, page)
       expect(served.get("access-control-allow-origin"), page).toBe(undefined)

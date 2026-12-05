@@ -28,6 +28,7 @@ export function GET(): Response {
           ? lookup.entries.map((entry) => [entry.slug, entry.sha256])
           : []
       ),
+      correspondence: policy.correspondence,
       policyHref:
         policy.phase === "legacy" ? undefined : policyPath(policy.epoch),
     }),

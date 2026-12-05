@@ -491,6 +491,7 @@ test("downloads the original PDF from the viewer save button", async ({
 
 test("saves the original PDF with Ctrl+S", async ({ page }) => {
   await page.goto("/cv")
+  await expect(page.getByText("preview the original pdf")).toBeVisible()
   const saved = page.waitForEvent("download")
   await page.keyboard.press("Control+s")
   expect((await saved).suggestedFilename()).toBe("fiona-cv.pdf")

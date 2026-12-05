@@ -10,7 +10,7 @@ export function postQuantumLimitations(
     .join(", ")
   return [
     "the policy, the certificates and the signatures all come from this site. they are independent of it only through a policy sha-256 you obtained elsewhere.",
-    "a first check cannot tell the current policy or statement from an older one replayed. pqc verify --state can, from its second run on, because it remembers what it saw.",
+    "pqc verify --state saves your first observation. on later checks, --require-existing-state requires that history and the verifier checks for rollback. a newer statement may exist elsewhere.",
     "two verifiers check each post-quantum signature, but one implementation, sequoia on openssl, generated the post-quantum keys and made the signatures. diverse verification does not cover a defect in key generation.",
     `only the files the policy names are signed: ${files}. nothing signs this page or the rest of the website.`,
     "no witness, transparency log or third party records which policies and signatures were published.",

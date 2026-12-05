@@ -122,7 +122,8 @@ describe("parsePolicy", () => {
   it("rejects unknown fields and wrong constants", () => {
     rejects({ ...legacy, extra: true }, /Unrecognized|unrecognized/u)
     rejects({ ...legacy, origin: "https://evil.example" }, /Invalid/u)
-    rejects({ ...legacy, version: 2 }, /Invalid/u)
+    rejects({ ...legacy, version: 3 }, /Invalid/u)
+    rejects({ ...legacy, version: 2 }, /correspondence/u)
   })
 
   it.each([

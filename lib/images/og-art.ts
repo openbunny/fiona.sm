@@ -9,6 +9,7 @@ import {
   POST_QUANTUM_MIGRATION_PLATE,
   PRIVACY_PLATE,
   TICKERBOX_CLI_PLATE,
+  TRANSITION_PLATE,
   VERIFY_PLATE,
   WORMS_WMD_PLATE,
 } from "@/lib/images/plates"
@@ -21,6 +22,7 @@ export const ogArtFiles = {
     "lib/images/art/d4b49e453be07af728a8b3f217c000f7b5f0dbab0fb0dd8efce064a8e064b2368b4eb85f19f23e673a48de4c7d7f0c76008815a3f3f6a3f2a7feb62a5ba7b1b8.png"
   ),
   canary: publicFile(CANARY_PLATE.staticSrc),
+  transition: publicFile(TRANSITION_PLATE.staticSrc),
   blog: publicFile(BLOG_PLATE.staticSrc),
   privacy: publicFile(PRIVACY_PLATE.staticSrc),
   verifyPosts: publicFile(VERIFY_PLATE.staticSrc),

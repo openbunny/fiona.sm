@@ -1,6 +1,5 @@
 import type { ReactElement, ReactNode } from "react"
 
-import { formatVersion, verifierFloors } from "@/lib/pqc/checker"
 import {
   type IdentityRole,
   type TrustPolicy,
@@ -13,9 +12,9 @@ type Verifier = {
   readonly detail: string
 }
 
-const rpgpFloor = formatVersion(verifierFloors.rpgp)
-const sequoiaFloor = formatVersion(verifierFloors.sequoia)
-const opensslFloor = formatVersion(verifierFloors.openssl).replace(/\.0$/u, "")
+const rpgpFloor = "0.21.1"
+const sequoiaFloor = "2.5.1"
+const opensslFloor = "3.5"
 
 const clearsignVerifiers: readonly Verifier[] = [
   {

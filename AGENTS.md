@@ -491,52 +491,18 @@ evidence:
   `rpgpie` 0.12.1 and `sop` 0.8.2) is this case; it lapses with the other
   entries and is re-checked then.
 
-This section is about `package.json`'s own content, not the files next
-to it. Two adjacent gaps are known and deliberately unaddressed by
-either checker: `bun install --frozen-lockfile`, the only command that
-would catch `bun.lock` drifting from or being tampered against
-`package.json`, runs in CI and at deploy time but in no `just` gate, so
-a local `just check` or `just quality` pass does not confirm the
-lockfile is honest. Separately, `mise.toml`'s `lockfile = true` setting
-means a tool-version edit with no matching `mise.lock` update is
-resolved and silently written back the next time a local command
-happens to invoke that tool, rather than rejected — CI installs with
-`--locked` (`.github/workflows/ci.yml`), but no `just` gate does. Neither gap is a soft, unused, or phantom dependency, so
-fixing either is a separate decision, not an extension of this
-section's two checkers.
+CI and deployment install `bun.lock` with `bun install --frozen-lockfile
+--ignore-scripts`. The source gates expect dependencies already installed.
+Run them inside the [Nix runner](docs/security/NIX_DEVELOPMENT_ENVIRONMENT.md).
+It supplies the binaries CI uses and isolates the GnuPG agent.
 
-A third gap sits in `.mise/locks/`. mise writes that tree, and the
-directory name encodes the tool version, so a bump needs a new directory
-rather than an edit: `mise.lock`'s `npm:renovate` entry carries
-`aube = { path, digest }` and its `semgrep` entry carries
-`uv = { path, digest }`, each naming one. Renovate updates the npm backend's
-correctly — it renamed the directory and recomputed the digest when
-`npm:renovate` went to 44.216.5 — but for the pypi backend it deletes the
-old directory and drops the `uv` line instead of generating the new one,
-which silently unpins semgrep's own Python dependencies while leaving
-`mise.lock` valid. Bump semgrep
-by editing `mise.toml` and running `mise install` so mise writes
-`.mise/locks/semgrep/<version>/` and the matching digest, then commit
-both; do not merge a semgrep bump whose diff removes the `uv` line.
-`renovate.json`'s `ignorePaths` keeps Renovate from reading anything in
-that tree as a manifest, which is a separate matter from its inability to
-regenerate one.
-
-Renovate reaches every other version this repository pins: `package.json`
-(with the `minimatch@>=7` override through a custom manager, since the bun
-manager skips a selector key), `mise.toml`, the
-workflows (including `renovate-version`, grouped with `npm:renovate`),
-`tools/pqc-openpgp/Cargo.toml`, and `flake.lock` through the `nix` manager,
-which is off by default and enabled in `renovate.json`. Run
-`renovate --platform=local --dry-run=extract` to confirm after adding a
-manifest. Three pins stay outside it on purpose. `mise.toml`'s
-`min_version` is a floor for local mise, which dotden installs, not a pin;
-raising it to each release would refuse a lagging local mise. `wrangler.jsonc`'s
-`compatibility_date` opts the Worker into new runtime behaviour, so it moves
-only by a deliberate edit. `flake.nix`'s `bunReleases` holds a release hash
-for each `engines.bun`, which Renovate cannot compute; CI's `e2e` job
-evaluates both dev shells, so a bun bump without its hashes fails there
-until someone adds them.
+Renovate reads `package.json`, the workflows, `tools/pqc-openpgp/Cargo.toml`
+and `flake.lock`. A custom manager covers the `minimatch@>=7` override.
+`wrangler.jsonc`'s `compatibility_date` opts into runtime behavior and needs
+deliberate review. Changes to `engines.bun` and the Playwright browser
+revision need matching release hashes in `flake.nix` when the selected
+nixpkgs lacks them. The GnuPG source pin needs upstream release verification
+and fixture checks on update.
 
 ## 10. Every image file is named by the SHA-512 of its content
 
@@ -618,7 +584,7 @@ The CLI refuses TEST-ONLY certificates; fixture rehearsals run through
 `just pqc`, which runs the Rust interop suite (`tools/pqc-openpgp/tests`,
 both implementations driven through the `sop` library interface) and
 `lib/pqc/pqc.integration.test.ts`. `nix flake check` runs the Rust suite in
-the build sandbox. Both need Nix and are not part of GitHub CI.
+the build sandbox. CI builds that package and runs the TypeScript real-signature project and the GnuPG recovery fixtures through `just pqc-fixtures`.
 
 <!-- BEGIN:nextjs-agent-upgrade -->
 

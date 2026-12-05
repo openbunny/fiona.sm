@@ -7,7 +7,7 @@ import { z } from "zod"
 
 import {
   clearsignedCleartext,
-  verifiedClearsigned,
+  verifyClearsignedBlock,
   verifiedDetachedSignature,
 } from "@/lib/openpgp-armor"
 import {
@@ -33,13 +33,13 @@ type BackendRequirement = {
   readonly reason: string
 }
 
-export const verifierFloors = {
+const verifierFloors = {
   rpgp: [0, 21, 1],
   sequoia: [2, 5, 1],
   openssl: [3, 5, 0],
 } as const satisfies Record<string, Version>
 
-export function formatVersion(version: Version): string {
+function formatVersion(version: Version): string {
   return version.join(".")
 }
 
@@ -81,10 +81,20 @@ const inspectSchema = z.object({
   fingerprint: z.string(),
   version: z.number().int(),
   userIds: z.array(z.string()).optional(),
+  packetKeyCount: z.number().int().optional(),
+  unknownComponentCount: z.number().int().optional(),
+  uidBindingHashes: z.array(z.number().int()).optional(),
   keys: z.array(
     z.object({
       fingerprint: z.string(),
       algorithmId: z.number().int(),
+      version: z.number().int().optional(),
+      primary: z.boolean().optional(),
+      curveOid: z.string().nullable().optional(),
+      bindingHash: z.number().int().optional(),
+      backSignatureHashes: z.array(z.number().int()).optional(),
+      revocation: z.enum(["none", "possible", "revoked"]).optional(),
+      alive: z.boolean().optional(),
       signing: z.boolean(),
       certification: z.boolean(),
       encryption: z.boolean(),
@@ -119,29 +129,16 @@ function missingBinary(error: unknown): boolean {
 
 const shellUnavailable = new Set([126, 127])
 
-const instant = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})Z$/u
-
-function verifications(stdout: string): {
-  signers: string[]
-  createdAt: string | undefined
-} {
-  const signers = new Set<string>()
-  let createdAt: string | undefined
-  for (const line of stdout.split("\n")) {
-    const [time, signing, primary] = line.trim().split(/\s+/u)
-    if (!time || !signing || !primary) continue
-    signers.add(signing.toLowerCase())
-    signers.add(primary.toLowerCase())
-    const second = instant.exec(time.replace(/\.\d+Z$/u, "Z"))?.[1]
-    if (second && (!createdAt || `${second}Z` > createdAt)) {
-      createdAt = `${second}Z`
-    }
-  }
-  return { signers: [...signers].sort(), createdAt }
-}
+const sopFingerprint = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/iu
+const sopInstant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u
 
 type ToolResult =
-  | { kind: "valid"; signers: string[]; createdAt: string | undefined }
+  | {
+      kind: "valid"
+      signers: string[]
+      signingFingerprint?: string | undefined
+      createdAt: string | undefined
+    }
   | { kind: "invalid"; detail: string }
   | { kind: "unavailable"; detail: string }
 
@@ -154,6 +151,7 @@ async function sopVerify(tool: SopTool, dir: string): Promise<ToolResult> {
         inputFile: join(dir, "data"),
         reject: false,
         timeout,
+        maxBuffer: 64 * 1024,
         stripFinalNewline: true,
       }
     )
@@ -162,23 +160,38 @@ async function sopVerify(tool: SopTool, dir: string): Promise<ToolResult> {
         ? { kind: "unavailable", detail: `${tool.name} is not installed` }
         : { kind: "unavailable", detail: `${tool.name} did not run` }
     }
-    if (result.exitCode === 0) {
+    if (!result.failed && result.exitCode === 0) {
       const lines = result.stdout.split("\n").filter((line) => line.trim())
-      const { signers, createdAt } = verifications(result.stdout)
-      if (lines.length !== 1 || signers.length === 0 || !createdAt) {
+      const [createdAt, signing, primary, mode] =
+        lines[0]?.trim().split(/\s+/u) ?? []
+      if (
+        lines.length !== 1 ||
+        !createdAt ||
+        !sopInstant.test(createdAt) ||
+        !signing ||
+        !primary ||
+        !sopFingerprint.test(signing) ||
+        !sopFingerprint.test(primary) ||
+        !Number.isFinite(Date.parse(createdAt)) ||
+        new Date(createdAt).toISOString().replace(".000Z", "Z") !== createdAt
+      ) {
         return {
           kind: "invalid",
-          detail: `${tool.name} must report exactly one verification with a time, got ${lines.length}`,
+          detail: `${tool.name} must report exactly one verification with full fingerprints and a valid UTC time, got ${lines.length} lines`,
         }
       }
-      const mode = lines[0]?.trim().split(/\s+/u)[3]
       if (mode !== "mode:binary") {
         return {
           kind: "invalid",
           detail: `${tool.name} reports ${mode ?? "no mode"}; a published signature must be a binary (type 0x00) signature over the exact bytes`,
         }
       }
-      return { kind: "valid", signers, createdAt }
+      return {
+        kind: "valid",
+        signers: [primary.toLowerCase()],
+        signingFingerprint: signing.toLowerCase(),
+        createdAt,
+      }
     }
     return {
       kind: "invalid",
@@ -220,6 +233,7 @@ async function backendProblem(tool: SopTool): Promise<string | undefined> {
   try {
     const { stdout } = await execa(tool.command, ["version", "--extended"], {
       timeout,
+      maxBuffer: 64 * 1024,
     })
     return unmetBackend(tool, stdout)
   } catch (error) {
@@ -239,18 +253,25 @@ export function sopTools(
 export function combineToolResults(
   results: readonly ToolResult[]
 ): SignatureOutcome {
+  if (results.length !== 2)
+    return {
+      kind: "unavailable",
+      detail: "two independent verifier results are required",
+    }
   const unavailable = results.find((r) => r.kind === "unavailable")
   if (unavailable && unavailable.kind === "unavailable") return unavailable
   const valid = results.filter((r) => r.kind === "valid")
   if (valid.length === results.length) {
     const sets = valid.map(
-      (r) => `${r.signers.join(",")}@${r.createdAt ?? "?"}`
+      (r) =>
+        `${r.signers.join(",")}/${r.signingFingerprint ?? "?"}@${r.createdAt ?? "?"}`
     )
     const [first] = valid
     if (first && new Set(sets).size === 1)
       return {
         kind: "valid",
         signers: first.signers,
+        signingFingerprint: first.signingFingerprint,
         createdAt: first.createdAt,
       }
     return {
@@ -284,13 +305,18 @@ export function sopChecker(
   return {
     async inspectCertificate(
       _role: IdentityRole,
-      certificate: Uint8Array
+      certificate: Uint8Array,
+      at?: Date
     ): Promise<CertificateFacts> {
       return withFiles({ certificate }, async (dir) => {
         const result = await execa(
           inspector,
-          ["inspect", join(dir, "certificate")],
-          { timeout, reject: false }
+          [
+            "inspect",
+            join(dir, "certificate"),
+            ...(at ? ["--at", String(Math.floor(at.getTime() / 1000))] : []),
+          ],
+          { timeout, reject: false, maxBuffer: 64 * 1024 }
         )
         if (
           result.exitCode === undefined ||
@@ -301,7 +327,7 @@ export function sopChecker(
             `${inspector} did not run: ${missingBinary(result) ? "not installed" : (result.shortMessage ?? "no exit status")}`
           )
         }
-        if (result.exitCode !== 0) {
+        if (result.failed || result.exitCode !== 0) {
           throw new Error(
             `${inspector} rejected the certificate: ${result.stderr}`
           )
@@ -310,6 +336,9 @@ export function sopChecker(
         return {
           fingerprint: facts.fingerprint.toLowerCase(),
           version: facts.version,
+          packetKeyCount: facts.packetKeyCount,
+          unknownComponentCount: facts.unknownComponentCount,
+          uidBindingHashes: facts.uidBindingHashes,
           userIds: facts.userIds,
           keys: facts.keys.map((key) => ({
             ...key,
@@ -334,7 +363,9 @@ export function sopChecker(
           )
           return {
             kind: "valid",
-            signers: [verified.signerFingerprint],
+            signers: [verified.primaryFingerprint],
+            signingFingerprint: verified.signerFingerprint,
+            hashAlgorithm: verified.hashAlgorithm,
             createdAt: verified.signatureCreatedAt,
           }
         } catch (error) {
@@ -358,14 +389,23 @@ export function sopChecker(
       artifact: Uint8Array
     ): Promise<ClearsignedOutcome> {
       try {
-        const verified = await verifiedClearsigned(
+        const verified = await verifyClearsignedBlock(
           decoder.decode(artifact),
           decoder.decode(certificate)
         )
         const facts = await this.inspectCertificate("classical", certificate)
+        if (facts.fingerprint !== verified.primaryFingerprint) {
+          return {
+            kind: "disagreement",
+            detail:
+              "certificate inspectors disagree on the primary fingerprint",
+          }
+        }
         return {
           kind: "valid",
-          signers: [facts.fingerprint],
+          signers: [verified.primaryFingerprint],
+          signingFingerprint: verified.signerFingerprint,
+          hashAlgorithm: verified.hashAlgorithm,
           createdAt: verified.signatureCreatedAt,
         }
       } catch (error) {

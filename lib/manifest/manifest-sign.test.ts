@@ -1,6 +1,10 @@
+import { createHash } from "node:crypto"
 import {
   existsSync,
   mkdtempSync,
+  mkdirSync,
+  realpathSync,
+  symlinkSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -11,6 +15,7 @@ import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { canary } from "@/lib/canary/canary"
+import { loadAnchor, loadRoot } from "@/lib/pqc/anchor"
 import { signingLockName } from "@/lib/renew/signing-lock"
 import type { GenerateManifestOptions } from "@/lib/manifest/manifest-generate"
 import {
@@ -40,6 +45,15 @@ function fixtureRoot(): { manifestPath: string; publicKeyPath: string } {
   return { manifestPath: join(root, "posts.asc"), publicKeyPath }
 }
 
+const verification = (cleartext: string) => ({
+  cleartext,
+  armored: "verified",
+  signatureCreatedAt: "2026-12-05T05:30:00Z",
+  primaryFingerprint: canary.fingerprint.toLowerCase(),
+  signerFingerprint: canary.fingerprint.toLowerCase(),
+  hashAlgorithm: 10,
+})
+
 function stubDeps(overrides: Partial<SignManifestDeps> = {}): {
   deps: SignManifestDeps
   signed: string[]
@@ -54,7 +68,13 @@ function stubDeps(overrides: Partial<SignManifestDeps> = {}): {
   roots.push(lockRoot)
   const deps: SignManifestDeps = {
     root: lockRoot,
-    postQuantumActive: () => false,
+    loadSigningContext: async () => ({
+      root: lockRoot,
+      pinned: loadRoot(),
+      selected: canary.fingerprint,
+      primary: canary.fingerprint,
+      certificate: undefined,
+    }),
     generateManifestText: (options) => {
       generateCalls.push(options)
       return plaintext
@@ -69,14 +89,14 @@ function stubDeps(overrides: Partial<SignManifestDeps> = {}): {
       return `signed:${text}`
     },
     fingerprintFromPublicKey: async () => canary.fingerprint,
-    verifyClearsigned: async (clearsigned, publicKey) => {
+    verifyClearsignedBlock: async (clearsigned, publicKey) => {
       if (publicKey !== publishedPublicKey) {
         throw new Error("verified against the wrong public key")
       }
       if (!clearsigned.startsWith("signed:")) {
         throw new Error("not a signature this stub recognizes")
       }
-      return clearsigned.slice("signed:".length)
+      return verification(clearsigned.slice("signed:".length))
     },
     ...overrides,
   }
@@ -94,6 +114,7 @@ describe("signManifest", () => {
         manifestPath,
         buildOutputDir: ".next/server/app/blog",
         publicKeyPath,
+        expectedSha256: createHash("sha256").update(plaintext).digest("hex"),
         dryRun: false,
       },
       deps
@@ -115,6 +136,168 @@ describe("signManifest", () => {
     expect(output).toContain(`Wrote ${manifestPath}`)
     expect(output).toContain(`Fingerprint ${canary.fingerprint}`)
     expect(output).toContain("bun run manifest verify")
+  })
+
+  it("rejects a changed reviewed manifest before card access", async () => {
+    const { manifestPath, publicKeyPath } = fixtureRoot()
+    const { deps, cardQueries, signed } = stubDeps()
+    await expect(
+      signManifest(
+        {
+          manifestPath,
+          buildOutputDir: "frozen",
+          publicKeyPath,
+          dryRun: false,
+          expectedSha256: "00".repeat(32),
+        },
+        deps
+      )
+    ).rejects.toThrow(/reviewed manifest/u)
+    expect(cardQueries).toEqual([])
+    expect(signed).toEqual([])
+    expect(existsSync(manifestPath)).toBe(false)
+  })
+
+  it.each([
+    { signerFingerprint: canary.fingerprint, hashAlgorithm: 10 },
+    { signerFingerprint: otherFingerprint, hashAlgorithm: 8 },
+  ])(
+    "rejects verified output with unexpected profile facts %j",
+    async (facts) => {
+      const { manifestPath, publicKeyPath } = fixtureRoot()
+      const base = loadAnchor()
+      const pinned = {
+        ...base,
+        policy: {
+          ...base.policy,
+          identities: base.policy.identities.map((identity) =>
+            identity.role === "classical"
+              ? {
+                  ...identity,
+                  classicalProfile: {
+                    curve: "nist-p521" as const,
+                    keyVersion: 4 as const,
+                    signingKeys: [otherFingerprint.toLowerCase()],
+                  },
+                }
+              : identity
+          ),
+        },
+      }
+      const { deps, signed } = stubDeps({
+        loadSigningContext: async (root) => ({
+          root,
+          pinned,
+          selected: otherFingerprint,
+          primary: canary.fingerprint,
+          certificate: publishedPublicKey,
+        }),
+        cardSigningKey: async () => otherFingerprint,
+        verifyClearsignedBlock: async () => ({
+          ...verification(plaintext),
+          ...facts,
+        }),
+      })
+      await expect(
+        signManifest(
+          {
+            manifestPath,
+            buildOutputDir: "frozen",
+            publicKeyPath,
+            dryRun: false,
+          },
+          deps
+        )
+      ).rejects.toThrow(/selected classical profile/u)
+      expect(signed).toHaveLength(1)
+      expect(existsSync(manifestPath)).toBe(false)
+    }
+  )
+
+  it("names the incoming primary in a candidate and signs with the selected subkey", async () => {
+    const paths = fixtureRoot()
+    const root = realpathSync(dirname(paths.publicKeyPath))
+    mkdirSync(join(root, "public"))
+    const selected = "AA".repeat(20)
+    const pinned = loadAnchor()
+    const { deps, generateCalls } = stubDeps({
+      loadSigningContext: async () => ({
+        root,
+        pinned,
+        selected,
+        primary: otherFingerprint,
+        certificate: publishedPublicKey,
+      }),
+      fingerprintFromPublicKey: async () => otherFingerprint,
+      cardSigningKey: async () => selected,
+      verifyClearsignedBlock: async () => ({
+        ...verification(plaintext),
+        signerFingerprint: selected.toLowerCase(),
+        primaryFingerprint: otherFingerprint,
+      }),
+    })
+    const manifestPath = join(root, "public", "posts.asc")
+    await signManifest(
+      {
+        ...paths,
+        manifestPath,
+        candidateRoot: root,
+        expectedSha256: createHash("sha256").update(plaintext).digest("hex"),
+        dryRun: false,
+        buildOutputDir: "frozen",
+      },
+      deps
+    )
+    expect(generateCalls).toEqual([
+      { fingerprint: otherFingerprint, buildOutputDir: "frozen" },
+    ])
+    expect(readFileSync(manifestPath, "utf8")).toBe(`signed:${plaintext}`)
+  })
+
+  it("checks the selected subkey on the card before requesting a signature", async () => {
+    const paths = fixtureRoot()
+    const { deps, signed } = stubDeps({
+      cardSigningKey: async () => otherFingerprint,
+    })
+    await expect(
+      signManifest({ ...paths, buildOutputDir: "frozen", dryRun: false }, deps)
+    ).rejects.toThrow(/selected fingerprint/u)
+    expect(signed).toEqual([])
+  })
+
+  it("requires a reviewed plaintext digest for candidate signing and refuses a redirected output", async () => {
+    const incoming = fixtureRoot()
+    const root = realpathSync(dirname(incoming.manifestPath))
+    const destination = join(root, "public")
+    mkdirSync(destination)
+    const pinned = loadAnchor()
+    const { deps, cardQueries } = stubDeps({
+      loadSigningContext: async () => ({
+        root,
+        pinned,
+        selected: canary.fingerprint,
+        primary: canary.fingerprint,
+        certificate: publishedPublicKey,
+      }),
+    })
+    const options = {
+      ...incoming,
+      manifestPath: join(destination, "posts.asc"),
+      candidateRoot: root,
+      buildOutputDir: "frozen",
+      dryRun: false,
+    }
+    await expect(signManifest(options, deps)).rejects.toThrow(
+      /requires the SHA-256/u
+    )
+    await expect(
+      signManifest({ ...options, manifestPath: incoming.manifestPath }, deps)
+    ).rejects.toThrow(/private candidate root/u)
+    symlinkSync(incoming.publicKeyPath, options.manifestPath)
+    await expect(signManifest(options, deps)).rejects.toThrow(
+      /private candidate root/u
+    )
+    expect(cardQueries).toEqual([])
   })
 
   it("returns the generated text without touching the card on a dry run", async () => {
@@ -154,7 +337,7 @@ describe("signManifest", () => {
         deps
       )
     ).rejects.toThrow(
-      /does not match the fingerprint lib\/canary\/canary\.ts names/
+      /does not match the primary fingerprint selected for manifest signing/
     )
 
     expect(cardQueries).toEqual([canary.fingerprint])
@@ -193,7 +376,13 @@ describe("signManifest", () => {
     const { manifestPath, publicKeyPath } = fixtureRoot()
     const { deps } = stubDeps({
       fingerprintFromPublicKey: async () => otherFingerprint,
-      postQuantumActive: () => true,
+      loadSigningContext: async (root) => ({
+        root,
+        pinned: loadAnchor(),
+        selected: canary.fingerprint,
+        primary: canary.fingerprint,
+        certificate: undefined,
+      }),
     })
 
     await expect(
@@ -237,7 +426,7 @@ describe("signManifest", () => {
     const { manifestPath, publicKeyPath } = fixtureRoot()
     writeFileSync(manifestPath, "existing signed manifest\n", "utf8")
     const { deps, signed } = stubDeps({
-      verifyClearsigned: async () => {
+      verifyClearsignedBlock: async () => {
         throw new Error("signature does not verify")
       },
     })
@@ -264,7 +453,8 @@ describe("signManifest", () => {
   it("refuses to write when the verified body is not the manifest that was generated", async () => {
     const { manifestPath, publicKeyPath } = fixtureRoot()
     const { deps } = stubDeps({
-      verifyClearsigned: async () => "a different body entirely\n",
+      verifyClearsignedBlock: async () =>
+        verification("a different body entirely\n"),
     })
 
     await expect(

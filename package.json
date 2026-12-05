@@ -16,7 +16,7 @@
     "safari 16.4"
   ],
   "scripts": {
-    "dev": "next dev --experimental-https",
+    "dev": "bash scripts/dev-server.sh",
     "build": "bun run export-privacy public && next build && bun run scripts/inject-csp-meta.ts && bun run scripts/copy-pdf-worker.ts && bun run export-privacy out",
     "start": "wrangler dev --local",
     "build:cloudflare": "bun run verify-asc && bun run build && bun run scripts/build-cloudflare-headers.ts && bun run manifest verify --build-output out/blog --article-text-dir out/posts --manifest out/posts.asc --public-key out/fiona.asc && bun run pqc gate --site out",

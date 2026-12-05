@@ -161,6 +161,22 @@ describe("buildLlmsTxt", () => {
     ).toContain("(https://fiona.sm/crypto/policy/1.json)")
   })
 
+  it("identifies the mail certificate separately from the classical site signer", () => {
+    const fingerprint = "b".repeat(40)
+    const certificate = `/crypto/keys/${fingerprint}/${"a".repeat(64)}.asc`
+    const listed = buildLlmsTxt({
+      ...input,
+      correspondence: { fingerprint, certificate },
+    })
+    expect(listed).toContain(
+      `[correspondence certificate](https://fiona.sm${certificate}): encryption for mail@fiona.sm, primary fingerprint ${fingerprint}`
+    )
+    expect(listed).toContain(
+      "[public key](https://fiona.sm/fiona.asc): classical site-signing certificate"
+    )
+    expect(listed).toContain("correspondence certificate in binary form")
+  })
+
   it("ends with a single trailing newline", () => {
     const listed = buildLlmsTxt(input)
 

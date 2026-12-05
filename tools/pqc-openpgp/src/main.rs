@@ -3,10 +3,12 @@ use std::io::{Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
 
 use anyhow::{bail, Context, Result};
-use clap::{ArgGroup, Args, Parser, Subcommand};
-use pqc_openpgp::{generate_tsk, inspect_report, Profile};
+use clap::{ArgGroup, Args, Parser, Subcommand, ValueEnum};
+use pqc_openpgp::{generate_tsk, inspect_report_at, Profile};
+use sequoia_openpgp::cert::prelude::*;
 use sequoia_openpgp::crypto::Password;
 use sequoia_openpgp::serialize::SerializeInto;
+use sequoia_openpgp::types::KeyFlags;
 
 const MAX_INPUT_BYTES: u64 = 1 << 20;
 #[derive(Parser)]
@@ -23,11 +25,64 @@ struct Cli {
 enum Command {
     #[command(about = "Generate a signing-only v6 certificate and its secret key")]
     Generate(GenerateArgs),
+    #[command(
+        about = "Create a disposable certification-only classical fixture with daily and spare signing subkeys"
+    )]
+    ClassicalFixture {
+        #[arg(long, value_enum)]
+        curve: FixtureCurve,
+        #[arg(long, value_enum)]
+        version: FixtureVersion,
+        #[arg(long)]
+        key_out: String,
+        #[arg(long)]
+        cert_out: String,
+    },
     #[command(about = "Print a public certificate's keys and algorithm IDs as JSON")]
     Inspect {
         #[arg(help = "Armored or binary public certificate")]
         cert: String,
+        #[arg(long, help = "Evaluate certificate bindings at this Unix timestamp")]
+        at: Option<u32>,
     },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum FixtureCurve {
+    P521,
+    P384,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum FixtureVersion {
+    V4,
+    V6,
+}
+
+fn classical_fixture(
+    curve: FixtureCurve,
+    version: FixtureVersion,
+    key: &str,
+    cert: &str,
+) -> Result<()> {
+    let curve = match curve {
+        FixtureCurve::P521 => CipherSuite::P521,
+        FixtureCurve::P384 => CipherSuite::P384,
+    };
+    let version = match version {
+        FixtureVersion::V4 => sequoia_openpgp::Profile::RFC4880,
+        FixtureVersion::V6 => sequoia_openpgp::Profile::RFC9580,
+    };
+    let (tsk, _) = CertBuilder::new()
+        .set_cipher_suite(curve)
+        .set_profile(version)?
+        .set_creation_time(std::time::SystemTime::now() - std::time::Duration::from_secs(60))
+        .add_userid("TEST-ONLY classical <mail@fiona.sm>")
+        .set_primary_key_flags(KeyFlags::empty().set_certification())
+        .add_signing_subkey()
+        .add_signing_subkey()
+        .generate()?;
+    write_key_pair(tsk, key, cert)
 }
 
 #[derive(Args)]
@@ -115,14 +170,18 @@ fn generate(args: GenerateArgs) -> Result<()> {
         args.validity_days,
         password.as_ref(),
     )?;
+    write_key_pair(tsk, &args.key_out, &args.cert_out)
+}
+
+fn write_key_pair(tsk: Cert, key_out: &str, cert_out: &str) -> Result<()> {
     let key_bytes = tsk.as_tsk().armored().to_vec()?;
     let cert_bytes = tsk.armored().to_vec()?;
-    let mut key_file = create_new(&args.key_out, 0o600)?;
-    let mut cert_file = match create_new(&args.cert_out, 0o644) {
+    let mut key_file = create_new(key_out, 0o600)?;
+    let mut cert_file = match create_new(cert_out, 0o644) {
         Ok(file) => file,
         Err(error) => {
             drop(key_file);
-            let _ = std::fs::remove_file(&args.key_out);
+            let _ = std::fs::remove_file(key_out);
             return Err(error);
         }
     };
@@ -132,16 +191,17 @@ fn generate(args: GenerateArgs) -> Result<()> {
         .and_then(|()| cert_file.write_all(&cert_bytes))
         .and_then(|()| cert_file.sync_all());
     if let Err(error) = written {
-        let _ = std::fs::remove_file(&args.key_out);
-        let _ = std::fs::remove_file(&args.cert_out);
+        let _ = std::fs::remove_file(key_out);
+        let _ = std::fs::remove_file(cert_out);
         return Err(error).context("writing the key and certificate; both were removed");
     }
     println!("{}", tsk.fingerprint().to_hex());
     Ok(())
 }
 
-fn inspect(path: &str) -> Result<()> {
-    let report = inspect_report(&read_bounded(path)?)?;
+fn inspect(path: &str, at: Option<u32>) -> Result<()> {
+    let at = at.map(|s| std::time::UNIX_EPOCH + std::time::Duration::from_secs(u64::from(s)));
+    let report = inspect_report_at(&read_bounded(path)?, at)?;
     println!("{}", serde_json::to_string_pretty(&report)?);
     Ok(())
 }
@@ -152,6 +212,12 @@ fn main() -> Result<()> {
             args.check()?;
             generate(args)
         }
-        Command::Inspect { cert } => inspect(&cert),
+        Command::ClassicalFixture {
+            curve,
+            version,
+            key_out,
+            cert_out,
+        } => classical_fixture(curve, version, &key_out, &cert_out),
+        Command::Inspect { cert, at } => inspect(&cert, at),
     }
 }

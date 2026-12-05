@@ -7,7 +7,6 @@
 [files]
 extend-exclude = [
   "bun.lock",
-  "mise.lock",
   "cspell.json",
   "node_modules/",
   ".next/",

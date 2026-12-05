@@ -138,9 +138,9 @@ export function postQuantumStepGroups(
           ]),
     ],
     state: {
-      command: `: "\${POLICY_SHA256:?set POLICY_SHA256 to the digest published outside this site}" && bun run pqc verify --remote ${origin} --trust-anchor policy.json --trust-anchor-sha256 "$POLICY_SHA256" --state pqc-state.json`,
+      command: `: "\${POLICY_SHA256:?set POLICY_SHA256 to the digest published outside this site}" && nix develop .#agent -c fiona-run bun run pqc verify --require-current --remote ${origin} --trust-anchor lib/pqc/anchor/${policy.epoch}.json --trust-anchor-sha256 "$POLICY_SHA256" --state pqc-state.json`,
       comment:
-        "from a clone of this site's public repository with policy.json copied in and sqop and rsopv on the path, run every check above at once. first set POLICY_SHA256 to the digest you obtained outside this site, and keep pqc-state.json between runs.",
+        "from the reviewed checkout with its locked dependencies installed, set POLICY_SHA256 to the digest obtained independently. the nix environment supplies pqc-openpgp, rsopv and sqop. keep pqc-state.json in a private directory. after the first success, add --require-existing-state on every run so a missing file fails monitoring.",
     },
   }
 }

@@ -179,14 +179,10 @@ readiness matrix, threat model, ceremony and evidence records.
 
 ### Tool providers
 
-The flake's development shell supplies bun, node, mise, Colima, the gate
-tools, the image tools `docs/adding-a-post.md` uses and the language servers
-Zed launches for this repository, from the nixpkgs revision `flake.lock` pins.
-Bun follows `engines.bun`: nixpkgs' build when the versions match, otherwise
-the release archive whose hash `flake.nix` records. `mise.toml` and `mise.lock` pin the gate tools CI
-installs; nixpkgs matches some of those pins exactly and others within a patch
-or minor version. `gpg` comes from the host, because canary renewal and
-manifest signing use its card agent.
+The [project Nix runner](docs/security/NIX_DEVELOPMENT_ENVIRONMENT.md) supplies
+Bun, Git, OpenSSH, GnuPG, both independent post-quantum verifiers, Chromium
+and the repository gates. Its default shell uses a temporary home and disables
+card access. The owner opens a separate ceremony session to sign.
 
 ## Developer instructions
 
@@ -195,7 +191,7 @@ Prerequisite: Nix with flakes enabled.
 1. Enter the development shell:
 
    ```bash
-   nix develop
+   nix develop .#agent -c fiona-run
    ```
 
 2. Install the dependencies without running their lifecycle scripts, as CI
@@ -211,13 +207,15 @@ Prerequisite: Nix with flakes enabled.
    git config core.hooksPath .githooks
    ```
 
-4. Serve the site at `https://localhost:3000` with a self-signed certificate:
+4. Serve the site at `https://localhost:3000`. The development script creates
+   a one-day self-signed localhost certificate in a private temporary directory.
+   A browser may prompt before trusting it.
 
    ```bash
    bun dev
    ```
 
-With direnv, `direnv allow` loads the same shell on entering the directory.
+With direnv, `direnv allow` loads the flake. Run project commands through `fiona-run` there.
 Launch Zed from the shell with `zed .` so it resolves the language servers.
 `just actions-check` needs a Docker daemon: run `colima start` first and
 `colima stop` afterwards.

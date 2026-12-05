@@ -1,4 +1,6 @@
-import { readFileSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
+
+import { join } from "node:path"
 
 import { Command } from "commander"
 import { consola } from "consola"
@@ -16,9 +18,15 @@ import {
 import { manifestProcessExitCode } from "@/lib/manifest/manifest-report"
 import { runManifestGate } from "@/lib/manifest/manifest-run"
 import { signManifest } from "@/lib/manifest/manifest-sign"
+import {
+  loadSigningContext,
+  type SigningOptions,
+} from "@/lib/renew/signing-profile"
 import { withSigningLock } from "@/lib/renew/signing-lock"
 
-const log = consola.withTag("manifest")
+const log = consola
+  .create({ stdout: process.stderr, stderr: process.stderr })
+  .withTag("manifest")
 
 const program = new Command()
   .name("manifest")
@@ -26,41 +34,82 @@ const program = new Command()
     "Generate and verify the clearsigned manifest attesting to built post content"
   )
 
-program
-  .command("generate")
+function hasSelection(options: SigningOptions): boolean {
+  return [
+    options.candidateRoot,
+    options.candidatePolicy,
+    options.candidateSha256,
+    options.signingSubkey,
+  ].some((value) => value !== undefined)
+}
+
+const selectedCommand = (name: string) =>
+  program
+    .command(name)
+    .option(
+      "--candidate-root <dir>",
+      "Private candidate checkout outside this source checkout"
+    )
+    .option("--candidate-policy <file>", "Canonical successor policy bytes")
+    .option("--candidate-sha256 <hex>", "Reviewed candidate policy SHA-256")
+    .option(
+      "--signing-subkey <fingerprint>",
+      "Full signing subkey fingerprint explicitly authorised by the policy"
+    )
+
+selectedCommand("generate")
   .description(
     "Hash every published post's built article text, write the unsigned manifest, and publish each post's normalised text"
   )
-  .option("--manifest <path>", "Manifest output path", defaultManifestPath())
-  .option(
-    "--build-output <dir>",
-    "Directory of built blog pages",
-    defaultBuildOutputDir()
-  )
+  .option("--manifest <path>", "Manifest output path")
+  .option("--build-output <dir>", "Directory of built blog pages")
   .option(
     "--article-text-dir <dir>",
-    "Directory to publish each post's normalised article text to, as <slug>.txt",
-    defaultArticleTextDir()
+    "Directory to publish each post's normalised article text to, as <slug>.txt"
   )
   .action(
-    async (options: {
-      manifest: string
-      buildOutput: string
-      articleTextDir: string
-    }) => {
+    async (
+      options: SigningOptions & {
+        manifest?: string
+        buildOutput?: string
+        articleTextDir?: string
+      }
+    ) => {
       try {
-        await withSigningLock(process.cwd(), async () => {
+        const context = hasSelection(options)
+          ? await loadSigningContext(process.cwd(), options)
+          : undefined
+        const candidate = options.candidateRoot !== undefined
+        if (
+          candidate &&
+          (options.manifest !== undefined ||
+            options.articleTextDir !== undefined)
+        ) {
+          throw new Error(
+            "Candidate generation creates an exclusive manifest-review directory inside the candidate root. Omit output path overrides."
+          )
+        }
+        await withSigningLock(context?.root ?? process.cwd(), async () => {
+          const preview =
+            candidate && context
+              ? mkdtempSync(join(context.root, "manifest-review-"))
+              : undefined
+          const manifest = preview
+            ? join(preview, "manifest.txt")
+            : (options.manifest ?? defaultManifestPath())
+          const articleTextDir = preview
+            ? join(preview, "posts")
+            : (options.articleTextDir ?? defaultArticleTextDir())
           const { manifestText, articleTexts } = generateManifest({
-            fingerprint: canary.fingerprint,
-            buildOutputDir: options.buildOutput,
+            fingerprint: context?.primary ?? canary.fingerprint,
+            buildOutputDir:
+              options.buildOutput ??
+              defaultBuildOutputDir(candidate ? context?.root : undefined),
           })
-          writeFileSync(options.manifest, manifestText, "utf8")
-          log.success(`Wrote unsigned manifest to ${options.manifest}`)
+          writeFileSync(manifest, manifestText, "utf8")
+          log.success(`Wrote unsigned manifest to ${manifest}`)
 
-          for (const write of writeArticleTexts(
-            options.articleTextDir,
-            articleTexts
-          )) {
+          for (const write of writeArticleTexts(articleTextDir, articleTexts)) {
             log.success(`Wrote ${write.current}`)
             if (write.newlyArchived) log.success(`Archived ${write.archived}`)
             else log.info(`Kept ${write.archived}`)
@@ -85,35 +134,48 @@ program
     }
   )
 
-program
-  .command("sign")
+selectedCommand("sign")
   .description(
     "Generate the manifest and clearsign it with the OpenPGP card in one step"
   )
-  .option("--manifest <path>", "Manifest output path", defaultManifestPath())
-  .option(
-    "--build-output <dir>",
-    "Directory of built blog pages",
-    defaultBuildOutputDir()
-  )
+  .option("--manifest <path>", "Manifest output path")
+  .option("--build-output <dir>", "Directory of built blog pages")
   .option(
     "--public-key <path>",
-    "Published public key armor to verify the signature against",
-    defaultPublicKeyPath()
+    "Published public key armor to verify the signature against"
+  )
+  .option(
+    "--expected-sha256 <hex>",
+    "Require the SHA-256 of the previously reviewed unsigned manifest before card access"
   )
   .option("--dry-run", "Print the unsigned manifest without signing")
   .action(
-    async (options: {
-      manifest: string
-      buildOutput: string
-      publicKey: string
-      dryRun?: boolean
-    }) => {
+    async (
+      options: SigningOptions & {
+        manifest?: string
+        buildOutput?: string
+        publicKey?: string
+        expectedSha256?: string
+        dryRun?: boolean
+      }
+    ) => {
       try {
+        const candidate =
+          options.candidateRoot === undefined
+            ? undefined
+            : realpathSync(options.candidateRoot)
         const output = await signManifest({
-          manifestPath: options.manifest,
-          buildOutputDir: options.buildOutput,
-          publicKeyPath: options.publicKey,
+          candidateRoot: candidate,
+          candidatePolicy: options.candidatePolicy,
+          candidateSha256: options.candidateSha256,
+          signingSubkey: options.signingSubkey,
+          manifestPath: options.manifest ?? defaultManifestPath(candidate),
+          buildOutputDir:
+            options.buildOutput ?? defaultBuildOutputDir(candidate),
+          publicKeyPath: options.publicKey ?? defaultPublicKeyPath(candidate),
+          ...(options.expectedSha256 === undefined
+            ? {}
+            : { expectedSha256: options.expectedSha256 }),
           dryRun: options.dryRun === true,
           logger: log,
         })
@@ -125,27 +187,17 @@ program
     }
   )
 
-program
-  .command("verify")
+selectedCommand("verify")
   .description(
     "Recompute built article hashes and compare them against the manifest and the published .txt files"
   )
-  .option("--manifest <path>", "Manifest path to verify", defaultManifestPath())
-  .option(
-    "--build-output <dir>",
-    "Directory of built blog pages",
-    defaultBuildOutputDir()
-  )
+  .option("--manifest <path>", "Manifest path to verify")
+  .option("--build-output <dir>", "Directory of built blog pages")
   .option(
     "--article-text-dir <dir>",
-    "Directory of each post's published normalised article text, as <slug>.txt",
-    defaultArticleTextDir()
+    "Directory of each post's published normalised article text, as <slug>.txt"
   )
-  .option(
-    "--public-key <path>",
-    "PGP public key armor to verify against",
-    defaultPublicKeyPath()
-  )
+  .option("--public-key <path>", "PGP public key armor to verify against")
   .option(
     "--enforce",
     "Exit non-zero on drift instead of only reporting it",
@@ -156,22 +208,42 @@ program
     "Report drift without failing the run, overriding manifestEnforcementEnabled"
   )
   .action(
-    async (options: {
-      manifest: string
-      buildOutput: string
-      articleTextDir: string
-      publicKey: string
-      enforce: boolean
-    }) => {
+    async (
+      options: SigningOptions & {
+        manifest?: string
+        buildOutput?: string
+        articleTextDir?: string
+        publicKey?: string
+        enforce: boolean
+      }
+    ) => {
       let result
       try {
-        const publicKeyArmor = readFileSync(options.publicKey, "utf8")
+        const context = hasSelection(options)
+          ? await loadSigningContext(process.cwd(), options)
+          : undefined
+        const candidate =
+          options.candidateRoot === undefined ? undefined : context?.root
+        const publicKeyArmor = readFileSync(
+          options.publicKey ?? defaultPublicKeyPath(candidate),
+          "utf8"
+        )
+        if (
+          context?.certificate !== undefined &&
+          context.certificate !== publicKeyArmor
+        ) {
+          throw new Error(
+            "Manifest verification certificate differs from the exact policy certificate"
+          )
+        }
         result = await runManifestGate({
-          manifestPath: options.manifest,
+          manifestPath: options.manifest ?? defaultManifestPath(candidate),
           publicKeyArmor,
-          expectedFingerprint: canary.fingerprint,
-          buildOutputDir: options.buildOutput,
-          articleTextDir: options.articleTextDir,
+          expectedFingerprint: context?.primary ?? canary.fingerprint,
+          buildOutputDir:
+            options.buildOutput ?? defaultBuildOutputDir(candidate),
+          articleTextDir:
+            options.articleTextDir ?? defaultArticleTextDir(candidate),
           enforced: options.enforce,
         })
       } catch (error) {

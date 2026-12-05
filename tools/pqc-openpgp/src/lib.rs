@@ -4,13 +4,15 @@ use std::time::{Duration, SystemTime};
 use anyhow::{bail, Context, Result};
 use clap::ValueEnum;
 use openpgp::cert::prelude::*;
-use openpgp::crypto::{Password, S2K};
+use openpgp::crypto::{mpi::PublicKey, Password, S2K};
 use openpgp::packet::key::{Key6, PrimaryRole, SecretParts};
 use openpgp::packet::signature::SignatureBuilder;
 use openpgp::packet::{Key, UserID};
 use openpgp::parse::Parse;
 use openpgp::policy::StandardPolicy;
-use openpgp::types::{AEADAlgorithm, KeyFlags, SignatureType, SymmetricAlgorithm};
+use openpgp::types::{
+    AEADAlgorithm, KeyFlags, RevocationStatus, SignatureType, SymmetricAlgorithm,
+};
 use openpgp::Packet;
 use sequoia_openpgp as openpgp;
 
@@ -131,6 +133,10 @@ fn algorithm_name(id: u8) -> &'static str {
 }
 
 pub fn inspect_report(bytes: &[u8]) -> Result<serde_json::Value> {
+    inspect_report_at(bytes, None)
+}
+
+pub fn inspect_report_at(bytes: &[u8], at: Option<SystemTime>) -> Result<serde_json::Value> {
     let cert = Cert::from_bytes(bytes).context("parsing the certificate")?;
     if cert.is_tsk() {
         bail!("the input contains secret key material; inspect accepts public certificates only");
@@ -142,7 +148,7 @@ pub fn inspect_report(bytes: &[u8]) -> Result<serde_json::Value> {
     let digest = sha256.into_digest()?;
     let policy = StandardPolicy::new();
     let valid = cert
-        .with_policy(&policy, None)
+        .with_policy(&policy, at)
         .context("certificate fails the standard policy")?;
     let mut keys = Vec::new();
     for ka in valid.keys() {
@@ -152,7 +158,25 @@ pub fn inspect_report(bytes: &[u8]) -> Result<serde_json::Value> {
             Some(t) => Some(openpgp::types::Timestamp::try_from(t)?.to_string()),
             None => None,
         };
+        let curve = match ka.key().mpis() {
+            PublicKey::ECDSA { curve, .. }
+            | PublicKey::EdDSA { curve, .. }
+            | PublicKey::ECDH { curve, .. } => Some(curve),
+            _ => None,
+        };
+        let binding = ka.binding_signature();
+        let revocation = match ka.revocation_status() {
+            RevocationStatus::NotAsFarAsWeKnow => "none",
+            RevocationStatus::Revoked(_) => "revoked",
+            RevocationStatus::CouldBe(_) => "possible",
+        };
         keys.push(serde_json::json!({
+            "curveOid": curve.map(|c| openpgp::fmt::hex::encode(c.oid())),
+            "curve": curve.map(ToString::to_string),
+            "alive": ka.alive().is_ok(),
+            "revocation": revocation,
+            "bindingHash": u8::from(binding.hash_algo()),
+            "backSignatureHashes": binding.embedded_signatures().map(|s| u8::from(s.hash_algo())).collect::<Vec<_>>(),
             "fingerprint": ka.key().fingerprint().to_hex(),
             "version": ka.key().version(),
             "algorithmId": id,
@@ -167,12 +191,17 @@ pub fn inspect_report(bytes: &[u8]) -> Result<serde_json::Value> {
     }
     let userids: Vec<String> = valid
         .userids()
+        .filter(|uid| matches!(uid.revocation_status(), RevocationStatus::NotAsFarAsWeKnow))
         .map(|u| String::from_utf8_lossy(u.userid().value()).into_owned())
         .collect();
     Ok(serde_json::json!({
         "fingerprint": cert.fingerprint().to_hex(),
         "version": cert.primary_key().key().version(),
         "certificateSha256": openpgp::fmt::hex::encode(digest),
+        "packetKeyCount": cert.keys().count(),
+        "unknownComponentCount": cert.unknowns().count(),
+        "uidBindingHashes": valid.userids().filter(|uid| matches!(uid.revocation_status(), RevocationStatus::NotAsFarAsWeKnow))
+            .map(|uid| u8::from(uid.binding_signature().hash_algo())).collect::<Vec<_>>(),
         "userIds": userids,
         "keys": keys,
     }))

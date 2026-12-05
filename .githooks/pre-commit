@@ -8,6 +8,10 @@
 # only reports formatting drift.
 set -eu
 
+if [ "${FIONA_NIX_RUNNER:-}" != 1 ]; then
+    exec nix develop .#agent -c fiona-run sh "$0" "$@"
+fi
+
 staged=$(git diff --cached --name-only --diff-filter=ACM)
 
 # nosemgrep: sh-comment-not-kept -- taplo resolves taplo.toml from the repo root and checks every TOML from there, so any staged TOML is the trigger; @taplo/cli is a bun devDependency, hence node_modules/.bin over a bare `taplo`.
@@ -39,7 +43,7 @@ if [ -n "$fixtures" ]; then
     # drops any path containing a space.
     if printf '%s\n' "$fixtures" \
         | while IFS= read -r path; do git diff --cached -- "$path"; done \
-        | grep -nEi '(BEGIN [A-Z ]*PRIVATE KEY|"?(api[_-]?key|secret|bearer|authorization|password|private[_-]?key)"?\s*[:=])' ; then
+        | grep -Eiq '(BEGIN [A-Z ]*PRIVATE KEY|"?(api[_-]?key|secret|bearer|authorization|password|private[_-]?key)"?\s*[:=])' ; then
         echo "pre-commit: a staged fixture looks like it contains a credential." >&2
         echo "Override with --no-verify only if it is synthetic." >&2
         exit 1

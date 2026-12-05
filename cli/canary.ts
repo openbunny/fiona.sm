@@ -1,6 +1,7 @@
 import { Command, InvalidArgumentError } from "commander"
 import { consola } from "consola"
 
+import type { SigningOptions } from "@/lib/renew/signing-profile"
 import { renewCanary } from "@/lib/renew/canary-renew"
 import { maxRenewDays, parseRenewDays } from "@/lib/renew/renew-days"
 
@@ -33,10 +34,33 @@ program
   )
   .option("--dry-run", "Print plaintext without signing")
   .option("--rotate", "Allow a signing key whose fingerprint differs")
+  .option(
+    "--candidate-root <dir>",
+    "Separate private copy in which to prepare the new artifacts"
+  )
+  .option(
+    "--candidate-policy <file>",
+    "Reviewed candidate policy from ceremony prepare-policy"
+  )
+  .option(
+    "--candidate-sha256 <hex>",
+    "Expected SHA-256 of that candidate policy"
+  )
+  .option(
+    "--signing-subkey <fingerprint>",
+    "Exact authorized card signing subkey for a profiled identity"
+  )
   .action(
-    async (options: { days: number; dryRun?: boolean; rotate?: boolean }) => {
+    async (
+      options: SigningOptions & {
+        days: number
+        dryRun?: boolean
+        rotate?: boolean
+      }
+    ) => {
       try {
         const output = await renewCanary({
+          ...options,
           days: options.days,
           dryRun: options.dryRun === true,
           rotate: options.rotate === true,

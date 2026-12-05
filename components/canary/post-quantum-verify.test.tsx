@@ -144,7 +144,7 @@ describe("postQuantumSteps for the pinned policy", () => {
 
   it("passes the reader's own policy and digest to the repository checker", () => {
     expect(postQuantumSteps(policy).at(-1)?.command).toBe(
-      `: "\${POLICY_SHA256:?set POLICY_SHA256 to the digest published outside this site}" && bun run pqc verify --remote ${policy.origin} --trust-anchor policy.json --trust-anchor-sha256 "$POLICY_SHA256" --state pqc-state.json`
+      `: "\${POLICY_SHA256:?set POLICY_SHA256 to the digest published outside this site}" && nix develop .#agent -c fiona-run bun run pqc verify --require-current --remote ${policy.origin} --trust-anchor lib/pqc/anchor/${policy.epoch}.json --trust-anchor-sha256 "$POLICY_SHA256" --state pqc-state.json`
     )
   })
 })

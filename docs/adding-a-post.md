@@ -88,6 +88,14 @@ Every external claim the author marks for citation gets a `Reference` whose
 GitHub answers `404` for a private repository as well as a missing one;
 either way readers get that `404`, so tell the author.
 
+A relation to another post on this site is not a hand-written `Reference`.
+Add it to that post's `relations` in `lib/blog/posts.ts` as
+`{ role, slug, sha256 }`. `role` is `follows`, `supersedes`, or `cites`, and
+`sha256` is the name of a file already at `public/posts/<slug>/<sha256>.txt`.
+In the body, cite it with `<Cite id="self-<slug>" />`. `PostArticle` builds
+the reference, checks the archive, and lists the inbound relation on the
+earlier post. The invariants are in `docs/architecture.md`.
+
 Done when every citation the author asked for points to a reference whose
 URL returns `200`, or the author has been told which one does not.
 
@@ -128,44 +136,22 @@ its number and gets one back-link per citation.
 Done when `bunx vitest run app/blog/<slug> lib/images tests/unit/image-names.test.ts`
 passes.
 
-## 6. Run the gate
+## 6. Prepare the article text
 
-Add every new word cspell rejects to `words` in `cspell.json`, kept in
-case-insensitive order. Then run `just check`.
-
-`just check` builds the site. Turbopack's CSS worker binds a local port, so
-the build fails with `binding to a port: Operation not permitted` inside a
-sandbox that forbids that, and the same failure has appeared during a
-network outage. Neither is a defect in the post: report the build as not
-run, with that error, rather than as failed.
-
-Done when `just check` passes, or the build-backed step is reported as not
-run with the error that stopped it.
+Finish editorial review. The Atom and full-text feeds need a normalised
+companion before a full build can prerender them. Follow step 1 of the
+[manifest procedure](post-manifest.md#regenerating-and-signing) to prerender
+the blog routes and generate the candidate texts into private storage. Run
+the targeted tests in the candidate checkout with the generated companions.
+Check the previously published archive bytes and review the new entries.
+Run the full gates on the assembled signed candidate in step 7.
 
 ## 7. Hand off the manifest
 
-A new post fails `bun run manifest verify` at deploy, exit 2, until the
-signed manifest lists it (`AGENTS.md` §7). Only the owner signs. Stop here
-and give the owner these commands, run after the commit:
-
-```sh
-bun run build
-bun run manifest generate
-bun run manifest sign
-```
-
-`manifest generate` overwrites `public/posts.asc` with unsigned text before
-`manifest sign` replaces it with the signed one, so commit `posts.asc` only
-after signing. It also writes `public/posts/<slug>.txt` and the archived
-revision under `public/posts/<slug>/`; commit those with the signed
-manifest.
-
-Once the post-quantum policy is activated (`bun run pqc status`), the new
-`posts.asc` also needs its two post-quantum signatures, or the deploy fails
-`bun run pqc gate`. After `manifest sign`, the owner mounts the key volume
-and runs `just pqc-resign /posts.asc`, which runs the commands
-`bun run pqc resign --artifact /posts.asc` prints
-(`docs/security/PQC_CEREMONY.md`). Before activation there is nothing to add.
-
-Done when the owner has the three commands, and the `resign` step once the
-policy is activated, and knows the deploy fails until they run.
+The release gate refuses a new post until the owner signs its manifest
+entry and both post-quantum keys sign the exact clearsigned manifest. Finish
+the editorial review and build before any signature. Follow the
+[manifest procedure](post-manifest.md#regenerating-and-signing) to freeze the
+reviewed input outside the checkout, collect owner signatures, verify the
+candidate and assemble the public files. The owner makes one commit after the
+release gate passes, then pushes it.

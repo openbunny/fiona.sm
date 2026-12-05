@@ -52,12 +52,11 @@ describe("ArmorBlock", () => {
     )
 
     const armor = container.querySelector("pre")
-    expect(armor?.textContent).toContain("-----BEGIN PGP SIGNED MESSAGE-----")
-    expect(armor?.textContent).toContain("-----END PGP SIGNATURE-----")
+    expect(armor?.textContent).toBe("Test statement.\n")
     expect(armor?.className).toMatch(/border-line/)
     expect(armor?.className).not.toMatch(/\brounded-|\bshadow-/)
     expect(
-      screen.getByRole("link", { name: "download statement" })
+      screen.getByRole("link", { name: "download signed statement" })
     ).toHaveAttribute("href", statementHref)
   })
 
@@ -90,7 +89,7 @@ describe("ArmorBlock", () => {
     ).toBeInTheDocument()
     expect(
       within(statement.container).getByRole("link", {
-        name: "download statement",
+        name: "download signed statement",
       })
     ).toBeInTheDocument()
     expect(

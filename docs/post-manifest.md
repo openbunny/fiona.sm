@@ -116,59 +116,151 @@ round-trip it exactly.
 
 ## Regenerating and signing
 
-```sh
-bun run build             # the generator hashes built output, not source
-bun run manifest generate # writes public/posts/<slug>.txt, the exact text each hash covers
-bun run manifest sign     # regenerates public/posts.asc and clearsigns it in one step
+For a post signed under the current policy, use a private checkout containing
+the reviewed article sources, dependencies, complete `public/` tree and
+`lib/pqc/anchor/`. Set `private_checkout` to its absolute path. The signing
+commands write into this copy. For a successor policy, follow the
+[transition procedure](security/OWNER_TRANSITION.md).
+
+### Freezing the article HTML
+
+Open the project Nix runner from the original checkout. Build the private
+checkout's final reviewed blog
+sources while its outgoing `public/posts.asc` and matching `public/fiona.asc`
+are still in place. Each post verifies that manifest to render its citation
+date. Freeze the HTML before rotating either file. The selective build runs
+before a new post has the text companion required by the feeds.
+[Post rendering](../components/blog/post-article.tsx),
+[manifest signing date](../lib/manifest/manifest-signed-at.ts).
+
+```bash
+(cd -- "${private_checkout:?}" && NEXT_TELEMETRY_DISABLED=1 node node_modules/next/dist/bin/next build --debug-build-paths 'app/blog/**/page.tsx')
 ```
 
-Once the post-quantum policy is activated, every new `posts.asc` also needs
-detached post-quantum signatures, which `just pqc-resign /posts.asc` makes
-by running the commands `bun run pqc resign --artifact /posts.asc` prints; the
-deploy's `bun run pqc gate` fails until they exist
-(`docs/security/PQC_CEREMONY.md`).
+```bash
+review=$(mktemp -d) && frozen_blog="$review/blog" && mkdir -- "$frozen_blog" && cp -- "$private_checkout"/out/blog/*.html "$frozen_blog/"
+```
 
-`bun run manifest generate` (`lib/manifest/manifest-generate.ts`) writes three
-things from the same pass over the build output: the unsigned manifest text;
-for every published post, its normalised article text to
-`public/posts/<slug>.txt`; and the same text to the archive
-`public/posts/<slug>/<sha-256>.txt`, which only ever adds files: an existing
-revision is kept, and no earlier one is removed. A revision generated but
-never signed stays there too, and anything left under `public/` is served
-with nothing to show it was ever approved. Run a rehearsal against private
-output instead, outside `public/`:
-`bun run manifest generate --manifest <dir>/posts.asc --article-text-dir <dir>/posts`.
-If an unsigned revision did reach `public/posts/`, delete it by hand, in the
-same change, only if it was never published. Commit all three; the `.txt` files are public
-artifacts exactly as `public/posts.asc` is, not build output excluded from
-git.
+```bash
+(cd -- "$review" && sha256sum blog/*.html > html.sha256 && chmod a-w -- blog/*.html html.sha256)
+```
 
-`bun run manifest sign` (`lib/manifest/manifest-sign.ts`) mirrors
-`bun run canary renew`: it hashes the current build, reads the signing key
-from the OpenPGP card, checks that key's fingerprint against the one
-`lib/canary/canary.ts` names and refuses to sign on a mismatch, clearsigns
-the manifest, then verifies the result against the published public key
-before touching disk, and only then writes `public/posts.asc`. Sign through this
-command, not by hand: never run `gpg --clearsign` against the manifest, the
-same rule §4 of `AGENTS.md` states for the canary. It does not write the
-`.txt` files itself; run `bun run manifest generate` first so they exist
-before `bun run manifest verify` checks them.
+Keep these absolute paths for the remaining commands. A change to article
+source requires a new build and review.
 
-`--dry-run` on `manifest sign` prints the generated manifest text without
-reading the card or signing anything, for inspecting the manifest or
-exercising the command without a YubiKey; it does not write the `.txt` files
-either.
+### Signing under the current policy
 
-The manifest carries no key identity of its own: it always signs with
-whatever key `canary.fingerprint` currently names, so it has no `--rotate`
-flag of its own. Before the post-quantum policy is activated, rotating the
-signing key is done once, through `bun run canary renew --rotate`, which
-updates `lib/canary/canary.ts`; `manifest sign` then checks the card against
-whatever that file names next. While a post-quantum policy is pinned,
-`canary renew --rotate` refuses before any key use, with `.signing.lock`
-already taken, and `manifest sign` no longer suggests it when the card's key
-differs: the policy pins the classical key, so replacing it is a policy decision
-(`docs/security/PQC_CEREMONY.md`), not a renewal.
+1. From the private checkout, generate the unsigned manifest and the article
+   companions. The unsigned manifest goes in the review directory. Its
+   signer fingerprint comes from the private checkout.
+
+   ```bash
+   cd -- "${private_checkout:?}"
+   ```
+
+   ```bash
+   bun run manifest generate --build-output "$frozen_blog" --manifest "$review/manifest.txt" --article-text-dir public/posts
+   ```
+
+2. Review the sorted manifest, the new article text and its archive. Compare
+   previously published revisions with the retained originals. Record the
+   SHA-256 of the reviewed plaintext as `reviewed_sha256`.
+
+   ```bash
+   sha256sum -- "$review/manifest.txt" && chmod a-w -- "$review/manifest.txt"
+   ```
+
+3. **Owner only.** Open the [isolated owner shell](security/NIX_DEVELOPMENT_ENVIRONMENT.md)
+   from the original checkout and change directory to the private checkout.
+   Restore the absolute
+   review paths in that shell. Set `selected_signer` to the complete fingerprint
+   of the active classical signing key. A version 2 policy lists its authorised
+   subkeys in `classicalProfile.signingKeys`. A version 1 policy uses the
+   classical primary. Check the reviewed digest and frozen HTML before signing.
+
+   ```bash
+   cd -- "${private_checkout:?}" && (cd -- "${review:?}" && sha256sum -c html.sha256) && bun run manifest sign --signing-subkey "${selected_signer:?}" --expected-sha256 "${reviewed_sha256:?}" --build-output "${frozen_blog:?}"
+   ```
+
+   ```bash
+   bun run manifest verify --build-output "$frozen_blog" && sha256sum public/posts.asc > "$review/wrapper.sha256"
+   ```
+
+4. **Owner only.** Set `composite_key` and `hash_key` to the existing PQ
+   secret key paths in the owner shell. From the same private checkout,
+   prepare the signing program against its canonical `public/` directory.
+   Compare the signer fingerprints, input, and destinations with the active
+   policy and the reviewed wrapper. Stop at any mismatch.
+
+   ```bash
+   (set -C; bun run --silent pqc resign --site public --artifact /posts.asc --composite-key "${composite_key:?}" --hash-key "${hash_key:?}" > "$review/resign.sh") && test -s "$review/resign.sh" && cat -- "$review/resign.sh"
+   ```
+
+   ```bash
+   sha256sum -c "$review/wrapper.sha256" && bash -euo pipefail "$review/resign.sh" && bun run pqc verify --site public --require-current
+   ```
+
+5. Run the full release build against the signed private candidate. Compare
+   the public wrapper, both sidecars and article companions with the original
+   checkout before assembly. After the owner confirms the public outputs,
+   rerun the release build and source gates on the assembled checkout.
+   The owner makes the release commit and pushes it.
+
+   ```bash
+   just cloudflare-build quality
+   ```
+
+### Preparing a successor's manifest
+
+Before creating the successor wrappers, [freeze the HTML](#freezing-the-article-html)
+using the private checkout's reviewed article sources and outgoing key and
+manifest. Keep the resulting `frozen_blog` and `review` paths. After
+the [owner's canary renewal](security/OWNER_TRANSITION.md#sign-the-wrappers)
+has installed the incoming certificate and signed canary in the private
+checkout, run the following commands **from the original checkout**.
+Use the reviewed policy bytes, their SHA-256 and the full authorised signing
+subkey fingerprint selected for the canary (`daily`).
+
+```bash
+candidate_flags=(--candidate-root "${private_checkout:?}" --candidate-policy "${reviewed_policy:?}" --candidate-sha256 "${reviewed_policy_sha256:?}" --signing-subkey "${daily:?}")
+```
+
+```bash
+(cd -- "${review:?}" && sha256sum -c html.sha256) && bun run manifest generate "${candidate_flags[@]}" --build-output "${frozen_blog:?}"
+```
+
+Generation creates a fresh `manifest-review-*` directory in the private
+checkout and prints its path. Set `review_directory` to that directory. Check
+the incoming primary fingerprint, the article text and the archive digests.
+Set `reviewed_sha256` to the SHA-256 of the reviewed `manifest.txt`.
+
+```bash
+bun run manifest sign "${candidate_flags[@]}" --dry-run --expected-sha256 "${reviewed_sha256:?}" --build-output "$frozen_blog"
+```
+
+**Owner only.** From the original checkout in the isolated owner shell,
+check the frozen HTML and use the same policy and subkey selection to sign
+the private candidate's `public/posts.asc`. The command checks the exact
+certificate, signer, digest algorithm and returned plaintext.
+
+```bash
+(cd -- "$review" && sha256sum -c html.sha256) && bun run manifest sign "${candidate_flags[@]}" --expected-sha256 "$reviewed_sha256" --build-output "$frozen_blog"
+```
+
+```bash
+bun run manifest verify "${candidate_flags[@]}" --build-output "$frozen_blog" --article-text-dir "${review_directory:?}/posts" && sha256sum "$private_checkout/public/posts.asc"
+```
+
+Copy the reviewed new or updated companions and their content-addressed
+revisions from `$review_directory/posts/` into the private candidate's
+`public/posts/`. Preserve older revisions. Verify the assembled directory.
+
+```bash
+bun run manifest verify "${candidate_flags[@]}" --build-output "$frozen_blog" --article-text-dir "$private_checkout/public/posts"
+```
+
+Use the [successor planner](security/OWNER_TRANSITION.md#collect-detached-signatures-and-verify)
+for the remaining signatures and the full private release build.
 
 ## Verifying
 

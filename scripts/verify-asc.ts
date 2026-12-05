@@ -18,18 +18,22 @@ import {
   verifyClearsigned,
 } from "@/lib/openpgp-armor"
 
+import { loadAnchor } from "@/lib/pqc/anchor"
+import { subjectProblem } from "@/lib/pqc/artifact-subject"
+import { securityTxtHref } from "@/lib/publish/security-txt"
+
 const failures: string[] = []
 const unreadableKey = "public/fiona.asc did not parse as one armored key block"
 
 const previousStatementPattern = /^previous statement: sha256:([0-9a-f]{64})$/gm
 const canonicalPattern = /^Canonical: *(\S+)$/gm
 const encryptionUrlPattern = /^Encryption: *(https:\/\/\S+)$/gm
-const utf8 = new TextDecoder("utf8")
+const utf8 = new TextDecoder("utf8", { fatal: true })
 
 type ChainLink = {
   readonly source: string
   readonly hash: string | undefined
-  readonly declaredPrevious: string | undefined
+  readonly declaredPrevious: string | null | undefined
 }
 
 function fail(message: string): void {
@@ -59,7 +63,7 @@ function httpsUrlOf(url: string): URL | undefined {
     return undefined
   }
 
-  if (parsed.protocol !== "https:") {
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
     return undefined
   }
 
@@ -174,6 +178,7 @@ function declaredPreviousHash(
 function walkChain(links: readonly ChainLink[]): void {
   for (const [index, link] of links.entries()) {
     const declared = link.declaredPrevious
+    if (declared === null) continue
     const older = links[index + 1]
 
     if (older === undefined) {
@@ -284,6 +289,7 @@ if (statement !== undefined && verifyingKey === undefined) {
   fail(`public/canary.asc not verified: ${unreadableKey}`)
 }
 
+let currentPrevious: string | undefined
 if (statement !== undefined && verifyingKey !== undefined) {
   const statementVerification = await attempt(
     "public/canary.asc does not verify",
@@ -291,6 +297,7 @@ if (statement !== undefined && verifyingKey !== undefined) {
   )
   if (statementVerification !== undefined) {
     const cleartext = statementVerification.cleartext
+    currentPrevious = declaredPreviousHash(cleartext, "public/canary.asc")
     if (statementVerification.signatureCreatedAt !== canary.signedAt) {
       fail(
         `public/canary.asc signature creation time ${statementVerification.signatureCreatedAt} does not equal canary.signedAt ${canary.signedAt}`
@@ -335,11 +342,23 @@ if (securityTxt !== undefined && verifyingKey !== undefined) {
     () => verifyClearsigned(securityTxt, verifyingKey)
   )
   if (securityFields !== undefined) {
-    assertAsserts(
-      securityFields,
-      `Encryption: openpgp4fpr:${canary.fingerprint.toLowerCase()}`,
-      "public/.well-known/security.txt"
-    )
+    const { policy } = loadAnchor()
+    if (policy.correspondence) {
+      const problem = subjectProblem(securityTxtHref, securityFields, {
+        origin: canary.siteOrigin,
+        fingerprint: canary.fingerprint.toLowerCase(),
+        userIds: [],
+        correspondence: policy.correspondence,
+      })
+      if (problem) fail(`public/.well-known/security.txt: ${problem}`)
+    } else {
+      assertAsserts(
+        securityFields,
+        `Encryption: openpgp4fpr:${canary.fingerprint.toLowerCase()}`,
+        "public/.well-known/security.txt"
+      )
+      assertPublicKeyLocation(securityFields, "public/.well-known/security.txt")
+    }
     assertAsserts(
       securityFields,
       `Contact: mailto:${canary.email}`,
@@ -351,7 +370,6 @@ if (securityTxt !== undefined && verifyingKey !== undefined) {
       "public/.well-known/security.txt"
     )
     assertCanonicalOrigin(securityFields, "public/.well-known/security.txt")
-    assertPublicKeyLocation(securityFields, "public/.well-known/security.txt")
   }
 }
 
@@ -368,10 +386,7 @@ const chain: ChainLink[] = [
   {
     source: "public/canary.asc",
     hash: undefined,
-    declaredPrevious:
-      statement === undefined
-        ? undefined
-        : declaredPreviousHash(statement, "public/canary.asc"),
+    declaredPrevious: currentPrevious,
   },
 ]
 
@@ -380,15 +395,6 @@ for (const archive of archives) {
     readFile(archive.filePath)
   )
   const armored = bytes === undefined ? undefined : utf8.decode(bytes)
-  chain.push({
-    source: archive.href,
-    hash: bytes === undefined ? undefined : sha256Hex(bytes),
-    declaredPrevious:
-      armored === undefined
-        ? undefined
-        : declaredPreviousHash(armored, archive.href),
-  })
-
   const archiveKey =
     archive.keyPath === undefined
       ? verifyingKey
@@ -426,6 +432,16 @@ for (const archive of archives) {
   const archived = await attempt(`${archive.href} does not verify`, () =>
     verifyClearsigned(armored, archiveKey)
   )
+  if (bytes !== undefined) {
+    chain.push({
+      source: archive.href,
+      hash: sha256Hex(bytes),
+      declaredPrevious:
+        archived === undefined
+          ? null
+          : declaredPreviousHash(archived, archive.href),
+    })
+  }
   if (archived !== undefined) {
     assertAsserts(
       archived,

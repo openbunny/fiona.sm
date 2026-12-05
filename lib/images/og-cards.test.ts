@@ -33,6 +33,7 @@ const pictures: Readonly<Record<OgCardKey, RegExp>> = {
   "homebrew-tap": /cat/,
   "tickerbox-cli": /rabbit/,
   "post-quantum-migration": /handheld game console/,
+  "what-a-key-transition-preserves": /halftone close-up of an eye/,
 }
 
 describe("share cards", () => {

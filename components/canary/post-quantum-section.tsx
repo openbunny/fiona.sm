@@ -22,16 +22,16 @@ export function PostQuantumSection({
   readonly policy: TrustPolicy
 }): ReactElement {
   const groups = postQuantumStepGroups(policy)
-  const filesStart = 1 + groups.policy.length
+  const filesStart = 2 + groups.policy.length
   const checksStart = filesStart + groups.files.length
-  const stateStart = checksStart + groups.checks.length
 
   return (
     <PageSection id="post-quantum">
       <SectionHeading number={number}>{title}</SectionHeading>
       <p className={prose}>
-        these steps check every signature the policy requires, without this
-        site&apos;s code. they run on your machine.
+        the full verifier checks the policy chain, the signing identities and
+        the validity dates on your machine. its history begins with the first
+        successful observation you retain.
       </p>
       <StepGroup id="post-quantum-first" title="before you start">
         <div className="flex flex-col gap-2 border border-line p-4">
@@ -52,13 +52,19 @@ export function PostQuantumSection({
         </div>
         <p className={prose}>tools: {postQuantumTools}</p>
       </StepGroup>
-      <StepGroup title="fetch the policy and its certificates">
-        <StepList prefix={number} start={1} steps={groups.policy} />
+      <StepGroup id="post-quantum-state" title="full verification">
+        <StepList prefix={number} start={1} steps={[groups.state]} />
+      </StepGroup>
+      <StepGroup title="manual signature checks: policy and certificates">
+        <StepList prefix={number} start={2} steps={groups.policy} />
       </StepGroup>
       <StepGroup title="fetch the signed files">
         <StepList prefix={number} start={filesStart} steps={groups.files} />
       </StepGroup>
-      <StepGroup id="post-quantum-required" title="required checks">
+      <StepGroup
+        id="post-quantum-required"
+        title="verify the individual signatures"
+      >
         <p className={prose}>
           every command here must succeed for every file: sqop and rsopv for
           each post-quantum signature, and gpg for the classical one.
@@ -68,12 +74,6 @@ export function PostQuantumSection({
       <StepGroup title="what a pass shows">
         <p className={`${prose} text-muted`}>{postQuantumNote}</p>
         <PostQuantumLimitations policy={policy} />
-      </StepGroup>
-      <StepGroup
-        id="post-quantum-state"
-        title="optional: repeat with remembered state"
-      >
-        <StepList prefix={number} start={stateStart} steps={[groups.state]} />
       </StepGroup>
     </PageSection>
   )

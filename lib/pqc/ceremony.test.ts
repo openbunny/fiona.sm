@@ -26,9 +26,15 @@ import {
   signingCommands,
   writeStaging,
 } from "@/lib/pqc/ceremony"
-import type { CertificateFacts, Checker, Evaluation } from "@/lib/pqc/evaluate"
+import type {
+  CertificateFacts,
+  Checker,
+  Evaluation,
+  ClearsignedOutcome,
+} from "@/lib/pqc/evaluate"
 import { loadRoot } from "@/lib/pqc/anchor"
 import {
+  type ClassicalProfile,
   type ParsedPolicy,
   artifactSignaturePath,
   sha256Hex,
@@ -124,7 +130,10 @@ const authenticated = (epoch: number, sha256: string): Evaluation => ({
   epoch,
   phase: "dual",
   policySha256: sha256,
-  witnessed: false,
+  localHistory: "first-observation",
+  externalWitness: null,
+  policyValidity: "valid",
+  artifactChecks: {},
   findings: [],
   nextState: undefined,
 })
@@ -177,10 +186,10 @@ function finalizeAt(
   anchorDir: string,
   deps: FakeDeps,
   anchor = loadRoot(),
-  onPinned?: (pinned: ParsedPolicy) => Promise<void>
+  beforePin?: (pinned: ParsedPolicy) => Promise<void>
 ) {
   return finalizeStaging(
-    { staging, site, anchorDir, lockRoot: anchorDir, checker, now, onPinned },
+    { staging, site, anchorDir, lockRoot: anchorDir, checker, now, beforePin },
     { ...deps, loadAnchor: () => anchor, loadRoot: () => loadRoot() }
   )
 }
@@ -230,6 +239,7 @@ describe("planActivation", () => {
 
 describe("signingCommands", () => {
   const frozen = new Map([
+    ["/crypto/policy/1.json", "/w/inputs/3.json"],
     ["/canary.asc", "/w/inputs/0.asc"],
     ["/posts.asc", "/w/inputs/1.asc"],
     ["/.well-known/security.txt", "/w/inputs/2.txt"],
@@ -265,13 +275,13 @@ describe("signingCommands", () => {
     const checks = lines.filter((line) => line.startsWith("cmp -s "))
     expect(
       checks.filter((line) => lines.indexOf(line) < firstPrompt)
-    ).toHaveLength(3)
+    ).toHaveLength(4)
     for (const prompt of prompts) {
       expect(lines[lines.indexOf(prompt) + 1]).toBe("echo")
     }
     const classical = lines.filter((line) => line.startsWith("gpg "))
     expect(classical).toEqual([
-      `gpg --local-user 4820FA938BA2573DE08E4FAD45B4B5460D72A034! --no-textmode --detach-sign --armor --output "$pqc_run/0.sig" '/s/crypto/policy/1.json' || exit 1`,
+      `gpg --local-user 4820FA938BA2573DE08E4FAD45B4B5460D72A034! --no-textmode --detach-sign --armor --output "$pqc_run/0.sig" '/w/inputs/3.json' || exit 1`,
     ])
     const pq = lines.filter((line) => line.startsWith("sqop sign"))
     expect(pq.length).toBeGreaterThan(0)
@@ -846,6 +856,8 @@ describe("ceremony hardening", () => {
     const deps = finalizeDeps()
     const pinnedAtCallback: unknown[] = []
     const anchors = await scratch()
+    const previousPin = { epoch: 0, sha256: loadRoot().sha256 }
+    await writeFile(join(anchors, "pin.json"), JSON.stringify(previousPin))
     await finalizeAt(
       staging,
       await scratch(),
@@ -863,16 +875,52 @@ describe("ceremony hardening", () => {
     expect(deps.gates).toEqual([
       { pinned: result.policy.sha256, root: loadRoot().sha256 },
     ])
-    expect(pinnedAtCallback).toEqual([
-      result.policy.sha256,
-      { epoch: 1, sha256: result.policy.sha256 },
-    ])
+    expect(pinnedAtCallback).toEqual([result.policy.sha256, previousPin])
+    expect(
+      JSON.parse(await readFile(join(anchors, "pin.json"), "utf8"))
+    ).toEqual({ epoch: 1, sha256: result.policy.sha256 })
   })
+
+  it.each(["staging", "promoted"] as const)(
+    "requires a current statement in the %s release before advancing the pin",
+    async (source) => {
+      const staging = await scratch()
+      const site = await scratch()
+      const anchors = await scratch()
+      const result = await plan()
+      await writeStaging(staging, result)
+      const ended = {
+        code: "STATEMENT_ENDED",
+        severity: "notice",
+        subject: "/canary.asc",
+        detail: "ended",
+      } as const
+      const deps = finalizeDeps()
+      await expect(
+        finalizeAt(staging, site, anchors, {
+          async evaluate(input) {
+            const value = await deps.evaluate(input)
+            return source === "staging"
+              ? { ...value, findings: [ended] }
+              : value
+          },
+          async runGate(...args) {
+            const value = await deps.runGate(...args)
+            return source === "promoted"
+              ? { ...value, findings: [ended] }
+              : value
+          },
+        })
+      ).rejects.toThrow("STATEMENT_ENDED /canary.asc")
+      expect(await readdir(anchors)).not.toContain("pin.json")
+      if (source === "staging") expect(await readdir(site)).toEqual([])
+    }
+  )
 
   it("does not run the pinned callback when the promoted files fail the gate", async () => {
     const staging = await scratch()
     await writeStaging(staging, await plan())
-    const onPinned = vi.fn(async () => undefined)
+    const beforePin = vi.fn(async () => undefined)
     await expect(
       finalizeAt(
         staging,
@@ -880,10 +928,10 @@ describe("ceremony hardening", () => {
         await scratch(),
         finalizeDeps(false),
         loadRoot(),
-        onPinned
+        beforePin
       )
     ).rejects.toThrow(/the pin still names epoch 0/u)
-    expect(onPinned).not.toHaveBeenCalled()
+    expect(beforePin).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -992,7 +1040,7 @@ describe("ceremony hardening", () => {
     ).rejects.toThrow(/classical certificate is/u)
   })
 
-  it("plans no artifact signatures for a renewal with the same keys", async () => {
+  it("requires both sidecars when the old signatures cannot authenticate the wrapper", async () => {
     const first = await plan()
     const renewal = await planActivation({
       anchor: first.policy,
@@ -1008,9 +1056,11 @@ describe("ceremony hardening", () => {
       now,
     })
     expect(
-      renewal.steps.every((step) => step.input === "/crypto/policy/2.json")
-    ).toBe(true)
-    expect(renewal.steps).toHaveLength(3)
+      renewal.steps
+        .filter((step) => step.input === "/canary.asc")
+        .map((step) => step.signer.role)
+    ).toEqual(["composite", "hash-based"])
+    expect(renewal.steps).toHaveLength(9)
   })
 
   it("prints quoted re-signing commands that write into the site", async () => {
@@ -1065,6 +1115,7 @@ describe("ceremony hardening", () => {
       },
       "/w",
       new Map([
+        ["/crypto/policy/2.json", "/w/inputs/3.json"],
         ["/canary.asc", "/w/inputs/0.asc"],
         ["/posts.asc", "/w/inputs/1.asc"],
         ["/.well-known/security.txt", "/w/inputs/2.txt"],
@@ -1073,7 +1124,7 @@ describe("ceremony hardening", () => {
       { lockRoot: "/checkout" }
     )
     const policyCommands = commands.filter((c) =>
-      c.includes("/s/crypto/policy/2.json'")
+      c.includes("/w/inputs/3.json'")
     )
     expect(
       policyCommands.some(
@@ -1134,5 +1185,279 @@ describe("ceremony hardening", () => {
     await expect(
       finalizeAt(staging, await scratch(), anchors, finalizeDeps())
     ).rejects.toThrow(/pin\.json\.tmp-123/u)
+  })
+})
+
+describe("successor inputs and interrupted promotion", () => {
+  const primary = "1".repeat(40)
+  const signer = "2".repeat(40)
+  const profile: ClassicalProfile = {
+    curve: "nist-p521",
+    keyVersion: 4,
+    signingKeys: [signer],
+  }
+  const key = {
+    fingerprint: primary,
+    primary: true,
+    signing: false,
+    certification: true,
+    encryption: false,
+    version: 4,
+    algorithmId: 19,
+    curveOid: "2B81040023",
+    bindingHash: 10,
+    backSignatureHashes: [],
+    alive: true,
+    revocation: "none",
+    expires: null,
+  }
+  const certificate = encoder.encode(
+    JSON.stringify({
+      version: 4,
+      fingerprint: primary,
+      packetKeyCount: 2,
+      unknownComponentCount: 0,
+      uidBindingHashes: [10],
+      keys: [
+        key,
+        {
+          ...key,
+          fingerprint: signer,
+          primary: false,
+          signing: true,
+          certification: false,
+          backSignatureHashes: [10],
+        },
+      ],
+    })
+  )
+  const original = encoder.encode("published wrapper")
+  const replacement = encoder.encode("reviewed replacement")
+  const oldSidecar = encoder.encode("existing sidecar")
+
+  async function rotation(
+    verifyDetached: Checker["verifyDetached"],
+    absent?: string
+  ) {
+    const first = await plan()
+    const previous = first.policy.policy.identities.find(
+      (identity) => identity.role === "classical"
+    )
+    if (!previous?.certificateSha256)
+      throw new Error("expected a pinned predecessor")
+    const updated = await planActivation({
+      anchor: first.policy,
+      identities: [
+        { role: "composite", certificate: cert(composite, 31) },
+        { role: "hash-based", certificate: cert(hashBased, 34) },
+      ],
+      classicalCertificate: certificate,
+      phase: "dual",
+      issued: "2026-12-10T00:00:00Z",
+      expires: "2027-06-01T00:00:00Z",
+      now,
+      checker: { ...checker, verifyDetached },
+      rotation: {
+        profile,
+        correspondence: {
+          fingerprint: previous.fingerprint,
+          certificate: previous.certificate,
+          certificateSha256: previous.certificateSha256,
+          encryptionKey: "3".repeat(40),
+          algorithm: 18,
+        },
+        candidateFiles: new Map([
+          ["/canary.asc", replacement],
+          ["/fiona.asc", certificate],
+        ]),
+      },
+      reader: {
+        read: async (path) =>
+          path === absent
+            ? undefined
+            : path.startsWith("/crypto/signatures/")
+              ? oldSidecar
+              : original,
+      },
+    })
+    return { first, updated }
+  }
+
+  it("reuses a sidecar only when it authenticates the proposed bytes under the named signer", async () => {
+    const checked: Uint8Array[] = []
+    const { updated } = await rotation(async (role, _cert, wrapper) => {
+      checked.push(wrapper)
+      return {
+        kind: "valid",
+        signers: [role === "composite" ? composite : signer],
+      }
+    })
+    expect(checked).toContain(replacement)
+    expect(updated.previousFiles.get("/canary.asc")).toEqual(original)
+    expect(
+      updated.steps
+        .filter((step) => step.input === "/canary.asc")
+        .map((step) => step.signer.role)
+    ).toEqual(["hash-based"])
+    expect(
+      updated.previousFiles.get(artifactSignaturePath("/canary.asc", hashBased))
+    ).toEqual(oldSidecar)
+    expect(
+      updated.previousFiles.has(artifactSignaturePath("/canary.asc", composite))
+    ).toBe(false)
+  })
+
+  it.each(["unavailable", "disagreement"] as const)(
+    "halts preparation when sidecar verification returns %s",
+    async (kind) => {
+      await expect(
+        rotation(async () => ({
+          kind,
+          detail: "verifier unavailable or inconsistent",
+        }))
+      ).rejects.toThrow("verifier unavailable or inconsistent")
+    }
+  )
+
+  it("rejects a missing predecessor instead of treating a replacement as a first publication", async () => {
+    await expect(
+      rotation(checker.verifyDetached, "/canary.asc")
+    ).rejects.toThrow("missing published predecessor /canary.asc")
+  })
+
+  it.each([
+    { label: "missing", fingerprint: undefined, hash: 10, accepted: false },
+    { label: "other", fingerprint: primary, hash: 10, accepted: false },
+    { label: "weaker digest", fingerprint: signer, hash: 9, accepted: false },
+    { label: "authorised", fingerprint: signer, hash: 10, accepted: true },
+  ])(
+    "checks the $label wrapper signing subkey or digest before PQ signing",
+    async ({ fingerprint, hash, accepted }) => {
+      const outcome: Extract<ClearsignedOutcome, { kind: "valid" }> = {
+        kind: "valid",
+        signers: [primary],
+        signingFingerprint: fingerprint,
+        hashAlgorithm: hash,
+        createdAt: now.toISOString(),
+      }
+      const run = requireClassicallySigned(
+        ["/canary.asc"],
+        { read: async () => replacement },
+        certificate,
+        { ...checker, verifyClearsigned: async () => outcome },
+        profile
+      )
+      if (accepted)
+        await expect(run).resolves.toEqual(
+          new Map([["/canary.asc", replacement]])
+        )
+      else
+        await expect(run).rejects.toThrow(
+          "unauthorized classical signing subkey or digest"
+        )
+    }
+  )
+
+  it.each(["changed", "removed"])(
+    "preserves a %s published wrapper and the pin during finalize, then resumes after reconciliation",
+    async (change) => {
+      const { first, updated } = await rotation(checker.verifyDetached)
+      const temp = await scratch()
+      const staging = join(temp, "staging")
+      const site = await scratch()
+      const anchors = await scratch()
+      await writeStaging(staging, updated)
+      const wrapperPath = join(site, "canary.asc")
+      const anchorPath = join(anchors, "pin.json")
+      const initialPin = JSON.stringify({
+        epoch: 1,
+        sha256: first.policy.sha256,
+      })
+      await writeFile(anchorPath, initialPin)
+      for (const [path, bytes] of updated.previousFiles) {
+        const file = join(site, path)
+        await mkdir(dirname(file), { recursive: true })
+        await writeFile(file, bytes)
+      }
+      if (change === "changed")
+        await writeFile(wrapperPath, "concurrent renewal")
+      else await rm(wrapperPath)
+      const deps: FakeDeps = {
+        ...finalizeDeps(),
+        evaluate: async () => authenticated(2, updated.policy.sha256),
+      }
+      await expect(
+        finalizeAt(staging, site, anchors, deps, first.policy)
+      ).rejects.toThrow("/canary.asc changed since planning")
+      expect(await readFile(anchorPath, "utf8")).toBe(initialPin)
+      if (change === "changed")
+        expect(await readFile(wrapperPath, "utf8")).toBe("concurrent renewal")
+      else
+        await expect(readFile(wrapperPath)).rejects.toMatchObject({
+          code: "ENOENT",
+        })
+      await writeFile(wrapperPath, original)
+      const result = await finalizeAt(
+        staging,
+        site,
+        anchors,
+        deps,
+        first.policy
+      )
+      expect(result.kind).toBe("promoted")
+      expect(await readFile(wrapperPath)).toEqual(Buffer.from(replacement))
+      expect(JSON.parse(await readFile(anchorPath, "utf8"))).toEqual({
+        epoch: 2,
+        sha256: updated.policy.sha256,
+      })
+    }
+  )
+
+  it("refuses an expired incoming credential before freezing any plan", async () => {
+    const first = await plan()
+    await expect(
+      planActivation({
+        anchor: first.policy,
+        identities: [
+          {
+            role: "composite",
+            certificate: cert(composite, 31, "2027-01-01T00:00:00Z"),
+          },
+        ],
+        classicalCertificate: classicalCert,
+        checker,
+        phase: "dual",
+        issued: "2026-12-10T00:00:00Z",
+        expires: "2027-06-01T00:00:00Z",
+        now,
+      })
+    ).rejects.toThrow("before the policy's --expires")
+  })
+
+  it("detects an anchor change between verification and publishing the pin", async () => {
+    const first = await plan()
+    const staging = await scratch()
+    const anchors = await scratch()
+    await writeStaging(staging, first)
+    const anchorPath = join(anchors, "pin.json")
+    await writeFile(anchorPath, "owner revision")
+    const anchor = vi
+      .fn()
+      .mockReturnValueOnce(loadRoot())
+      .mockReturnValue(first.policy)
+    await expect(
+      finalizeStaging(
+        {
+          staging,
+          site: await scratch(),
+          anchorDir: anchors,
+          lockRoot: anchors,
+          checker,
+          now,
+        },
+        { ...finalizeDeps(), loadAnchor: anchor, loadRoot: () => loadRoot() }
+      )
+    ).rejects.toThrow("active pin changed")
+    expect(await readFile(anchorPath, "utf8")).toBe("owner revision")
   })
 })

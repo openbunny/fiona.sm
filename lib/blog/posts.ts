@@ -4,8 +4,19 @@ import {
   type PlateAsset,
   POST_QUANTUM_MIGRATION_PLATE,
   TICKERBOX_CLI_PLATE,
+  TRANSITION_PLATE,
   WORMS_WMD_PLATE,
 } from "../images/plates"
+
+export const articleRelationRoles = ["follows", "supersedes", "cites"] as const
+
+export type ArticleRelationRole = (typeof articleRelationRoles)[number]
+
+export type ArticleRelation = {
+  readonly role: ArticleRelationRole
+  readonly slug: string
+  readonly sha256: string
+}
 
 export type BlogPost = {
   readonly slug: string
@@ -15,9 +26,27 @@ export type BlogPost = {
   readonly updated?: string
   readonly href: string
   readonly artwork?: PlateAsset
+  readonly relations?: readonly ArticleRelation[]
 }
 
 export const posts: readonly BlogPost[] = [
+  {
+    slug: "what-a-key-transition-preserves",
+    title: "what a key transition preserves",
+    description:
+      "which bytes a successor key must authenticate, what a spare can recover, and why the mail key and the browser certificate need separate decisions.",
+    date: "2026-12-05",
+    href: "/blog/what-a-key-transition-preserves",
+    artwork: TRANSITION_PLATE,
+    relations: [
+      {
+        role: "follows",
+        slug: "post-quantum-migration",
+        sha256:
+          "ce4839cb66961da1c0f4756340b40500ea2d27e9d04359fc06557923d4535cda",
+      },
+    ],
+  },
   {
     slug: "post-quantum-migration",
     title: "moving fiona.sm toward post-quantum security",

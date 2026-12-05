@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from "react"
 
 import { CiteBlock } from "@/components/blog/cite-block"
 import { PostPlate } from "@/components/blog/post-plate"
+import { PostRelations } from "@/components/blog/post-relations"
 import { PostVerifyNote } from "@/components/blog/post-verify-note"
 import {
   PageShell,
@@ -14,7 +15,13 @@ import {
 import { JsonLd } from "@/components/json-ld"
 import { SiteBar } from "@/components/site-bar"
 import { SiteFooter } from "@/components/site-footer"
-import { requirePostBySlug } from "@/lib/blog/posts"
+import { assertArticleRelations } from "@/lib/blog/post-relations"
+import { requirePostBySlug, type BlogPost } from "@/lib/blog/posts"
+import {
+  assertCitedRelations,
+  assertDistinctReferenceIds,
+  selfCiteReferences,
+} from "@/lib/blog/self-cite"
 import { formatLongDate } from "@/lib/iso-date"
 import { isOgCardKey, ogCardImage } from "@/lib/images/og-cards"
 import {
@@ -23,6 +30,17 @@ import {
 } from "@/lib/manifest/manifest-lookup"
 import { manifestSignedAt } from "@/lib/manifest/manifest-signed-at"
 import { blogPostingJsonLd } from "@/lib/site/structured-data"
+
+function CitedRelationCheck({
+  post,
+  registry,
+}: {
+  readonly post: BlogPost
+  readonly registry: CitationRegistry
+}): null {
+  assertCitedRelations(post, registry.citedIds())
+  return null
+}
 
 const backLinkLabel: BackLinkLabel = (number, occurrence, occurrences) =>
   occurrences > 1
@@ -116,8 +134,11 @@ export async function PostArticle({
   readonly body: (citations: CitationRegistry) => ReactNode
 }): Promise<ReactElement> {
   const post = requirePostBySlug(slug)
+  assertArticleRelations()
   const citations = createCitationRegistry()
   const article = body(citations)
+  const selfCites = selfCiteReferences(post)
+  assertDistinctReferenceIds(post, selfCites, references)
   const imageUrl = isOgCardKey(slug)
     ? (await ogCardImage(slug, post.href)).url
     : undefined
@@ -142,6 +163,8 @@ export async function PostArticle({
         {post.artwork === undefined ? null : <PostPlate slug={slug} />}
         {contents === undefined ? null : <ReadingGuide headings={contents} />}
         <article className="mt-8 flex flex-col gap-5">{article}</article>
+        <CitedRelationCheck post={post} registry={citations} />
+        <PostRelations post={post} />
         <PostVerifyNote slug={slug} />
         <h2
           id="references"
@@ -150,7 +173,7 @@ export async function PostArticle({
           references
         </h2>
         <References
-          items={references}
+          items={[...selfCites, ...references]}
           registry={citations}
           sourceLabel="source"
           backLinkLabel={backLinkLabel}

@@ -3,22 +3,18 @@
   "description": [
     "This file stays at the repository root; Renovate ignores nested copies without error.",
     "Match paths are repository-root-relative and move with their targets; a stale path selects nothing without failing.",
-    "Minor and patch updates automerge after quarantine; major and vulnerability updates require review unless a technical constraint below overrides the policy.",
+    "Minor and patch updates automerge on release; major and vulnerability updates require review unless a technical constraint below overrides the policy.",
     "What the shared github>openbunny/.github preset already sets is not repeated here: dependencyDashboard, timezone, schedule, the three concurrency limits, rangeStrategy, and github-actions digest pinning. Only what differs from it or adds to it appears below."
   ],
   "extends": ["github>openbunny/.github"],
   "labels": ["dependencies"],
-  "minimumReleaseAge": "2 days",
+  "minimumReleaseAge": null,
   "internalChecksFilter": "strict",
   "platformAutomerge": true,
   "automergeType": "pr",
   "automergeStrategy": "squash",
   "platformCommit": "enabled",
-  "ignorePaths": [
-    "**/node_modules/**",
-    "**/bower_components/**",
-    ".mise/locks/**"
-  ],
+  "ignorePaths": ["**/node_modules/**", "**/bower_components/**"],
   "lockFileMaintenance": {
     "enabled": true,
     "automerge": false,
@@ -34,34 +30,9 @@
   },
   "packageRules": [
     {
-      "description": "Minor and patch automerge after quarantine and a green gate. The preset automerges only github-actions and custom.regex; this widens it to every manager.",
+      "description": "Minor and patch automerge after a green gate. The preset automerges only github-actions and custom.regex; this widens it to every manager.",
       "matchUpdateTypes": ["minor", "patch"],
       "automerge": true
-    },
-    {
-      "description": [
-        "One bun version lives in five places: packageManager and engines.bun in package.json",
-        "and the setup-bun bun-version input in ci.yml (twice) and canary-renewal-reminder.yml.",
-        "Renovate reaches them through two managers (npm, github-actions) under two package",
-        "names; the Dockerfile that added oven/bun was retired. Before this rule each one",
-        "opened its own branch against the same package.json lines, which produced the duplicate",
-        "renovate/bun and renovate/bun-1.x pair and the 'Detected empty commit' warning."
-      ],
-      "matchPackageNames": ["bun", "oven-sh/bun"],
-      "groupName": "bun"
-    },
-    {
-      "description": [
-        "jdx/mise reaches Renovate through the github-actions manager as the version INPUT of",
-        "jdx/mise-action, not as an action ref, and Renovate 45 extracts it with the",
-        "github-release-attachments datasource. A digest there would be appended to the input and",
-        "break it: the action resolves the version against the upstream release at run time.",
-        "oven-sh/setup-bun's bun-version input is extracted as the npm package bun, which has no",
-        "digest, so it needs no rule."
-      ],
-      "matchDatasources": ["github-release-attachments", "github-releases"],
-      "matchPackageNames": ["jdx/mise"],
-      "pinDigests": false
     },
     {
       "description": [
@@ -88,22 +59,6 @@
       "allowedVersions": "<6.1.0",
       "groupName": "typescript holdback",
       "automerge": false
-    },
-    {
-      "description": [
-        "One Renovate version lives in two places: npm:renovate in mise.toml, which runs",
-        "`just renovate`'s config validator, and renovate-version in renovate.yml, the bot itself.",
-        "Grouped so the validator always checks the config against the release that runs it."
-      ],
-      "matchPackageNames": ["renovate", "ghcr.io/renovatebot/renovate"],
-      "groupName": "renovate"
-    },
-    {
-      "description": [
-        "One mise version lives in four places: the version input of jdx/mise-action in ci.yml (three jobs) and workflow-policy.yml. mise.toml's min_version is a floor for local installs, not a pin, and stays where the features it needs arrived."
-      ],
-      "matchPackageNames": ["jdx/mise"],
-      "groupName": "mise"
     },
     {
       "description": [

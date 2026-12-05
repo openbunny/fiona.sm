@@ -118,3 +118,12 @@ export const POST_QUANTUM_MIGRATION_PLATE: PlateAsset = {
   width: 500,
   height: 500,
 }
+
+export const TRANSITION_PLATE: PlateAsset = {
+  animatedSrc:
+    "/img/41c6ff7976bf1f3f10fcf1a960ba08e49168a75f59afc2c65716ae8431a54de90ee513be223f7d507b179c8782b5125d4804305898cc57d34a82ce65347bff0a.webp",
+  staticSrc:
+    "/img/3a10ae7c11f8764f0ae83d724d6f5e972699b6ec9eab65fe6f006aecc0f8e3d49359061b3b39e9fed6bc3ce988afad263766a4976e0d5676bf1de522a614fade.png",
+  width: 600,
+  height: 338,
+}
