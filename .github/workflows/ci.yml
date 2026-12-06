@@ -151,10 +151,18 @@ jobs:
         run: |
           nix build .#release-runner --out-link "$RUNNER_TEMP/release-runner"
           echo "$RUNNER_TEMP/release-runner/bin" >> "$GITHUB_PATH"
+      # Only a head the owner signed deploys; a GitHub-signed merge waits for
+      # the owner's next signed commit.
+      - name: Refuse a head the owner did not sign
+        run: fiona-run bash .github/scripts/assert-owner-signed-head.sh .github/owner-commit-signing-key.asc F39854405552A54D3503D0F65E86E684E851380C "$GITHUB_SHA"
       - run: fiona-run bun install --frozen-lockfile --ignore-scripts
       # Every signed and post-quantum gate runs here, before any step holds
       # the token.
       - run: fiona-run bun run build:cloudflare
+      # Next names each build randomly, so this export's inline scripts and
+      # CSP hashes differ from the one e2e tested; check the bytes to upload.
+      - name: Check the export to upload
+        run: fiona-run bun x --no-install vitest run --project build-output
       # main can move during the build; check again before the upload.
       - name: Refuse a commit that is not main's head
         shell: bash

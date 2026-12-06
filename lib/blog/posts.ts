@@ -31,6 +31,28 @@ export type BlogPost = {
 
 export const posts: readonly BlogPost[] = [
   {
+    slug: "post-quantum-ssh",
+    title: "post-quantum ssh, and three corrections",
+    description:
+      "which ssh controls openssh 10.6 makes post-quantum, what github's key exchange leaves classical, why this site's openpgp signing policy stays as it is, and three corrections to the migration post.",
+    date: "2026-12-06",
+    href: "/blog/post-quantum-ssh",
+    relations: [
+      {
+        role: "follows",
+        slug: "what-a-key-transition-preserves",
+        sha256:
+          "adf6f53b31dca26212827625096c6f461fe6ee46a6a2136210c2a4796294d707",
+      },
+      {
+        role: "cites",
+        slug: "post-quantum-migration",
+        sha256:
+          "ce4839cb66961da1c0f4756340b40500ea2d27e9d04359fc06557923d4535cda",
+      },
+    ],
+  },
+  {
     slug: "what-a-key-transition-preserves",
     title: "what a key transition preserves",
     description:

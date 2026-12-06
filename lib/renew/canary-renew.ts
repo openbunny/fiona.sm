@@ -21,7 +21,8 @@ import {
   patchCanarySource,
   priorFingerprintsFromCanarySource,
 } from "@/lib/renew/canary-module"
-import { buildCanaryPlaintext } from "@/lib/renew/canary-text"
+import type { Custody, KeyScope } from "@/lib/canary/statement-scope"
+import { buildCanaryPlaintext, policyKeyScope } from "@/lib/renew/canary-text"
 import {
   cardSigningKey,
   clearsignWithCard,
@@ -77,6 +78,7 @@ export type RenewOptions = SigningOptions & {
   readonly days: number
   readonly dryRun: boolean
   readonly rotate: boolean
+  readonly custody?: Custody | undefined
   readonly logger?: Logger
 }
 
@@ -249,13 +251,23 @@ async function renewUnderLock(
       ? undefined
       : createHash("sha256").update(outgoingStatement, "utf8").digest("hex")
 
+  const keyScope =
+    options.custody === undefined
+      ? undefined
+      : policyKeyScope(context.pinned, options.custody)
+
   log?.info("Fetching the latest Monero block\u2026")
   const block = await deps.fetchLatestBlock(checkedAt)
   assertMoneroAdvance(block.height, checkedAt)
 
   if (options.dryRun) {
-    return buildStatement(checkedAt, options.days, block, previousStatementHash)
-      .plaintext
+    return buildStatement(
+      checkedAt,
+      options.days,
+      block,
+      previousStatementHash,
+      keyScope
+    ).plaintext
   }
 
   log?.info("Checking canary archives\u2026")
@@ -342,7 +354,8 @@ async function renewUnderLock(
     nowIsoUtc(),
     options.days,
     block,
-    previousStatementHash
+    previousStatementHash,
+    keyScope
   )
 
   const review = options.candidateRoot
@@ -509,7 +522,8 @@ function buildStatement(
   signedAt: string,
   days: number,
   block: { readonly height: number; readonly hash: string },
-  previousStatementHash: string | undefined
+  previousStatementHash: string | undefined,
+  keyScope: KeyScope | undefined
 ): PendingStatement {
   const renewBy = addIsoDays(signedAt.slice(0, 10), days)
 
@@ -524,6 +538,7 @@ function buildStatement(
       moneroBlockHeight: block.height,
       moneroBlockHash: block.hash.toLowerCase(),
       ...(previousStatementHash === undefined ? {} : { previousStatementHash }),
+      ...(keyScope === undefined ? {} : { keyScope }),
     }),
   }
 }

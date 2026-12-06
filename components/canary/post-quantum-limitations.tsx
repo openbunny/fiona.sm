@@ -9,7 +9,7 @@ export function postQuantumLimitations(
     .map((artifact) => artifact.path.split("/").at(-1) ?? artifact.path)
     .join(", ")
   return [
-    "the policy, the certificates and the signatures all come from this site. they are independent of it only through a policy sha-256 you obtained elsewhere.",
+    "the policy, the certificates and the signatures all come from this site. they are independent of it only through a policy sha-256 you authenticated over a channel you already trust independently of this site.",
     "pqc verify --state saves your first observation. on later checks, --require-existing-state requires that history and the verifier checks for rollback. a newer statement may exist elsewhere.",
     "two verifiers check each post-quantum signature, but one implementation, sequoia on openssl, generated the post-quantum keys and made the signatures. diverse verification does not cover a defect in key generation.",
     `only the files the policy names are signed: ${files}. nothing signs this page or the rest of the website.`,

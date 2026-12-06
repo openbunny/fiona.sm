@@ -1,6 +1,7 @@
-import { Command, InvalidArgumentError } from "commander"
+import { Command, InvalidArgumentError, Option } from "commander"
 import { consola } from "consola"
 
+import { type Custody, custodyChoices } from "@/lib/canary/statement-scope"
 import type { SigningOptions } from "@/lib/renew/signing-profile"
 import { renewCanary } from "@/lib/renew/canary-renew"
 import { maxRenewDays, parseRenewDays } from "@/lib/renew/renew-days"
@@ -50,12 +51,19 @@ program
     "--signing-subkey <fingerprint>",
     "Exact authorized card signing subkey for a profiled identity"
   )
+  .addOption(
+    new Option(
+      "--custody <scope>",
+      "Name the policy's keys in the statement: classical keeps clause 1 about the classical key only; every-listed asserts custody of every listed private key"
+    ).choices(custodyChoices)
+  )
   .action(
     async (
       options: SigningOptions & {
         days: number
         dryRun?: boolean
         rotate?: boolean
+        custody?: Custody
       }
     ) => {
       try {
@@ -64,6 +72,7 @@ program
           days: options.days,
           dryRun: options.dryRun === true,
           rotate: options.rotate === true,
+          custody: options.custody,
           logger: log,
         })
         process.stdout.write(output.endsWith("\n") ? output : `${output}\n`)

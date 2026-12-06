@@ -79,6 +79,11 @@ export const ogCards = {
     title: postTitle("what-a-key-transition-preserves"),
     alt: `a black and white halftone close-up of an eye, captioned "${postTitle("what-a-key-transition-preserves")}".`,
   },
+  "post-quantum-ssh": {
+    artwork: ogArtFiles.blog,
+    title: postTitle("post-quantum-ssh"),
+    alt: `a white cat dozing under a pink heart, captioned "${postTitle("post-quantum-ssh")}".`,
+  },
 } as const satisfies Record<string, OgCardSpec>
 
 export type OgCardKey = keyof typeof ogCards

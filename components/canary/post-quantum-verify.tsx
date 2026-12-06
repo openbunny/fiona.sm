@@ -8,7 +8,7 @@ export const postQuantumTools =
   "curl, shasum, jq, gpg (gnupg 2.4.1 or later) and two independent sop verifiers: sqop (sequoia-sop on sequoia 2.5.1 or later and openssl 3.5 or later) and rsopv (rpgpie-sop on rpgp 0.21.1 or later). a post-quantum signature counts only when both accept it."
 
 export const postQuantumNote =
-  "passing every step shows that each listed file carries a valid signature from every key the policy names, the post-quantum ones each accepted by two openpgp implementations. it shows no more than the policy sha-256 comparison does: the policy, the certificates, the signatures and this page share one origin, and whoever controls that origin controls all of them unless the digest came from elsewhere. it says nothing about whether the statement is true. the steps keep no record between runs, so they cannot detect a rollback to an older policy or a replayed older signature; pqc verify --state can, from its second run on."
+  "passing every step shows that each listed file carries a valid signature from every key the policy names, the post-quantum ones each accepted by two openpgp implementations. it shows no more than the policy sha-256 comparison does: the policy, the certificates, the signatures and this page share one origin, and whoever controls that origin controls all of them unless you authenticated the digest independently of it. it says nothing about whether the statement is true. the steps keep no record between runs, so they cannot detect a rollback to an older policy or a replayed older signature; pqc verify --state can, from its second run on."
 
 export type PostQuantumStepGroups = {
   readonly policy: ReadonlyArray<CommandStep>
@@ -74,7 +74,7 @@ export function postQuantumStepGroups(
       {
         command: "shasum -a 256 policy.json",
         comment:
-          "compare this digest with the policy sha-256 you obtained outside this site. the copy this page shows comes from this origin and proves nothing on its own. stop on any difference.",
+          "compare this digest with the policy sha-256 you authenticated independently of this site. the copy this page shows comes from this origin and proves nothing on its own. stop on any difference.",
       },
       {
         command: "jq . policy.json",
@@ -138,9 +138,9 @@ export function postQuantumStepGroups(
           ]),
     ],
     state: {
-      command: `: "\${POLICY_SHA256:?set POLICY_SHA256 to the digest published outside this site}" && nix develop .#agent -c fiona-run bun run pqc verify --require-current --remote ${origin} --trust-anchor lib/pqc/anchor/${policy.epoch}.json --trust-anchor-sha256 "$POLICY_SHA256" --state pqc-state.json`,
+      command: `: "\${POLICY_SHA256:?set POLICY_SHA256 to the independently authenticated policy digest}" && nix develop .#agent -c fiona-run bun run pqc verify --require-current --remote ${origin} --trust-anchor lib/pqc/anchor/${policy.epoch}.json --trust-anchor-sha256 "$POLICY_SHA256" --state pqc-state.json`,
       comment:
-        "from the reviewed checkout with its locked dependencies installed, set POLICY_SHA256 to the digest obtained independently. the nix environment supplies pqc-openpgp, rsopv and sqop. keep pqc-state.json in a private directory. after the first success, add --require-existing-state on every run so a missing file fails monitoring.",
+        "from the reviewed checkout with its locked dependencies installed, set POLICY_SHA256 to the digest you authenticated independently. the nix environment supplies pqc-openpgp, rsopv and sqop. keep pqc-state.json in a private directory. after the first success, add --require-existing-state on every run so a missing file fails monitoring.",
     },
   }
 }

@@ -19,7 +19,10 @@ describe("postQuantumLimitations", () => {
   const items = postQuantumLimitations(policy).join("\n")
 
   it.each([
-    ["same-origin trust needs an outside digest", "obtained elsewhere"],
+    [
+      "same-origin trust needs an independently authenticated digest",
+      "authenticated over a channel you already trust",
+    ],
     ["a first check cannot detect rollback", "pqc verify --state"],
     [
       "diverse verification is not independent key generation",

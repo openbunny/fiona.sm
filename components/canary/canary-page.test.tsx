@@ -8,6 +8,11 @@ import { CanaryPage } from "@/components/canary/canary-page"
 import { postQuantumStepGroups } from "@/components/canary/post-quantum-verify"
 import type * as CanaryHistory from "@/lib/canary/canary-history"
 import { loadAnchor } from "@/lib/pqc/anchor"
+import {
+  sameOriginLimit,
+  trustAnchorDistribution,
+  trustAnchorRequirement,
+} from "@/lib/pqc/summary"
 
 const archives = vi.hoisted(() => ({ list: vi.fn(() => [] as unknown[]) }))
 
@@ -73,7 +78,7 @@ describe("CanaryPage with an activated post-quantum policy", () => {
     )
   })
 
-  it("asks for the independently obtained policy digest before any command", async () => {
+  it("asks for an independently authenticated policy digest before any command", async () => {
     archives.list.mockReturnValue([])
     await renderPage()
 
@@ -82,7 +87,13 @@ describe("CanaryPage with an activated post-quantum policy", () => {
     const firstCommand = section?.querySelector("[data-commands]")
 
     expect(first?.textContent).toContain(
-      "get the policy sha-256 from outside this site"
+      "authenticate the policy sha-256 independently of this site"
+    )
+    expect(first?.textContent).toContain(trustAnchorRequirement)
+    expect(first?.textContent).toContain(trustAnchorDistribution)
+    expect(first?.textContent).toContain(sameOriginLimit)
+    expect(first?.textContent).not.toMatch(
+      /any other channel|signature of every email|outside this site/
     )
     expect(
       first &&
@@ -119,5 +130,41 @@ describe("CanaryPage with an activated post-quantum policy", () => {
 
     const text = document.querySelector("main")?.textContent ?? ""
     expect(text).not.toMatch(/three independent checks/)
+  })
+
+  it("repeats no channel claim the trust-anchor wording replaced", async () => {
+    archives.list.mockReturnValue([])
+    await renderPage()
+
+    const text = document.querySelector("main")?.textContent ?? ""
+    expect(text).not.toMatch(
+      /outside this site|obtained elsewhere|from elsewhere|any other channel|signature of every email/
+    )
+  })
+
+  it("reads the custody scope from the verified statement", async () => {
+    archives.list.mockReturnValue([])
+    await renderPage()
+
+    const scope = document.querySelector("[data-scope]")
+    expect(scope?.getAttribute("data-scope")).toBe("unnamed")
+    expect(scope?.textContent).toContain(
+      `it is not a custody statement about all ${String(loadAnchor().policy.identities.length)}`
+    )
+  })
+
+  it("claims no verification and bakes no currentness into the html", async () => {
+    archives.list.mockReturnValue([])
+    await renderPage()
+
+    const about = [...document.querySelectorAll("main section")].find(
+      (section) =>
+        section.querySelector("h2")?.textContent === "about this canary"
+    )
+    const text = about?.textContent ?? ""
+    expect(text).toContain("this page runs no verifier")
+    expect(text).toContain("without javascript the comparison does not run")
+    expect(text).not.toMatch(/\bsecure\b|\bcurrent\b|\bvalid signature from\b/)
+    expect(about?.querySelectorAll(".bg-sprout, .text-sprout")).toHaveLength(0)
   })
 })

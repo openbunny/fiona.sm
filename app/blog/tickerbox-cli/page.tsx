@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import type { ReactElement } from "react"
 
-import { Cite, type Reference } from "@openbunny/react"
+import type { Reference } from "@openbunny/react"
 
 import { Paragraph, PostArticle } from "@/components/blog/post-article"
 import { CommandLine } from "@/components/command-line"
@@ -51,20 +51,19 @@ export default async function TickerboxCliPage(): Promise<ReactElement> {
   return PostArticle({
     slug,
     references,
-    body: (citations) => (
+    body: (cite) => (
       <>
         <Paragraph>
-          ive been personally using a tickerbox{" "}
-          <Cite id="tickerbox" registry={citations} /> in my office for a while
-          now. for most of the time, it has been connected to the logic of my
-          investment operation to show current portfolio (or underlying) assets.
+          ive been personally using a tickerbox {cite("tickerbox")} in my office
+          for a while now. for most of the time, it has been connected to the
+          logic of my investment operation to show current portfolio (or
+          underlying) assets.
         </Paragraph>
         <Paragraph>
           now, while introducing a friend to the device, and setting it up to
           run in her office, i needed an easier way to interact with it and
           bypass its limits to her needs so i developed a cli tool for
-          interaction with the box.{" "}
-          <Cite id="tickerbox-cli" registry={citations} />
+          interaction with the box. {cite("tickerbox-cli")}
         </Paragraph>
         <Paragraph>
           its open source and compatible with linux and macos, both arm and x86
@@ -82,9 +81,8 @@ export default async function TickerboxCliPage(): Promise<ReactElement> {
           system.
         </Paragraph>
         <Paragraph>
-          keep an eye on the openbunny github organization{" "}
-          <Cite id="openbunny" registry={citations} /> or subscribe to the atom
-          feed of this blog <Cite id="feed" registry={citations} /> to stay up
+          keep an eye on the openbunny github organization {cite("openbunny")}{" "}
+          or subscribe to the atom feed of this blog {cite("feed")} to stay up
           to date.
         </Paragraph>
         <Paragraph>-f</Paragraph>

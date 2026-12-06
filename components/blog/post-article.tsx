@@ -5,9 +5,10 @@ import { PostPlate } from "@/components/blog/post-plate"
 import { PostRelations } from "@/components/blog/post-relations"
 import { PostVerifyNote } from "@/components/blog/post-verify-note"
 import {
+  Cite,
+  CiteGroup,
   PageShell,
   References,
-  createCitationRegistry,
   type BackLinkLabel,
   type CitationRegistry,
   type Reference,
@@ -15,6 +16,11 @@ import {
 import { JsonLd } from "@/components/json-ld"
 import { SiteBar } from "@/components/site-bar"
 import { SiteFooter } from "@/components/site-footer"
+import {
+  createCitationCollector,
+  type CitationMark,
+  type CollectedCitations,
+} from "@/lib/blog/citation-collector"
 import { assertArticleRelations } from "@/lib/blog/post-relations"
 import { requirePostBySlug, type BlogPost } from "@/lib/blog/posts"
 import {
@@ -31,15 +37,61 @@ import {
 import { manifestSignedAt } from "@/lib/manifest/manifest-signed-at"
 import { blogPostingJsonLd } from "@/lib/site/structured-data"
 
-function CitedRelationCheck({
-  post,
-  registry,
-}: {
-  readonly post: BlogPost
-  readonly registry: CitationRegistry
-}): null {
-  assertCitedRelations(post, registry.citedIds())
-  return null
+export type CiteMark = (id: string, ...group: string[]) => ReactElement
+
+function markRegistry(marks: readonly CitationMark[]): CitationRegistry {
+  function mark(id: string): CitationMark {
+    const found = marks.find((candidate) => candidate.id === id)
+    if (found === undefined) {
+      throw new Error(`citation mark for "${id}" was never collected.`)
+    }
+    return found
+  }
+  return {
+    numberOf: (id) => mark(id).number,
+    recordOccurrence: (id) => mark(id).occurrence,
+    citedIds: () => marks.map(({ id }) => id),
+    occurrenceCount: (id) => mark(id).occurrence,
+  }
+}
+
+function bibliographyRegistry(cited: CollectedCitations): CitationRegistry {
+  return {
+    numberOf: cited.numberOf,
+    recordOccurrence(id) {
+      throw new Error(
+        `"${id}" was cited while the bibliography rendered. Cite while building the article body.`
+      )
+    },
+    citedIds: () => cited.order,
+    occurrenceCount: cited.occurrenceCount,
+  }
+}
+
+function assertCitationGraph(
+  post: BlogPost,
+  items: readonly Reference[],
+  cited: CollectedCitations
+): void {
+  const listed = items.map(({ id }) => id)
+  const repeated = listed.filter((id, index) => listed.indexOf(id) !== index)
+  if (repeated.length > 0) {
+    throw new Error(
+      `post "${post.slug}" lists reference id ${repeated.join(", ")} more than once. Give each reference one id.`
+    )
+  }
+  const unknown = cited.order.filter((id) => !listed.includes(id))
+  if (unknown.length > 0) {
+    throw new Error(
+      `post "${post.slug}" cites ${unknown.join(", ")}, which its references do not list. Add the reference or remove the citation.`
+    )
+  }
+  const neverCited = listed.filter((id) => !cited.order.includes(id))
+  if (neverCited.length > 0) {
+    throw new Error(
+      `post "${post.slug}" lists reference ${neverCited.join(", ")} but the article body never cites it. Cite it or delete it.`
+    )
+  }
 }
 
 const backLinkLabel: BackLinkLabel = (number, occurrence, occurrences) =>
@@ -126,19 +178,33 @@ export async function PostArticle({
   slug,
   references,
   contents,
+  citationNumbering,
   body,
 }: {
   readonly slug: string
   readonly references: readonly Reference[]
   readonly contents?: readonly ArticleHeading[]
-  readonly body: (citations: CitationRegistry) => ReactNode
+  readonly citationNumbering?: readonly string[]
+  readonly body: (cite: CiteMark) => ReactNode
 }): Promise<ReactElement> {
   const post = requirePostBySlug(slug)
   assertArticleRelations()
-  const citations = createCitationRegistry()
-  const article = body(citations)
+  const collector = createCitationCollector(citationNumbering)
+  const article = body((id, ...group) => {
+    const marks = collector.cite([id, ...group])
+    const registry = markRegistry(marks)
+    return group.length === 0 ? (
+      <Cite id={id} registry={registry} />
+    ) : (
+      <CiteGroup ids={[id, ...group]} registry={registry} />
+    )
+  })
+  const cited = collector.close()
+  assertCitedRelations(post, cited.order)
   const selfCites = selfCiteReferences(post)
   assertDistinctReferenceIds(post, selfCites, references)
+  const items = [...selfCites, ...references]
+  assertCitationGraph(post, items, cited)
   const imageUrl = isOgCardKey(slug)
     ? (await ogCardImage(slug, post.href)).url
     : undefined
@@ -163,7 +229,6 @@ export async function PostArticle({
         {post.artwork === undefined ? null : <PostPlate slug={slug} />}
         {contents === undefined ? null : <ReadingGuide headings={contents} />}
         <article className="mt-8 flex flex-col gap-5">{article}</article>
-        <CitedRelationCheck post={post} registry={citations} />
         <PostRelations post={post} />
         <PostVerifyNote slug={slug} />
         <h2
@@ -173,8 +238,8 @@ export async function PostArticle({
           references
         </h2>
         <References
-          items={[...selfCites, ...references]}
-          registry={citations}
+          items={items}
+          registry={bibliographyRegistry(cited)}
           sourceLabel="source"
           backLinkLabel={backLinkLabel}
         />

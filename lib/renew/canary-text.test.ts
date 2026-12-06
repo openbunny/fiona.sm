@@ -3,8 +3,15 @@ import { join } from "node:path"
 
 import { describe, expect, it } from "vitest"
 
+import { canary } from "@/lib/canary/canary"
+import { custodyClauses } from "@/lib/canary/statement-scope"
 import { verifyClearsigned } from "@/lib/openpgp-armor"
-import { buildCanaryPlaintext } from "@/lib/renew/canary-text"
+import { loadAnchor } from "@/lib/pqc/anchor"
+import {
+  buildCanaryDraft,
+  buildCanaryPlaintext,
+  policyKeyScope,
+} from "@/lib/renew/canary-text"
 
 const sampleHash =
   "cd26a0d4b4bb3eebe5f6d947bd7d0ee5c56ef6274e91b830b980e647c35e1b3c"
@@ -156,5 +163,114 @@ describe("buildCanaryPlaintext", () => {
         previousStatementHash: "deadbeef",
       })
     ).toThrow(/Previous statement hash/)
+  })
+})
+
+const renewal = {
+  name: "fiona",
+  email: "mail@fiona.sm",
+  signedAt: "2027-01-01T12:00:00Z",
+  renewBy: "2027-01-31",
+  moneroBlockHeight: 3900000,
+  moneroBlockHash: sampleHash,
+  previousStatementHash,
+}
+
+describe("a named key scope", () => {
+  const anchor = loadAnchor()
+
+  it.each(["classical", "every-listed"] as const)(
+    "with %s custody changes only clauses 1 and 2 and adds the key list",
+    (custody) => {
+      const unnamed = buildCanaryPlaintext(renewal)
+      const named = buildCanaryPlaintext({
+        ...renewal,
+        keyScope: policyKeyScope(anchor, custody),
+      })
+      expect(numberedClauses(named)).toEqual([
+        ...custodyClauses[custody],
+        ...clauses.slice(2),
+      ])
+      const keyList = [
+        `signing keys named by trust policy epoch ${String(anchor.policy.epoch)}, sha256:${anchor.sha256}:`,
+        ...anchor.policy.identities.map(
+          (identity) => `${identity.role}: ${identity.fingerprint}`
+        ),
+        "",
+      ]
+      const restored = named
+        .replace(`${keyList.join("\n")}\n`, "")
+        .replace(custodyClauses[custody][0], clauses[0] ?? "")
+        .replace(custodyClauses[custody][1], clauses[1] ?? "")
+      expect(restored).toBe(unnamed)
+    }
+  )
+
+  it("starts no line with a dash, so clearsigning adds no dash-escape", () => {
+    const named = buildCanaryPlaintext({
+      ...renewal,
+      keyScope: policyKeyScope(anchor, "every-listed"),
+    })
+    expect(named.split("\n").filter((line) => line.startsWith("-"))).toEqual([])
+  })
+
+  it("rejects a key scope the policy model would not produce", () => {
+    expect(() =>
+      buildCanaryPlaintext({
+        ...renewal,
+        keyScope: { ...policyKeyScope(anchor, "classical"), keys: [] },
+      })
+    ).toThrow(/Key scope/)
+  })
+
+  it("refuses to emit an unfilled draft slot", () => {
+    expect(() =>
+      buildCanaryPlaintext({ ...renewal, name: "[[owner]]" })
+    ).toThrow(/draft slot/)
+  })
+})
+
+describe("buildCanaryDraft", () => {
+  const anchor = loadAnchor()
+  const draft = (custody?: "classical" | "every-listed") =>
+    buildCanaryDraft({
+      name: canary.name,
+      email: canary.email,
+      policy: anchor,
+      custody,
+    })
+
+  it("leaves the custody clauses as owner slots until a choice is made", () => {
+    const [first, second] = numberedClauses(draft())
+    expect(first).toMatch(/^1\. \[\[owner assertion: /)
+    expect(second).toMatch(/^2\. \[\[owner assertion: /)
+    expect(numberedClauses(draft()).slice(2)).toEqual(clauses.slice(2))
+  })
+
+  it("names every identity of the pinned policy by its full fingerprint", () => {
+    for (const identity of anchor.policy.identities) {
+      expect(draft()).toContain(`${identity.role}: ${identity.fingerprint}`)
+    }
+    expect(draft()).toContain(`sha256:${anchor.sha256}:`)
+  })
+
+  it("carries no date, block or previous hash of its own", () => {
+    const text = draft("classical")
+    expect(text).not.toMatch(/\b20\d\d\b/)
+    expect(text).not.toContain(canary.moneroBlockHash)
+    expect(text).not.toMatch(/sha256:[0-9a-f]{64}$/mu)
+    expect(text).toContain("as of [[signing minute, set by canary renew]]:")
+  })
+
+  it("is the draft the renewal document shows", () => {
+    const doc = readFileSync(
+      join(process.cwd(), "docs/security/PQC_CEREMONY.md"),
+      "utf8"
+    )
+    const block =
+      /<!-- canary-draft:start -->\n\n```text\n([\s\S]*?)```\n\n<!-- canary-draft:end -->/u.exec(
+        doc
+      )?.[1]
+    expect(block).toBe(draft())
   })
 })

@@ -341,7 +341,7 @@ program
           }
           if (!options.trustAnchor && !options.json) {
             log.warn(
-              "using the repository's pinned anchor; pass --trust-anchor with independently obtained bytes for an independent check"
+              "using the repository's pinned anchor, which comes from the same origin as the policy; for an independent check pass --trust-anchor and --trust-anchor-sha256 with a digest authenticated over a channel you already trust"
             )
           }
           stage = "state-read"

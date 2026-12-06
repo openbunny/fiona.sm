@@ -34,6 +34,7 @@ const pictures: Readonly<Record<OgCardKey, RegExp>> = {
   "tickerbox-cli": /rabbit/,
   "post-quantum-migration": /handheld game console/,
   "what-a-key-transition-preserves": /halftone close-up of an eye/,
+  "post-quantum-ssh": /cat dozing under a pink heart/,
 }
 
 describe("share cards", () => {

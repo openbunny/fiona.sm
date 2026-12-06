@@ -65,8 +65,10 @@ The signed document is `https://fiona.sm/canary.asc`, not the rendered
    ```
 
 4. Compare the key's fingerprint,
-   `4820 FA93 8BA2 573D E08E  4FAD 45B4 B546 0D72 A034`, against an independent
-   source.
+   `4820 FA93 8BA2 573D E08E  4FAD 45B4 B546 0D72 A034`, against a copy
+   authenticated over a channel whose binding to fiona you already trust. A
+   fingerprint copied from this repository, the site, an unverified email or a
+   keyserver does not establish that by itself.
 
 5. Verify the statement, requiring a signature by that key (GnuPG 2.4.1 or
    later):

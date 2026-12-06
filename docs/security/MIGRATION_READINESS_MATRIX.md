@@ -4,10 +4,13 @@ Status on 2026-12-05: **`main` pins epoch 1, `dual` (`dbfb7a75…cc42`),
 activated in commit `5828a6d`.** It holds both post-quantum certificates and
 the detached signatures on the canary, the manifest and `security.txt`, and
 authenticates with `rsopv` and `sqop` (`ceremony verify`, `pqc gate`). The
-policy digest is published outside the site in the signature of mail from
-`mail@fiona.sm`. GitHub CI deployed it, and on 2026-12-05
+signature of mail from `mail@fiona.sm` distributes the policy digest; that
+copy is not an independent anchor unless the reader already trusts the
+channel independently of this site. GitHub CI deployed it, and on 2026-12-05
 `pqc verify --remote https://fiona.sm`, started from that digest, authenticated
 epoch 1 with both verifiers; the production headers match the route policy.
+The 6 December rerun used the repository pin as its anchor, which shares the
+policy's origin ([fiona-005](../work/open/fiona-005-december-corrections.md)).
 The backup copy of the key volume is still to be evidenced.
 [PQC_CEREMONY.md](PQC_CEREMONY.md) is the activation procedure.
 

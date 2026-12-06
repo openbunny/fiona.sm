@@ -474,6 +474,31 @@ describe("renewCanary", () => {
     expect(text).not.toContain("headline")
   })
 
+  it("names the pinned policy's keys on a dry run only when custody is chosen", async () => {
+    const root = fixtureRoot()
+    pinAnchor(root, [0, 1])
+    const { deps, cardQueries } = stubDeps(root)
+    const pinned = loadAnchor(join(root, "lib/pqc/anchor"))
+
+    const unnamed = await renewCanary({ ...live, dryRun: true }, deps)
+    const named = await renewCanary(
+      { ...live, dryRun: true, custody: "classical" },
+      deps
+    )
+
+    expect(unnamed).not.toContain("signing keys named by")
+    expect(named).toContain(
+      `signing keys named by trust policy epoch 1, sha256:${pinned.sha256}:`
+    )
+    for (const identity of pinned.policy.identities) {
+      expect(named).toContain(`${identity.role}: ${identity.fingerprint}`)
+    }
+    expect(named).toContain(
+      "1. i have sole control of the private key matching the classical fingerprint listed above."
+    )
+    expect(cardQueries).toEqual([])
+  })
+
   it("fails dry-run when monerospace is unavailable", async () => {
     vi.stubGlobal(
       "fetch",

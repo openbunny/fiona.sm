@@ -255,10 +255,14 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
 
 18. Eject the volume in Finder.
 
-19. Publish the policy SHA-256 from step 12 through a channel the site does
-    not control, such as a profile on another service. Readers who check the
-    site independently compare against it; a digest served only by the site
-    proves nothing about the site.
+19. Distribute the policy SHA-256 from step 12 through channels the site
+    does not control, such as a profile on another service. Distribution does
+    not authenticate it: a reader trusts the digest only through a channel
+    whose binding to fiona they already trust independently, such as direct
+    confirmation over an established authenticated contact. An email footer,
+    a keyserver, the repository or another origin the same accounts control
+    carries the digest without authenticating it, and a digest served only by
+    the site proves nothing about the site.
 
 20. Review the full diff and make the commit yourself.
 
@@ -343,6 +347,101 @@ classical signature against the pinned `fiona.asc` and prints nothing if one
 fails, so run it after `canary renew` or `manifest sign` has finished. Confirm
 with `bun run pqc verify --site public`. `just pqc-resign /canary.asc` limits
 it to one file.
+
+### The canary's key scope
+
+The statement signed at 2026-12-04T13:59:12Z predates epoch 1, issued at
+16:20:00Z, which named the two post-quantum keys. Its clause 1 covers "the
+private key matching the fingerprint published on this page", in the
+singular, while `/canary` lists three signing keys. The page states which
+key made the embedded clearsignature, which keys made the detached signatures
+and which bytes each covers. It reads clauses 1 and 2 from the verified
+statement and never treats the unnamed wording as a custody statement about
+every listed key (`components/canary/custody-scope.tsx`,
+`lib/canary/statement-scope.ts`).
+
+`buildCanaryPlaintext` (`lib/renew/canary-text.ts`) keeps that wording unless
+`RenewOptions.custody` is set. A custody choice inserts the identities and
+digest of the policy the renewal signs under, the pinned one or the reviewed
+candidate, and replaces clauses 1 and 2; clauses 3 to 5 and every other line
+stay byte-identical:
+
+- `classical` keeps the existing meaning, one key, and names it by its full
+  fingerprint.
+- `every-listed` asserts sole control and non-disclosure of every listed
+  private key. It is a new custody statement; choose it only if it is true.
+
+`buildCanaryDraft` renders the pinned policy's draft below.
+`lib/renew/canary-text.test.ts` fails when this copy differs from it. Every
+`[[…]]` slot is unfilled: `canary renew` sets the date, renew-by and Monero
+lines, and clauses 1 and 2 wait for the owner's custody choice.
+`buildCanaryPlaintext` refuses text that still contains a slot. The draft is
+not signed and is not served.
+
+<!-- canary-draft:start -->
+
+```text
+i am fiona <mail@fiona.sm>.
+
+this is a pgp key canary.
+
+signing keys named by trust policy epoch 1, sha256:dbfb7a75c394e71622225f0d650ebc261f621cd16e4d1904776be62ed576cc42:
+classical: 4820fa938ba2573de08e4fad45b4b5460d72a034
+composite: e341a4562d79fbab02e169c9fd830b3fc5ff3ea9285b1d17ea5b02dc8574bc6e
+hash-based: 4bac9291f42e340de04a0f7f5ee65db65f392b7ee372aeeda87d9ec6ff72569c
+
+as of [[signing minute, set by canary renew]]:
+
+1. [[owner assertion: choose custody classical or every-listed]]
+2. [[owner assertion: follows the choice for clause 1]]
+3. i have not been compelled to produce cryptographic keys or plaintext.
+4. i have not been served with a secret warrant, gag order, or national security letter.
+5. i am not under duress.
+
+if the signature fails to verify against the published key, what you are reading is not what i signed: treat it as tampered with.
+
+if this page is not renewed with a freshly signed statement by [[renew-by date, set by canary renew]], this statement no longer speaks for today. a missed renewal alone is not proof that the key is compromised.
+
+proof of date: monero block [[height, fetched by canary renew]]
+[[block hash, fetched by canary renew]]
+previous statement: sha256:[[sha-256 of the outgoing public/canary.asc, computed by canary renew]]
+```
+
+<!-- canary-draft:end -->
+
+To use it at the next renewal:
+
+1. On 6 December 2026 the owner selected `every-listed` for the renewal due
+   3 January 2027. Confirm at signing time that it is still true; otherwise
+   use `classical`. `every-listed` needs the custody of
+   all three private keys to be true now.
+2. Without `--custody`, `canary renew` signs the existing unnamed wording.
+   With it, the statement names the policy's keys and clauses 1 and 2 follow
+   the chosen scope.
+3. Print the exact plaintext with the live block and dates. The dry run fetches
+   a Monero block and does not read the card:
+
+   ```bash
+   bun run canary renew --dry-run --custody every-listed
+   ```
+
+4. Renew. The statement takes its date from the signing minute, so the dry
+   run's bytes are not the signed bytes; read `public/canary.asc` after the
+   touch. Then make both post-quantum signatures over each complete new
+   wrapper, `-----BEGIN PGP SIGNED MESSAGE-----` through
+   `-----END PGP SIGNATURE-----`, for `canary.asc` and `security.txt`; old
+   sidecars never carry over:
+
+   ```bash
+   bun run canary renew --custody every-listed
+   ```
+
+   ```bash
+   just pqc-resign
+   ```
+
+5. Build and confirm that `/canary` marks the scope `data-scope="named"` and
+   names the active policy's digest.
 
 ### Renewing the policy and the keys
 

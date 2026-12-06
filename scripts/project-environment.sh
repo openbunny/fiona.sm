@@ -25,6 +25,7 @@ if [[ "$credential" == RENOVATE_TOKEN ]]; then
   export RENOVATE_ONBOARDING=false RENOVATE_REQUIRE_CONFIG=required RENOVATE_BINARY_SOURCE=global
 fi
 export BUN_INSTALL_CACHE_DIR="$scratch/bun-cache" FIONA_NIX_RUNNER=1
+export NEXT_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false DO_NOT_TRACK=1 CLOUDFLARE_CF_FETCH_ENABLED=false
 mkdir -m 700 -- "$scratch/home"
 if [[ -v FIONA_CARGO_VENDOR ]]; then
   export CARGO_HOME="$scratch/cargo" CARGO_NET_OFFLINE=true

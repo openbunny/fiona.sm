@@ -1,9 +1,94 @@
-import type { ReactElement } from "react"
+import type { ReactElement, ReactNode } from "react"
 
+import { CopyButton } from "@/components/copy-button"
 import { formatLongDate, formatLongDateTime } from "@/lib/iso-date"
 import { loadAnchor } from "@/lib/pqc/anchor"
+import type { ParsedPolicy } from "@/lib/pqc/policy"
 import { signingKeys } from "@/lib/pqc/signing-keys"
-import { postQuantumSummary } from "@/lib/pqc/summary"
+import { postQuantumSummary, securitySummary } from "@/lib/pqc/summary"
+
+const linkClass = "link inline-flex min-h-6 items-center"
+
+function Fact({
+  label,
+  children,
+}: {
+  readonly label: string
+  readonly children: ReactNode
+}): ReactElement {
+  return (
+    <>
+      <dt className="font-mono text-[0.72rem] text-muted">{label}</dt>
+      <dd className="min-w-0 font-mono text-[0.8rem]">{children}</dd>
+    </>
+  )
+}
+
+function Instant({ value }: { readonly value: string }): ReactElement {
+  return <time dateTime={value}>{formatLongDate(value.slice(0, 10))}</time>
+}
+
+function PolicyFacts({
+  anchor,
+}: {
+  readonly anchor: ParsedPolicy
+}): ReactElement {
+  const summary = securitySummary(anchor)
+  return (
+    <>
+      <Fact label="trust policy">
+        epoch {String(summary.epoch)}, {summary.phase} phase, valid{" "}
+        <Instant value={summary.issued} /> to{" "}
+        <Instant value={summary.expires} />
+      </Fact>
+      <Fact label="policy file">
+        <a href={summary.policyHref} className={linkClass}>
+          {summary.policyHref}
+        </a>
+      </Fact>
+      <Fact label="policy sha-256">
+        <span className="flex flex-wrap items-baseline gap-x-3">
+          <span>{summary.policySha256}</span>
+          <CopyButton
+            text={summary.policySha256}
+            label="copy policy sha-256"
+            failureHint="select the digest and copy it by hand."
+          />
+        </span>
+      </Fact>
+      <Fact label="signed files">
+        <ul className="flex flex-col">
+          {summary.artifacts.map((artifact) => (
+            <li key={artifact.path}>
+              <a href={artifact.path} className={linkClass}>
+                {artifact.path}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </Fact>
+    </>
+  )
+}
+
+function LegacyFacts({
+  anchor: { policy, sha256 },
+}: {
+  readonly anchor: ParsedPolicy
+}): ReactElement {
+  return (
+    <>
+      {signingKeys(policy).map((key) => (
+        <Fact key={key.role} label={`${key.role} key`}>
+          {`${key.algorithmName}, openpgp algorithm ${String(key.algorithm)}`}
+        </Fact>
+      ))}
+      <Fact label="post-quantum">
+        {postQuantumSummary(policy, sha256).state}
+      </Fact>
+    </>
+  )
+}
 
 export function CanaryFacts({
   signedAt,
@@ -13,65 +98,19 @@ export function CanaryFacts({
   readonly renewBy: string
 }): ReactElement {
   const anchor = loadAnchor()
-  const summary = postQuantumSummary(anchor.policy, anchor.sha256)
   return (
     <dl className="mt-10 grid grid-cols-[auto_minmax(0,1fr)] gap-x-8 gap-y-3">
-      <Fact
-        label="signed"
-        value={formatLongDateTime(signedAt)}
-        datetime={signedAt}
-      />
-      <Fact
-        label="renew by"
-        value={formatLongDate(renewBy)}
-        datetime={renewBy}
-      />
-      {signingKeys(anchor.policy).map((key) => (
-        <Fact
-          key={key.role}
-          label={`${key.role} key`}
-          value={`${key.algorithmName}, openpgp algorithm ${String(key.algorithm)}`}
-        />
-      ))}
-      <Fact label="post-quantum" value={summary.state} />
-      {summary.policyHref === undefined ||
-      summary.policySha256 === undefined ? null : (
-        <>
-          <Fact
-            label="policy"
-            value={summary.policyHref}
-            href={summary.policyHref}
-          />
-          <Fact label="policy sha-256" value={summary.policySha256} />
-        </>
+      <Fact label="signed">
+        <time dateTime={signedAt}>{formatLongDateTime(signedAt)}</time>
+      </Fact>
+      <Fact label="renew by">
+        <time dateTime={renewBy}>{formatLongDate(renewBy)}</time>
+      </Fact>
+      {anchor.policy.phase === "legacy" ? (
+        <LegacyFacts anchor={anchor} />
+      ) : (
+        <PolicyFacts anchor={anchor} />
       )}
     </dl>
-  )
-}
-
-function Fact({
-  label,
-  value,
-  datetime,
-  href,
-}: {
-  readonly label: string
-  readonly value: string
-  readonly datetime?: string
-  readonly href?: string
-}): ReactElement {
-  let content: ReactElement | string = value
-  if (datetime) content = <time dateTime={datetime}>{value}</time>
-  else if (href)
-    content = (
-      <a href={href} className="link">
-        {value}
-      </a>
-    )
-  return (
-    <>
-      <dt className="font-mono text-[0.72rem] text-muted">{label}</dt>
-      <dd className="font-mono text-[0.8rem]">{content}</dd>
-    </>
   )
 }

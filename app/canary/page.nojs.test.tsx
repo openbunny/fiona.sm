@@ -60,8 +60,12 @@ describe("Page without JavaScript", () => {
       rows.bottom,
       ...signingKeys(loadAnchor().policy).flatMap((key) => {
         const keyRows = fingerprintRows(key.fingerprint)
-        return [key.algorithmName, keyRows.top, keyRows.bottom]
+        return [key.algorithmName, keyRows.top, keyRows.bottom, key.fingerprint]
       }),
+      loadAnchor().sha256,
+      ...loadAnchor().policy.artifacts.map((artifact) => artifact.path),
+      "without javascript the comparison does not run",
+      "this page runs no verifier",
       formatLongDateTime(canary.signedAt),
       formatLongDate(canary.signedOn),
       formatLongDate(canary.renewBy),
@@ -83,6 +87,13 @@ describe("Page without JavaScript", () => {
     for (const text of critical) {
       expect(html, `missing without JS: ${text.slice(0, 48)}`).toContain(text)
     }
+  })
+
+  it("renders no freshness verdict before the visitor clock is read", async () => {
+    const html = unescapeHtml(stripForNoScript(await renderRawHtml()))
+
+    expect(html).toContain("not compared yet")
+    expect(html).not.toMatch(/data-state="(valid|expired|future)"/)
   })
 
   it("gates every copy button behind js-only", async () => {

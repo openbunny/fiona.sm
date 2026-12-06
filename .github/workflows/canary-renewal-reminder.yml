@@ -10,8 +10,10 @@ concurrency:
   cancel-in-progress: false
 permissions: {}
 jobs:
-  check:
-    name: check
+  # Not "check": the protection proposal requires that name from ci.yml, and a
+  # dispatch on a branch would add a second "check" run to its head.
+  renewal:
+    name: renewal
     runs-on: ubuntu-24.04
     permissions:
       contents: read

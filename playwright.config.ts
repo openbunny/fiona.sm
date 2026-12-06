@@ -1,7 +1,8 @@
 import { defineConfig, devices } from "@playwright/test"
 
+const host = "127.0.0.1"
 const port = 3458
-const baseUrl = `http://127.0.0.1:${port}`
+const baseUrl = `http://${host}:${port}`
 const isCi = Boolean(process.env["CI"])
 
 export default defineConfig({
@@ -23,6 +24,12 @@ export default defineConfig({
     screenshot: "only-on-failure",
     video: "off",
     baseURL: baseUrl,
+    launchOptions: {
+      args: [
+        "--no-proxy-server",
+        `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${host}`,
+      ],
+    },
   },
 
   outputDir: "test-results",
@@ -39,7 +46,7 @@ export default defineConfig({
   ],
 
   webServer: {
-    command: `bun run start -- --port ${port} --ip 127.0.0.1`,
+    command: `bun run start -- --port ${port} --ip ${host}`,
     url: baseUrl,
     reuseExistingServer: !isCi,
     timeout: 120_000,

@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import type { ReactElement } from "react"
 
-import { Cite, CiteGroup, type Reference } from "@openbunny/react"
+import type { Reference } from "@openbunny/react"
 
 import { Paragraph, PostArticle } from "@/components/blog/post-article"
 import { postMetadata } from "@/lib/blog/post-metadata"
@@ -89,31 +89,28 @@ export default async function OpenbunnyBulkReleasePage(): Promise<ReactElement> 
   return PostArticle({
     slug,
     references,
-    body: (citations) => (
+    body: (cite) => (
       <>
         <Paragraph>
           today i released a couple of projects that i had been developing
-          privately to the openbunny organisation{" "}
-          <Cite id="openbunny" registry={citations} />.
+          privately to the openbunny organisation {cite("openbunny")}.
         </Paragraph>
         <Paragraph>
-          glyphmark <Cite id="glyphmark" registry={citations} /> is the apple
-          native version of the commonly used material design icons{" "}
-          <Cite id="material-icons" registry={citations} /> for git frontends.
+          glyphmark {cite("glyphmark")} is the apple native version of the
+          commonly used material design icons {cite("material-icons")} for git
+          frontends.
         </Paragraph>
         <Paragraph>
-          scrollmark <Cite id="scrollmark" registry={citations} /> lets you pick
-          off where you left scrolling on someones twitter page instead of
-          having to scroll down all the way. it was only tested with the control
-          panel for twitter safari extension{" "}
-          <Cite id="control-panel-for-twitter" registry={citations} />.
+          scrollmark {cite("scrollmark")} lets you pick off where you left
+          scrolling on someones twitter page instead of having to scroll down
+          all the way. it was only tested with the control panel for twitter
+          safari extension {cite("control-panel-for-twitter")}.
         </Paragraph>
         <Paragraph>
           the other releases are merely for ease of development{" "}
-          <Cite id="dotgithub" registry={citations} />, centralized component
-          and style libraries{" "}
-          <CiteGroup ids={["react", "theme"]} registry={citations} /> and the
-          source code of this site <Cite id="fiona-sm" registry={citations} />.
+          {cite("dotgithub")}, centralized component and style libraries{" "}
+          {cite("react", "theme")} and the source code of this site{" "}
+          {cite("fiona-sm")}.
         </Paragraph>
         <Paragraph>
           <img

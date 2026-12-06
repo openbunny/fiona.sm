@@ -50,31 +50,43 @@ describe("CanaryFacts", () => {
     ).toBeDefined()
   })
 
-  it("names every key of the pinned policy by role and algorithm", async () => {
+  it("summarises the activated policy from the validated model", async () => {
     const actual =
       await vi.importActual<typeof AnchorModule>("@/lib/pqc/anchor")
     pinned.override = actual.loadAnchor()
-    const { policy } = pinned.override
+    const { policy, sha256 } = pinned.override
     expect(policy.phase).not.toBe("legacy")
-    render(<CanaryFacts signedAt="2024-01-02T03:04:05Z" renewBy="2024-04-02" />)
-    for (const identity of policy.identities) {
-      expect(screen.getByText(`${identity.role} key`)).toBeDefined()
-    }
+    const { container } = render(
+      <CanaryFacts signedAt="2024-01-02T03:04:05Z" renewBy="2024-04-02" />
+    )
     expect(
-      screen.getByText("ml-dsa-87+ed448, openpgp algorithm 31")
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === "DD" &&
+          (element.textContent ?? "").startsWith(
+            `epoch ${String(policy.epoch)}, ${policy.phase} phase, valid`
+          )
+      )
+    ).toBeDefined()
+    const link = screen.getByRole("link", {
+      name: `/crypto/policy/${String(policy.epoch)}.json`,
+    })
+    expect(link.getAttribute("href")).toBe(
+      `/crypto/policy/${String(policy.epoch)}.json`
+    )
+    expect(screen.getByText(sha256)).toBeDefined()
+    expect(
+      screen.getByRole("button", { name: "copy policy sha-256" })
     ).toBeDefined()
     expect(
-      screen.getByText("slh-dsa-shake-256s, openpgp algorithm 34")
-    ).toBeDefined()
+      [...container.querySelectorAll("dd ul a")].map((a) =>
+        a.getAttribute("href")
+      )
+    ).toEqual(policy.artifacts.map((artifact) => artifact.path))
+    expect(container.textContent).not.toMatch(/\bcurrent\b|\bverified\b/)
   })
 
-  it("reports a legacy policy as not activated", () => {
-    render(<CanaryFacts signedAt="2024-01-02T03:04:05Z" renewBy="2024-04-02" />)
-    expect(screen.getByText("post-quantum")).toBeDefined()
-    expect(screen.getByText("not activated")).toBeDefined()
-  })
-
-  it("links the activated policy next to its digest", () => {
+  it("refuses to name an algorithm the model does not know", () => {
     pinned.override = {
       sha256: "a".repeat(64),
       bytes: new Uint8Array(),
@@ -87,14 +99,23 @@ describe("CanaryFacts", () => {
         predecessor: { epoch: 0, sha256: "0".repeat(64) },
         issued: "2026-12-05T00:00:00Z",
         expires: "2027-06-01T00:00:00Z",
-        identities: [],
+        identities: [
+          {
+            role: "composite",
+            fingerprint: "b".repeat(64),
+            algorithm: 99,
+            certificate: "/k",
+            certificateSha256: "1".repeat(64),
+          },
+        ],
         artifacts: [],
         policySigners: ["classical", "composite", "hash-based"],
       },
     }
-    render(<CanaryFacts signedAt="2024-01-02T03:04:05Z" renewBy="2024-04-02" />)
-    const link = screen.getByRole("link", { name: "/crypto/policy/1.json" })
-    expect(link.getAttribute("href")).toBe("/crypto/policy/1.json")
-    expect(screen.getByText("a".repeat(64))).toBeDefined()
+    expect(() =>
+      render(
+        <CanaryFacts signedAt="2024-01-02T03:04:05Z" renewBy="2024-04-02" />
+      )
+    ).toThrow(/algorithm 99/)
   })
 })

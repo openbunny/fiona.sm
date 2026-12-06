@@ -67,9 +67,11 @@ Create `app/blog/<slug>/` with:
 
 - `page.tsx`: `export const metadata = postMetadata(slug)`
   (`lib/blog/post-metadata.ts`), and `PostArticle` with a `references` array and a `body` built
-  from `Paragraph` (`components/blog/post-article.tsx`); `Cite`, `CiteGroup`
-  for one claim with several sources, `Screenshot` for an in-body image, and
-  the `Reference` type, all from `@openbunny/react`; and `CommandLine`
+  from `Paragraph` (`components/blog/post-article.tsx`); the `cite` argument
+  of `body`, called as `{cite("id")}` or `{cite("a", "b")}` for one claim with
+  several sources directly in the body's JSX, never inside another
+  component; `Screenshot` for an in-body image and the `Reference` type, both
+  from `@openbunny/react`; and `CommandLine`
   (`components/command-line.tsx`, the lowercase wrapper) for a shell
   command; `MathFormula` (`components/blog/math-formula.tsx`) renders TeX to
   MathML at build time, inline or with `display` between paragraphs, and
@@ -92,7 +94,7 @@ A relation to another post on this site is not a hand-written `Reference`.
 Add it to that post's `relations` in `lib/blog/posts.ts` as
 `{ role, slug, sha256 }`. `role` is `follows`, `supersedes`, or `cites`, and
 `sha256` is the name of a file already at `public/posts/<slug>/<sha256>.txt`.
-In the body, cite it with `<Cite id="self-<slug>" />`. `PostArticle` builds
+In the body, cite it with `{cite(selfCiteId("<slug>"))}`. `PostArticle` builds
 the reference, checks the archive, and lists the inbound relation on the
 earlier post. The invariants are in `docs/architecture.md`.
 

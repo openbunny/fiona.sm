@@ -13,8 +13,11 @@ that date a valid signature remains evidence of the earlier statement.
 the canary, the post manifest at /posts.asc and the contact file at
 /.well-known/security.txt each require three signatures under the active
 policy. verify the classical signature and both post-quantum sidecars.
-compare the policy digest with an independently obtained copy. retain
-the last verified observation to compare later signatures and policies.
+compare the policy digest with a copy authenticated over a channel whose
+binding to fiona you already trust independently of this site. a digest
+copied from an unverified email, this site, its repository or a keyserver
+does not establish that by itself. retain the last verified observation
+to compare later signatures and policies.
 
 the signed contact file names the certificate for encrypted mail in its
 Encryption fields. the web key directory serves that certificate.

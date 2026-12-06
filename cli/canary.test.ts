@@ -120,6 +120,30 @@ describe("the canary renew command", () => {
     expect(renewOptions().rotate).toBe(true)
   })
 
+  it("keeps today's unnamed key wording when --custody is absent", async () => {
+    const run = await runCli(["renew", "--dry-run"])
+
+    expect(run.thrown).toBeUndefined()
+    expect(renewOptions().custody).toBeUndefined()
+  })
+
+  it.each(["classical", "every-listed"] as const)(
+    "hands --custody %s to the renewal",
+    async (custody) => {
+      const run = await runCli(["renew", "--dry-run", "--custody", custody])
+
+      expect(run.thrown).toBeUndefined()
+      expect(renewOptions().custody).toBe(custody)
+    }
+  )
+
+  it("refuses a custody scope it does not define", async () => {
+    const run = await runCli(["renew", "--custody", "all"])
+
+    expect(stubs.renewCanary).not.toHaveBeenCalled()
+    expect(run.exitCode ?? run.thrown).toBeDefined()
+  })
+
   it("asks the card to sign when --dry-run is absent", async () => {
     const run = await runCli(["renew"])
 

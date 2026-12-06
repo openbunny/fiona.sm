@@ -73,6 +73,7 @@ pqc:
 
 pqc-fixtures:
     bash scripts/test-classical-recovery.sh
+    bash scripts/test-owner-signed-head.sh
     PQC_INTEGRATION=1 bun x --no-install vitest run --project pqc-integration
 
 pqc_volume := "/Volumes/fiona-pqc"

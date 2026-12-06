@@ -6,11 +6,13 @@ import { CanaryHeader } from "@/components/canary/canary-header"
 import { CanaryIntro } from "@/components/canary/canary-intro"
 import { CanaryHistory } from "@/components/canary/canary-history"
 import { CanaryStatus } from "@/components/canary/canary-status"
+import { CustodyScope } from "@/components/canary/custody-scope"
 import { Fingerprint } from "@/components/canary/fingerprint"
 import { PostQuantumSection } from "@/components/canary/post-quantum-section"
 import { ProofOfDateChain } from "@/components/canary/proof-of-date-chain"
 import { RenewalWindow } from "@/components/canary/renewal-window"
 import { SignatureRequirements } from "@/components/canary/signature-requirements"
+import { TrustSummary } from "@/components/canary/trust-summary"
 import { CommandBlock } from "@/components/command-block"
 import { PageShell } from "@openbunny/react"
 import { SiteFooter } from "@/components/site-footer"
@@ -72,7 +74,8 @@ export function CanaryPage(): ReactElement {
     isRelativeAssetPath(archive.href)
   )
   const hasHistory = archives.length > 0
-  const { policy } = loadAnchor()
+  const anchor = loadAnchor()
+  const { policy } = anchor
   const hasPostQuantum = policy.phase !== "legacy"
   const ids = outline(hasPostQuantum, hasHistory)
   const number = (id: string): string => String(ids.indexOf(id) + 1)
@@ -88,10 +91,14 @@ export function CanaryPage(): ReactElement {
           <RenewalWindow signedOn={canary.signedOn} renewBy={canary.renewBy} />
           <CanaryIntro />
           {hasPostQuantum ? (
-            <SignatureRequirements
-              policy={policy}
-              statementHref={canary.statementHref}
-            />
+            <>
+              <SignatureRequirements
+                policy={anchor}
+                statementHref={canary.statementHref}
+              />
+              <CustodyScope parsed={anchor} />
+              <TrustSummary parsed={anchor} email={canary.email} />
+            </>
           ) : null}
         </section>
         <ArmorBlock

@@ -9,6 +9,11 @@ import {
 } from "@/components/canary/post-quantum-verify"
 import { StepGroup, StepList } from "@/components/canary/step-list"
 import type { TrustPolicy } from "@/lib/pqc/policy"
+import {
+  sameOriginLimit,
+  trustAnchorDistribution,
+  trustAnchorRequirement,
+} from "@/lib/pqc/summary"
 
 const prose = "font-display text-[0.92rem] leading-[1.7] text-pretty"
 
@@ -37,17 +42,15 @@ export function PostQuantumSection({
         <div className="flex flex-col gap-2 border border-line p-4">
           <p className={`${prose} text-ink-deep`}>
             <strong>
-              get the policy sha-256 from outside this site before you run
-              anything.
+              authenticate the policy sha-256 independently of this site before
+              you run anything.
             </strong>
           </p>
+          <p className={prose}>{trustAnchorRequirement}</p>
+          <p className={prose}>{trustAnchorDistribution}</p>
           <p className={prose}>
-            fiona publishes it in the signature of every email from
-            mail@fiona.sm; any other channel that is not this site will do.
-            every check below rests on comparing policy.json with it. the digest
-            this page shows comes from the same origin as the policy, the
-            certificates and the signatures, so a match against that copy shows
-            only that this site agrees with itself.
+            every check below rests on comparing policy.json with that digest.{" "}
+            {sameOriginLimit}
           </p>
         </div>
         <p className={prose}>tools: {postQuantumTools}</p>

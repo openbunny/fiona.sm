@@ -1,3 +1,4 @@
+// cspell:ignore elem fulfill
 import { type Page, expect, test } from "@playwright/test"
 
 import { canary } from "@/lib/canary/canary"
@@ -262,22 +263,101 @@ test("renders the cv pdf with no content security policy violations", async ({
   await expect.poll(() => violations).toEqual([])
 })
 
-test("blocks an inline script injected at runtime", async ({ page }) => {
-  const violations: string[] = []
-  page.on("console", (message) => {
-    if (/content security policy/i.test(message.text())) {
-      violations.push(message.text())
-    }
+type Violation = {
+  readonly directive: string
+  readonly blocked: string
+  readonly disposition: string
+  readonly policy: string
+}
+
+async function recordViolations(
+  page: Page
+): Promise<() => Promise<Violation[]>> {
+  await page.addInitScript(() => {
+    const seen: Violation[] = []
+    Object.defineProperty(window, "cspViolations", { value: seen })
+    document.addEventListener("securitypolicyviolation", (event) => {
+      seen.push({
+        directive: event.effectiveDirective,
+        blocked: event.blockedURI,
+        disposition: event.disposition,
+        policy: event.originalPolicy,
+      })
+    })
   })
+  return () =>
+    page.evaluate(
+      () => (window as unknown as { cspViolations: Violation[] }).cspViolations
+    )
+}
+
+const refusedByMetaPolicy = {
+  directive: "script-src-elem",
+  blocked: "inline",
+  disposition: "enforce",
+  policy: expect.stringMatching(/^script-src 'self' 'sha256-/u),
+}
+
+async function expectHydrated(page: Page): Promise<void> {
+  const button = page.getByRole("button", { name: "copy statement" })
+  await expect(async () => {
+    await button.click()
+    await expect(button).toHaveText("copied", { timeout: 1_000 })
+  }).toPass()
+}
+
+test("refuses a script element inserted into the hydrated page", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  const violations = await recordViolations(page)
   await page.goto("/canary")
-  const executed = await page.evaluate(() => {
+  await expectHydrated(page)
+
+  const injected = await page.evaluate(() => {
     const script = document.createElement("script")
-    script.textContent = "document.documentElement.dataset.injected = 'yes'"
-    document.head.append(script)
-    return document.documentElement.dataset["injected"] ?? "no"
+    script.textContent = "document.documentElement.dataset.injected = 'dom'"
+    document.body.append(script)
+    return document.documentElement.dataset["injected"] ?? null
   })
-  expect(executed).toBe("no")
-  await expect.poll(() => violations.length).toBeGreaterThan(0)
+
+  expect(injected).toBeNull()
+  await expect.poll(violations).toEqual([refusedByMetaPolicy])
+})
+
+test("refuses an inline script injected into the served document", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  const violations = await recordViolations(page)
+  const injection =
+    "<script>document.documentElement.dataset.injected = 'parser'</script>"
+  await page.route("**/canary", async (route) => {
+    const response = await route.fetch()
+    const html = await response.text()
+    const end = html.lastIndexOf("</body>")
+    expect(end).toBeGreaterThan(0)
+    const headers = { ...response.headers() }
+    delete headers["content-length"]
+    delete headers["content-encoding"]
+    await route.fulfill({
+      status: response.status(),
+      headers,
+      body: `${html.slice(0, end)}${injection}${html.slice(end)}`,
+    })
+  })
+
+  const response = await page.goto("/canary")
+  expect(response?.headers()["content-security-policy"]).toContain(
+    "script-src 'self' 'unsafe-inline'"
+  )
+  expect(await response?.text()).toContain(injection)
+  await expectHydrated(page)
+
+  await expect(page.locator("html")).not.toHaveAttribute("data-injected")
+  await expect.poll(violations).toEqual([refusedByMetaPolicy])
 })
 
 test("serves each hashed share card as an immutable png", async ({

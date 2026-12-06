@@ -113,7 +113,7 @@ Version 2 records the signed policy origin, policy digest, epoch and artifact ev
 
 ## Residual risks and limits
 
-- A first-time visitor has no state, and a browser runs no verifier. Keys, signatures and the canary page's PQ note (`lib/pqc/summary.ts`) share one origin; only an out-of-band policy digest separates them from the host.
+- A first-time visitor has no state, and a browser runs no verifier. Keys, signatures and the canary page's PQ note (`lib/pqc/summary.ts`) share one origin; only a policy digest authenticated over a channel the reader already trusts independently of this origin separates them from the host. A digest merely delivered by another route, such as an email footer or the repository, does not.
 - No external witness or transparency log exists; state is a local file. NOT IMPLEMENTED.
 - Cloudflare Workers Builds has no `rsopv` or `sqop`, so an activated policy fails its builds. GitHub CI deploys `main` with the verifiers built by Nix; Workers Builds and the former Vercel project are disconnected, and the repository has no Vercel build path.
 - The local site reader (`lib/pqc/site.ts`) checks each parent directory with `lstat` before it opens a file, and opens without following links and without blocking, so a link, FIFO or device at an artifact path is refused. A directory replaced by a link between that check and the open is not detected: the reader assumes nobody else changes the site tree while it runs.

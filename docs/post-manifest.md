@@ -31,8 +31,13 @@ It does not attest to:
 - markup, inline scripts, or styling inside the post, since none of that is
   hashed
 - anything outside the post's `<article>` element: navigation, the masthead,
-  the footer, citations and their back-links (`References` renders as a
-  sibling of `<article>`, not inside it)
+  the footer, the bibliography (`References` renders as a sibling of
+  `<article>`), and with it every reference's authors, title, venue, source
+  url, back-links and the archive url of a self-citation; the revision
+  relations `PostRelations` lists; and the cite block. The `[n]` citation
+  numbers and any revision digest the prose quotes are inside the article
+  and therefore hashed. A matching digest does not authenticate which source
+  a number points to
 - source history; `git log` and commit signing already cover who wrote what
 - a post published after the manifest was last generated and signed
 - anything, for a reader who never fetches and checks the manifest. The
@@ -54,9 +59,9 @@ from the other. Given a built page's full HTML:
 1. Parse the HTML and find the page's `<article>` element. There must be
    exactly one; zero or more than one is an error, not a post to hash.
 2. Within that element, drop `<script>`, `<style>`, and `<annotation>`
-   elements (`<annotation>` holds the TeX source that KaTeX's MathML output
-   carries beside each formula; only the unpublished post-quantum migration
-   draft renders formulas this way), and drop any element
+   elements (`<annotation>` would hold the TeX beside MathML; no current
+   post emits one, because `MathFormula` renders SVG whose `<title>` carries
+   the TeX and is hashed as text), and drop any element
    carrying the `sr-only` class (visually hidden, screen-reader only) or
    `aria-hidden="true"` (hidden from assistive technology). The two classes
    of hidden content are dropped for one reason: neither is what the post

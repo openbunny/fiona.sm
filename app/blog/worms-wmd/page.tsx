@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import type { ReactElement } from "react"
 
-import { Cite, Screenshot, type Reference } from "@openbunny/react"
+import { Screenshot, type Reference } from "@openbunny/react"
 
 import { Paragraph, PostArticle } from "@/components/blog/post-article"
 import { CommandLine } from "@/components/command-line"
@@ -50,28 +50,25 @@ export default async function WormsWmdPage(): Promise<ReactElement> {
   return PostArticle({
     slug,
     references,
-    body: (citations) => (
+    body: (cite) => (
       <>
         <Paragraph>
-          when trying to drop into a game of worms wmd{" "}
-          <Cite id="worms-wmd" registry={citations} /> on my macbook, i ran into
-          issues running the game, since all that was produced was a black
-          screen.
+          when trying to drop into a game of worms wmd {cite("worms-wmd")} on my
+          macbook, i ran into issues running the game, since all that was
+          produced was a black screen.
         </Paragraph>
         <Paragraph>
           some googling later, i learned about the issue being apples legacy
           opengl framework, agl, which isnt shipped by macos 26 and 27{" "}
-          <Cite id="macos-26-release-notes" registry={citations} />.
+          {cite("macos-26-release-notes")}.
         </Paragraph>
         <Paragraph>
-          based on an existing fix{" "}
-          <Cite id="wormswmd-macos-fix" registry={citations} />, which i found
+          based on an existing fix {cite("wormswmd-macos-fix")}, which i found
           to be rather clunky and unstable in execution, but fully functional as
           a concept, i tasked a few agents to write a cli tool{" "}
-          <Cite id="wormswmd" registry={citations} /> to apply the fixes brought
-          to you by the authors of the original project{" "}
-          <Cite id="wormswmd-macos-fix" registry={citations} />, in a more
-          stable and secure manner.
+          {cite("wormswmd")} to apply the fixes brought to you by the authors of
+          the original project {cite("wormswmd-macos-fix")}, in a more stable
+          and secure manner.
         </Paragraph>
         <Paragraph>
           you can install it via homebrew and play worms on your arm mac too!

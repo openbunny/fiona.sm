@@ -69,8 +69,8 @@ export function PostQuantumSection(props: {
             origin as the manifest, so whoever controls the site can replace
             them together. the sha-256 check below proves only that a
             certificate matches this site&apos;s policy. to check the policy
-            itself against a digest from elsewhere, follow the trust-policy
-            check on{" "}
+            itself against a digest you authenticated independently of this
+            site, follow the trust-policy check on{" "}
             <Link href="/canary#post-quantum" className="link">
               /canary
             </Link>

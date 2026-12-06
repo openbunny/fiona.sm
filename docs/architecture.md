@@ -25,23 +25,40 @@ breadcrumb — the two are not the same code path, so a change to one route
 shape without the other leaves the breadcrumb wrong while the page itself
 still renders.
 
-Citations are numbered brackets in first-appearance order, `[n]`, each linked
-to a `<li id="ref-<id>">` in a trailing `<References>` list, with one
-back-link anchor per occurrence for a source cited more than once. `Cite`,
-`CiteGroup`, `References`, `createCitationRegistry` and the `Reference` type
-come from `@openbunny/react`; the data does not — each post declares its own
+Citations are numbered brackets, `[n]`, each linked to a `<li id="ref-<id>">`
+in a trailing `<References>` list, with one back-link anchor per occurrence.
+`Cite`, `CiteGroup`, `References` and the `Reference` type come from
+`@openbunny/react`; the data does not — each post declares its own
 `references` array next to the prose that cites it. External sources stay in
 that array. A citation of another post on this site is a `relations` entry,
-covered below. `PostArticle`
-(`components/blog/post-article.tsx`) builds one registry per render and
-passes it explicitly to the post body and to `References`, never holding it
-in module-level state, so citation numbers cannot leak or collide between
-posts or across a dev-mode re-render. `PostArticle` also passes the
-lowercase `sourceLabel` and `backLinkLabel` that replace the package's
-capitalised defaults. A back-link anchor for a source cited only once still needs a distinct
-accessible name (an `aria-label` naming which citation it returns to): a bare
-`^` glyph as the only accessible name is indistinguishable, to assistive tech,
-from every other once-cited source's back-link on the same page.
+covered below.
+
+`PostArticle` (`components/blog/post-article.tsx`) passes the post body a
+`cite(id, ...group)` function and calls the body once. Each call numbers its
+ids and fixes each occurrence's ordinal (`lib/blog/citation-collector.ts`)
+before React renders anything, and returns a `Cite` or `CiteGroup` whose
+registry answers only those fixed values. `References` then reads a closed
+collection. The package's own registry assigns numbers as React renders each
+`Cite`; under the server renderer, a part of the body rendered after the
+bibliography was missing from it, and the published migration article lost
+19 of its 25 entries that way. A `cite` call after the body returns, for
+example from inside another component's render, throws. So do a repeated
+reference id, a cited id with no reference and a reference never cited.
+`tests/unit/reference-graph.build-output.test.ts` checks every exported post:
+each `[n]` names the `n`th entry, each entry's back-links reach its
+occurrences in document order, and nothing sits in hidden or template markup.
+
+Numbers follow first appearance unless the post passes `citationNumbering`.
+The migration article does: its signed text (revision `ce4839cb…`) carries
+the render-order numbers it was published with, and renumbering would change
+signed bytes. A pinned list must name exactly the cited ids.
+
+The numbers are inside the signed `<article>` text; the bibliography, its
+titles, urls and back-links are not (`docs/post-manifest.md`). `PostArticle`
+passes the lowercase `sourceLabel` and `backLinkLabel`. Each back-link's
+screen-reader text names its citation and, for a repeated source, the
+occurrence: a bare `^` glyph would be indistinguishable from every other
+back-link on the page.
 
 ## Follow-ups and self-cites
 
@@ -56,7 +73,7 @@ post names another at most once. `follows` and `supersedes` are acyclic.
 
 `lib/blog/self-cite.ts` turns each relation into the `Reference` that
 `PostArticle` prepends to the page's own list. Its id is `self-<slug>`, its
-url is the absolute archive url, and the body cites that id with `Cite`. A
+url is the absolute archive url, and the body cites that id with `cite`. A
 declared relation the body does not cite fails the render. Inbound lines are
 derived from other posts' `relations`, so the earlier post is not edited and
 its signed `<article>` does not change. `PostRelations` renders both

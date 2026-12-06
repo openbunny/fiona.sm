@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import type { ReactElement, ReactNode } from "react"
 
-import { Cite, CiteGroup, type Reference } from "@openbunny/react"
+import type { Reference } from "@openbunny/react"
 
 import { MathFormula } from "@/components/blog/math-formula"
 import { PolicyEpochChain } from "@/components/blog/policy-epoch-chain"
@@ -231,6 +231,34 @@ const references: readonly Reference[] = [
   },
 ]
 
+const publishedCitationNumbering = [
+  "rainbow",
+  "sike",
+  "fips204",
+  "fips205",
+  "mldsa-malleability",
+  "mldsa-usehint",
+  "cloudflare-safe",
+  "lattices",
+  "cirg",
+  "cisa",
+  "rpgp",
+  "sequoia",
+  "rfc8785",
+  "commit-ci",
+  "anyhow-advisory",
+  "commit-policy",
+  "commit-activation",
+  "mldsa-advisory",
+  "dilithium",
+  "rfc9980",
+  "rfc8032",
+  "yubico-pgp",
+  "rfc9580",
+  "rfc9106",
+  "nist-categories",
+] as const
+
 const ACTIVATION_EPOCH = 1
 
 const headings = {
@@ -310,7 +338,8 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
     slug,
     references,
     contents: Object.values(headings),
-    body: (citations) => (
+    citationNumbering: publishedCitationNumbering,
+    body: (cite) => (
       <>
         <Orientation policy={activation.policy} />
         <Paragraph>
@@ -318,29 +347,26 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           reached the late rounds of nist&apos;s post-quantum competition fell
           to classical attacks in 2022. rainbow, a signature finalist, gave up
           the secret key of its second-round level 1 parameters after 53 hours
-          on average on a laptop <Cite id="rainbow" registry={citations} />.
-          sike, which had just advanced to the fourth round, lost sikep434 in
-          about ten minutes on a single core{" "}
-          <Cite id="sike" registry={citations} />. a key moved early to either
-          would have been weaker than the classical key it replaced. popularity
-          and novelty are not evidence of security. years of public
-          cryptanalysis followed by standardisation are the closest thing to it,
-          and even they bound the risk rather than remove it.
+          on average on a laptop {cite("rainbow")}. sike, which had just
+          advanced to the fourth round, lost sikep434 in about ten minutes on a
+          single core {cite("sike")}. a key moved early to either would have
+          been weaker than the classical key it replaced. popularity and novelty
+          are not evidence of security. years of public cryptanalysis followed
+          by standardisation are the closest thing to it, and even they bound
+          the risk rather than remove it.
         </Paragraph>
         <Paragraph>
           this migration therefore uses only ml-dsa and slh-dsa, which nist
-          standardised as fips 204 and fips 205{" "}
-          <CiteGroup ids={["fips204", "fips205"]} registry={citations} />, and
-          keeps classical cryptography beside them: the composite key also signs
-          with ed448, and the yubikey&apos;s ed25519 key keeps signing too, so
-          breaking one family does not forge a signature. the rust ml-dsa crate
-          behind one of my two verifiers accepts a re-encoded signature{" "}
-          <Cite id="mldsa-malleability" registry={citations} /> and can reject a
-          valid one <Cite id="mldsa-usehint" registry={citations} />, and as of
-          december 2026 no release of the openpgp library above it carries the
-          fix. here every post-quantum signature must verify in two independent
-          implementations, so either defect ends in a refusal, never in an
-          acceptance.
+          standardised as fips 204 and fips 205 {cite("fips204", "fips205")},
+          and keeps classical cryptography beside them: the composite key also
+          signs with ed448, and the yubikey&apos;s ed25519 key keeps signing
+          too, so breaking one family does not forge a signature. the rust
+          ml-dsa crate behind one of my two verifiers accepts a re-encoded
+          signature {cite("mldsa-malleability")} and can reject a valid one{" "}
+          {cite("mldsa-usehint")}, and as of december 2026 no release of the
+          openpgp library above it carries the fix. here every post-quantum
+          signature must verify in two independent implementations, so either
+          defect ends in a refusal, never in an acceptance.
         </Paragraph>
         <ArticleSection heading={headings.changed}>
           <Paragraph>
@@ -353,27 +379,24 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           </Paragraph>
           <Paragraph>
             on 30 november, anthropic published four papers about lattice
-            cryptography <Cite id="cloudflare-safe" registry={citations} />. one
-            gives a quantum program that solves search module-lwe, a problem
-            under ml-kem and ml-dsa, in quasi-polynomial time. its own readme
-            says the results are asymptotic and the algorithms are not practical
-            for the parameter sets of ml-kem and ml-dsa{" "}
-            <Cite id="lattices" registry={citations} />. an independent review
+            cryptography {cite("cloudflare-safe")}. one gives a quantum program
+            that solves search module-lwe, a problem under ml-kem and ml-dsa, in
+            quasi-polynomial time. its own readme says the results are
+            asymptotic and the algorithms are not practical for the parameter
+            sets of ml-kem and ml-dsa {cite("lattices")}. an independent review
             called the scale of the attack galactic and still recommended
             continuing the transition, at the highest security level each
             application can support and with hybrids over different mathematical
-            foundations <Cite id="cirg" registry={citations} />. cloudflare
-            called the research purely theoretical. citing its own risk analysis
-            and the nsa&apos;s joint statement, it then moved its target for
-            being fully post-quantum from 2029 to 2027{" "}
-            <Cite id="cloudflare-safe" registry={citations} />. that joint
-            statement, from three american agencies, says companies have
-            disclosed discoveries that impact some cryptography in use. it does
-            not name which, and it says they do not present an immediate and
-            widespread threat <Cite id="cisa" registry={citations} />. none of
-            these sources reports a practical break of the ed25519 key behind
-            this site&apos;s canary. still, a key that signs long-lived
-            statements is the one to upgrade first.
+            foundations {cite("cirg")}. cloudflare called the research purely
+            theoretical. citing its own risk analysis and the nsa&apos;s joint
+            statement, it then moved its target for being fully post-quantum
+            from 2029 to 2027 {cite("cloudflare-safe")}. that joint statement,
+            from three american agencies, says companies have disclosed
+            discoveries that impact some cryptography in use. it does not name
+            which, and it says they do not present an immediate and widespread
+            threat {cite("cisa")}. none of these sources reports a practical
+            break of the ed25519 key behind this site&apos;s canary. still, a
+            key that signs long-lived statements is the one to upgrade first.
           </Paragraph>
         </ArticleSection>
         <ArticleSection heading={headings.signed}>
@@ -399,21 +422,20 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
             neither openpgp.js 6.3.3 nor gnupg 2.4.9 implements a post-quantum
             algorithm. two independent implementations of rfc 9980 do. one is
             rpgp 0.21.1, whose post-quantum code depends on the rustcrypto
-            ml-dsa and slh-dsa crates <Cite id="rpgp" registry={citations} />.
-            the other is sequoia, which supports rfc 9980 from 2.4.0 on its
-            openssl or rustcrypto backend{" "}
-            <Cite id="sequoia" registry={citations} />; i build 2.5.1 against
-            openssl 3.5.9, so the two share neither parser nor lattice
-            arithmetic. the packaged sequoia command was built against nettle,
-            which has no ml-dsa, and rejected valid signatures as unacceptable.
-            built from one lockfile and driven through the same programming
-            interface, each implementation verifies the other&apos;s signatures
-            for all five rfc 9980 signing algorithms, and both reject a changed
-            message, a signature truncated by 16 bytes, a signature checked
-            against another key, and a single flipped bit inside either half of
-            a composite. the site&apos;s checker counts a post-quantum signature
-            only when both tools accept exactly one binary signature, from the
-            same key, made at the same time:
+            ml-dsa and slh-dsa crates {cite("rpgp")}. the other is sequoia,
+            which supports rfc 9980 from 2.4.0 on its openssl or rustcrypto
+            backend {cite("sequoia")}; i build 2.5.1 against openssl 3.5.9, so
+            the two share neither parser nor lattice arithmetic. the packaged
+            sequoia command was built against nettle, which has no ml-dsa, and
+            rejected valid signatures as unacceptable. built from one lockfile
+            and driven through the same programming interface, each
+            implementation verifies the other&apos;s signatures for all five rfc
+            9980 signing algorithms, and both reject a changed message, a
+            signature truncated by 16 bytes, a signature checked against another
+            key, and a single flipped bit inside either half of a composite. the
+            site&apos;s checker counts a post-quantum signature only when both
+            tools accept exactly one binary signature, from the same key, made
+            at the same time:
           </Paragraph>
           <MathFormula
             display
@@ -423,9 +445,9 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
             a missing tool, a version below rpgp 0.21.1 or sequoia 2.5.1, or a
             sequoia backend other than openssl 3.5 or later fails closed. rpgp
             only ever verifies here: its ml-dsa signing code has a known timing
-            side channel <Cite id="mldsa-advisory" registry={citations} />, so
-            the rpgp tool i build has no signing command at all, and every
-            post-quantum signature is made with sequoia.
+            side channel {cite("mldsa-advisory")}, so the rpgp tool i build has
+            no signing command at all, and every post-quantum signature is made
+            with sequoia.
           </Paragraph>
           <SignerVerifierMap policy={activation.policy} />
         </ArticleSection>
@@ -438,8 +460,8 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
               fips 204 bases its security on module-lwe and selftargetmsis, a
               non-standard variant of module-sis, and designs it to be strongly
               unforgeable under chosen-message attack (suf-cma){" "}
-              <Cite id="fips204" registry={citations} />. the public key hides
-              short secrets behind a module-lwe sample:
+              {cite("fips204")}. the public key hides short secrets behind a
+              module-lwe sample:
             </Paragraph>
             <MathFormula
               display
@@ -465,8 +487,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
               <MathFormula tex="\mathbf{h}" after="." /> each coefficient of{" "}
               <MathFormula tex="c\mathbf{s}_i" /> sums{" "}
               <MathFormula tex="\tau" /> terms of absolute value at most{" "}
-              <MathFormula tex="\eta" />{" "}
-              <Cite id="fips204" registry={citations} />, so
+              <MathFormula tex="\eta" /> {cite("fips204")}, so
             </Paragraph>
             <MathFormula
               display
@@ -501,8 +522,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
               <MathFormula tex="\mathbf{r}_0" /> with about{" "}
               <MathFormula tex="1 - \beta/\gamma_2" after="," /> so an attempt
               passes both with probability <MathFormula tex="p" />{" "}
-              <Cite id="dilithium" registry={citations} />, and the expected
-              number of attempts is
+              {cite("dilithium")}, and the expected number of attempts is
             </Paragraph>
             <MathFormula
               display
@@ -511,10 +531,9 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
             <Paragraph>
               the figure fips 204 lists for ml-dsa-87; the last two checks
               reject a further 1 to 2 percent of attempts, set heuristically{" "}
-              <CiteGroup ids={["fips204", "dilithium"]} registry={citations} />.
-              the repetition count depends only on the parameters, not on the
-              secret. the sizes follow from the parameters, in bytes{" "}
-              <Cite id="fips204" registry={citations} />:
+              {cite("fips204", "dilithium")}. the repetition count depends only
+              on the parameters, not on the secret. the sizes follow from the
+              parameters, in bytes {cite("fips204")}:
             </Paragraph>
             <MathFormula
               display
@@ -525,13 +544,12 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
             <Paragraph>
               slh-dsa needs no algebraic structure. fips 205 rests its security
               on the difficulty of finding preimages for hash functions and
-              related properties of the same functions{" "}
-              <Cite id="fips205" registry={citations} />. a signature is a
-              random value, a fors few-time signature on the message digest, and
-              a path through a hypertree of <MathFormula tex="d" /> layers of
-              xmss trees, each layer a wots+ one-time signature and an
-              authentication path. slh-dsa-shake-256s uses shake256 throughout,
-              with
+              related properties of the same functions {cite("fips205")}. a
+              signature is a random value, a fors few-time signature on the
+              message digest, and a path through a hypertree of{" "}
+              <MathFormula tex="d" /> layers of xmss trees, each layer a wots+
+              one-time signature and an authentication path. slh-dsa-shake-256s
+              uses shake256 throughout, with
             </Paragraph>
             <MathFormula
               display
@@ -552,7 +570,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
               -bit message in base <MathFormula tex="w" /> plus its checksum,
               and the <MathFormula tex="m" />
               -byte message digest splits into the fors digest, the tree index
-              and the leaf index <Cite id="fips205" registry={citations} />:
+              and the leaf index {cite("fips205")}:
             </Paragraph>
             <MathFormula
               display
@@ -563,29 +581,27 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
             the slh-dsa-shake-256s public key is 64 bytes. nist places it in
             category 5 for existential unforgeability under chosen-message
             attack, as long as each key signs at most{" "}
-            <MathFormula tex="2^{64}" /> messages{" "}
-            <Cite id="fips205" registry={citations} />. category 5 means that
-            any attack needs resources comparable to or greater than key search
-            on a block cipher with a 256-bit key; nist&apos;s estimate for
-            aes-256 is <MathFormula tex="2^{298}/\mathrm{MAXDEPTH}" /> quantum
-            gates, where maxdepth bounds the depth of the quantum circuit, or{" "}
+            <MathFormula tex="2^{64}" /> messages {cite("fips205")}. category 5
+            means that any attack needs resources comparable to or greater than
+            key search on a block cipher with a 256-bit key; nist&apos;s
+            estimate for aes-256 is{" "}
+            <MathFormula tex="2^{298}/\mathrm{MAXDEPTH}" /> quantum gates, where
+            maxdepth bounds the depth of the quantum circuit, or{" "}
             <MathFormula tex="2^{272}" /> classical gates{" "}
-            <Cite id="nist-categories" registry={citations} />. fips 204 and
-            fips 205 state these categories as claims, not proofs.
+            {cite("nist-categories")}. fips 204 and fips 205 state these
+            categories as claims, not proofs.
           </Paragraph>
           <Paragraph>
-            rfc 9980 adds both families to openpgp{" "}
-            <Cite id="rfc9980" registry={citations} />. it pairs ml-dsa with a
-            classical eddsa key so that security is retained even if all schemes
-            but one in the combination are broken. ml-dsa-87 is paired with
-            ed448, which runs on the edwards curve{" "}
+            rfc 9980 adds both families to openpgp {cite("rfc9980")}. it pairs
+            ml-dsa with a classical eddsa key so that security is retained even
+            if all schemes but one in the combination are broken. ml-dsa-87 is
+            paired with ed448, which runs on the edwards curve{" "}
             <MathFormula tex="x^2 + y^2 = 1 - 39081\,x^2 y^2" /> over{" "}
             <MathFormula tex="\mathbb{F}_p" after="," />{" "}
             <MathFormula tex="p = 2^{448} - 2^{224} - 1" after="," /> at about
-            the 224-bit classical security level{" "}
-            <Cite id="rfc8032" registry={citations} />. a composite signature is
-            one openpgp signature that carries two component signatures, and the
-            rfc counts it as valid only if both verify:
+            the 224-bit classical security level {cite("rfc8032")}. a composite
+            signature is one openpgp signature that carries two component
+            signatures, and the rfc counts it as valid only if both verify:
           </Paragraph>
           <MathFormula
             display
@@ -603,22 +619,18 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           <Paragraph>
             a component taken out of its composite is not a valid openpgp
             signature on its own, so the rfc rules out stripping one half{" "}
-            <Cite id="rfc9980" registry={citations} />. i chose two new
-            identities rather than one: ml-dsa-87+ed448, algorithm 31, and
-            slh-dsa-shake-256s, algorithm 34. the rfc requires every
-            implementation to support the smaller ml-dsa-65+ed25519, algorithm
-            30; algorithm 31 is a should and slh-dsa a may. a verifier for this
-            policy already needs slh-dsa, so the larger composite costs no
-            compatibility. its raw signature is 114 + 4627 = 4741 bytes against
-            64 + 3309 = 3373 for algorithm 30{" "}
-            <CiteGroup
-              ids={["fips204", "rfc8032", "rfc9980"]}
-              registry={citations}
-            />
-            . measured on apple silicon, the signature files come to 6.6 and
-            40.5 kilobytes and the certificates to 17 and 81 kilobytes; signing
-            takes about 57 ms with algorithm 31 and 0.9 to 1.5 s with algorithm
-            34, and verifying 50 to 57 ms with either.
+            {cite("rfc9980")}. i chose two new identities rather than one:
+            ml-dsa-87+ed448, algorithm 31, and slh-dsa-shake-256s, algorithm 34.
+            the rfc requires every implementation to support the smaller
+            ml-dsa-65+ed25519, algorithm 30; algorithm 31 is a should and
+            slh-dsa a may. a verifier for this policy already needs slh-dsa, so
+            the larger composite costs no compatibility. its raw signature is
+            114 + 4627 = 4741 bytes against 64 + 3309 = 3373 for algorithm 30{" "}
+            {cite("fips204", "rfc8032", "rfc9980")}. measured on apple silicon,
+            the signature files come to 6.6 and 40.5 kilobytes and the
+            certificates to 17 and 81 kilobytes; signing takes about 57 ms with
+            algorithm 31 and 0.9 to 1.5 s with algorithm 34, and verifying 50 to
+            57 ms with either.
           </Paragraph>
         </ArticleSection>
         <ArticleSection heading={headings.implementations}>
@@ -627,7 +639,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
               the two ml-dsa defects sit in the hint. the verifier recomputes
               the commitment from public values, and the hint restores the high
               bits the dropped <MathFormula tex="\mathbf{t}_0" /> would
-              otherwise blur <Cite id="fips204" registry={citations} />:
+              otherwise blur {cite("fips204")}:
             </Paragraph>
             <MathFormula
               display
@@ -643,8 +655,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
               ones, then a running count per polynomial. fips 204 decodes a hint
               only if the indices within each polynomial strictly increase,
               which makes the encoding unique. ml-dsa 0.0.4 checks the
-              inequality non-strictly{" "}
-              <Cite id="mldsa-malleability" registry={citations} />:
+              inequality non-strictly {cite("mldsa-malleability")}:
             </Paragraph>
             <MathFormula
               display
@@ -666,8 +677,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
             where fips 204 subtracts one when the low bits{" "}
             <MathFormula tex="r_0" /> of <MathFormula tex="w'_j" /> are zero and{" "}
             <MathFormula tex="h_j = 1" after="." /> the advisory says this can
-            reject real signatures{" "}
-            <Cite id="mldsa-usehint" registry={citations} />.
+            reject real signatures {cite("mldsa-usehint")}.
           </Paragraph>
           <Derivation question="why can a fips 204 signer never trigger the second defect?">
             <Paragraph>
@@ -687,32 +697,24 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           </Derivation>
           <Paragraph>
             that derivation is mine, from algorithms 7, 36, 39 and 40 of fips
-            204 <Cite id="fips204" registry={citations} />, not the
-            advisory&apos;s. either way the defect can only turn an acceptance
-            into a rejection, and the checker reports a rejection by one tool as
-            a disagreement, which fails the build. rpgp 0.21.1, the newest
-            release, still requires ml-dsa 0.0.4; the fixes are in 0.1.0-rc.4
-            and 0.1.0-rc.5{" "}
-            <CiteGroup
-              ids={["mldsa-malleability", "mldsa-usehint"]}
-              registry={citations}
-            />
-            .
+            204 {cite("fips204")}, not the advisory&apos;s. either way the
+            defect can only turn an acceptance into a rejection, and the checker
+            reports a rejection by one tool as a disagreement, which fails the
+            build. rpgp 0.21.1, the newest release, still requires ml-dsa 0.0.4;
+            the fixes are in 0.1.0-rc.4 and 0.1.0-rc.5{" "}
+            {cite("mldsa-malleability", "mldsa-usehint")}.
           </Paragraph>
           <Paragraph>
             the new private keys cannot move onto the yubikey: yubico documents
-            its openpgp support as rsa and ecc operations{" "}
-            <Cite id="yubico-pgp" registry={citations} />. the yubikey keeps its
-            role instead: its ed25519 key authorises the first post-quantum
-            policy and co-signs every later one, so the key files alone cannot
-            change who the site trusts. the files store the ml-dsa secret as the
-            32-byte seed rfc 9980 specifies{" "}
-            <Cite id="rfc9980" registry={citations} />, encrypted under a
-            password with argon2id, which rfc 9580 recommends for the job and
-            permits only with authenticated encryption{" "}
-            <Cite id="rfc9580" registry={citations} />, here aes-256-ocb, at the
-            first parameter set rfc 9106 recommends{" "}
-            <Cite id="rfc9106" registry={citations} />:{" "}
+            its openpgp support as rsa and ecc operations {cite("yubico-pgp")}.
+            the yubikey keeps its role instead: its ed25519 key authorises the
+            first post-quantum policy and co-signs every later one, so the key
+            files alone cannot change who the site trusts. the files store the
+            ml-dsa secret as the 32-byte seed rfc 9980 specifies{" "}
+            {cite("rfc9980")}, encrypted under a password with argon2id, which
+            rfc 9580 recommends for the job and permits only with authenticated
+            encryption {cite("rfc9580")}, here aes-256-ocb, at the first
+            parameter set rfc 9106 recommends {cite("rfc9106")}:{" "}
             <MathFormula
               tex="(t, p, m) = (1, 4, 2^{21}\,\mathrm{KiB})"
               after=","
@@ -728,8 +730,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
             each identity and its algorithm, pins each certificate by its
             sha-256, and says which files each identity must sign. its bytes
             must be exactly the rfc 8785 serialisation plus a newline{" "}
-            <Cite id="rfc8785" registry={citations} />, at most 64 kib, and
-            valid for at most 400 days:
+            {cite("rfc8785")}, at most 64 kib, and valid for at most 400 days:
           </Paragraph>
           <MathFormula
             display
@@ -790,17 +791,16 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
             verifiers. github ci builds them and the key tool from the
             repository&apos;s nix flake, at the versions the interop suite
             tests, and its deploy job publishes main only after the check and
-            end-to-end jobs pass <Cite id="commit-ci" registry={citations} />.
-            before the upload it refuses a commit that main has moved past, so
-            rerunning an old run cannot republish it, and it refuses any release
-            once 7 or fewer days remain before the canary&apos;s renew-by date.
-            cloudflare&apos;s own build service deployed every push to main
-            within minutes, whether or not ci passed, and its image cannot run
-            the post-quantum gate; i disconnected it after the first deploy from
-            ci, and the repository no longer carries the former vercel build
-            path. the interop suite and the real-cryptography integration tests
-            still run only locally, through just pqc and nix flake check, not in
-            github ci.
+            end-to-end jobs pass {cite("commit-ci")}. before the upload it
+            refuses a commit that main has moved past, so rerunning an old run
+            cannot republish it, and it refuses any release once 7 or fewer days
+            remain before the canary&apos;s renew-by date. cloudflare&apos;s own
+            build service deployed every push to main within minutes, whether or
+            not ci passed, and its image cannot run the post-quantum gate; i
+            disconnected it after the first deploy from ci, and the repository
+            no longer carries the former vercel build path. the interop suite
+            and the real-cryptography integration tests still run only locally,
+            through just pqc and nix flake check, not in github ci.
           </Paragraph>
           <Paragraph>
             the policy schema is zod, its canonical form an rfc 8785 serializer,
@@ -808,8 +808,7 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
             generates and inspects certificates through sequoia and wraps each
             library&apos;s own command-line front end in a few lines; it
             implements no cryptography. an advisory scan found an unsound
-            version of the anyhow crate{" "}
-            <Cite id="anyhow-advisory" registry={citations} />, which i
+            version of the anyhow crate {cite("anyhow-advisory")}, which i
             replaced, and the canonical-form check caught the formatter silently
             rewriting the pinned policy. separately, every page served from
             cloudflare now has a content security policy that lists the hashes
@@ -820,13 +819,11 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
             epoch 0, sha-256
             b085a92d24722850e6481300e608012a11717d75e26edb0670bc74223bcbb138,
             names the yubikey&apos;s key alone and landed, not activated, with
-            the code in commit 03b00bd{" "}
-            <Cite id="commit-policy" registry={citations} />. the ceremony ran
+            the code in commit 03b00bd {cite("commit-policy")}. the ceremony ran
             on 4 december 2026. epoch 1, sha-256
             dbfb7a75c394e71622225f0d650ebc261f621cd16e4d1904776be62ed576cc42,
             signed by all three keys and verified with both sop tools, is pinned
-            on main in commit 5828a6d{" "}
-            <Cite id="commit-activation" registry={citations} />. github ci
+            on main in commit 5828a6d {cite("commit-activation")}. github ci
             deployed it on 5 december 2026, and pqc verify, started from that
             digest rather than from anything the site served, authenticated
             https://fiona.sm with both sop tools.

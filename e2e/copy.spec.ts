@@ -28,6 +28,10 @@ function copyControlUnder(page: Page, title: string): Locator {
     .first()
 }
 
+function statementStatus(page: Page): Locator {
+  return page.locator("#statement").getByRole("status")
+}
+
 const failureCaption =
   "copy statement failed. use the download link beside this button."
 
@@ -48,7 +52,7 @@ test("copies the signed statement", async ({ page, context }) => {
   const button = page.getByRole("button", { name: "copy statement" })
   await button.click()
   await expect(button).toHaveText("copied")
-  await expect(page.getByRole("status").first()).toHaveText("")
+  await expect(statementStatus(page)).toHaveText("")
   await expect(button).toHaveText("copy")
   const clip = await page.evaluate(() => navigator.clipboard.readText())
   const { cleartext } = await verifiedClearsigned(
@@ -90,7 +94,7 @@ test("never renames the copy control, in any state", async ({
   await page.goto("/canary")
   const denied = copyControlUnder(page, "statement")
   await denied.click()
-  await expect(page.getByRole("status").first()).toHaveText(failureCaption)
+  await expect(statementStatus(page)).toHaveText(failureCaption)
   names.push(await denied.getAttribute("aria-label"))
 
   expect(names).toEqual([
@@ -153,7 +157,7 @@ test("confirms the copy visibly, and silently", async ({ page, context }) => {
   await expect(page.getByRole("status")).toHaveCount(
     await copyControlCountOf(page)
   )
-  await expect(page.getByRole("status").first()).toHaveText("")
+  await expect(statementStatus(page)).toHaveText("")
 
   await expect(button).toHaveText("copy")
 })
@@ -184,6 +188,7 @@ test("shows a useful fallback when clipboard access fails", async ({
   await expect(page.getByRole("button", { name: "copy statement" })).toHaveText(
     "copy"
   )
-  await expect(statuses.first()).toBeVisible()
-  await expect(statuses).toHaveText([failureCaption, ...silence])
+  await expect(statementStatus(page)).toBeVisible()
+  await expect(statementStatus(page)).toHaveText(failureCaption)
+  await expect(statuses.filter({ hasText: /./u })).toHaveCount(1)
 })

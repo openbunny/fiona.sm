@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import type { ReactElement } from "react"
 
-import { Cite, type Reference } from "@openbunny/react"
+import type { Reference } from "@openbunny/react"
 
 import { Paragraph, PostArticle } from "@/components/blog/post-article"
 import { CommandLine } from "@/components/command-line"
@@ -74,18 +74,15 @@ export default async function HomebrewTapPage(): Promise<ReactElement> {
   return PostArticle({
     slug,
     references,
-    body: (citations) => (
+    body: (cite) => (
       <>
         <Paragraph>
-          if you use cli tools like the proton-cli{" "}
-          <Cite id="proton-cli" registry={citations} />, vencord{" "}
-          <Cite id="vencord" registry={citations} />, blacksmith{" "}
-          <Cite id="blacksmith" registry={citations} />, pgrun{" "}
-          <Cite id="pgrun" registry={citations} />, or desktop applications like
-          buskill <Cite id="buskill" registry={citations} /> or kraken desktop{" "}
-          <Cite id="kraken-desktop" registry={citations} />, you may have
-          noticed that theyre not available via the default homebrew{" "}
-          <Cite id="homebrew" registry={citations} /> taps.
+          if you use cli tools like the proton-cli {cite("proton-cli")}, vencord{" "}
+          {cite("vencord")}, blacksmith {cite("blacksmith")}, pgrun{" "}
+          {cite("pgrun")}, or desktop applications like buskill{" "}
+          {cite("buskill")} or kraken desktop {cite("kraken-desktop")}, you may
+          have noticed that theyre not available via the default homebrew{" "}
+          {cite("homebrew")} taps.
         </Paragraph>
         <Paragraph>
           for this purpose, i have created a curated and maintained homebrew tap
