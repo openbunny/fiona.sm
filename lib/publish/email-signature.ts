@@ -64,13 +64,15 @@ function assertPolicy(policy: SignaturePolicy): SignaturePolicy {
   return policy
 }
 
+const rfc3676Separator = "-- "
+
 const attachmentLine =
-  "please find my pgp key attached. other attachments may include signatures for transmitted files."
+  "Please find my PGP key attached. Other attachments may include signatures for transmitted files."
 
 const canaryLabel = "Key and signed canary: "
 
 const disclaimer =
-  "this email contains confidential information. unauthorised disclosure or distribution is prohibited. opinions expressed are for informational purposes only and do not constitute investment, financial, tax, legal, or medical advice."
+  "This email contains confidential information. Unauthorized disclosure or distribution is prohibited. Opinions expressed are for informational purposes only and do not constitute investment, financial, tax, legal, or medical advice."
 
 const proseStyle =
   "font-family: Georgia, 'Times New Roman', Times, serif; font-size: 14px; line-height: 1.5"
@@ -84,7 +86,7 @@ const digestStyle =
 function policyLine(origin: string, policy: SignaturePolicy): string {
   const { epoch, sha256 } = assertPolicy(policy)
   const file = `${origin.replace(/^https:\/\//u, "")}${policyPath(epoch)}`
-  return `trust policy, epoch ${String(epoch)} (${file}): sha256 ${sha256}`
+  return `Post-quantum trust policy, epoch ${String(epoch)} (${file}): sha256 ${sha256}`
 }
 
 function assertOrigin(siteOrigin: string): string {
@@ -109,18 +111,16 @@ function fingerprintFields(input: EmailSignatureInput) {
 
 export function buildEmailSignatureText(input: EmailSignatureInput): string {
   return [
-    "---",
+    rfc3676Separator,
     "",
-    "Please find my PGP key attached. Other attachments may include signatures for transmitted files.",
+    attachmentLine,
     ...fingerprintFields(input).map(
       ({ label, top, bottom }) => `${label}: ${top}  ${bottom}`
     ),
     `${canaryLabel}${assertOrigin(input.siteOrigin)}/canary`,
-    ...(input.policy
-      ? ["", `Post-quantum ${policyLine(input.siteOrigin, input.policy)}`]
-      : []),
+    ...(input.policy ? ["", policyLine(input.siteOrigin, input.policy)] : []),
     "",
-    "This email contains confidential information. Unauthorized disclosure or distribution is prohibited. Opinions expressed are for informational purposes only and do not constitute investment, financial, tax, legal, or medical advice.",
+    disclaimer,
     "",
   ].join("\n")
 }
@@ -133,7 +133,7 @@ export function buildEmailSignatureHtml(input: EmailSignatureInput): string {
 
   return [
     `<div style="${proseStyle}">`,
-    `  <p style="margin: 0 0 14px">--</p>`,
+    `  <p style="margin: 0 0 14px">${rfc3676Separator}</p>`,
     `  <p style="margin: 0 0 3px">${attachmentLine}</p>`,
     ...fingerprintFields(input).map(
       ({ label, top, bottom }) =>
@@ -142,7 +142,7 @@ export function buildEmailSignatureHtml(input: EmailSignatureInput): string {
     `  <p style="margin: 0 0 14px">${canaryLabel}<a href="${canaryUrl}">${canaryUrl}</a></p>`,
     ...(input.policy
       ? [
-          `  <p style="margin: 0 0 14px">post-quantum ${policyLine(origin, input.policy).replace(/sha256 ([0-9a-f]{64})$/u, `sha256 <span style="${digestStyle}">$1</span>`)}</p>`,
+          `  <p style="margin: 0 0 14px">${policyLine(origin, input.policy).replace(/sha256 ([0-9a-f]{64})$/u, `sha256 <span style="${digestStyle}">$1</span>`)}</p>`,
         ]
       : []),
     `  <p style="margin: 0; font-size: 12px">${disclaimer}</p>`,

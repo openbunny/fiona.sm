@@ -46,6 +46,11 @@ indent_size = unset
 indent_size = unset
 trim_trailing_whitespace = false
 
+[signature.txt]
+# The RFC 3676 signature separator is "-- " with a trailing space; trimmed to
+# "--", mail clients no longer recognise it.
+trim_trailing_whitespace = false
+
 [public/posts/**.txt]
 # This file's bytes are what the post content manifest hashed; a trailing
 # newline here would hash differently from what public/posts.asc attests.

@@ -27,14 +27,20 @@ const rotated = {
   siteOrigin: "https://fiona.sm",
 }
 
+const attachment =
+  "Please find my PGP key attached. Other attachments may include signatures for transmitted files."
+
+const disclaimer =
+  "This email contains confidential information. Unauthorized disclosure or distribution is prohibited. Opinions expressed are for informational purposes only and do not constitute investment, financial, tax, legal, or medical advice."
+
 const approved = [
-  "---",
+  "-- ",
   "",
-  "Please find my PGP key attached. Other attachments may include signatures for transmitted files.",
+  attachment,
   "Mail encryption and site signing fingerprint: 4820 FA93 8BA2 573D E08E  4FAD 45B4 B546 0D72 A034",
   "Key and signed canary: https://fiona.sm/canary",
   "",
-  "This email contains confidential information. Unauthorized disclosure or distribution is prohibited. Opinions expressed are for informational purposes only and do not constitute investment, financial, tax, legal, or medical advice.",
+  disclaimer,
   "",
 ].join("\n")
 
@@ -47,10 +53,10 @@ describe("buildEmailSignatureText", () => {
     expect(buildEmailSignatureText(input)).toBe(approved)
   })
 
-  it("opens with the approved three-hyphen separator", () => {
+  it("opens with the RFC 3676 signature separator", () => {
     const lines = buildEmailSignatureText(input).split("\n")
 
-    expect(lines[0]).toBe("---")
+    expect(lines[0]).toBe("-- ")
     expect(lines[1]).toBe("")
   })
 
@@ -93,7 +99,7 @@ describe("the post-quantum policy line", () => {
       parsed(buildEmailSignatureHtml({ ...input, policy })).body.textContent ??
       ""
     expect(read).toContain(
-      `post-quantum trust policy, epoch 1 (fiona.sm/crypto/policy/1.json): sha256 ${"d".repeat(64)}`
+      `Post-quantum trust policy, epoch 1 (fiona.sm/crypto/policy/1.json): sha256 ${"d".repeat(64)}`
     )
   })
 
@@ -127,13 +133,14 @@ describe("buildEmailSignatureHtml", () => {
     const html = parsed(buildEmailSignatureHtml(input))
     const read = html.body.textContent ?? ""
 
-    expect(read).toContain(
-      "please find my pgp key attached. other attachments may include signatures for transmitted files."
-    )
-    expect(read).toContain(
-      "this email contains confidential information. unauthorised disclosure or distribution is prohibited. opinions expressed are for informational purposes only and do not constitute investment, financial, tax, legal, or medical advice."
-    )
-    expect(read.trimStart().startsWith("--")).toBe(true)
+    expect(read).toContain(attachment)
+    expect(read).toContain(disclaimer)
+  })
+
+  it("opens with the RFC 3676 signature separator", () => {
+    const first = parsed(buildEmailSignatureHtml(input)).body.querySelector("p")
+
+    expect(first?.textContent).toBe("-- ")
   })
 
   it("prints the same grouped fingerprint the text form prints", () => {
@@ -228,18 +235,15 @@ describe("buildEmailSignatureHtml", () => {
 })
 
 describe("the disclaimer", () => {
-  it("preserves the approved US spelling in plain text", () => {
-    expect(buildEmailSignatureText(input)).toContain("Unauthorized disclosure")
-    expect(buildEmailSignatureText(input)).not.toContain(
-      "unauthorised disclosure"
-    )
-  })
-
-  it("preserves the original British spelling in HTML", () => {
-    expect(parsed(buildEmailSignatureHtml(input)).body.textContent).toContain(
-      "unauthorised disclosure"
-    )
-    expect(buildEmailSignatureHtml(input)).not.toContain("Unauthorized")
+  it("uses US spelling in both forms", () => {
+    const forms = [
+      buildEmailSignatureText(input),
+      parsed(buildEmailSignatureHtml(input)).body.textContent ?? "",
+    ]
+    for (const form of forms) {
+      expect(form).toContain("Unauthorized disclosure")
+      expect(form).not.toMatch(/unauthorised/iu)
+    }
   })
 })
 
