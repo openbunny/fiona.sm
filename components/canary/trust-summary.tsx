@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from "react"
 
 import Link from "next/link"
 
+import { signedTextName } from "@/lib/canary/verify-commands"
 import type { ParsedPolicy } from "@/lib/pqc/policy"
 import { securitySummary } from "@/lib/pqc/summary"
 
@@ -70,10 +71,13 @@ export function TrustSummary({
             authenticate the copy you receive.
           </Row>
           <Row term="date currentness">
-            the facts above give the statement&apos;s signing time and renew-by
-            date. only your clock knows whether that date has passed. the status
-            above compares them in javascript; without javascript the comparison
-            does not run.
+            the signed renew-by date is the one in{" "}
+            <code>{signedTextName("canary.asc")}</code>, which the verify
+            commands below save only when the statement verifies. the facts
+            above restate it from this page, which no signature covers. only
+            your clock knows whether that date has passed. the status above
+            compares the page&apos;s copy with your clock in javascript; without
+            javascript the comparison does not run.
           </Row>
           <Row term="observation history">
             a first check cannot detect a rollback to an older policy or a

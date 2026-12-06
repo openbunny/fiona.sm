@@ -1,8 +1,12 @@
+import { readFileSync, readdirSync } from "node:fs"
+import { join } from "node:path"
+
 import { describe, expect, it } from "vitest"
 
 import {
   type TrustPolicy,
   PolicyFormatError,
+  certificatePath,
   maxPolicyBytes,
   parsePolicy,
   serializePolicy,
@@ -24,7 +28,7 @@ const compositeIdentity: TrustPolicy["identities"][number] = {
   role: "composite",
   fingerprint: composite,
   algorithm: 31,
-  certificate: "/crypto/keys/b.asc",
+  certificate: certificatePath(composite, "1".repeat(64)),
   certificateSha256: "1".repeat(64),
 }
 
@@ -56,19 +60,23 @@ const dual: TrustPolicy = {
   phase: "dual",
   predecessor: { epoch: 0, sha256: "0".repeat(64) },
   identities: [
-    { ...classicalIdentity, certificateSha256: "3".repeat(64) },
+    {
+      ...classicalIdentity,
+      certificate: certificatePath(classical, "3".repeat(64)),
+      certificateSha256: "3".repeat(64),
+    },
     {
       role: "composite",
       fingerprint: composite,
       algorithm: 31,
-      certificate: "/crypto/keys/b.asc",
+      certificate: certificatePath(composite, "1".repeat(64)),
       certificateSha256: "1".repeat(64),
     },
     {
       role: "hash-based",
       fingerprint: hashBased,
       algorithm: 34,
-      certificate: "/crypto/keys/c.asc",
+      certificate: certificatePath(hashBased, "2".repeat(64)),
       certificateSha256: "2".repeat(64),
     },
   ],
@@ -97,6 +105,18 @@ describe("parsePolicy", () => {
   it("accepts the legacy and dual shapes", () => {
     expect(parse(legacy).policy.phase).toBe("legacy")
     expect(parse(dual).sha256).toMatch(/^[0-9a-f]{64}$/u)
+  })
+
+  it.each(
+    ["lib/pqc/anchor", "public/crypto/policy"].flatMap((directory) =>
+      readdirSync(join(process.cwd(), directory))
+        .filter((name) => /^\d+\.json$/u.test(name))
+        .map((name) => join(directory, name))
+    )
+  )("accepts the committed policy %s", (path) => {
+    expect(() =>
+      parsePolicy(readFileSync(join(process.cwd(), path)))
+    ).not.toThrow()
   })
 
   it("rejects bytes that are not the canonical serialization", () => {
@@ -154,6 +174,40 @@ describe("parsePolicy", () => {
         ),
       },
       /pin is missing/u,
+    ],
+    [
+      "a pinned certificate at a path a renewal rewrites",
+      {
+        ...dual,
+        identities: dual.identities.map((i) =>
+          i.role === "classical" ? { ...i, certificate: "/fiona.asc" } : i
+        ),
+      },
+      /classical identity certificate path must name its primary fingerprint and digest/u,
+    ],
+    [
+      "a pinned certificate filed under another digest",
+      {
+        ...dual,
+        identities: dual.identities.map((i) =>
+          i.role === "composite"
+            ? { ...i, certificate: certificatePath(composite, "9".repeat(64)) }
+            : i
+        ),
+      },
+      /composite identity certificate path must name/u,
+    ],
+    [
+      "a pinned certificate filed under another fingerprint",
+      {
+        ...dual,
+        identities: dual.identities.map((i) =>
+          i.role === "hash-based"
+            ? { ...i, certificate: certificatePath(composite, "2".repeat(64)) }
+            : i
+        ),
+      },
+      /hash-based identity certificate path must name/u,
     ],
     [
       "a duplicate role",

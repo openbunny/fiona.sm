@@ -13,7 +13,7 @@ function assets(page: Response) {
 const notFoundPage = () =>
   new Response("<html>not found</html>", {
     headers: {
-      "Content-Type": "text/html; charset=utf-8",
+      "Content-Type": "text/html",
       "Content-Security-Policy": "default-src 'self'",
       "Cache-Control": "public, max-age=31536000, immutable",
       ETag: '"404"',
@@ -21,7 +21,7 @@ const notFoundPage = () =>
   })
 
 describe("404 worker", () => {
-  it("answers a missing path with the 404 page and its security headers", async () => {
+  it("answers a missing path with the 404 page as utf-8 html, keeping its security headers", async () => {
     const response = await worker.fetch(
       new Request(`https://fiona.sm/img/${"a".repeat(128)}.webp`),
       assets(notFoundPage())
@@ -35,6 +35,27 @@ describe("404 worker", () => {
     expect(response.headers.get("content-security-policy")).toBe(
       "default-src 'self'"
     )
+  })
+
+  it("forwards no client header but Accept-Encoding into the asset fetch", async () => {
+    const env = assets(notFoundPage())
+    await worker.fetch(
+      new Request("https://fiona.sm/missing", {
+        headers: {
+          "Accept-Encoding": "br, gzip",
+          "If-None-Match": '"404"',
+          "If-Modified-Since": "Thu, 01 Jan 2026 00:00:00 GMT",
+          Range: "bytes=0-0",
+          Cookie: "session=1",
+        },
+      }),
+      env
+    )
+
+    const [forwarded] = env.ASSETS.fetch.mock.calls[0] ?? []
+    expect([...(forwarded?.headers ?? [])]).toEqual([
+      ["accept-encoding", "br, gzip"],
+    ])
   })
 
   it("never lets a miss be cached, whatever the path's own rule says", async () => {

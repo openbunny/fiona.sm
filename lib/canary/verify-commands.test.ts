@@ -21,12 +21,9 @@ describe("verifyCommands", () => {
       "curl -fsS --fail-early -O https://fiona.sm/fiona.asc -O https://fiona.sm/canary.asc",
       "gpg --import fiona.asc",
       `gpg --fingerprint ${fingerprint}`,
-      `gpg --assert-signer ${fingerprint} --verify canary.asc`,
+      `gpg --assert-signer ${fingerprint} --output canary.asc.unverified.txt --decrypt canary.asc && mv canary.asc.unverified.txt canary.asc.signed.txt`,
+      "cat canary.asc.signed.txt",
     ])
-  })
-
-  it("emits one command per copy field", () => {
-    expect(verifyCommands("https://fiona.sm", fingerprint)).toHaveLength(5)
   })
 
   it("rejects a fingerprint that is not 40 hex characters", () => {
@@ -86,10 +83,21 @@ describe("verifySteps", () => {
     expect(steps.map((step) => step.command)).toEqual(
       verifyCommands("https://fiona.sm", fingerprint)
     )
-    expect(steps.at(-1)?.comment).toContain(
+    expect(steps.at(-2)?.comment).toContain(
       "good signature by exactly this key"
     )
     expect(steps.every((step) => step.comment.endsWith("."))).toBe(true)
+  })
+
+  it("has the reader read the statement and its renew-by date only from the signed text", () => {
+    const [decrypt, read] = verifySteps("https://fiona.sm", fingerprint).slice(
+      -2
+    )
+
+    expect(decrypt?.comment).toContain("read only that file")
+    expect(read?.command).toBe("cat canary.asc.signed.txt")
+    expect(read?.comment).toContain("renew-by date")
+    expect(read?.comment).toContain("your own clock")
   })
 })
 
@@ -101,6 +109,8 @@ describe("the copied verification sequence", () => {
     const prelude = [
       `curl() { echo "curl $PWD" >> '${log}'; }`,
       `gpg() { echo "gpg $PWD" >> '${log}'; }`,
+      `mv() { echo "mv $PWD" >> '${log}'; }`,
+      `cat() { echo "cat $PWD" >> '${log}'; }`,
       failMktemp
         ? "mktemp() { return 1; }"
         : `mktemp() { /bin/mkdir '${workdir}' && echo '${workdir}'; }`,
@@ -154,6 +164,8 @@ describe("the copied verification sequence", () => {
       `gpg ${f.workdir}`,
       `gpg ${f.workdir}`,
       `gpg ${f.workdir}`,
+      `mv ${f.workdir}`,
+      `cat ${f.workdir}`,
     ])
     await rm(f.root, { recursive: true, force: true })
   })

@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process"
 
+import { executablePath } from "@/lib/executable-path"
+
 const shaPattern = /^[0-9a-f]{40}$/i
 
 function asSha(candidate: string | undefined): string | undefined {
@@ -14,7 +16,7 @@ function asSha(candidate: string | undefined): string | undefined {
 function shaFromGit(): string | undefined {
   try {
     return asSha(
-      execFileSync("git", ["rev-parse", "HEAD"], {
+      execFileSync(executablePath("git"), ["rev-parse", "HEAD"], {
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
       })

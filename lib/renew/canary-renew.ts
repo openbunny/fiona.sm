@@ -57,10 +57,11 @@ import { sha256Hex } from "@/lib/pqc/policy"
 import { loadAnchor } from "@/lib/pqc/anchor"
 import { withSigningLock } from "@/lib/renew/signing-lock"
 import { buildSecurityTxt } from "@/lib/publish/security-txt"
-import { fetchLatestBlock } from "@/lib/renew/monero"
+import { confirmationDepth, fetchConfirmedBlock } from "@/lib/renew/monero"
 import {
   algorithmFromPublicKey,
   binaryFromPublicKey,
+  canonicalArmor,
   fingerprintFromPublicKey,
   primaryUserIdFromPublicKey,
   verifiedClearsigned,
@@ -86,11 +87,12 @@ export type RenewDeps = {
   readonly root: string
   readonly logger?: Logger
   readonly sleep: (milliseconds: number) => Promise<void>
-  readonly fetchLatestBlock: typeof fetchLatestBlock
+  readonly fetchConfirmedBlock: typeof fetchConfirmedBlock
   readonly cardSigningKey: typeof cardSigningKey
   readonly exportPublicKey: typeof exportPublicKey
   readonly clearsignWithCard: typeof clearsignWithCard
   readonly verifyClearsigned: typeof verifiedClearsigned
+  readonly canonicalArmor: typeof canonicalArmor
   readonly fingerprintFromPublicKey: typeof fingerprintFromPublicKey
   readonly algorithmFromPublicKey: typeof algorithmFromPublicKey
   readonly binaryFromPublicKey: typeof binaryFromPublicKey
@@ -188,11 +190,12 @@ export async function formatCanaryModuleWithPrettier(
 const productionDeps: RenewDeps = {
   root: process.cwd(),
   sleep: sleepMilliseconds,
-  fetchLatestBlock,
+  fetchConfirmedBlock,
   cardSigningKey,
   exportPublicKey,
   clearsignWithCard,
   verifyClearsigned: verifiedClearsigned,
+  canonicalArmor,
   fingerprintFromPublicKey,
   algorithmFromPublicKey,
   binaryFromPublicKey,
@@ -256,8 +259,10 @@ async function renewUnderLock(
       ? undefined
       : policyKeyScope(context.pinned, options.custody)
 
-  log?.info("Fetching the latest Monero block\u2026")
-  const block = await deps.fetchLatestBlock(checkedAt)
+  log?.info(
+    `Fetching the Monero block ${String(confirmationDepth)} below the chain tip\u2026`
+  )
+  const block = await deps.fetchConfirmedBlock(checkedAt)
   assertMoneroAdvance(block.height, checkedAt)
 
   if (options.dryRun) {
@@ -273,7 +278,7 @@ async function renewUnderLock(
   log?.info("Checking canary archives\u2026")
   const archiveDir = join(deps.root, "public/canary")
   assertArchivesReadable(archiveDir)
-  assertNoStrandedBackups(paths)
+  assertNoStrandedFiles(paths)
   const archive = await planArchive(paths)
   await assertArchivable(archive)
 
@@ -305,6 +310,12 @@ async function renewUnderLock(
     )
   }
   const publicKey = context.certificate ?? cardCertificate
+  await assertPublishableArmor(
+    publicKey,
+    "public/fiona.asc",
+    "Nothing has been signed.",
+    deps
+  )
   assertKeyContinuity(
     fingerprint,
     options.rotate || Boolean(options.candidateRoot)
@@ -394,6 +405,7 @@ Enter the reviewed SHA-256 to request this signature: `
         throw new Error("frozen input changed")
     }
     const wrapper = await deps.clearsignWithCard(text, key, label, log)
+    await assertPublishableArmor(wrapper, label, "Nothing was written.", deps)
     const verified = context.certificate
       ? await verifyClearsignedBlock(wrapper, publicKey)
       : await deps.verifyClearsigned(wrapper, publicKey)
@@ -722,27 +734,57 @@ function assertArchivesReadable(archiveDir: string): void {
   listCanaryArchives(archiveDir)
 }
 
-function assertNoStrandedBackups(paths: OutputPaths): void {
-  const stranded = Object.values(paths)
-    .map((path) => `${path}${backupSuffix}`)
-    .filter((path) => existsSync(path))
-
-  if (stranded.length === 0) {
-    return
-  }
-
+async function assertPublishableArmor(
+  armored: string,
+  label: string,
+  consequence: string,
+  deps: RenewDeps
+): Promise<void> {
+  if ((await deps.canonicalArmor(armored)) === armored) return
   throw new Error(
     [
-      "A previous renewal left the original of a file it was replacing beside it:",
-      ...stranded.map((path) => `  ${path}`),
-      "  It either could not put the original back or could not clean up after itself.",
-      `  Compare each file with its ${backupSuffix} copy, keep the one you want, delete the`,
-      `  ${backupSuffix} copy, then re-run renew.`,
-      `  Renewal will not start while a ${backupSuffix} copy is present, because replacing`,
-      "  the file again would overwrite the only remaining copy of the original.",
-      "  The card was not asked for anything.",
+      `${label} would not be in the canonical armor verify-asc requires (canonicalArmor in lib/openpgp-armor.ts), so the build would reject it.`,
+      `  ${consequence}`,
     ].join("\n")
   )
+}
+
+function strandedBeside(paths: OutputPaths, suffix: string): string[] {
+  return Object.values(paths)
+    .map((path) => `${path}${suffix}`)
+    .filter((path) => existsSync(path))
+}
+
+function assertNoStrandedFiles(paths: OutputPaths): void {
+  const backups = strandedBeside(paths, backupSuffix)
+  if (backups.length > 0) {
+    throw new Error(
+      [
+        "A previous renewal left the original of a file it was replacing beside it:",
+        ...backups.map((path) => `  ${path}`),
+        "  It either could not put the original back or could not clean up after itself.",
+        `  Compare each file with its ${backupSuffix} copy, keep the one you want, delete the`,
+        `  ${backupSuffix} copy, then re-run renew.`,
+        `  Renewal will not start while a ${backupSuffix} copy is present, because replacing`,
+        "  the file again would overwrite the only remaining copy of the original.",
+        "  The card was not asked for anything.",
+      ].join("\n")
+    )
+  }
+
+  const staged = strandedBeside(paths, stagedSuffix)
+  if (staged.length > 0) {
+    throw new Error(
+      [
+        "A previous renewal was interrupted after staging its output beside the file it would replace:",
+        ...staged.map((path) => `  ${path}`),
+        `  A ${stagedSuffix} file holds output that run never published; the file beside it is unchanged.`,
+        "  Delete each file above, then re-run renew.",
+        "  Renewal will not start while one is present, because staging would fail on it after both touches.",
+        "  The card was not asked for anything.",
+      ].join("\n")
+    )
+  }
 }
 
 async function planArchive(

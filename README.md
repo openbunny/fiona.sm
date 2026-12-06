@@ -71,15 +71,20 @@ The signed document is `https://fiona.sm/canary.asc`, not the rendered
    keyserver does not establish that by itself.
 
 5. Verify the statement, requiring a signature by that key (GnuPG 2.4.1 or
-   later):
+   later), and save the signed text as `canary.asc.signed.txt`:
 
    ```bash
-   gpg --assert-signer 4820FA938BA2573DE08E4FAD45B4B5460D72A034 --verify canary.asc
+   gpg --assert-signer 4820FA938BA2573DE08E4FAD45B4B5460D72A034 --output canary.asc.unverified.txt --decrypt canary.asc && mv canary.asc.unverified.txt canary.asc.signed.txt
    ```
 
    gpg exits with an error unless the statement carries a good signature by
-   exactly that key. The warning that the key is not certified with a trusted
-   signature reports the local trust database, not the signature.
+   exactly that key. It writes its output even when the signature is bad or by
+   another key, so only the `mv` after a successful check names the file
+   `canary.asc.signed.txt`. The warning that the key is not certified with a
+   trusted signature reports the local trust database, not the signature. Text
+   added before or after the signed block passes this check and is left out of
+   `canary.asc.signed.txt`, so read the statement and its renew-by date only
+   there.
 
 ### Check the proof of date
 
@@ -91,11 +96,12 @@ d9c5c1134d60b475a68cfed04ced197520b7f037da8c869c2901ab702b64e24a
 ```
 
 That block did not exist until it was mined, so the pairing puts a floor under
-the signing time: the statement cannot have been written before that block. The
-number is the height of the top block itself, **not** the chain height a daemon
-reports in its `height` field -- chain height is one greater, and quoting it
-names a block nobody had mined yet. Ask any public Monero node whether that
-height carries that hash:
+the signing time: the statement cannot have been written before that block.
+Renewal quotes the block ten below the chain tip, about 20 minutes deep, so a
+reorganisation of the newest blocks cannot replace it after signing. The number
+is that block's own height, not the chain height a daemon reports in its
+`height` field. Ask any public Monero node whether that height carries that
+hash:
 
 ```bash
 curl --max-time 20 -s https://xmr-node.cakewallet.com:18081/json_rpc \
@@ -136,9 +142,11 @@ normalisation and format.
 ### Proof of date
 
 The statement's last line quotes a Monero block height and hash fetched at
-signing time. `bun run canary renew` rejects a height that does not exceed the
-published one or advances implausibly for the time elapsed since the last
-signing
+signing time. `bun run canary renew` takes the block ten below the chain tip,
+requires monerospace.org and an independent node to return the same hash and
+timestamp for that height, with the timestamp at most 80 minutes before
+signing, and rejects a height that does not exceed the published one or
+advances implausibly for the time elapsed since the last signing
 ([AGENTS.md §4](AGENTS.md#4-the-canary-must-verify-or-the-build-must-fail)).
 The node query above uses the daemon's `get_block_header_by_height` RPC
 [[3]](#bibliography).

@@ -31,6 +31,7 @@ import {
   type MailCertificate,
   type IdentityRole,
   artifactSignaturePath,
+  certificatePath,
   identityRoles,
   type ParsedPolicy,
   type PolicyIdentity,
@@ -44,7 +45,7 @@ import {
 import { localSite } from "@/lib/pqc/site"
 import { signingLockName, withSigningLock } from "@/lib/renew/signing-lock"
 
-export type NewIdentity = {
+type NewIdentity = {
   readonly role: Exclude<IdentityRole, "classical">
   readonly certificate: Uint8Array
 }
@@ -67,7 +68,7 @@ export type PlanInput = {
   readonly allowTestOnly?: boolean
 }
 
-export type SigningStep = {
+type SigningStep = {
   readonly signer: PolicyIdentity
   readonly input: string
   readonly output: string
@@ -78,10 +79,6 @@ export type Plan = {
   readonly files: ReadonlyMap<string, Uint8Array>
   readonly steps: readonly SigningStep[]
   readonly previousFiles: ReadonlyMap<string, Uint8Array>
-}
-
-export function certificatePath(fingerprint: string, sha256: string) {
-  return `/crypto/keys/${fingerprint}/${sha256}.asc`
 }
 
 function primaryKey(facts: CertificateFacts) {

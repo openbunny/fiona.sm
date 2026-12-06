@@ -324,6 +324,8 @@
                 pkgs.jq
                 pkgs.diffutils
                 pkgs.expect
+                # shasum, which the reader-step fixtures run as published.
+                pkgs.perl
               ];
             release =
               bun

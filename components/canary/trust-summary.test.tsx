@@ -59,9 +59,12 @@ describe("TrustSummary", () => {
     ])
   })
 
-  it("points to the dates and states the acceptance rule without claiming a result", () => {
+  it("points to the signed renew-by date and states the acceptance rule without claiming a result", () => {
     const text = renderSummary().textContent
-    expect(text).toContain("signing time and renew-by date")
+    expect(text).toContain(
+      "the signed renew-by date is the one in canary.asc.signed.txt"
+    )
+    expect(text).toContain("which no signature covers")
     expect(text).toContain("without javascript the comparison does not run")
     expect(text).toContain("this page runs no verifier")
     expect(text).toContain("does not authenticate the copy you receive")

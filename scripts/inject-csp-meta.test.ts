@@ -7,7 +7,8 @@ const files = vi.hoisted(() => ({
 
 vi.mock("node:fs", () => ({
   readdirSync: () => files.names,
-  readFileSync: () => "<html><head><script>self.boot()</script></head></html>",
+  readFileSync: () =>
+    '<html><head><meta charSet="utf-8"/><script>self.boot()</script></head></html>',
   writeFileSync: files.write,
 }))
 
@@ -26,7 +27,7 @@ it("gives every exported page its own CSP meta element and skips other files", a
   ])
   for (const [, html] of files.write.mock.calls as [string, string][]) {
     expect(html).toMatch(
-      /^<html><head><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-/u
+      /^<html><head><meta charSet="utf-8"\/><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-/u
     )
   }
 })

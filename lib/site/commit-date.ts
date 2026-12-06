@@ -1,13 +1,15 @@
 import { execFileSync } from "node:child_process"
 
+import { executablePath } from "@/lib/executable-path"
 import { deployedCommitSha } from "@/lib/site/commit-hash"
 
 function committerDateIso(sha: string): string | undefined {
   try {
-    const output = execFileSync("git", ["log", "-1", "--format=%cI", sha], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim()
+    const output = execFileSync(
+      executablePath("git"),
+      ["log", "-1", "--format=%cI", sha],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }
+    ).trim()
 
     const date = new Date(output)
     return Number.isNaN(date.getTime())

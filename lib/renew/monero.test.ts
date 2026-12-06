@@ -1,61 +1,147 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
-  fetchLatestBlock,
-  fetchLatestBlockHash,
+  confirmationDepth,
+  fetchConfirmedBlock,
   parseBlockHeader,
+  parseBlockList,
   parseInfo,
 } from "@/lib/renew/monero"
 
 const infoUrl = "https://monerospace.org/api/v1/info"
+const nodeUrl = "https://xmr-node.cakewallet.com:18081/json_rpc"
 
-const fixture = {
-  height: 3747943,
-  top_block_hash:
-    "55e6d6a1c45bdcd1926b3253150b236d11e25bab4bc67b9fac18bc9ca04db2a8",
-}
+const chainHeight = 3_747_943
+const tipHeight = chainHeight - 1
+const quotedHeight = tipHeight - confirmationDepth
+const quotedHash =
+  "55e6d6a1c45bdcd1926b3253150b236d11e25bab4bc67b9fac18bc9ca04db2a8"
+const blocksUrl = `https://monerospace.org/api/v1/blocks/${quotedHeight}`
 
-function jsonResponse(): Response {
-  return new Response(JSON.stringify(fixture), {
+const checkedAt = "2026-08-26T12:00:00.000Z"
+const checkedAtSeconds = Date.parse(checkedAt) / 1000
+const twentyMinutesSeconds = 20 * 60
+const windowSeconds = 80 * 60
+
+function json(body: unknown): Response {
+  return new Response(JSON.stringify(body), {
     status: 200,
     headers: { "content-type": "application/json" },
   })
 }
 
-const checkedAt = "2026-08-26T12:00:00.000Z"
-const checkedAtSeconds = Date.parse(checkedAt) / 1000
-const oneHourSeconds = 60 * 60
-
-function blockResponse(
-  hash = fixture.top_block_hash,
-  timestamp = checkedAtSeconds - 120
-): Response {
-  return new Response(
-    JSON.stringify({
-      result: {
-        block_header: {
-          hash,
-          height: fixture.height - 1,
-          timestamp,
-        },
-      },
-    }),
-    { status: 200, headers: { "content-type": "application/json" } }
-  )
+function infoResponse(): Response {
+  return json({ height: chainHeight, top_block_hash: "f".repeat(64) })
 }
 
-function crossCheckedFetch(
-  timestamp = checkedAtSeconds - 120
-): ReturnType<typeof vi.fn> {
-  return vi.fn(async (input: string | URL | Request) =>
-    String(input).includes("json_rpc")
-      ? blockResponse(fixture.top_block_hash, timestamp)
-      : jsonResponse()
-  )
+const minedAt = checkedAtSeconds - twentyMinutesSeconds
+
+function listResponse(hash = quotedHash, timestamp = minedAt): Response {
+  return json([
+    { height: quotedHeight, hash, timestamp },
+    { height: quotedHeight - 1, hash: "e".repeat(64), timestamp: 0 },
+  ])
+}
+
+function headerResponse(hash = quotedHash, timestamp = minedAt): Response {
+  return json({
+    result: { block_header: { hash, height: quotedHeight, timestamp } },
+  })
+}
+
+type Responses = {
+  readonly timestamp?: number
+  readonly info?: () => Response | Promise<Response>
+  readonly list?: () => Response
+  readonly header?: () => Response
+}
+
+type Fetch = (
+  input: string | URL | Request,
+  init?: RequestInit
+) => Promise<Response>
+
+function chainFetch(responses: Responses = {}) {
+  return vi.fn<Fetch>(async (input) => {
+    const url = String(input)
+    if (url === infoUrl) return (responses.info ?? infoResponse)()
+    const { timestamp } = responses
+    if (url === blocksUrl) {
+      return responses.list?.() ?? listResponse(quotedHash, timestamp)
+    }
+    if (url === nodeUrl) {
+      return responses.header?.() ?? headerResponse(quotedHash, timestamp)
+    }
+    throw new Error(`unexpected request to ${url}`)
+  })
 }
 
 afterEach(() => {
   vi.unstubAllGlobals()
+})
+
+describe("parseInfo", () => {
+  it("returns the top block's height, one below the chain height", () => {
+    expect(parseInfo({ height: 3_800_000 })).toBe(3_799_999)
+  })
+
+  it.each([
+    ["missing", undefined],
+    ["below the plausible chain floor", 3_699_999],
+    ["negative", -1],
+    ["fractional", 3_747_943.5],
+    ["outside the safe integer range", Number.MAX_SAFE_INTEGER + 2],
+    ["infinite", Number.POSITIVE_INFINITY],
+  ])("rejects a height that is %s", (_label, height) => {
+    expect(() => parseInfo({ height })).toThrow(/height/)
+  })
+
+  it("rejects a response that is not an object", () => {
+    expect(() => parseInfo([chainHeight])).toThrow(/height/)
+  })
+})
+
+describe("parseBlockList", () => {
+  it("picks the requested height out of the list and lowercases its hash", () => {
+    expect(
+      parseBlockList(
+        [
+          { height: quotedHeight + 1, hash: "a".repeat(64), timestamp: 2 },
+          {
+            height: quotedHeight,
+            hash: quotedHash.toUpperCase(),
+            timestamp: 1,
+          },
+        ],
+        quotedHeight
+      )
+    ).toEqual({ hash: quotedHash, height: quotedHeight, timestamp: 1 })
+  })
+
+  it("rejects a list without the requested height", () => {
+    expect(() =>
+      parseBlockList(
+        [{ height: quotedHeight - 1, hash: quotedHash, timestamp: 1 }],
+        quotedHeight
+      )
+    ).toThrow(`has no block ${quotedHeight}`)
+  })
+
+  it("rejects a response that is not a list", () => {
+    expect(() => parseBlockList({}, quotedHeight)).toThrow(/not an array/)
+  })
+
+  it.each(["abc", `${quotedHash}aa`, "g".repeat(64)])(
+    "rejects the hash %s",
+    (hash) => {
+      expect(() =>
+        parseBlockList(
+          [{ height: quotedHeight, hash, timestamp: 1 }],
+          quotedHeight
+        )
+      ).toThrow(/invalid hash/)
+    }
+  )
 })
 
 describe("parseBlockHeader", () => {
@@ -64,123 +150,81 @@ describe("parseBlockHeader", () => {
       parseBlockHeader({
         result: {
           block_header: {
-            hash: fixture.top_block_hash.toUpperCase(),
-            height: fixture.height - 1,
+            hash: quotedHash.toUpperCase(),
+            height: quotedHeight,
             timestamp: 1_756_147_200,
           },
         },
       })
     ).toEqual({
-      hash: fixture.top_block_hash,
-      height: fixture.height - 1,
+      hash: quotedHash,
+      height: quotedHeight,
       timestamp: 1_756_147_200,
     })
   })
-})
 
-describe("parseInfo", () => {
-  it("rejects a missing top_block_hash", () => {
-    expect(() => parseInfo({ height: fixture.height })).toThrow(
-      /top_block_hash/
-    )
+  it("rejects a response with no block header", () => {
+    expect(() => parseBlockHeader({ result: {} })).toThrow(/no block object/)
+    expect(() => parseBlockHeader({})).toThrow(/no block object/)
   })
 
-  it("rejects a top_block_hash that is not 64 hex", () => {
-    expect(() => parseInfo({ ...fixture, top_block_hash: "abc" })).toThrow(
-      /top_block_hash/
-    )
+  it("rejects a fractional timestamp", () => {
     expect(() =>
-      parseInfo({ ...fixture, top_block_hash: `${fixture.top_block_hash}aa` })
-    ).toThrow(/top_block_hash/)
-    expect(() =>
-      parseInfo({
-        ...fixture,
-        top_block_hash: "g".repeat(64),
+      parseBlockHeader({
+        result: {
+          block_header: {
+            hash: quotedHash,
+            height: quotedHeight,
+            timestamp: 1.5,
+          },
+        },
       })
-    ).toThrow(/top_block_hash/)
-  })
-
-  it("lowercases the hash the plaintext builder demands", () => {
-    expect(
-      parseInfo({
-        ...fixture,
-        top_block_hash: fixture.top_block_hash.toUpperCase(),
-      })
-    ).toEqual({
-      hash: fixture.top_block_hash,
-      height: fixture.height - 1,
-    })
-  })
-
-  it("rejects a chain height with no top block", () => {
-    expect(() => parseInfo({ ...fixture, height: 0 })).toThrow(/height/)
-    expect(() => parseInfo({ ...fixture, height: 1 })).toThrow(/height/)
-  })
-
-  it("rejects a height below the plausible chain floor", () => {
-    expect(() => parseInfo({ ...fixture, height: 3699999 })).toThrow(/height/)
-    expect(() => parseInfo({ ...fixture, height: -1 })).toThrow(/height/)
-  })
-
-  it("rejects a height outside the safe integer range", () => {
-    expect(() => parseInfo({ ...fixture, height: 1e21 })).toThrow(/height/)
-    expect(() =>
-      parseInfo({ ...fixture, height: Number.MAX_SAFE_INTEGER + 2 })
-    ).toThrow(/height/)
-    expect(() =>
-      parseInfo({ ...fixture, height: Number.POSITIVE_INFINITY })
-    ).toThrow(/height/)
-  })
-
-  it("rejects a fractional height", () => {
-    expect(() => parseInfo({ ...fixture, height: 3747943.5 })).toThrow(/height/)
-  })
-
-  it("returns the height of the hashed block, not the chain height", () => {
-    expect(parseInfo(fixture)).toEqual({
-      hash: fixture.top_block_hash,
-      height: fixture.height - 1,
-    })
-  })
-
-  it("pins the height-1 correction: top_block_hash names the block below the reported chain height", () => {
-    const chainHeight = 3_800_000
-    const topBlockHash = "b".repeat(64)
-
-    expect(
-      parseInfo({ height: chainHeight, top_block_hash: topBlockHash })
-    ).toEqual({ hash: topBlockHash, height: chainHeight - 1 })
+    ).toThrow(/invalid timestamp/)
   })
 })
 
-describe("fetchLatestBlock", () => {
-  it("gets the info url under a timeout and returns hash and height", async () => {
-    const fetchMock = crossCheckedFetch()
+describe("fetchConfirmedBlock", () => {
+  it("quotes the block ten below the tip, asking both hosts for that height", async () => {
+    const fetchMock = chainFetch()
     vi.stubGlobal("fetch", fetchMock)
 
-    await expect(fetchLatestBlock(checkedAt)).resolves.toEqual({
-      hash: fixture.top_block_hash,
-      height: fixture.height - 1,
+    await expect(fetchConfirmedBlock(checkedAt)).resolves.toEqual({
+      hash: quotedHash,
+      height: quotedHeight,
     })
-    expect(fetchMock).toHaveBeenCalledWith(infoUrl, {
-      signal: expect.any(AbortSignal),
+    expect(confirmationDepth).toBe(10)
+    expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual([
+      infoUrl,
+      blocksUrl,
+      nodeUrl,
+    ])
+    expect(
+      JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))
+    ).toMatchObject({
+      method: "get_block_header_by_height",
+      params: { height: quotedHeight },
     })
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init?.signal).toBeInstanceOf(AbortSignal)
+    }
   })
 
-  it("retries once when the request is rejected", async () => {
-    const fetchMock = vi
-      .fn<() => Promise<Response>>()
-      .mockRejectedValueOnce(new Error("network down"))
-      .mockResolvedValueOnce(jsonResponse())
-      .mockResolvedValueOnce(blockResponse())
+  it("retries the tip once when the request is rejected", async () => {
+    let attempts = 0
+    const fetchMock = chainFetch({
+      info: () => {
+        attempts += 1
+        if (attempts === 1) throw new Error("network down")
+        return infoResponse()
+      },
+    })
     vi.stubGlobal("fetch", fetchMock)
 
-    await expect(fetchLatestBlock(checkedAt)).resolves.toEqual({
-      hash: fixture.top_block_hash,
-      height: fixture.height - 1,
+    await expect(fetchConfirmedBlock(checkedAt)).resolves.toEqual({
+      hash: quotedHash,
+      height: quotedHeight,
     })
-    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
   })
 
   it("gives up after one retry", async () => {
@@ -189,112 +233,124 @@ describe("fetchLatestBlock", () => {
     })
     vi.stubGlobal("fetch", fetchMock)
 
-    await expect(fetchLatestBlock()).rejects.toThrow(/network down/)
+    await expect(fetchConfirmedBlock(checkedAt)).rejects.toThrow(/network down/)
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
   it("reports an unreadable body instead of a bare syntax error", async () => {
-    const fetchMock = vi.fn(
-      async () =>
-        new Response("<html>maintenance</html>", {
-          status: 200,
-          headers: { "content-type": "text/html" },
-        })
+    vi.stubGlobal(
+      "fetch",
+      chainFetch({
+        info: () =>
+          new Response("<html>maintenance</html>", {
+            status: 200,
+            headers: { "content-type": "text/html" },
+          }),
+      })
     )
-    vi.stubGlobal("fetch", fetchMock)
 
-    await expect(fetchLatestBlock()).rejects.toThrow(
-      /Failed to read the latest block response/
+    await expect(fetchConfirmedBlock(checkedAt)).rejects.toThrow(
+      "Failed to read the chain tip"
     )
-    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it("rejects a hash that the independent node does not confirm", async () => {
-    const fetchMock = vi.fn(async (input: string | URL | Request) =>
-      String(input).includes("json_rpc")
-        ? blockResponse("a".repeat(64))
-        : jsonResponse()
+  it("names the status of a failed request", async () => {
+    vi.stubGlobal(
+      "fetch",
+      chainFetch({ header: () => new Response(null, { status: 503 }) })
     )
-    vi.stubGlobal("fetch", fetchMock)
 
-    await expect(fetchLatestBlock()).rejects.toThrow(/does not match/)
+    await expect(fetchConfirmedBlock(checkedAt)).rejects.toThrow(
+      `Failed to fetch the cross-check of block ${quotedHeight} (503)`
+    )
+  })
+
+  it("rejects a hash the independent node does not confirm", async () => {
+    vi.stubGlobal(
+      "fetch",
+      chainFetch({ header: () => headerResponse("a".repeat(64)) })
+    )
+
+    await expect(fetchConfirmedBlock(checkedAt)).rejects.toThrow(
+      /does not match/
+    )
+  })
+
+  it("rejects a hash the block list does not confirm", async () => {
+    vi.stubGlobal(
+      "fetch",
+      chainFetch({ list: () => listResponse("a".repeat(64)) })
+    )
+
+    await expect(fetchConfirmedBlock(checkedAt)).rejects.toThrow(
+      /does not match/
+    )
+  })
+
+  it("rejects a block whose two sources disagree on its timestamp", async () => {
+    vi.stubGlobal(
+      "fetch",
+      chainFetch({ list: () => listResponse(quotedHash, minedAt - 1) })
+    )
+
+    await expect(fetchConfirmedBlock(checkedAt)).rejects.toThrow(
+      /does not match/
+    )
   })
 
   it("accepts a block mined at the signing instant", async () => {
-    vi.stubGlobal("fetch", crossCheckedFetch(checkedAtSeconds))
+    vi.stubGlobal("fetch", chainFetch({ timestamp: checkedAtSeconds }))
 
-    await expect(fetchLatestBlock(checkedAt)).resolves.toEqual({
-      hash: fixture.top_block_hash,
-      height: fixture.height - 1,
+    await expect(fetchConfirmedBlock(checkedAt)).resolves.toEqual({
+      hash: quotedHash,
+      height: quotedHeight,
     })
   })
 
   it("rejects a block mined after the signing instant", async () => {
-    vi.stubGlobal("fetch", crossCheckedFetch(checkedAtSeconds + 1))
+    vi.stubGlobal("fetch", chainFetch({ timestamp: checkedAtSeconds + 1 }))
 
-    await expect(fetchLatestBlock(checkedAt)).rejects.toThrow(
+    await expect(fetchConfirmedBlock(checkedAt)).rejects.toThrow(
       /after the signing instant/
     )
   })
 
-  it("accepts a block mined at the far edge of the recency window", async () => {
-    vi.stubGlobal("fetch", crossCheckedFetch(checkedAtSeconds - oneHourSeconds))
+  it("accepts a block at the far edge of the window, an hour plus the depth", async () => {
+    vi.stubGlobal(
+      "fetch",
+      chainFetch({ timestamp: checkedAtSeconds - windowSeconds })
+    )
 
-    await expect(fetchLatestBlock(checkedAt)).resolves.toEqual({
-      hash: fixture.top_block_hash,
-      height: fixture.height - 1,
+    await expect(fetchConfirmedBlock(checkedAt)).resolves.toEqual({
+      hash: quotedHash,
+      height: quotedHeight,
     })
   })
 
-  it("rejects a block one second older than the recency window", async () => {
+  it("rejects a block one second older than the window", async () => {
     vi.stubGlobal(
       "fetch",
-      crossCheckedFetch(checkedAtSeconds - oneHourSeconds - 1)
+      chainFetch({ timestamp: checkedAtSeconds - windowSeconds - 1 })
     )
 
-    await expect(fetchLatestBlock(checkedAt)).rejects.toThrow(/stale/)
+    await expect(fetchConfirmedBlock(checkedAt)).rejects.toThrow(/stale/)
   })
 
   it("rejects a correctly paired block that is a day old", async () => {
-    vi.stubGlobal(
-      "fetch",
-      crossCheckedFetch(checkedAtSeconds - 24 * oneHourSeconds)
-    )
+    vi.stubGlobal("fetch", chainFetch({ timestamp: checkedAtSeconds - 86_400 }))
 
-    await expect(fetchLatestBlock(checkedAt)).rejects.toThrow(
-      /is 1440 minutes old: the block endpoint is stale/
+    await expect(fetchConfirmedBlock(checkedAt)).rejects.toThrow(
+      `Monero block ${quotedHeight} is 1440 minutes old: the block endpoint is stale`
     )
   })
 
-  it("rejects a check instant it cannot parse instead of skipping both bounds", async () => {
-    vi.stubGlobal("fetch", crossCheckedFetch())
-
-    await expect(fetchLatestBlock("not an instant")).rejects.toThrow(
-      /Invalid check instant/
-    )
-  })
-})
-
-describe("fetchLatestBlockHash", () => {
-  it("gets the info url, parses the body, and returns the hash", async () => {
-    const fetchMock = crossCheckedFetch(Math.floor(Date.now() / 1000) - 120)
+  it("rejects a check instant it cannot parse before any request", async () => {
+    const fetchMock = chainFetch()
     vi.stubGlobal("fetch", fetchMock)
 
-    await expect(fetchLatestBlockHash()).resolves.toBe(fixture.top_block_hash)
-    expect(fetchMock).toHaveBeenCalledWith(infoUrl, {
-      signal: expect.any(AbortSignal),
-    })
-  })
-
-  it("throws on a non-ok response", async () => {
-    vi.stubGlobal(
-      "fetch",
-      async () =>
-        new Response(null, { status: 503, statusText: "Service Unavailable" })
+    await expect(fetchConfirmedBlock("not an instant")).rejects.toThrow(
+      /Invalid check instant/
     )
-
-    await expect(fetchLatestBlockHash()).rejects.toThrow(
-      /Failed to fetch latest block hash \(503\)/
-    )
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

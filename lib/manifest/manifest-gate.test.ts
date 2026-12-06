@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -251,7 +251,7 @@ describe("evaluateManifestGate", () => {
           archive: "missing",
         },
       ],
-      orphanArticleTextFiles: [],
+      strayArticleTextEntries: [],
       corruptArchiveFiles: [],
     })
   })
@@ -284,7 +284,7 @@ describe("evaluateManifestGate", () => {
           archive: "missing",
         },
       ],
-      orphanArticleTextFiles: [],
+      strayArticleTextEntries: [],
       corruptArchiveFiles: [],
     })
   })
@@ -317,7 +317,7 @@ describe("evaluateManifestGate", () => {
         },
         { slug: "beta", state: "missingFromManifest" },
       ],
-      orphanArticleTextFiles: [],
+      strayArticleTextEntries: [],
       corruptArchiveFiles: [],
     })
   })
@@ -353,7 +353,7 @@ describe("evaluateManifestGate", () => {
         },
         { slug: "beta", state: "orphanInManifest", manifestHash: betaHash },
       ],
-      orphanArticleTextFiles: [],
+      strayArticleTextEntries: [],
       corruptArchiveFiles: [],
     })
   })
@@ -457,7 +457,7 @@ describe("evaluateManifestGate", () => {
       expect(state.drift[0]?.articleText).toBe("stale")
     })
 
-    it("reports an orphan article text file for a post that is no longer published", async () => {
+    it("names the current text file of a post that is no longer published as a stray entry", async () => {
       await writeSignedAlpha()
       await mkdir(articleTextDir, { recursive: true })
       await writeFile(join(articleTextDir, "alpha.txt"), alphaText, {
@@ -479,7 +479,9 @@ describe("evaluateManifestGate", () => {
       if (state.kind !== "verified") {
         throw new Error(`expected a verified state, got "${state.kind}"`)
       }
-      expect(state.orphanArticleTextFiles).toEqual(["gamma"])
+      expect(state.strayArticleTextEntries).toEqual([
+        join(articleTextDir, "gamma.txt"),
+      ])
     })
   })
 })
@@ -578,5 +580,74 @@ describe("the revision archive", () => {
     if (state.kind !== "verified") return
     expect(state.drift[0]?.archive).toBe("ok")
     expect(state.corruptArchiveFiles).toEqual([])
+  })
+
+  it("hash-checks the archive of a slug that is no longer published", async () => {
+    const gammaText = "gamma content"
+    const intact = join(
+      articleTextDir,
+      "gamma",
+      `${hashArticleText(gammaText)}.txt`
+    )
+    const tampered = join(articleTextDir, "gamma", `${"0".repeat(64)}.txt`)
+    await mkdir(join(articleTextDir, "gamma"), { recursive: true })
+    await writeFile(intact, gammaText, { encoding: "utf8" })
+    await writeFile(tampered, gammaText, { encoding: "utf8" })
+
+    const state = await evaluate()
+
+    expect(state.kind).toBe("verified")
+    if (state.kind !== "verified") return
+    expect(state.corruptArchiveFiles).toEqual([tampered])
+    expect(state.strayArticleTextEntries).toEqual([])
+  })
+
+  it("names every archive entry that is not a regular file named by a lowercase sha-256", async () => {
+    const archived = join(articleTextDir, "alpha", `${alphaHash}.txt`)
+    await writeFile(archived, alphaText, { encoding: "utf8" })
+    const notes = join(articleTextDir, "alpha", "notes.md")
+    const undigested = join(articleTextDir, "alpha", "draft.txt")
+    const uppercase = join(
+      articleTextDir,
+      "alpha",
+      `${hashArticleText("y").toUpperCase()}.txt`
+    )
+    const nested = join(articleTextDir, "alpha", `${betaHash}.txt`)
+    const linked = join(articleTextDir, "alpha", `${hashArticleText("x")}.txt`)
+    await writeFile(notes, alphaText, { encoding: "utf8" })
+    await writeFile(undigested, alphaText, { encoding: "utf8" })
+    await writeFile(uppercase, "y", { encoding: "utf8" })
+    await mkdir(nested)
+    await symlink(archived, linked)
+
+    const state = await evaluate()
+
+    expect(state.kind).toBe("verified")
+    if (state.kind !== "verified") return
+    expect(state.drift[0]?.archive).toBe("ok")
+    expect(state.corruptArchiveFiles).toEqual([])
+    expect(state.strayArticleTextEntries).toEqual(
+      [notes, undigested, uppercase, nested, linked].sort()
+    )
+  })
+
+  it("names every top-level entry that is neither a regular .txt file nor an archive directory, even a link standing in for a published post's text", async () => {
+    const finderMetadata = join(articleTextDir, ".DS_Store")
+    const html = join(articleTextDir, "alpha.html")
+    const linkedText = join(articleTextDir, "alpha.txt")
+    const linkTarget = join(dir, "alpha-elsewhere.txt")
+    await writeFile(finderMetadata, "", { encoding: "utf8" })
+    await writeFile(html, alphaText, { encoding: "utf8" })
+    await writeFile(linkTarget, alphaText, { encoding: "utf8" })
+    await rm(linkedText)
+    await symlink(linkTarget, linkedText)
+
+    const state = await evaluate()
+
+    expect(state.kind).toBe("verified")
+    if (state.kind !== "verified") return
+    expect(state.strayArticleTextEntries).toEqual(
+      [finderMetadata, html, linkedText].sort()
+    )
   })
 })

@@ -4,7 +4,6 @@ import { canary } from "@/lib/canary/canary"
 import {
   formatBlockHeight,
   proofOfDateCommands,
-  proofOfDateNote,
   proofOfDateSteps,
 } from "@/lib/canary/proof-of-date"
 
@@ -38,24 +37,6 @@ describe("proofOfDateCommands", () => {
       )
     }
   )
-})
-
-describe("proofOfDateNote", () => {
-  it("names both halves of the comparison", () => {
-    expect(proofOfDateNote).toContain("result.block_header.hash")
-    expect(proofOfDateNote).toContain("result.block_header.timestamp")
-    expect(proofOfDateNote).toContain("at or before the signing instant")
-  })
-
-  it("warns the reader off the chain height", () => {
-    expect(proofOfDateNote).toContain("not the chain height")
-    expect(proofOfDateNote).toContain("one greater")
-  })
-
-  it("tells the reader a mismatch is a defect worth reporting", () => {
-    expect(proofOfDateNote).toContain("defect in this canary")
-    expect(proofOfDateNote).toContain("mail@fiona.sm")
-  })
 })
 
 describe("proofOfDateSteps", () => {

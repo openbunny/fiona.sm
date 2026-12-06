@@ -13,6 +13,7 @@ import { canary } from "@/lib/canary/canary"
 import {
   algorithmFromPublicKey,
   binaryFromPublicKey,
+  canonicalArmor,
   clearsignedCleartext,
   fingerprintFromPublicKey,
   primaryUserIdFromPublicKey,
@@ -464,5 +465,68 @@ describe("clearsignedCleartext", () => {
       clearsignedCleartext(`${prepended}${statement}`)
     ).rejects.toThrow(/outside the armored block/u)
     await expect(clearsignedCleartext(fixturePublicKey)).rejects.toThrow()
+  })
+})
+
+describe("canonicalArmor", () => {
+  it.each([
+    "public/fiona.asc",
+    "public/canary.asc",
+    "public/posts.asc",
+    "public/.well-known/security.txt",
+    "public/canary/2026-09-30.asc",
+    "public/canary/2026-09-30.key.asc",
+  ])("returns %s byte for byte, as gpg wrote it", async (path) => {
+    const armored = readFileSync(join(root, path), "utf8")
+    expect(await canonicalArmor(armored)).toBe(armored)
+  })
+
+  it("escapes exactly the lines gpg escapes, and still verifies", async () => {
+    const text = "-- a rule\nFrom the owner\nfrom nobody\n- listed\nplain\n"
+    const signed = await sign({
+      message: await createCleartextMessage({ text }),
+      signingKeys: fixtureSigner.privateKey,
+    })
+
+    const canonical = await canonicalArmor(signed)
+
+    expect(canonical).toContain(
+      "\n- -- a rule\n- From the owner\nfrom nobody\n- - listed\nplain\n"
+    )
+    expect(await verifyClearsigned(canonical, fixturePublicKey)).toBe(
+      await verifyClearsigned(signed, fixturePublicKey)
+    )
+  })
+
+  it.each([
+    [
+      "an armor header",
+      (text: string) =>
+        text.replace(
+          "-----BEGIN PGP SIGNATURE-----\n",
+          "-----BEGIN PGP SIGNATURE-----\nComment: void\n"
+        ),
+    ],
+    [
+      "a needless dash escape",
+      (text: string) =>
+        text.replace(
+          "5. i am not under duress.",
+          "- 5. i am not under duress."
+        ),
+    ],
+    [
+      "trailing whitespace",
+      (text: string) =>
+        text.replace("this is a pgp key canary.", "this is a pgp key canary. "),
+    ],
+    ["CRLF line endings", (text: string) => text.replaceAll("\n", "\r\n")],
+    ["a wrong checksum", (text: string) => text.replace(/^=.{4}$/m, "=AAAA")],
+  ])("drops %s from the published statement", async (_name, mutate) => {
+    const armored = readFileSync(join(root, "public/canary.asc"), "utf8")
+    const mutated = mutate(armored)
+    expect(mutated).not.toBe(armored)
+
+    expect(await canonicalArmor(mutated)).toBe(armored)
   })
 })

@@ -3,16 +3,18 @@ import { describe, expect, it } from "vitest"
 import { cspMetaOf, withCspMeta } from "@/lib/site/csp-meta"
 
 const page = (head: string, body = "") =>
-  `<!DOCTYPE html><html lang="en"><head>${head}</head><body>${body}</body></html>`
+  `<!DOCTYPE html><html lang="en"><head><meta charSet="utf-8"/>${head}</head><body>${body}</body></html>`
 
 describe("withCspMeta", () => {
-  it("puts the page's script policy first in the head, before any script", () => {
+  it("puts the page's script policy right after its charset, before any script", () => {
     const html = withCspMeta(
-      page('<meta charSet="utf-8"/><script>self.boot()</script>')
+      page(
+        '<link rel="preload" as="script" href="/app.js"/><script>self.boot()</script>'
+      )
     )
 
     expect(html).toMatch(
-      /^<!DOCTYPE html><html lang="en"><head><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-[A-Za-z0-9+/]+=*' 'unsafe-inline' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js\/"><meta charSet/u
+      /^<!DOCTYPE html><html lang="en"><head><meta charSet="utf-8"\/><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-[A-Za-z0-9+/]+=*' 'unsafe-inline' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js\/"><link rel="preload"/u
     )
   })
 
@@ -40,10 +42,25 @@ describe("withCspMeta", () => {
     expect(cspMetaOf(html)).not.toContain("sha256-")
   })
 
-  it("refuses a page that already carries a policy or has no head", () => {
+  it("refuses a page that already carries a policy", () => {
     const once = withCspMeta(page("<script>a()</script>"))
 
     expect(() => withCspMeta(once)).toThrow(/already carries/u)
-    expect(() => withCspMeta("<p>no head</p>")).toThrow(/no <head>/u)
+  })
+
+  it("refuses a page that declares no utf-8 charset", () => {
+    expect(() =>
+      withCspMeta("<html><head><script>a()</script></head></html>")
+    ).toThrow(/no <meta charset="utf-8">/u)
+  })
+
+  it.each([
+    "<script>a()</script>",
+    '<link rel="modulepreload" href="/a.js"/>',
+    "<style>p{}</style>",
+  ])("refuses a page whose %s precedes its charset", (element) => {
+    expect(() =>
+      withCspMeta(`<html><head>${element}<meta charSet="utf-8"/></head></html>`)
+    ).toThrow(/precedes the page's <meta charset>/u)
   })
 })

@@ -3,21 +3,19 @@
   "description": [
     "This file stays at the repository root; Renovate ignores nested copies without error.",
     "Match paths are repository-root-relative and move with their targets; a stale path selects nothing without failing.",
-    "Minor and patch updates automerge on release; major and vulnerability updates require review unless a technical constraint below overrides the policy.",
-    "What the shared github>openbunny/.github preset already sets is not repeated here: dependencyDashboard, timezone, schedule, the three concurrency limits, rangeStrategy, and github-actions digest pinning. Only what differs from it or adds to it appears below."
+    "A release is proposed 7 days after publication; a vulnerability fix is proposed at once. Nothing automerges: main admits only the owner's signed commits, so the owner lands every update (docs/deployment.md).",
+    "The shared preset is pinned to the openbunny/.github commit dco.yml calls (v0.3.0); Renovate fetches a preset at the ref after '#', and a commit cannot move. What it already sets is not repeated here: dependencyDashboard, timezone, schedule, the three concurrency limits, rangeStrategy, and github-actions digest pinning. Only what differs from it or adds to it appears below."
   ],
-  "extends": ["github>openbunny/.github"],
+  "extends": [
+    "github>openbunny/.github#2050692900f7dcd883e416ebee37a1b97b119203"
+  ],
   "labels": ["dependencies"],
-  "minimumReleaseAge": null,
+  "minimumReleaseAge": "7 days",
   "internalChecksFilter": "strict",
-  "platformAutomerge": true,
-  "automergeType": "pr",
-  "automergeStrategy": "squash",
   "platformCommit": "enabled",
   "ignorePaths": ["**/node_modules/**", "**/bower_components/**"],
   "lockFileMaintenance": {
     "enabled": true,
-    "automerge": false,
     "schedule": ["before 6am on the first day of the month"]
   },
   "osvVulnerabilityAlerts": true,
@@ -25,14 +23,13 @@
     "enabled": true,
     "minimumReleaseAge": null,
     "schedule": [],
-    "automerge": false,
     "labels": ["dependencies", "security"]
   },
   "packageRules": [
     {
-      "description": "Minor and patch automerge after a green gate. The preset automerges only github-actions and custom.regex; this widens it to every manager.",
-      "matchUpdateTypes": ["minor", "patch"],
-      "automerge": true
+      "description": "Overrides every automerge the shared preset sets, github-actions digest updates included.",
+      "matchPackageNames": ["*"],
+      "automerge": false
     },
     {
       "description": [
@@ -57,16 +54,16 @@
       ],
       "matchPackageNames": ["typescript"],
       "allowedVersions": "<6.1.0",
-      "groupName": "typescript holdback",
-      "automerge": false
+      "groupName": "typescript holdback"
     },
     {
       "description": [
         "flake.lock pins nixpkgs, which builds rsopv, sqop and their OpenSSL for the post-quantum",
-        "gate (AGENTS.md section 11). A refresh changes the verifier toolchain, so it is reviewed."
+        "gate (AGENTS.md section 11). A refresh changes the verifier toolchain, so it is reviewed.",
+        "Its git-refs datasource reports no release date, which a minimum release age would hold forever."
       ],
       "matchManagers": ["nix"],
-      "automerge": false
+      "minimumReleaseAge": null
     }
   ],
   "nix": {

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process"
 
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { executablePath } from "@/lib/executable-path"
 import { commitHash } from "@/lib/site/commit-hash"
 
 afterEach(() => {
@@ -32,10 +33,27 @@ describe("commitHash", () => {
   })
 })
 
-describe("commitHash when no source is available", () => {
+describe("commitHash from git", () => {
   afterEach(() => {
     vi.doUnmock("node:child_process")
     vi.resetModules()
+  })
+
+  it("asks the git resolved outside node_modules", async () => {
+    vi.stubEnv("COMMIT_SHA", "")
+    const files: unknown[] = []
+    vi.resetModules()
+    vi.doMock("node:child_process", () => ({
+      execFileSync: (file: unknown) => {
+        files.push(file)
+        return `${"c".repeat(40)}\n`
+      },
+    }))
+
+    const isolated = await import("@/lib/site/commit-hash")
+
+    expect(isolated.commitHash()).toBe("ccccccc")
+    expect(files).toStrictEqual([executablePath("git")])
   })
 
   it("fails loudly, naming the fix, rather than rendering a placeholder", async () => {

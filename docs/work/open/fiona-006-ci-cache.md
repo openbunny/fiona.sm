@@ -17,7 +17,7 @@ decisions are in [deployment](../../deployment.md).
 
 ## Acceptance
 
-- [x] `ci.yml` runs `check`, `e2e` and `release` in parallel, with `admit` needing all three.
+- [x] `ci.yml` runs `check`, `e2e` and `release` in parallel, `release` after `signature`, with `admit` needing all three.
 - [x] `deploy` and `verify` unpack the export only when its SHA-256 matches `release`'s output.
 - [x] The offline workflow gates pass: actionlint, pinact, zizmor and semgrep.
 - [ ] The owner enables Blacksmith's branch-protected caches for the repository.

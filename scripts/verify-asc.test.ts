@@ -14,13 +14,20 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { execa } from "execa"
-import { createCleartextMessage, generateKey, sign } from "openpgp"
+import {
+  createCleartextMessage,
+  generateKey,
+  sign,
+  type PrivateKey,
+  type PublicKey,
+} from "openpgp"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { canary } from "@/lib/canary/canary"
 import { archiveKeyName } from "@/lib/canary/canary-history"
 import { buildCanaryPlaintext } from "@/lib/renew/canary-text"
 import { formatLongDate, formatLongDateTime } from "@/lib/iso-date"
+import { canonicalArmor } from "@/lib/openpgp-armor"
 
 import { loadAnchor } from "@/lib/pqc/anchor"
 import { serializePolicy } from "@/lib/pqc/policy"
@@ -49,6 +56,7 @@ function fixtureRoot(): string {
   for (const name of [
     "public/fiona.asc",
     "public/canary.asc",
+    "public/posts.asc",
     "public/.well-known/security.txt",
   ]) {
     cpSync(join(root, name), join(dir, name))
@@ -93,6 +101,24 @@ async function runVerify(
   }
 }
 
+async function clearsigned(
+  text: string,
+  signingKeys: PrivateKey,
+  date?: Date
+): Promise<string> {
+  return canonicalArmor(
+    await sign({
+      message: await createCleartextMessage({ text }),
+      signingKeys,
+      ...(date === undefined ? {} : { date }),
+    })
+  )
+}
+
+async function keyArmor(key: PublicKey): Promise<string> {
+  return canonicalArmor(key.armor())
+}
+
 async function foreignStatement(): Promise<{
   statement: string
   key: string
@@ -115,14 +141,9 @@ async function foreignStatement(): Promise<{
     "1. I have sole control of the private key.",
     "",
   ].join("\n")
-  const statement = await sign({
-    message: await createCleartextMessage({ text }),
-    signingKeys: pair.privateKey,
-  })
-
   return {
-    statement,
-    key: pair.publicKey.armor(),
+    statement: await clearsigned(text, pair.privateKey),
+    key: await keyArmor(pair.publicKey),
     fingerprint: pair.publicKey.getFingerprint().toUpperCase(),
   }
 }
@@ -161,15 +182,10 @@ async function securityTxtDeclaring(
     date: new Date("2026-01-01T00:00:00Z"),
   })
 
-  writeFileSync(join(dir, "public/fiona.asc"), pair.publicKey.armor())
+  writeFileSync(join(dir, "public/fiona.asc"), await keyArmor(pair.publicKey))
   writeFileSync(
     join(dir, "public/.well-known/security.txt"),
-    await sign({
-      message: await createCleartextMessage({
-        text: signedSecurityTxt(fields),
-      }),
-      signingKeys: pair.privateKey,
-    })
+    await clearsigned(signedSecurityTxt(fields), pair.privateKey)
   )
 }
 
@@ -210,12 +226,10 @@ async function statementWithMismatchedSignatureTime(): Promise<{
     `As of ${formatLongDateTime(canary.signedAt)}:`,
     "",
   ].join("\n")
-  const statement = await sign({
-    message: await createCleartextMessage({ text }),
-    signingKeys: pair.privateKey,
-    date: signedAt,
-  })
-  return { statement, key: pair.publicKey.armor() }
+  return {
+    statement: await clearsigned(text, pair.privateKey, signedAt),
+    key: await keyArmor(pair.publicKey),
+  }
 }
 
 function sha256Hex(text: string): string {
@@ -230,6 +244,14 @@ function chainFailures(stderr: string): string[] {
         line.includes("chains to sha256:") ||
         line.includes('carries no "previous statement')
     )
+}
+
+function armorFailure(source: string, line?: number): unknown {
+  const escaped = source.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")
+  const at = line === undefined ? "" : ` at line ${String(line)} `
+  return expect.stringMatching(
+    new RegExp(`^${escaped} is not byte-identical to its canonical armor${at}`)
+  )
 }
 
 function archivePath(dir: string, isoDate: string): string {
@@ -250,41 +272,18 @@ async function signedChain(
     format: "object",
     date: new Date("2026-01-01T00:00:00Z"),
   })
-  writeFileSync(join(dir, "public/fiona.asc"), pair.publicKey.armor())
+  writeFileSync(join(dir, "public/fiona.asc"), await keyArmor(pair.publicKey))
 
   const statements = new Map<string, string>()
   let previousStatementHash = rootHash
 
   for (const isoDate of [...signedOnDates].sort()) {
     const signedAt = `${isoDate}T12:00:00Z`
-    const statement = await sign({
-      message: await createCleartextMessage({
-        text: buildCanaryPlaintext({
-          name: canary.name,
-          email: canary.email,
-          signedAt,
-          renewBy: canary.renewBy,
-          moneroBlockHeight: canary.moneroBlockHeight,
-          moneroBlockHash: canary.moneroBlockHash,
-          ...(previousStatementHash === undefined
-            ? {}
-            : { previousStatementHash }),
-        }),
-      }),
-      signingKeys: pair.privateKey,
-      date: new Date(signedAt),
-    })
-    writeFileSync(archivePath(dir, isoDate), statement)
-    statements.set(isoDate, statement)
-    previousStatementHash = sha256Hex(statement)
-  }
-
-  const head = await sign({
-    message: await createCleartextMessage({
-      text: buildCanaryPlaintext({
+    const statement = await clearsigned(
+      buildCanaryPlaintext({
         name: canary.name,
         email: canary.email,
-        signedAt: canary.signedAt,
+        signedAt,
         renewBy: canary.renewBy,
         moneroBlockHeight: canary.moneroBlockHeight,
         moneroBlockHash: canary.moneroBlockHash,
@@ -292,20 +291,35 @@ async function signedChain(
           ? {}
           : { previousStatementHash }),
       }),
+      pair.privateKey,
+      new Date(signedAt)
+    )
+    writeFileSync(archivePath(dir, isoDate), statement)
+    statements.set(isoDate, statement)
+    previousStatementHash = sha256Hex(statement)
+  }
+
+  const head = await clearsigned(
+    buildCanaryPlaintext({
+      name: canary.name,
+      email: canary.email,
+      signedAt: canary.signedAt,
+      renewBy: canary.renewBy,
+      moneroBlockHeight: canary.moneroBlockHeight,
+      moneroBlockHash: canary.moneroBlockHash,
+      ...(previousStatementHash === undefined ? {} : { previousStatementHash }),
     }),
-    signingKeys: pair.privateKey,
-    date: new Date(canary.signedAt),
-  })
+    pair.privateKey,
+    new Date(canary.signedAt)
+  )
   writeFileSync(join(dir, "public/canary.asc"), head)
   const fingerprint = pair.publicKey.getFingerprint().toUpperCase()
   writeFileSync(
     join(dir, "public/.well-known/security.txt"),
-    await sign({
-      message: await createCleartextMessage({
-        text: signedSecurityTxt({ mailFingerprint: fingerprint.toLowerCase() }),
-      }),
-      signingKeys: pair.privateKey,
-    })
+    await clearsigned(
+      signedSecurityTxt({ mailFingerprint: fingerprint.toLowerCase() }),
+      pair.privateKey
+    )
   )
   writeFileSync(
     join(dir, "fixture-canary.ts"),
@@ -476,6 +490,138 @@ describe("verify-asc", () => {
       expect(result.exitCode).not.toBe(0)
       expect(result.stderr).toContain(foreign.fingerprint)
       expect(result.stderr).not.toContain("Could not find signing key")
+    },
+    timeout
+  )
+})
+
+describe("verify-asc canonical armor", () => {
+  const signatureBegin = "-----BEGIN PGP SIGNATURE-----"
+  const archivedOn = "2026-09-30"
+
+  function lineOf(text: string, line: string): number {
+    return text.split("\n").indexOf(line) + 1
+  }
+
+  type Mutation = readonly [
+    name: string,
+    file: string,
+    mutate: (text: string) => string,
+    line: (text: string) => number,
+  ]
+
+  const unsignedHeader: Mutation = [
+    "an armor header the signature does not cover",
+    "public/canary.asc",
+    (text) =>
+      text.replace(
+        `${signatureBegin}\n`,
+        `${signatureBegin}\nComment: this canary is void\n`
+      ),
+    (text) => lineOf(text, signatureBegin) + 1,
+  ]
+  const needlessEscape: Mutation = [
+    "a dash escape on a line that needs none",
+    "public/canary.asc",
+    (text) =>
+      text.replace("5. i am not under duress.", "- 5. i am not under duress."),
+    (text) => lineOf(text, "5. i am not under duress."),
+  ]
+  const trailingWhitespace: Mutation = [
+    "trailing whitespace, which the signature ignores",
+    "public/canary.asc",
+    (text) =>
+      text.replace("this is a pgp key canary.", "this is a pgp key canary.  "),
+    (text) => lineOf(text, "this is a pgp key canary."),
+  ]
+  const crlf: Mutation = [
+    "CRLF line endings",
+    "public/canary.asc",
+    (text) => text.replaceAll("\n", "\r\n"),
+    () => 1,
+  ]
+  const keyComment: Mutation = [
+    "a comment header in the published key",
+    "public/fiona.asc",
+    (text) => text.replace("\n\n", "\nComment: the key was seized\n\n"),
+    () => 2,
+  ]
+  const securityTxtWhitespace: Mutation = [
+    "trailing whitespace in security.txt",
+    "public/.well-known/security.txt",
+    (text) =>
+      text.replace(
+        `Contact: mailto:${canary.email}\n`,
+        `Contact: mailto:${canary.email} \n`
+      ),
+    (text) => lineOf(text, `Contact: mailto:${canary.email}`),
+  ]
+
+  const manifestHeader: Mutation = [
+    "an armor header in the post manifest",
+    "public/posts.asc",
+    (text) =>
+      text.replace(
+        `${signatureBegin}\n`,
+        `${signatureBegin}\nComment: a post was withdrawn\n`
+      ),
+    (text) => lineOf(text, signatureBegin) + 1,
+  ]
+
+  it.each([
+    unsignedHeader,
+    needlessEscape,
+    trailingWhitespace,
+    crlf,
+    keyComment,
+    securityTxtWhitespace,
+    manifestHeader,
+  ])(
+    "rejects %s in %s, which still verifies",
+    async (_name, file, mutate, line) => {
+      const dir = withPublishedHistory(fixtureRoot())
+      const path = join(dir, file)
+      const original = readFileSync(path, "utf8")
+      const mutated = mutate(original)
+      expect(mutated).not.toBe(original)
+      writeFileSync(path, mutated)
+
+      const result = await runVerify(dir)
+
+      expect(result.exitCode).not.toBe(0)
+      expect(result.stderr.trim().split("\n")).toEqual([
+        armorFailure(file, line(original)),
+      ])
+    },
+    timeout
+  )
+
+  it(
+    "rejects an archived statement or key outside its canonical armor",
+    async () => {
+      const dir = withPublishedHistory(fixtureRoot())
+      const statementPath = join(dir, "public/canary", `${archivedOn}.asc`)
+      const keyPath = join(dir, "public/canary", archiveKeyName(archivedOn))
+      writeFileSync(
+        statementPath,
+        readFileSync(statementPath, "utf8").replace(
+          "1. i have sole control",
+          "- 1. i have sole control"
+        )
+      )
+      writeFileSync(
+        keyPath,
+        readFileSync(keyPath, "utf8").replace("\n\n", "\nComment: seized\n\n")
+      )
+
+      const result = await runVerify(dir)
+
+      expect(result.exitCode).not.toBe(0)
+      const lines = result.stderr.trim().split("\n")
+      expect(lines).toContainEqual(armorFailure(`/canary/${archivedOn}.asc`))
+      expect(lines).toContainEqual(
+        armorFailure(`/canary/${archiveKeyName(archivedOn)}`, 2)
+      )
     },
     timeout
   )
@@ -783,8 +929,11 @@ describe("verify-asc chain", () => {
         )
       )
       const result = await runVerify(dir)
-      expect(result.stderr).toBe("")
-      expect(result.exitCode).toBe(0)
+      expect(chainFailures(result.stderr)).toEqual([])
+      expect(result.stderr.trim().split("\n")).toEqual([
+        armorFailure("public/canary.asc"),
+      ])
+      expect(result.exitCode).not.toBe(0)
     },
     timeout
   )

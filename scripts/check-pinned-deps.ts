@@ -12,9 +12,12 @@ const DEPENDENCY_FIELDS = [
   "peerDependencies",
 ] as const
 
+const OVERRIDE_FIELDS = ["overrides", "resolutions"] as const
+
 const semverCore = /^\d+\.\d+\.\d+$/
 const identifier = /^[0-9A-Z.-]+$/i
-const gitShaPin = /#[0-9a-f]{40}$/i
+const githubCommitPin =
+  /^git\+https:\/\/github\.com\/[0-9A-Za-z-]+\/[\w.-]+#[0-9a-f]{40}$/
 const npmAlias = /^npm:[^@]+@[^@]+$/
 
 function messageOf(cause: unknown): string {
@@ -53,27 +56,25 @@ function aliasedVersion(version: string): string | undefined {
 }
 
 function isExactPin(version: string): boolean {
-  if (isExactSemver(version)) {
-    return true
-  }
-  if (gitShaPin.test(version)) {
+  if (isExactSemver(version) || githubCommitPin.test(version)) {
     return true
   }
   const aliased = aliasedVersion(version)
-  return aliased !== undefined && isExactPin(aliased)
+  return aliased !== undefined && isExactSemver(aliased)
 }
 
 type Violation = {
   readonly field: string
   readonly name: string
-  readonly version: string
+  readonly version: unknown
 }
 
 function violationMessage(violation: Violation): string {
   const { field, name, version } = violation
   return (
-    `${field} pins ${name} to "${version}", which is a version range, not an exact version: ` +
-    `a range can resolve a different ${name} on every install of the same commit. ` +
+    `${field} pins ${name} to ${JSON.stringify(version)}, which is neither an exact version ` +
+    `nor a git+https://github.com URL pinned to a full commit SHA: ` +
+    `it can resolve a different ${name} on every install of the same commit. ` +
     `Replace it with the exact version bun.lock already resolved for ${name} ` +
     `(bun.lock's own entry, or \`bun info ${name} version\`), then run ` +
     `\`bun install --frozen-lockfile\` to confirm nothing moved.`
@@ -101,6 +102,24 @@ async function readPackageJson(path: string): Promise<Record<string, unknown>> {
 
 class CheckFailed extends Error {}
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function* overrideEntries(
+  section: Record<string, unknown>,
+  parents: readonly string[] = []
+): Generator<[string, unknown]> {
+  for (const [key, value] of Object.entries(section)) {
+    const path = key === "." && parents.length > 0 ? parents : [...parents, key]
+    if (isRecord(value)) {
+      yield* overrideEntries(value, path)
+    } else {
+      yield [path.join(" > "), value]
+    }
+  }
+}
+
 function collectViolations(manifest: Record<string, unknown>): {
   violations: Violation[]
   fieldsScanned: number
@@ -108,30 +127,26 @@ function collectViolations(manifest: Record<string, unknown>): {
   const violations: Violation[] = []
   let fieldsScanned = 0
 
+  function check(field: string, entries: Iterable<[string, unknown]>): void {
+    for (const [name, version] of entries) {
+      if (typeof version !== "string" || !isExactPin(version)) {
+        violations.push({ field, name, version })
+      }
+    }
+  }
+
   for (const field of DEPENDENCY_FIELDS) {
     const section = manifest[field]
-    if (
-      typeof section !== "object" ||
-      section === null ||
-      Array.isArray(section)
-    ) {
-      continue
+    if (isRecord(section) && Object.keys(section).length > 0) {
+      fieldsScanned += 1
+      check(field, Object.entries(section))
     }
+  }
 
-    const entries = Object.entries(section as Record<string, unknown>)
-    if (entries.length === 0) {
-      continue
-    }
-
-    fieldsScanned += 1
-
-    for (const [name, rawVersion] of entries) {
-      if (typeof rawVersion !== "string") {
-        continue
-      }
-      if (!isExactPin(rawVersion)) {
-        violations.push({ field, name, version: rawVersion })
-      }
+  for (const field of OVERRIDE_FIELDS) {
+    const section = manifest[field]
+    if (isRecord(section)) {
+      check(field, overrideEntries(section))
     }
   }
 

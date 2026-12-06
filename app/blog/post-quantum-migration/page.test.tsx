@@ -2,7 +2,7 @@
 
 import { cleanup, screen } from "@testing-library/react"
 import { renderToReadableStream } from "react-dom/server"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { requirePostBySlug } from "@/lib/blog/posts"
 import { POST_QUANTUM_MIGRATION_PLATE } from "@/lib/images/plates"
@@ -23,6 +23,11 @@ async function renderPost(): Promise<void> {
   await stream.allReady
   document.body.innerHTML = await new Response(stream).text()
 }
+
+beforeAll(async () => {
+  await renderPost()
+  document.body.innerHTML = ""
+}, 30_000)
 
 function articleText(): string {
   const article = document.querySelector("article")

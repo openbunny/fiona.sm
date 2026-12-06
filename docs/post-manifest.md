@@ -1,43 +1,59 @@
 # The post content manifest
 
 `public/posts.asc` is a clearsigned list of SHA-256 hashes, one per published
-blog post, each paired with the post's slug. It closes a gap the repository's
-signed-commit requirement does not: a signed commit attests to the source a
-post was written from, not to the HTML a reader's browser receives.
-Someone with hosting access could serve altered content while git history
-stayed untouched. A reader who fetches the manifest, the public key, and the
-live page, and reruns the hash themselves, can tell the two apart.
+blog post, each paired with the post's slug. A signed commit attests to the
+source a post was written from; the manifest attests to the article text the
+owner built from it and signed.
 
-Re-deriving a hash from the live page needs the normalisation this document
-defines and a local build, both of which require repository access that this
-repository does not grant. `public/posts/<slug>.txt` closes that gap: it
-publishes, for each published post, the exact string the manifest hashed —
-byte for byte, with no extra framing. A reader with no access to this
-repository fetches that file, hashes it with a standard tool, and compares
-the digest against the manifest's line for that slug: see
-`/blog/verify-posts`, step 3. The file itself is not signed; `bun run
-manifest verify` is what checks it against the signed manifest and against a
-fresh build, so a `.txt` file that drifted from either would fail the build,
-not merely mislead a reader who trusted it on its own.
+`public/posts/<slug>.txt` publishes, for each post, the exact string the
+manifest hashed, byte for byte, with no extra framing. The file itself is not
+signed. A reader with no repository access follows `/blog/verify-posts`:
+
+1. verify `/posts.asc` with `gpg --assert-signer <fingerprint> --decrypt`,
+   writing its output to `posts.asc.unverified.txt`, and only if gpg exits 0,
+   `mv` that file to `posts.asc.signed.txt`
+2. fetch `/posts/<slug>.txt`
+3. check it with `shasum -a 256 -c` against the slug's line in
+   `posts.asc.signed.txt`
+
+The digest comes from gpg's output, not from the served file, because gpg
+accepts unsigned text placed before or after the clearsigned block. gpg also
+writes its output when the signature is bad or by another key, so only the
+`mv` after a successful check creates `posts.asc.signed.txt`; step 3 fails when
+the file is absent. `tests/unit/reader-gpg-steps.integration.test.ts` runs
+these commands with real gpg against both attacks.
+
+When gpg exits 0, these commands detect a `.txt` file or a manifest line that
+differs from what the owner signed. A reader who runs step 3 in a directory
+holding a `posts.asc.signed.txt` from an earlier, unrelated run checks against
+that file instead. They do not compare the `.txt` file with the post's HTML: a
+host that serves altered HTML beside the genuine `.txt` file passes every
+published command. Only a reader who reads the `.txt` file against the page,
+or rebuilds the page from source, detects that. `bun run manifest verify`
+checks the built HTML, the `.txt` file and the manifest against each other in
+the deploy build, which covers the deployed bytes but not what a host serves
+later.
 
 ## What it attests, and what it does not
 
-A matching hash means the article text a reader's browser received, after
-the normalisation below, is byte-for-byte what was hashed when the manifest
-was last generated and signed.
+A matching hash means the served `/posts/<slug>.txt` is byte-for-byte the
+normalised article text hashed when the manifest was last generated and
+signed. It says nothing directly about the HTML the reader's browser received;
+see above.
 
 It does not attest to:
 
 - markup, inline scripts, or styling inside the post, since none of that is
   hashed
-- anything outside the post's `<article>` element: navigation, the masthead,
-  the footer, the bibliography (`References` renders as a sibling of
-  `<article>`), and with it every reference's authors, title, venue, source
-  url, back-links and the archive url of a self-citation; the revision
-  relations `PostRelations` lists; and the cite block. The `[n]` citation
-  numbers and any revision digest the prose quotes are inside the article
-  and therefore hashed. A matching digest does not authenticate which source
-  a number points to
+- anything outside the post's `<article>` element: the post's title and
+  date (the `<h1>` and `<time>` `PostArticle` renders above it), navigation,
+  the masthead, the footer, the bibliography (`References` renders as a
+  sibling of `<article>`), and with it every reference's authors, title,
+  venue, source url, back-links and the archive url of a self-citation; the
+  revision relations `PostRelations` lists; and the cite block. The `[n]`
+  citation numbers and any revision digest the prose quotes are inside the
+  article and therefore hashed. A matching digest does not authenticate
+  which source a number points to
 - source history; `git log` and commit signing already cover who wrote what
 - a post published after the manifest was last generated and signed
 - anything, for a reader who never fetches and checks the manifest. The
@@ -91,18 +107,18 @@ One plain-text file, `public/posts.asc`, clearsigned in place. A short
 lowercase header names the signing key's fingerprint and what the file
 attests; the table below it lists one line per post, sorted by slug, as a
 64-character hex digest, two spaces, and the slug — the same column
-convention `sha256sum` uses. A worked example, truncated after the first
-entry (`bun run manifest generate` writes the real file, one line per
-published post, not this excerpt):
+convention `sha256sum` uses. The signed text, truncated after the first
+entry (`buildManifestText` writes the header; `bun run manifest generate`
+writes one line per published post):
 
 ```text
 post content manifest for fiona <mail@fiona.sm>
 key fingerprint: 4820 fa93 8ba2 573d e08e 4fad 45b4 b546 0d72 a034
 
 each line below pairs the sha-256 of one published post's normalised
-article text with its slug. normalisation is defined in
-docs/post-manifest.md and implemented in lib/manifest/article-text.ts:
-re-deriving a hash needs the built html and that file, not this prose.
+article text with its slug. that text is published verbatim at
+/posts/<slug>.txt, so re-deriving a hash needs no access to the source:
+curl -fsS https://fiona.sm/posts/<slug>.txt | sha256sum
 
 this file does not attest to markup, scripts, or styling; to anything
 outside a post's <article> element; to git history (commit signing
@@ -111,7 +127,7 @@ generated. a reader who never checks this file against the key above
 gains nothing from its existence.
 
 sha256                                                            slug
-45cf59a16067a075eefbec46810bf7306cef7438e6997b52a15bb41332208976  canary-silence
+120458ba6a86934dfa7d0c1b7cddcb50196807c8e685109bfffae28f91c6881c  homebrew-tap
 ...
 ```
 
@@ -274,9 +290,12 @@ bun run manifest verify
 ```
 
 Recomputes every published post's hash from the current build, compares it
-against the signed manifest, and separately checks each post's committed
-`public/posts/<slug>.txt` against both the fresh build and the manifest
-entry, reporting distinct states — never collapsed into one:
+against the signed manifest, and separately checks each post's
+`<slug>.txt` against both the fresh build and the manifest entry, reporting
+distinct states — never collapsed into one. Without flags it reads
+`.next/server/app/blog`, `public/posts.asc`, `public/fiona.asc` and the
+committed `public/posts`; the deploy build passes the exported copies in `out/`
+instead (see "This is enforced"):
 
 | State                 | Meaning                                                               |
 | --------------------- | --------------------------------------------------------------------- |
@@ -296,9 +315,10 @@ drifted, since only the manifest is signed:
 | `missing`          | the post has a manifest entry and a built page, but no committed `.txt` file                    |
 | `stale`            | the `.txt` file exists but fails either check above                                             |
 
-A `.txt` file that exists for a slug `lib/blog/posts.ts` no longer publishes
-is reported separately, as an orphaned article-text file, the `.txt`
-counterpart to `orphanInManifest`.
+Every other entry under `public/posts/` is reported separately as a stray
+entry: an unpublished post's `.txt` file (the counterpart to
+`orphanInManifest`), any file other than a digest-named revision in an
+archive directory, a nested directory, and any symbolic link.
 
 Before any per-post comparison runs, the command checks the manifest itself
 and can stop at one of four earlier states instead: the file is missing,
@@ -313,30 +333,28 @@ attest to verify nothing.
 `bun run manifest verify` exits with a bitwise combination of these codes,
 defined in `lib/manifest/manifest-report.ts`:
 
-| Code | State                                                                                             |
-| ---- | ------------------------------------------------------------------------------------------------- |
-| 0    | clean: every post, every post's article text file, and every archived revision matches            |
-| 1    | at least one post differs                                                                         |
-| 2    | at least one published post is missing from the manifest                                          |
-| 4    | at least one manifest entry is no longer published                                                |
-| 8    | the signature does not verify against the expected key                                            |
-| 16   | the manifest exists but is not signed                                                             |
-| 32   | the manifest is missing entirely                                                                  |
-| 64   | the verifier itself failed (for example, the build output a published post needs is missing)      |
-| 128  | the published post list is empty                                                                  |
-| 256  | at least one published, manifested post has no committed `.txt` file                              |
-| 512  | at least one committed `.txt` file is stale against the build, the manifest, or both              |
-| 1024 | a committed `.txt` file exists for a post that is no longer published                             |
-| 2048 | a published post's current digest has no archived revision at `public/posts/<slug>/<sha-256>.txt` |
-| 4096 | an archived revision does not hash to the digest in its own file name                             |
-| 2048 | a published post's current digest has no archived revision at `public/posts/<slug>/<sha-256>.txt` |
-| 4096 | an archived revision does not hash to the digest in its own file name                             |
+| Code | State                                                                                                |
+| ---- | ---------------------------------------------------------------------------------------------------- |
+| 0    | clean: every post, every post's article text file, and every archived revision matches               |
+| 1    | at least one post differs                                                                            |
+| 2    | at least one published post is missing from the manifest                                             |
+| 4    | at least one manifest entry is no longer published                                                   |
+| 8    | the signature does not verify against the expected key                                               |
+| 16   | the manifest exists but is not signed                                                                |
+| 32   | the manifest is missing entirely                                                                     |
+| 64   | the verifier itself failed (for example, the build output a published post needs is missing)         |
+| 128  | the published post list is empty                                                                     |
+| 256  | at least one published, manifested post has no committed `.txt` file                                 |
+| 512  | at least one committed `.txt` file is stale against the build, the manifest, or both                 |
+| 1024 | an entry under `public/posts/` is neither a published post's `<slug>.txt` nor `<slug>/<sha-256>.txt` |
+| 2048 | a published post's current digest has no archived revision at `public/posts/<slug>/<sha-256>.txt`    |
+| 4096 | an archived revision, published slug or not, does not hash to the digest in its own file name        |
 
-Codes 1, 2, 4, 256, 512, 2048, and 4096 can combine (for example, 3 means both a
-differing post and one missing from the manifest); 8, 16, 32, and 128 each
-replace the per-post checks entirely, since nothing about post content can
-be trusted once the manifest itself does not verify, or there is no post
-for it to verify.
+Codes 1, 2, 4, 256, 512, 1024, 2048, and 4096 can combine (for example, 3
+means both a differing post and one missing from the manifest); 8, 16, 32,
+and 128 each replace the per-post checks entirely, since nothing about post
+content can be trusted once the manifest itself does not verify, or there is
+no post for it to verify.
 
 This table is `ManifestRunResult.exitCode`, read directly by anything that
 imports `lib/manifest/manifest-run.ts`; it is not what the `verify`
@@ -352,9 +370,12 @@ them apart.
 
 ## This is enforced
 
-`bun run manifest verify` runs after `bun run build` in `bun run build:cloudflare` (against the exported site in `out/`) — after, not before
-like `verify-asc`, because the manifest hashes the built `<article>` HTML,
-which the build has to produce first. `lib/manifest/manifest-policy.ts`'s
+`bun run manifest verify` runs after `bun run build` in
+`bun run build:cloudflare`, against the exported site: `--build-output
+out/blog --article-text-dir out/posts --manifest out/posts.asc --public-key
+out/fiona.asc`. It runs after, not before like `verify-asc`, because the
+manifest hashes the built `<article>` HTML, which the build has to produce
+first. `lib/manifest/manifest-policy.ts`'s
 `manifestEnforcementEnabled` is `true`, the single named place that decides
 whether drift fails the run, and `bun run manifest verify` reads it as the
 default for its `--enforce` flag: no deployment command passes `--enforce`
@@ -391,13 +412,14 @@ The enforcement model this implies is: the owner signs the manifest locally,
 on their own machine, and commits the result; CI and the build only ever
 verify what is already committed, never sign. That model holds only if the
 owner's local build and CI's build agree on every post's normalised text —
-the same precondition as above, since `bun run manifest sign` and
-`bun run manifest verify` both read `.next/server/app/blog/*.html`, produced
-by the same `next build` either machine runs from the same committed
-source. The same precondition is what lets `bun run manifest verify` compare
-the committed `public/posts/<slug>.txt` against CI's own fresh build
-byte-for-byte rather than only by hash: it is the owner's local build, not
-CI's, that produces the committed `.txt` file, and the two are only
+the same precondition as above. The signing procedure passes the frozen
+`out/blog/*.html` to `bun run manifest sign`, and the deploy build passes its
+own `out/blog` to `bun run manifest verify`; without `--build-output` both
+read `.next/server/app/blog/*.html`. Each comes from a `next build` of the
+same committed source. The same precondition is what lets
+`bun run manifest verify` compare the `<slug>.txt` file against CI's own
+fresh build byte-for-byte rather than only by hash: it is the owner's local
+build, not CI's, that produces the committed `.txt` file, and the two are only
 guaranteed to agree because both come from the same `next build` run against
 the same committed source.
 
@@ -408,8 +430,8 @@ annotation and `sr-only` stripping, NFC, the one-`<article>` requirement),
 the four drift states, the three article-text states (`ok`, `missing`,
 `stale`, the last covering both a byte mismatch against a fresh build and a
 hash mismatch against the manifest), an orphaned `.txt` file, and the
-empty-post-set failure. There is no real signature to test against only
-the owner can produce one — so the signature tests generate an ephemeral
+empty-post-set failure. There is no real signature to test against, since only
+the owner can produce one, so the signature tests generate an ephemeral
 OpenPGP key at test time, sign a fixture manifest with it, and verify
 against that, following the precedent in `lib/openpgp-armor.test.ts`.
 Covered: a valid signature, a signature by a key that never signed the
@@ -428,7 +450,7 @@ have run first, the same convention the no-JS content tests use.
 each post, both carrying the post's sha-256 and the date the manifest
 holding it was signed. A citation to this site therefore states what the
 post said, not only where it lives: a reader resolves the digest against
-`/posts/<slug>.txt` and `/posts.asc` by the steps under Verifying above.
+`/posts/<slug>.txt` and `/posts.asc` by the steps on `/blog/verify-posts`.
 
 The digest attests the text as the manifest had it on the date printed
 beside it, and nothing more. Revising a post changes its digest, so a
@@ -455,10 +477,10 @@ superseded digest needs the signed manifest from that time, which this
 repository keeps in git history and does not publish.
 
 `bun run manifest verify` fails when a published post's current digest has
-no archived file (exit 2048), and when any archived file no longer hashes to
-the digest its own name claims (exit 4096). The second is the check that
-makes the archive worth citing: an archive nobody verifies is a promise, not
-a record.
+no archived file (exit 2048), and when any archived file, including one of a
+post no longer published, no longer hashes to the digest its own name claims
+(exit 4096). The second is the check that makes the archive worth citing: an
+archive nobody verifies is a promise, not a record.
 
 Archived revisions are served `immutable` with a one-year lifetime, as are
 the content-addressed images under `/img/`. These are the only route headers

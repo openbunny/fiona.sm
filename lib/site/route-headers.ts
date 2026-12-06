@@ -13,6 +13,14 @@ const crossOriginRead = [
   { key: "Access-Control-Allow-Origin", value: "*" },
   { key: "Cross-Origin-Resource-Policy", value: "cross-origin" },
 ]
+const htmlType = {
+  key: "Content-Type",
+  value: "text/html; charset=utf-8",
+}
+const plainTextType = {
+  key: "Content-Type",
+  value: "text/plain; charset=utf-8",
+}
 const postCanonical = {
   key: "Link",
   value: `<${siteOrigin}/blog/:slug>; rel="canonical"`,
@@ -31,6 +39,7 @@ export const htmlDocumentRoutes: readonly string[] = [
   "/",
   "/privacy",
   "/canary",
+  "/cv",
   "/blog",
   "/blog/page/:page",
   "/blog/:slug",
@@ -55,13 +64,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
   },
   {
     source: "/cv",
-    headers: [
-      { key: "Content-Security-Policy", value: cvCsp },
-      {
-        key: "Cache-Control",
-        value: "public, max-age=0, s-maxage=60, must-revalidate",
-      },
-    ],
+    headers: [{ key: "Content-Security-Policy", value: cvCsp }],
   },
   {
     source: "/",
@@ -89,18 +92,25 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
   {
     source: "/blog/:slug.txt",
     headers: [
+      plainTextType,
       { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
     ],
     unset: ["Link"],
   },
+  { source: "/blog/page/:page.txt", headers: [plainTextType] },
   ...htmlDocumentRoutes.map((source) => ({
     source,
     headers: [
+      htmlType,
       {
         key: "Cache-Control",
         value: "public, max-age=0, s-maxage=60, must-revalidate",
       },
     ],
+  })),
+  ...["/404", "/_not-found"].map((source) => ({
+    source,
+    headers: [htmlType],
   })),
   {
     source: "/fiona.asc",
@@ -120,10 +130,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
     source: "/canary.asc",
     headers: [
       ...crossOriginRead,
-      {
-        key: "Content-Type",
-        value: "text/plain; charset=utf-8",
-      },
+      plainTextType,
       {
         key: "Cache-Control",
         value: "public, max-age=300, must-revalidate",
@@ -134,10 +141,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
     source: "/posts.asc",
     headers: [
       ...crossOriginRead,
-      {
-        key: "Content-Type",
-        value: "text/plain; charset=utf-8",
-      },
+      plainTextType,
       {
         key: "Cache-Control",
         value: "public, max-age=300, must-revalidate",
@@ -147,10 +151,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
   {
     source: "/posts/:slug/:digest.txt",
     headers: [
-      {
-        key: "Content-Type",
-        value: "text/plain; charset=utf-8",
-      },
+      plainTextType,
       ...crossOriginRead,
       postCanonical,
       {
@@ -162,10 +163,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
   {
     source: "/posts/:slug.txt",
     headers: [
-      {
-        key: "Content-Type",
-        value: "text/plain; charset=utf-8",
-      },
+      plainTextType,
       ...crossOriginRead,
       postCanonical,
       {
@@ -210,10 +208,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
   {
     source: "/.well-known/openpgpkey/policy",
     headers: [
-      {
-        key: "Content-Type",
-        value: "text/plain; charset=utf-8",
-      },
+      plainTextType,
       ...crossOriginRead,
       {
         key: "Cache-Control",
@@ -225,10 +220,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
     source: "/canary/:date.asc",
     headers: [
       ...crossOriginRead,
-      {
-        key: "Content-Type",
-        value: "text/plain; charset=utf-8",
-      },
+      plainTextType,
       {
         key: "Cache-Control",
         value: "public, max-age=0, must-revalidate",

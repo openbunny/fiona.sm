@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -134,6 +134,9 @@ beforeAll(async () => {
     "inspect",
     'echo \'{"fingerprint":"ABCD","version":6,"keys":[{"fingerprint":"ABCD","algorithmId":31,"signing":true,"certification":true,"encryption":false}]}\''
   )
+  await mkdir(join(bin, "node_modules/.bin"), { recursive: true })
+  await tool("node_modules/.bin/good-rsopv", sop(rsopvVersion, binary))
+  await tool("node_modules/.bin/inspect", "echo '{}'")
 })
 
 afterAll(async () => {
@@ -263,6 +266,7 @@ describe("sopChecker", () => {
       ["good-rsopv", "old-sqop", /Sequoia 2\.5\.1/u],
       ["old-rsopv", "good-sqop", /rPGP 0\.21\.1/u],
       ["classic-rsopv", "good-sqop", /pqc feature/u],
+      ["node_modules/.bin/good-rsopv", "good-sqop", /inside node_modules/u],
     ] as const) {
       expect(await verify(rsopv, sqop)).toEqual({
         kind: "unavailable",
@@ -354,14 +358,16 @@ describe("sopChecker certificate inspection", () => {
       bytes
     )
 
-  it.each(["absent", "inspect-not-executable", "inspect-127"])(
-    "reports %s as an unavailable verifier",
-    async (inspector) => {
-      await expect(inspect(inspector)).rejects.toBeInstanceOf(
-        VerifierUnavailableError
-      )
-    }
-  )
+  it.each([
+    "absent",
+    "inspect-not-executable",
+    "inspect-127",
+    "node_modules/.bin/inspect",
+  ])("reports %s as an unavailable verifier", async (inspector) => {
+    await expect(inspect(inspector)).rejects.toBeInstanceOf(
+      VerifierUnavailableError
+    )
+  })
 
   it.each(["inspect-reject", "inspect-garbage"])(
     "reports output of %s as a malformed certificate",

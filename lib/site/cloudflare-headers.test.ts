@@ -86,7 +86,9 @@ describe("cloudflareHeaders", () => {
     expect(
       servedHeaders(headers, "/cv.pdf").get("content-disposition")
     ).toEqual(['inline; filename="fiona-cv.pdf"'])
-    expect(servedHeaders(headers, "/cv").get("content-type")).toBe(undefined)
+    expect(servedHeaders(headers, "/cv").get("content-type")).toEqual([
+      "text/html; charset=utf-8",
+    ])
     expect(servedHeaders(headers, "/cv").get("content-disposition")).toBe(
       undefined
     )
@@ -111,6 +113,39 @@ describe("cloudflareHeaders", () => {
     expect(
       servedHeaders(headers, "/canary/2020-01-01.asc").get("cache-control")
     ).toEqual(["public, max-age=0, must-revalidate"])
+  })
+
+  it("labels every html document utf-8 html, and its navigation payload plain text", () => {
+    const headers = cloudflareHeaders()
+
+    for (const page of [
+      "/",
+      "/privacy",
+      "/canary",
+      "/cv",
+      "/blog",
+      "/blog/page/2",
+      "/blog/tickerbox-cli",
+      "/blog/verify-posts",
+    ]) {
+      expect(servedHeaders(headers, page).get("content-type"), page).toEqual([
+        "text/html; charset=utf-8",
+      ])
+    }
+    for (const payload of ["/blog/tickerbox-cli.txt", "/blog/page/2.txt"]) {
+      expect(
+        servedHeaders(headers, payload).get("content-type"),
+        payload
+      ).toEqual(["text/plain; charset=utf-8"])
+    }
+  })
+
+  it("caches the hashed build assets immutably", () => {
+    expect(
+      servedHeaders(cloudflareHeaders(), "/_next/static/chunks/app.js").get(
+        "cache-control"
+      )
+    ).toEqual(["public, max-age=31536000, immutable"])
   })
 
   it("serves each route its own value of every overridden header", () => {

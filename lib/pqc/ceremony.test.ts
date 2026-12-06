@@ -15,7 +15,6 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   type FinalizeDeps,
   resignCommands,
-  certificatePath,
   finalizeStaging,
   checkedPin,
   freezeInputs,
@@ -37,6 +36,7 @@ import {
   type ClassicalProfile,
   type ParsedPolicy,
   artifactSignaturePath,
+  certificatePath,
   sha256Hex,
 } from "@/lib/pqc/policy"
 

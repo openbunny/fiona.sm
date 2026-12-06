@@ -26,11 +26,18 @@ export function withCspMeta(html: string): string {
   if (cspMetaOf(html) !== undefined) {
     throw new Error("The page already carries a CSP meta element.")
   }
-  const head = html.search(/<head[\s>]/u)
-  if (head === -1) {
-    throw new Error("The page has no <head> to carry its CSP meta element.")
+  const charset = /<meta charset="utf-8"\s*\/?>/iu.exec(html)
+  if (charset === null) {
+    throw new Error(
+      'The page has no <meta charset="utf-8"> to place its CSP meta element after.'
+    )
+  }
+  const at = charset.index + charset[0].length
+  if (/<(?:script|style|link)[\s/>]/iu.test(html.slice(0, at))) {
+    throw new Error(
+      "A script, style or link element precedes the page's <meta charset>, outside the CSP meta element placed after it."
+    )
   }
   const policy = withScriptHashes(headerScriptSrc(), inlineScriptHashes(html))
-  const at = html.indexOf(">", head) + 1
   return `${html.slice(0, at)}<meta http-equiv="Content-Security-Policy" content="${policy}">${html.slice(at)}`
 }

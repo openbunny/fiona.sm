@@ -92,17 +92,25 @@ describe("link headers", () => {
 })
 
 describe("route cache policy", () => {
-  it("gives every published post the same document policy", () => {
+  it("gives every published post and the cv page the same document policy", () => {
     expect(htmlDocumentRoutes).toContain("/blog/:slug")
+    expect(htmlDocumentRoutes).toContain("/cv")
   })
 
-  it.each([...htmlDocumentRoutes, "/cv"])(
+  it.each(htmlDocumentRoutes)(
     "never serves the %s document from a stale cache",
     (source) => {
       const document = cacheControlOf(source)
 
       expect(document).toBe("public, max-age=0, s-maxage=60, must-revalidate")
       expect(document).not.toContain("stale-while-revalidate")
+    }
+  )
+
+  it.each(htmlDocumentRoutes)(
+    "labels the %s document utf-8 html, so no reader sniffs its encoding",
+    (source) => {
+      expect(contentTypeOf(source)).toBe("text/html; charset=utf-8")
     }
   )
 
@@ -166,7 +174,6 @@ describe("route cache policy", () => {
   })
 
   it("serves a CV page and keeps the original PDF available inline", () => {
-    expect(contentTypeOf("/cv")).toBe("")
     expect(cacheControlOf("/cv")).toBe(
       "public, max-age=0, s-maxage=60, must-revalidate"
     )

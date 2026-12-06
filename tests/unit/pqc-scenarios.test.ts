@@ -565,7 +565,7 @@ describe("after activation", () => {
   it("requires both the outgoing and incoming key to sign a rotation", async () => {
     const { files, one } = await epochOne()
     const replacementCert = certificate(replacement, 31, 6)
-    const path = `/crypto/keys/${replacement}.asc`
+    const path = `/crypto/keys/${replacement}/${sha256Hex(replacementCert)}.asc`
     files.set(path, replacementCert)
     const rotated = nextPolicy(one, {
       identities: one.policy.identities.map((identity) =>
@@ -757,7 +757,7 @@ describe("coverage of the remaining codes", () => {
     const { files, plan } = await activatedSite()
     const one = plan.policy
     const weaker = certificate(replacement, 30, 6)
-    const path = `/crypto/keys/${replacement}.asc`
+    const path = `/crypto/keys/${replacement}/${sha256Hex(weaker)}.asc`
     files.set(path, weaker)
     const downgraded = nextPolicy(one, {
       identities: one.policy.identities.map((identity) =>

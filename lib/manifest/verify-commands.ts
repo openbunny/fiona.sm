@@ -3,6 +3,7 @@ import {
   httpsOriginBase,
   independentFingerprintNote,
   signedFileSteps,
+  signedTextName,
 } from "@/lib/canary/verify-commands"
 
 const slugPattern = /^[a-z0-9-]+$/
@@ -18,7 +19,7 @@ export function manifestVerifySteps(
     fingerprint,
     "posts.asc",
     "post content manifest",
-    "print the fingerprint and compare it with the key fingerprint line the manifest itself prints, and with a source that is not this site."
+    "print the fingerprint and compare it with a source that is not this site."
   )
 }
 
@@ -39,10 +40,15 @@ export function articleTextVerifySteps(
     throw new Error(`Invalid slug: ${slug}`)
   }
 
+  const manifest = signedTextName("posts.asc")
   return [
     {
-      command: `curl -fsS ${base}/posts/${slug}.txt | shasum -a 256`,
-      comment: `fetch "${slug}"'s published article text and hash it; compare the digest with its line in /posts.asc.`,
+      command: `curl -fsS -O ${base}/posts/${slug}.txt`,
+      comment: `fetch "${slug}"'s published article text into the directory that holds ${manifest}.`,
+    },
+    {
+      command: `grep -E '^[0-9a-f]{64}  ${slug}$' ${manifest} | sed 's/$/.txt/' | shasum -a 256 -c`,
+      comment: `check the text against the digest the signed manifest gives "${slug}". the line must end in OK. if ${manifest} is missing because the manifest did not verify, or has no line for "${slug}", shasum finds no checksum lines and fails.`,
     },
   ]
 }

@@ -35,15 +35,50 @@ gpg --batch --armor --export "$primary" >"$work/owner.asc"
 
 GNUPGHOME="$stranger" fixture_gpg --quick-generate-key 'stranger fixture <stranger@fixture.invalid>' ed25519 sign never
 GNUPGHOME="$stranger" gpg --batch --armor --export stranger@fixture.invalid >"$work/stranger.asc"
+strange=$(GNUPGHOME="$stranger" fingerprints stranger@fixture.invalid | head -n 1)
+
+commit() {
+  local signer=$1 path
+  shift
+  for path in "$@"; do
+    mkdir -p -- "$(dirname -- "$path")"
+    echo "$RANDOM" >>"$path"
+    git add -- "$path"
+  done
+  local signing=(-c commit.gpgsign=false)
+  case $signer in
+    owner) signing=(-c user.signingkey="$subkey!" -c commit.gpgsign=true) ;;
+    stranger) signing=(-c gpg.program="$work/stranger-gpg" -c user.signingkey="$strange!" -c commit.gpgsign=true) ;;
+  esac
+  git -c user.name=fixture -c user.email=owner@fixture.invalid "${signing[@]}" commit -q --allow-empty -m fixture
+  git rev-parse HEAD
+}
+printf '#!/usr/bin/env bash\nGNUPGHOME=%q exec gpg "$@"\n' "$stranger" >"$work/stranger-gpg"
+chmod +x "$work/stranger-gpg"
 
 git init -q "$work/repository"
 cd "$work/repository"
-commit() {
-  git -c user.name=fixture -c user.email=owner@fixture.invalid "$@" commit -q --allow-empty -m fixture
-  git rev-parse HEAD
-}
-signed=$(commit -c user.signingkey="$subkey!" -c commit.gpgsign=true)
-unsigned=$(commit -c commit.gpgsign=false)
+signed=$(commit owner)
+unsigned=$(commit none)
+commit none public/cv.pdf >/dev/null
+after_cv=$(commit owner)
+git branch passing "$after_cv"
+commit none README.md >/dev/null
+after_other=$(commit owner)
+past_previous=$(commit owner)
+commit none public/cv.pdf README.md >/dev/null
+after_mixed=$(commit owner)
+commit stranger README.md >/dev/null
+after_foreign=$(commit owner)
+rm public/cv.pdf
+ln -s ../README.md public/cv.pdf
+git add public/cv.pdf
+git -c user.name=fixture -c user.email=owner@fixture.invalid -c commit.gpgsign=false commit -q -m fixture
+after_symlink=$(commit owner)
+git switch -q --orphan unsigned-root
+commit none README.md >/dev/null
+after_unsigned_root=$(commit owner)
+git clone -q --depth 1 --branch passing --no-local "file://$work/repository" "$work/shallow"
 
 failures=0
 expect() {
@@ -62,5 +97,14 @@ expect 1 "another key's certificate" "$work/stranger.asc" "$subkey" "$signed"
 expect 1 "an unsigned commit" "$work/owner.asc" "$subkey" "$unsigned"
 expect 1 "a missing certificate" "$work/absent.asc" "$subkey" "$signed"
 expect 2 "a short fingerprint" "$work/owner.asc" "${subkey:24}" "$signed"
+expect 0 "an unsigned empty and an unsigned cv-only commit behind the head" "$work/owner.asc" "$subkey" "$after_cv"
+expect 1 "an unsigned commit outside public/cv.pdf behind the head" "$work/owner.asc" "$subkey" "$after_other"
+expect 0 "an unsigned commit behind the previous owner-signed commit" "$work/owner.asc" "$subkey" "$past_previous"
+expect 1 "an unsigned commit changing public/cv.pdf and another file" "$work/owner.asc" "$subkey" "$after_mixed"
+expect 1 "another key's commit outside public/cv.pdf" "$work/owner.asc" "$subkey" "$after_foreign"
+expect 1 "an unsigned commit turning public/cv.pdf into a symlink" "$work/owner.asc" "$subkey" "$after_symlink"
+expect 1 "an unsigned root commit" "$work/owner.asc" "$subkey" "$after_unsigned_root"
+cd "$work/shallow"
+expect 1 "a shallow clone" "$work/owner.asc" "$subkey" "$after_cv"
 if ((failures > 0)); then exit 1; fi
-echo "owner-signed head: 7 cases passed"
+echo "owner-signed head: 15 cases passed"

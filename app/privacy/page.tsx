@@ -105,7 +105,7 @@ export default function PrivacyPage(): ReactElement {
               subdomains and preload, framing denied, and a content policy that
               loads styles and fonts from this origin. scripts come from this
               origin except the cloudflare web analytics beacon at
-              static.cloudflareinsights.com. connections are allowed to this
+              static.cloudflareinsights.com. page scripts may connect to this
               origin only. static artifacts carry public cache lifetimes. what
               the platform logs about the requests it serves, and how long it
               keeps those logs, is vendor-operated; see the{" "}

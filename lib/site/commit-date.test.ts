@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process"
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { executablePath } from "@/lib/executable-path"
 import { siteLastChangedAt } from "@/lib/site/commit-date"
 
 const syntheticCommitDate = "2019-03-04T05:06:07+00:00"
@@ -92,7 +93,7 @@ describe("siteLastChangedAt when no commit is resolvable at all", () => {
     expect(isolated.siteLastChangedAt()).toBe("2019-03-04T05:06:07Z")
     expect(calls).toEqual([
       [
-        "git",
+        executablePath("git"),
         ["log", "-1", "--format=%cI", selected],
         { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
       ],

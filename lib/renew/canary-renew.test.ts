@@ -30,19 +30,15 @@ import {
   renewCanary,
   type RenewDeps,
 } from "@/lib/renew/canary-renew"
+import { confirmationDepth } from "@/lib/renew/monero"
 import { signingLockName } from "@/lib/renew/signing-lock"
 import { nowIsoUtc, todayIsoUtc } from "@/lib/iso-date"
 import { wkdKeyHref, wkdPolicyHref } from "@/lib/publish/wkd"
 
-const topBlockHash =
+const blockHash =
   "55e6d6a1c45bdcd1926b3253150b236d11e25bab4bc67b9fac18bc9ca04db2a8"
 
 const renewedHeight = canary.moneroBlockHeight + 1
-
-const fixture = {
-  height: renewedHeight + 1,
-  top_block_hash: topBlockHash,
-}
 
 const rotatedFingerprint = "F39854405552A54D3503D0F65E86E684E851380C"
 const outgoingStatement = "-----BEGIN PGP SIGNED MESSAGE-----\nouting\n"
@@ -159,8 +155,8 @@ function stubDeps(
     sleep: async (milliseconds) => {
       sleeps.push(milliseconds)
     },
-    fetchLatestBlock: async () => ({
-      hash: topBlockHash,
+    fetchConfirmedBlock: async () => ({
+      hash: blockHash,
       height: renewedHeight,
     }),
     cardSigningKey: async () => {
@@ -179,6 +175,7 @@ function stubDeps(
       ),
       signatureCreatedAt: nowIsoUtc(),
     }),
+    canonicalArmor: async (armored) => armored,
     fingerprintFromPublicKey: async () => canary.fingerprint,
     algorithmFromPublicKey: async () => "Ed25519",
     binaryFromPublicKey: async () => new Uint8Array([0x98, 0x33, 0x16]),
@@ -352,10 +349,10 @@ describe("renewCanary", () => {
     const root = fixtureRoot()
     const fetchInstants: string[] = []
     const { deps, signed } = stubDeps(root, {
-      fetchLatestBlock: async (checkedAt) => {
+      fetchConfirmedBlock: async (checkedAt) => {
         fetchInstants.push(String(checkedAt))
         vi.setSystemTime(new Date("2026-08-26T12:01:00Z"))
-        return { hash: topBlockHash, height: renewedHeight }
+        return { hash: blockHash, height: renewedHeight }
       },
       cardSigningKey: async () => {
         vi.setSystemTime(new Date("2026-08-26T12:02:00Z"))
@@ -436,30 +433,24 @@ describe("renewCanary", () => {
     )
   })
 
-  it("returns plaintext on dry-run with the latest monero block hash", async () => {
-    vi.stubGlobal(
-      "fetch",
-      async (input: string | URL | Request) =>
-        new Response(
-          JSON.stringify(
-            String(input).includes("json_rpc")
-              ? {
-                  result: {
-                    block_header: {
-                      hash: topBlockHash,
-                      height: fixture.height - 1,
-                      timestamp: Math.floor(Date.now() / 1000) - 60,
-                    },
-                  },
-                }
-              : fixture
-          ),
-          {
-            status: 200,
-            headers: { "content-type": "application/json" },
-          }
-        )
-    )
+  it("returns plaintext on dry-run with the confirmed monero block hash", async () => {
+    const block = {
+      hash: blockHash,
+      height: renewedHeight,
+      timestamp: Math.floor(Date.now() / 1000) - 20 * 60,
+    }
+    vi.stubGlobal("fetch", async (input: string | URL | Request) => {
+      const url = String(input)
+      const body = url.includes("json_rpc")
+        ? { result: { block_header: block } }
+        : url.includes("/blocks/")
+          ? [block]
+          : { height: renewedHeight + 1 + confirmationDepth }
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    })
 
     const text = await renewCanary({
       days: 90,
@@ -469,7 +460,7 @@ describe("renewCanary", () => {
 
     expect(text).toContain("i am fiona <mail@fiona.sm>.")
     expect(text).toContain(`proof of date: monero block ${renewedHeight}`)
-    expect(text).toContain(topBlockHash)
+    expect(text).toContain(blockHash)
     expect(text).not.toContain("BEGIN PGP SIGNATURE")
     expect(text).not.toContain("headline")
   })
@@ -507,7 +498,7 @@ describe("renewCanary", () => {
 
     await expect(
       renewCanary({ days: 90, dryRun: true, rotate: false })
-    ).rejects.toThrow(/Failed to fetch latest block hash/)
+    ).rejects.toThrow(/Failed to fetch the chain tip/)
   })
 
   it("writes every published file, archives the outgoing pair, and leaves no staged file", async () => {
@@ -542,7 +533,7 @@ describe("renewCanary", () => {
     expect(read(root, "lib/canary/canary.ts")).toContain(
       `moneroBlockHeight: ${renewedHeight}`
     )
-    expect(read(root, "lib/canary/canary.ts")).toContain(topBlockHash)
+    expect(read(root, "lib/canary/canary.ts")).toContain(blockHash)
     expect(read(root, "public/canary.asc")).toContain(
       "previous statement: sha256:"
     )
@@ -551,7 +542,7 @@ describe("renewCanary", () => {
     expect(read(root, "README.md")).toContain(
       `Proof of date: Monero block ${renewedHeight}`
     )
-    expect(read(root, "README.md")).toContain(topBlockHash)
+    expect(read(root, "README.md")).toContain(blockHash)
     expect(read(root, "README.md")).toContain(`"height":${renewedHeight}`)
     expect(read(root, "README.md")).toContain(
       `https://xmrchain.net/block/${renewedHeight}`
@@ -784,8 +775,8 @@ describe("renewCanary", () => {
   it("rejects a stale monero block before the card is queried", async () => {
     const root = fixtureRoot()
     const { deps, cardQueries } = stubDeps(root, {
-      fetchLatestBlock: async () => ({
-        hash: topBlockHash,
+      fetchConfirmedBlock: async () => ({
+        hash: blockHash,
         height: canary.moneroBlockHeight,
       }),
     })
@@ -797,8 +788,8 @@ describe("renewCanary", () => {
   it("rejects an implausible monero advance before the card is queried", async () => {
     const root = fixtureRoot()
     const { deps, cardQueries, signed } = stubDeps(root, {
-      fetchLatestBlock: async () => ({
-        hash: topBlockHash,
+      fetchConfirmedBlock: async () => ({
+        hash: blockHash,
         height: canary.moneroBlockHeight + 10_000_000,
       }),
     })
@@ -815,7 +806,7 @@ describe("renewCanary", () => {
     const height = canary.moneroBlockHeight + 1020
     const root = fixtureRoot()
     const { deps } = stubDeps(root, {
-      fetchLatestBlock: async () => ({ hash: topBlockHash, height }),
+      fetchConfirmedBlock: async () => ({ hash: blockHash, height }),
     })
 
     await renewCanary(live, deps)
@@ -1122,6 +1113,55 @@ describe("renewCanary", () => {
     expect(cardQueries).toEqual([])
     expect(signed).toEqual([])
     expect(read(root, "public/canary.asc")).toBe(outgoingStatement)
+  })
+
+  it("refuses before the card query when an interrupted renewal left a staged file", async () => {
+    const root = fixtureRoot()
+    writeFileSync(join(root, "README.md.tmp"), "staged by an interrupted run")
+    const { deps, signed, cardQueries } = stubDeps(root)
+
+    const message = await rejectionMessage(renewCanary(live, deps))
+
+    expect(message).toContain("A previous renewal was interrupted")
+    expect(message).toContain(join(root, "README.md.tmp"))
+    expect(message).toContain("Delete each file above")
+    expect(cardQueries).toEqual([])
+    expect(signed).toEqual([])
+    expect(read(root, "README.md.tmp")).toBe("staged by an interrupted run")
+  })
+
+  it("refuses before either touch when the certificate is not in gpg's armor", async () => {
+    const root = fixtureRoot()
+    const { deps, signed } = stubDeps(root, {
+      canonicalArmor: async (armored) =>
+        armored === publicKeyArmor ? `${armored}canonical\n` : armored,
+    })
+
+    const message = await rejectionMessage(renewCanary(live, deps))
+
+    expect(message).toContain(
+      "public/fiona.asc would not be in the canonical armor"
+    )
+    expect(message).toContain("Nothing has been signed.")
+    expect(signed).toEqual([])
+    expect(read(root, "public/fiona.asc")).toBe(outgoingKey)
+  })
+
+  it("writes nothing and asks for no second touch when a signature comes back outside gpg's armor", async () => {
+    const root = fixtureRoot()
+    const { deps, signed } = stubDeps(root, {
+      canonicalArmor: async (armored) => armored.replace("\nstub\n", "\n"),
+    })
+
+    const message = await rejectionMessage(renewCanary(live, deps))
+
+    expect(message).toContain(
+      "public/canary.asc would not be in the canonical armor"
+    )
+    expect(message).toContain("Nothing was written.")
+    expect(signed).toEqual(["public/canary.asc"])
+    expect(read(root, "public/canary.asc")).toBe(outgoingStatement)
+    expect(stagedFiles(root)).toEqual([])
   })
 })
 

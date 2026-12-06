@@ -125,7 +125,7 @@ const policySchema = z
       if (
         mail &&
         mail.certificate !==
-          `/crypto/keys/${mail.fingerprint}/${mail.certificateSha256}.asc`
+          certificatePath(mail.fingerprint, mail.certificateSha256)
       )
         issue(
           "correspondence certificate path must name its primary fingerprint and digest"
@@ -174,6 +174,15 @@ const policySchema = z
         (identity.role !== "classical" || policy.phase !== "legacy")
       ) {
         issue(`${identity.role} identity certificate pin is missing`)
+      }
+      if (
+        identity.certificateSha256 !== null &&
+        identity.certificate !==
+          certificatePath(identity.fingerprint, identity.certificateSha256)
+      ) {
+        issue(
+          `${identity.role} identity certificate path must name its primary fingerprint and digest`
+        )
       }
     }
     const paths = policy.artifacts.map((artifact) => artifact.path)
@@ -300,6 +309,10 @@ export function policySignaturePath(epoch: number, fingerprint: string) {
 
 export function artifactSignaturePath(artifact: string, fingerprint: string) {
   return `/crypto/signatures${artifact}.${fingerprint}.sig`
+}
+
+export function certificatePath(fingerprint: string, sha256: string) {
+  return `/crypto/keys/${fingerprint}/${sha256}.asc`
 }
 
 export function policyPath(epoch: number) {

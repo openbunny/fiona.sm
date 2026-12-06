@@ -30,11 +30,12 @@ ${input.moneroBlockHash}
 \`\`\`
 
 That block did not exist until it was mined, so the pairing puts a floor under
-the signing time: the statement cannot have been written before that block. The
-number is the height of the top block itself, **not** the chain height a daemon
-reports in its \`height\` field -- chain height is one greater, and quoting it
-names a block nobody had mined yet. Ask any public Monero node whether that
-height carries that hash:
+the signing time: the statement cannot have been written before that block.
+Renewal quotes the block ten below the chain tip, about 20 minutes deep, so a
+reorganisation of the newest blocks cannot replace it after signing. The number
+is that block's own height, not the chain height a daemon reports in its
+\`height\` field. Ask any public Monero node whether that height carries that
+hash:
 
 \`\`\`bash
 curl --max-time 20 -s https://xmr-node.cakewallet.com:18081/json_rpc \\

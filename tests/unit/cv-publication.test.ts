@@ -2,6 +2,8 @@ import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
+import { pdfActiveContent } from "@/lib/publish/pdf-active-content"
+
 const redirects = readFileSync("public/_redirects", "utf8").trim().split("\n")
 
 describe("cv publication", () => {
@@ -30,5 +32,9 @@ describe("cv publication", () => {
     const pdf = readFileSync("public/cv.pdf")
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-")
     expect(pdf.length).toBeGreaterThan(1024)
+  })
+
+  it("publishes a PDF with no active content", () => {
+    expect(pdfActiveContent(readFileSync("public/cv.pdf"))).toEqual([])
   })
 })

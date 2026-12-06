@@ -24,8 +24,17 @@ const gpg = vi.hoisted(() => {
   const calls: string[] = []
   const stdout = new Map<string, string>()
   const failing = new Set<string>()
-  return { calls, stdout, failing }
+  return { calls, stdout, failing, installed: true }
 })
+
+const gpgPath = "/nix/store/gnupg/bin/gpg"
+
+vi.mock("@/lib/executable-path", () => ({
+  executablePath: (name: string) => {
+    if (!gpg.installed) throw new Error(`${name} is not on PATH`)
+    return `/nix/store/gnupg/bin/${name}`
+  },
+}))
 
 vi.mock("execa", () => ({
   execa: async (file: string, args: readonly string[]) => {
@@ -55,6 +64,7 @@ beforeEach(() => {
   gpg.calls.length = 0
   gpg.stdout.clear()
   gpg.failing.clear()
+  gpg.installed = true
 })
 
 describe("cardSigningKey", () => {
@@ -62,13 +72,20 @@ describe("cardSigningKey", () => {
     gpg.stdout.set("--card-status", cardStatus)
 
     await expect(cardSigningKey()).resolves.toBe(fingerprint)
-    expect(gpg.calls).toStrictEqual(["gpg --with-colons --card-status"])
+    expect(gpg.calls).toStrictEqual([`${gpgPath} --with-colons --card-status`])
   })
 
   it("tells the operator to insert the card when gpg finds none", async () => {
     gpg.failing.add("--card-status")
 
     await expect(cardSigningKey()).rejects.toThrow(/insert the canary YubiKey/i)
+  })
+
+  it("names a missing gpg rather than a missing card", async () => {
+    gpg.installed = false
+
+    await expect(cardSigningKey()).rejects.toThrow("gpg is not on PATH")
+    expect(gpg.calls).toStrictEqual([])
   })
 
   it("tells the operator to insert the card when gpg reports no card", async () => {
@@ -90,7 +107,7 @@ describe("clearsignWithCard", () => {
 
     expect(signed).toContain("BEGIN PGP SIGNED MESSAGE")
     expect(gpg.calls[0]).toBe(
-      `gpg --with-colons --list-secret-keys ${fingerprint}`
+      `${gpgPath} --with-colons --list-secret-keys ${fingerprint}`
     )
     expect(gpg.calls.some((call) => call.includes("--clearsign"))).toBe(true)
   })
@@ -102,6 +119,15 @@ describe("clearsignWithCard", () => {
       clearsignWithCard("statement", fingerprint, "public/canary.asc")
     ).rejects.toThrow(/not held on an OpenPGP card/)
     expect(gpg.calls.some((call) => call.includes("--clearsign"))).toBe(false)
+  })
+
+  it("names a missing gpg rather than a missing secret key", async () => {
+    gpg.installed = false
+
+    await expect(
+      clearsignWithCard("statement", fingerprint, "public/canary.asc")
+    ).rejects.toThrow("gpg is not on PATH")
+    expect(gpg.calls).toStrictEqual([])
   })
 
   it("refuses to sign when gpg has no secret key at all", async () => {

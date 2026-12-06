@@ -9,6 +9,7 @@ const root = process.cwd()
 const script = join(root, "scripts/check-pinned-deps.ts")
 const timeout = 120_000
 const fixtures: string[] = []
+const sha = "0123456789abcdef0123456789abcdef01234567"
 
 afterEach(() => {
   for (const dir of fixtures.splice(0)) {
@@ -101,17 +102,42 @@ describe("check-pinned-deps", () => {
   )
 
   it(
-    "does not flag a git dependency pinned to a full 40-character commit SHA",
+    "does not flag a git+https GitHub dependency pinned to a full commit SHA",
     async () => {
       const dir = fixtureDir({
         dependencies: {
-          "example-tool":
-            "git+https://example.com/example-tool.git#0123456789abcdef0123456789abcdef01234567",
+          "with-suffix": `git+https://github.com/example/tool.git#${sha}`,
+          "without-suffix": `git+https://github.com/example/tool#${sha}`,
         },
       })
       const result = await run(dir)
       expect(result.exitCode).toBe(0)
       expect(result.stderr).toBe("")
+    },
+    timeout
+  )
+
+  it(
+    "exits 1 for a SHA-pinned git dependency on any other host or form",
+    async () => {
+      const rejected = {
+        "other-host": `git+https://example.com/example/tool.git#${sha}`,
+        "lookalike-host": `git+https://github.com.example.com/example/tool.git#${sha}`,
+        "with-userinfo": `git+https://user@github.com/example/tool.git#${sha}`,
+        "plain-https": `https://github.com/example/tool.git#${sha}`,
+        ssh: `git+ssh://git@github.com/example/tool.git#${sha}`,
+        shorthand: `github:example/tool#${sha}`,
+        "short-sha": "git+https://github.com/example/tool.git#0123456",
+        branch: "git+https://github.com/example/tool.git#main",
+      }
+      const dir = fixtureDir({ dependencies: rejected })
+      const result = await run(dir)
+      expect(result.exitCode).toBe(1)
+      for (const [name, version] of Object.entries(rejected)) {
+        expect(result.stderr).toContain(
+          `dependencies pins ${name} to "${version}"`
+        )
+      }
     },
     timeout
   )
@@ -125,6 +151,52 @@ describe("check-pinned-deps", () => {
       const result = await run(dir)
       expect(result.exitCode).toBe(0)
       expect(result.stderr).toBe("")
+    },
+    timeout
+  )
+
+  it(
+    "does not flag exact overrides and resolutions, nested ones included",
+    async () => {
+      const dir = fixtureDir({
+        dependencies: { react: "19.2.8" },
+        overrides: {
+          katex: "0.19.1",
+          "minimatch@>=7": "11.0.10",
+          parent: { ".": "1.0.0", child: "2.0.0" },
+        },
+        resolutions: { sharp: "0.35.6" },
+      })
+      const result = await run(dir)
+      expect(result.exitCode).toBe(0)
+      expect(result.stderr).toBe("")
+    },
+    timeout
+  )
+
+  it(
+    "exits 1 naming the path for a range in overrides or resolutions",
+    async () => {
+      const dir = fixtureDir({
+        dependencies: { react: "19.2.8" },
+        overrides: {
+          katex: "^0.19.1",
+          parent: { ".": "^1.0.0", child: { grandchild: "~2.0.0" } },
+          reference: "$react",
+          number: 1,
+        },
+        resolutions: { sharp: "latest" },
+      })
+      const result = await run(dir)
+      expect(result.exitCode).toBe(1)
+      expect(result.stderr).toContain('overrides pins katex to "^0.19.1"')
+      expect(result.stderr).toContain('overrides pins parent to "^1.0.0"')
+      expect(result.stderr).toContain(
+        'overrides pins parent > child > grandchild to "~2.0.0"'
+      )
+      expect(result.stderr).toContain('overrides pins reference to "$react"')
+      expect(result.stderr).toContain("overrides pins number to 1")
+      expect(result.stderr).toContain('resolutions pins sharp to "latest"')
     },
     timeout
   )

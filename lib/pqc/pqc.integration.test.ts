@@ -28,6 +28,7 @@ import { type Evaluation, evaluate } from "@/lib/pqc/evaluate"
 import {
   type ParsedPolicy,
   type TrustPolicy,
+  certificatePath,
   parsePolicy,
   serializePolicy,
 } from "@/lib/pqc/policy"
@@ -749,7 +750,6 @@ describe("RFC 9980 activation with two independent implementations", () => {
     } finally {
       await writeFile(path, saved)
     }
-    const certPath = (await import("@/lib/pqc/ceremony")).certificatePath
     const published = await evaluate({
       anchor,
       reader: localSite(site),
@@ -757,7 +757,7 @@ describe("RFC 9980 activation with two independent implementations", () => {
       now,
     })
     expect(published.status).toBe("authenticated")
-    expect(certPath("x", "y")).toBe("/crypto/keys/x/y.asc")
+    expect(certificatePath("x", "y")).toBe("/crypto/keys/x/y.asc")
   }, 300_000)
 })
 

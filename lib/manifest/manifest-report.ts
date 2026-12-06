@@ -12,7 +12,7 @@ export const manifestExitCode = {
   noPublishedPosts: 128,
   articleTextMissing: 256,
   articleTextStale: 512,
-  articleTextOrphan: 1024,
+  articleTextStray: 1024,
   archiveMissing: 2048,
   archiveCorrupt: 4096,
 } as const
@@ -86,9 +86,9 @@ export function manifestStateMessages(state: ManifestGateState): string[] {
     ].filter((message): message is string => message !== undefined)
   )
 
-  const orphanMessages = state.orphanArticleTextFiles.map(
-    (slug) =>
-      `public/posts/${slug}.txt exists but "${slug}" is not published. Delete it, or restore the post in lib/blog/posts.ts.`
+  const strayMessages = state.strayArticleTextEntries.map(
+    (path) =>
+      `${path} is neither a published post's current text (\`<slug>.txt\`) nor an archived revision named by its own sha-256 (\`<slug>/<sha-256>.txt\`). Delete it, or restore the post in lib/blog/posts.ts if it is the current text of a post that was unpublished.`
   )
 
   const corruptMessages = state.corruptArchiveFiles.map(
@@ -96,7 +96,7 @@ export function manifestStateMessages(state: ManifestGateState): string[] {
       `${path} does not hash to the digest its name claims. An archived revision is addressed by its own sha-256, so a file that no longer matches is either corrupt or was not written by \`bun run manifest generate\`. Restore it, or delete it if no citation can reach it.`
   )
 
-  return [...driftMessages, ...orphanMessages, ...corruptMessages]
+  return [...driftMessages, ...strayMessages, ...corruptMessages]
 }
 
 export function manifestStateExitCode(state: ManifestGateState): number {
@@ -116,9 +116,9 @@ export function manifestStateExitCode(state: ManifestGateState): number {
     return manifestExitCode.noPublishedPosts
   }
 
-  const orphanCode =
-    (state.orphanArticleTextFiles.length > 0
-      ? manifestExitCode.articleTextOrphan
+  const treeCode =
+    (state.strayArticleTextEntries.length > 0
+      ? manifestExitCode.articleTextStray
       : manifestExitCode.clean) |
     (state.corruptArchiveFiles.length > 0
       ? manifestExitCode.archiveCorrupt
@@ -152,7 +152,7 @@ export function manifestStateExitCode(state: ManifestGateState): number {
     }
 
     return next
-  }, orphanCode)
+  }, treeCode)
 }
 
 export function manifestProcessExitCode(code: number): number {

@@ -4,6 +4,7 @@ import {
   readCleartextMessage,
   readKeys,
   readSignature,
+  unarmor,
   verify,
 } from "openpgp"
 import type { Key, KeyID } from "openpgp"
@@ -13,6 +14,10 @@ const signatureBegin = "-----BEGIN PGP SIGNATURE-----"
 const signatureEnd = "-----END PGP SIGNATURE-----"
 const publicKeyBegin = "-----BEGIN PGP PUBLIC KEY BLOCK-----"
 const publicKeyEnd = "-----END PGP PUBLIC KEY BLOCK-----"
+
+const armorLineLength = 64
+const crc24Init = 0xb704ce
+const crc24Polynomial = 0x1864cfb
 
 const parserLimits = {
   maxDecompressedMessageSize: 4 * 1024 * 1024,
@@ -275,6 +280,78 @@ export async function verifiedClearsignedArmor(
 ): Promise<string> {
   const { armored } = await verifyClearsignedBlock(clearsigned, armoredKey)
   return armored
+}
+
+function crc24(bytes: Uint8Array): Uint8Array {
+  let crc = crc24Init
+  for (const byte of bytes) {
+    crc ^= byte << 16
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc <<= 1
+      if (crc & 0x1000000) crc ^= crc24Polynomial
+    }
+  }
+  return Uint8Array.of((crc >> 16) & 0xff, (crc >> 8) & 0xff, crc & 0xff)
+}
+
+function armorBlock(label: string, bytes: Uint8Array): string {
+  const body = Buffer.from(bytes).toString("base64")
+  const lines: string[] = []
+  for (let index = 0; index < body.length; index += armorLineLength) {
+    lines.push(body.slice(index, index + armorLineLength))
+  }
+  return [
+    `-----BEGIN PGP ${label}-----`,
+    "",
+    ...lines,
+    `=${Buffer.from(crc24(bytes)).toString("base64")}`,
+    `-----END PGP ${label}-----`,
+    "",
+  ].join("\n")
+}
+
+function dashEscaped(text: string): string {
+  return text
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+$/, ""))
+    .map((line) => (/^(?:-|From )/.test(line) ? `- ${line}` : line))
+    .join("\n")
+}
+
+async function hashHeader(signatureBytes: Uint8Array): Promise<string> {
+  const signature = await readSignature({
+    binarySignature: signatureBytes,
+    config: parserLimits,
+  })
+  const names = signature.packets.map((packet) => {
+    if (packet.hashAlgorithm === null) {
+      throw new Error("Clearsigned signature names no hash algorithm")
+    }
+    return enums.read(enums.hash, packet.hashAlgorithm).toUpperCase()
+  })
+  return `Hash: ${[...new Set(names)].join(",")}`
+}
+
+export async function canonicalArmor(armored: string): Promise<string> {
+  const { type, text, data } = await unarmor(armored)
+  if (!(data instanceof Uint8Array)) {
+    throw new Error("OpenPGP armor did not decode to bytes")
+  }
+
+  switch (type) {
+    case enums.armor.publicKey:
+      return armorBlock("PUBLIC KEY BLOCK", data)
+    case enums.armor.signed:
+      return [
+        clearsignedBegin,
+        await hashHeader(data),
+        "",
+        dashEscaped(text.replaceAll("\r\n", "\n")),
+        armorBlock("SIGNATURE", data),
+      ].join("\n")
+    default:
+      throw new Error(`Unsupported OpenPGP armor type ${String(type)}`)
+  }
 }
 
 export async function verifiedDetachedSignature(

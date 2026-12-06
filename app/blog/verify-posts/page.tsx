@@ -16,6 +16,7 @@ import { SiteFooter } from "@/components/site-footer"
 import { PostQuantumSection } from "@/app/blog/verify-posts/post-quantum-section"
 import { postsByNewest } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
+import { signedTextName } from "@/lib/canary/verify-commands"
 import { formatLongDate } from "@/lib/iso-date"
 import { VERIFY_PLATE } from "@/lib/images/plates"
 import { readManifestLookup } from "@/lib/manifest/manifest-lookup"
@@ -155,11 +156,17 @@ export default async function VerifyPage(): Promise<ReactElement> {
             canary.fingerprint,
             examplePost.slug
           )}
+          copyAll
           lead={
             <>
               <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
-                <code>/posts/{examplePost.slug}.txt</code> is the exact text the
-                manifest hashed. hashing the live page instead, with{" "}
+                run these commands in the directory where step{" "}
+                {number("verify-manifest")} saved{" "}
+                <code>{signedTextName("posts.asc")}</code>, which it does only
+                when the manifest verifies: the digest they check against comes
+                from that signed text, not from <code>/posts.asc</code> as
+                served. <code>/posts/{examplePost.slug}.txt</code> is the exact
+                text the manifest hashed. hashing the live page instead, with{" "}
                 <code>curl &lt;post-url&gt; | shasum -a 256</code>, hashes
                 different bytes — markup, scripts, styling, and anything outside{" "}
                 <code>&lt;article&gt;</code> — so a mismatch there is not

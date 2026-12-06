@@ -45,3 +45,8 @@ tru = "tru"
 # contractions (`ive`, `theyre`). Changing it edits a published post that
 # public/posts.asc attests, rather than fixing a typo.
 theyre = "theyre"
+
+# PDF filter and stream-dictionary names (ISO 32000-2 §7.4), which
+# lib/publish/pdf-active-content.ts matches verbatim: FlateDecode, DecodeParms.
+flate = "flate"
+parms = "parms"

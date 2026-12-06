@@ -142,15 +142,17 @@ describe("postQuantumSteps for the pinned policy", () => {
     }
   })
 
-  it("checks the classical signature of every artifact the classical key signs", () => {
+  it("checks the classical signature of every artifact the classical key signs and names its signed text only after the check passes", () => {
     const commands = commandsOf(policy)
     for (const artifact of policy.artifacts) {
       if (artifact.signers.includes("classical")) {
+        const name = baseName(artifact.path)
         expect(commands).toContain(
-          `gpg --assert-signer "$(jq -r '.identities[] | select(.role == "classical") | .fingerprint' policy.json | tr a-f A-F)" --verify ${baseName(artifact.path)}`
+          `gpg --assert-signer "$(jq -r '.identities[] | select(.role == "classical") | .fingerprint' policy.json | tr a-f A-F)" --output ${name}.unverified.txt --decrypt ${name} && mv ${name}.unverified.txt ${name}.signed.txt`
         )
       }
     }
+    expect(commands).not.toMatch(/gpg [^\n]*--verify/u)
   })
 
   it("passes the reader's own policy and digest to the repository checker", () => {

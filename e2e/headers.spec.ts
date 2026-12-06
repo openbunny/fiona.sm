@@ -63,7 +63,7 @@ test("sets security headers", async ({ request }) => {
   ])
   const page = await response.text()
   const meta =
-    /^<!DOCTYPE html><html[^>]*><head><meta http-equiv="Content-Security-Policy" content="([^"]*)">/u.exec(
+    /^<!DOCTYPE html><html[^>]*><head><meta charSet="utf-8"\/><meta http-equiv="Content-Security-Policy" content="([^"]*)">/u.exec(
       page
     )?.[1] ?? ""
   const narrowed = meta.split(" ")
@@ -134,7 +134,7 @@ for (const path of everyPath) {
     expect(policy).not.toContain("*")
   })
 
-  test(`reports nowhere and requires no trusted type on ${path}`, async ({
+  test(`declares no reporting endpoint and requires no trusted type on ${path}`, async ({
     request,
   }) => {
     const headers = (await request.get(path)).headers()
@@ -241,7 +241,7 @@ for (const route of [
     const violations = collectViolations(page)
     const response = await page.goto(route)
     expect(await response?.text()).toMatch(
-      /<head[^>]*><meta http-equiv="Content-Security-Policy" content="script-src 'self' /u
+      /<head[^>]*><meta charSet="utf-8"\/><meta http-equiv="Content-Security-Policy" content="script-src 'self' /u
     )
     await page.waitForLoadState("load")
     await expect.poll(() => violations).toEqual([])
@@ -257,7 +257,7 @@ test("renders the cv pdf with no content security policy violations", async ({
     "worker-src 'self'"
   )
   expect(await response?.text()).toMatch(
-    /<head[^>]*><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-/u
+    /<head[^>]*><meta charSet="utf-8"\/><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-/u
   )
   await expect(page.locator("canvas").first()).toBeAttached()
   await expect.poll(() => violations).toEqual([])

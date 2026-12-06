@@ -15,9 +15,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { loadAnchor } from "@/lib/pqc/anchor"
 import * as checker from "@/lib/pqc/checker"
 import * as rotation from "@/lib/pqc/classical-rotation"
-import { certificatePath } from "@/lib/pqc/ceremony"
 import type { CertificateFacts } from "@/lib/pqc/evaluate"
 import {
+  certificatePath,
   parsePolicy,
   serializePolicy,
   sha256Hex,

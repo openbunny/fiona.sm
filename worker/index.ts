@@ -4,10 +4,14 @@ type Env = {
 
 const notFound = {
   async fetch(request: Request, env: Env): Promise<Response> {
+    const forwarded = new Headers()
+    const encoding = request.headers.get("Accept-Encoding")
+    if (encoding !== null) forwarded.set("Accept-Encoding", encoding)
     const page = await env.ASSETS.fetch(
-      new Request(new URL("/404", request.url), { headers: request.headers })
+      new Request(new URL("/404", request.url), { headers: forwarded })
     )
     const headers = new Headers(page.headers)
+    headers.set("Content-Type", "text/html; charset=utf-8")
     headers.set("Cache-Control", "public, max-age=0, must-revalidate")
     headers.delete("ETag")
     return new Response(request.method === "HEAD" ? null : page.body, {

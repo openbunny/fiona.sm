@@ -16,7 +16,7 @@ describe("manifestVerifyCommands", () => {
       "curl -fsS --fail-early -O https://fiona.sm/fiona.asc -O https://fiona.sm/posts.asc",
       "gpg --import fiona.asc",
       `gpg --fingerprint ${fingerprint}`,
-      `gpg --assert-signer ${fingerprint} --verify posts.asc`,
+      `gpg --assert-signer ${fingerprint} --output posts.asc.unverified.txt --decrypt posts.asc && mv posts.asc.unverified.txt posts.asc.signed.txt`,
     ])
   })
 
@@ -59,19 +59,21 @@ describe("manifestVerifySteps", () => {
 })
 
 describe("articleTextVerifySteps", () => {
-  it("fetches the slug's published article text and hashes it", () => {
+  it("fetches the slug's article text and checks it against the signed manifest's line for it", () => {
     const steps = articleTextVerifySteps(
       "https://fiona.sm",
       fingerprint,
       "tickerbox-cli"
     )
 
-    expect(steps).toHaveLength(1)
-    expect(steps[0]?.command).toBe(
-      "curl -fsS https://fiona.sm/posts/tickerbox-cli.txt | shasum -a 256"
+    expect(steps.map((step) => step.command)).toEqual([
+      "curl -fsS -O https://fiona.sm/posts/tickerbox-cli.txt",
+      "grep -E '^[0-9a-f]{64}  tickerbox-cli$' posts.asc.signed.txt | sed 's/$/.txt/' | shasum -a 256 -c",
+    ])
+    expect(steps.every((step) => step.comment.includes("tickerbox-cli"))).toBe(
+      true
     )
-    expect(steps[0]?.comment).toContain("tickerbox-cli")
-    expect(steps[0]?.comment).toContain("/posts.asc")
+    expect(steps.every((step) => step.comment.endsWith("."))).toBe(true)
   })
 
   it("rejects a fingerprint that is not 40 hex characters", () => {

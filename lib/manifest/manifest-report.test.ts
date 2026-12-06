@@ -11,7 +11,7 @@ import {
 const matching: ManifestGateState = {
   kind: "verified",
   drift: [{ slug: "alpha", state: "matching", articleText: "ok" }],
-  orphanArticleTextFiles: [],
+  strayArticleTextEntries: [],
   corruptArchiveFiles: [],
 }
 
@@ -52,7 +52,7 @@ describe("manifestStateMessages", () => {
           articleText: "stale",
         },
       ],
-      orphanArticleTextFiles: [],
+      strayArticleTextEntries: [],
       corruptArchiveFiles: [],
     })
     expect(messages[0]).toContain('"alpha"')
@@ -64,7 +64,7 @@ describe("manifestStateMessages", () => {
     const messages = manifestStateMessages({
       kind: "verified",
       drift: [{ slug: "alpha", state: "missingFromManifest" }],
-      orphanArticleTextFiles: [],
+      strayArticleTextEntries: [],
       corruptArchiveFiles: [],
     })
     expect(messages[0]).toContain('"alpha"')
@@ -81,7 +81,7 @@ describe("manifestStateMessages", () => {
           manifestHash: "a".repeat(64),
         },
       ],
-      orphanArticleTextFiles: [],
+      strayArticleTextEntries: [],
       corruptArchiveFiles: [],
     })
     expect(messages[0]).toContain('"alpha"')
@@ -100,7 +100,7 @@ describe("manifestStateMessages", () => {
           articleText: "missing",
         },
       ],
-      orphanArticleTextFiles: [],
+      strayArticleTextEntries: [],
       corruptArchiveFiles: [],
     })
     expect(messages[0]).toContain("public/posts/alpha.txt")
@@ -119,22 +119,23 @@ describe("manifestStateMessages", () => {
           articleText: "stale",
         },
       ],
-      orphanArticleTextFiles: [],
+      strayArticleTextEntries: [],
       corruptArchiveFiles: [],
     })
     expect(messages[0]).toContain("public/posts/alpha.txt")
     expect(messages[0]).toContain("does not match")
   })
 
-  it("names an orphaned article text file for a post that is no longer published", () => {
+  it("names a stray article text entry by its path", () => {
     const messages = manifestStateMessages({
       kind: "verified",
       drift: [],
-      orphanArticleTextFiles: ["old-post"],
+      strayArticleTextEntries: ["public/posts/old-post.txt"],
       corruptArchiveFiles: [],
     })
+    expect(messages).toHaveLength(1)
     expect(messages[0]).toContain("public/posts/old-post.txt")
-    expect(messages[0]).toContain("not published")
+    expect(messages[0]).toContain("neither")
   })
 
   it("names lib/blog/posts.ts when the published post set is empty", () => {
@@ -178,8 +179,8 @@ describe("manifestStateExitCode", () => {
         { slug: "b", state: "missingFromManifest" },
         { slug: "c", state: "orphanInManifest", manifestHash: "z".repeat(64) },
       ],
-      orphanArticleTextFiles: ["d"],
-      corruptArchiveFiles: [],
+      strayArticleTextEntries: ["public/posts/d.txt"],
+      corruptArchiveFiles: ["public/posts/e/0.txt"],
     }
 
     expect(manifestStateExitCode(state)).toBe(
@@ -187,7 +188,8 @@ describe("manifestStateExitCode", () => {
         manifestExitCode.missingFromManifest |
         manifestExitCode.orphanInManifest |
         manifestExitCode.articleTextStale |
-        manifestExitCode.articleTextOrphan
+        manifestExitCode.articleTextStray |
+        manifestExitCode.archiveCorrupt
     )
   })
 
@@ -203,7 +205,7 @@ describe("manifestStateExitCode", () => {
           articleText: "missing",
         },
       ],
-      orphanArticleTextFiles: [],
+      strayArticleTextEntries: [],
       corruptArchiveFiles: [],
     }
 
@@ -236,9 +238,9 @@ describe("manifestProcessExitCode", () => {
     expect(manifestProcessExitCode(manifestExitCode.articleTextStale)).not.toBe(
       0
     )
-    expect(
-      manifestProcessExitCode(manifestExitCode.articleTextOrphan)
-    ).not.toBe(0)
+    expect(manifestProcessExitCode(manifestExitCode.articleTextStray)).not.toBe(
+      0
+    )
     expect(
       manifestProcessExitCode(
         manifestExitCode.articleTextMissing | manifestExitCode.articleTextStale

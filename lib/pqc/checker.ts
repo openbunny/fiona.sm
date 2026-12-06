@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { execa } from "execa"
 import { z } from "zod"
 
+import { executablePath } from "@/lib/executable-path"
 import {
   clearsignedCleartext,
   verifyClearsignedBlock,
@@ -127,6 +128,10 @@ function missingBinary(error: unknown): boolean {
   )
 }
 
+function unavailableReason(error: unknown): string {
+  return missingBinary(error) ? "not installed" : String(error)
+}
+
 const shellUnavailable = new Set([126, 127])
 
 const sopFingerprint = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/iu
@@ -145,7 +150,7 @@ type ToolResult =
 async function sopVerify(tool: SopTool, dir: string): Promise<ToolResult> {
   try {
     const result = await execa(
-      tool.command,
+      executablePath(tool.command),
       ["verify", join(dir, "signature"), join(dir, "certificate")],
       {
         inputFile: join(dir, "data"),
@@ -200,7 +205,7 @@ async function sopVerify(tool: SopTool, dir: string): Promise<ToolResult> {
   } catch (error) {
     return {
       kind: "unavailable",
-      detail: `${tool.name}: ${missingBinary(error) ? "not installed" : String(error)}`,
+      detail: `${tool.name}: ${unavailableReason(error)}`,
     }
   }
 }
@@ -231,13 +236,14 @@ export function unmetBackend(
 
 async function backendProblem(tool: SopTool): Promise<string | undefined> {
   try {
-    const { stdout } = await execa(tool.command, ["version", "--extended"], {
-      timeout,
-      maxBuffer: 64 * 1024,
-    })
+    const { stdout } = await execa(
+      executablePath(tool.command),
+      ["version", "--extended"],
+      { timeout, maxBuffer: 64 * 1024 }
+    )
     return unmetBackend(tool, stdout)
   } catch (error) {
-    return `${tool.name}: ${missingBinary(error) ? "not installed" : String(error)}`
+    return `${tool.name}: ${unavailableReason(error)}`
   }
 }
 
@@ -308,9 +314,17 @@ export function sopChecker(
       certificate: Uint8Array,
       at?: Date
     ): Promise<CertificateFacts> {
+      let command: string
+      try {
+        command = executablePath(inspector)
+      } catch (error) {
+        throw new VerifierUnavailableError(
+          `${inspector} did not run: ${unavailableReason(error)}`
+        )
+      }
       return withFiles({ certificate }, async (dir) => {
         const result = await execa(
-          inspector,
+          command,
           [
             "inspect",
             join(dir, "certificate"),

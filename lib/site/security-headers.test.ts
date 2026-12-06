@@ -35,6 +35,40 @@ describe("securityHeaders", () => {
   })
 })
 
+describe("permissions policy", () => {
+  const features = headerValue("Permissions-Policy").split(", ")
+
+  it("denies every feature it names to every origin, this one included", () => {
+    expect(features.length).toBeGreaterThan(0)
+    for (const feature of features) {
+      expect(feature).toMatch(/^[a-z-]+=\(\)$/u)
+    }
+  })
+
+  it("denies every permissions-policy feature no page here uses, newer ones included", () => {
+    expect(features.map((feature) => feature.replace("=()", ""))).toEqual(
+      expect.arrayContaining([
+        "attribution-reporting",
+        "browsing-topics",
+        "camera",
+        "compute-pressure",
+        "geolocation",
+        "local-fonts",
+        "microphone",
+        "otp-credentials",
+        "payment",
+        "publickey-credentials-create",
+        "publickey-credentials-get",
+        "window-management",
+      ])
+    )
+  })
+
+  it("names no feature a browser no longer recognises", () => {
+    expect(features).not.toContain("interest-cohort=()")
+  })
+})
+
 describe("X-Robots-Tag", () => {
   it("sends none, so no response is kept out of search or ai indexes by header", () => {
     expect(securityHeaders.map((header) => header.key)).not.toContain(

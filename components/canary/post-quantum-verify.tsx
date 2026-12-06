@@ -2,7 +2,10 @@ import type { CommandStep } from "@openbunny/react"
 
 import type { IdentityRole, TrustPolicy } from "@/lib/pqc/policy"
 import { policyPath } from "@/lib/pqc/policy"
-import { freshWorkspaceStep } from "@/lib/canary/verify-commands"
+import {
+  freshWorkspaceStep,
+  verifiedTextCommand,
+} from "@/lib/canary/verify-commands"
 
 export const postQuantumTools =
   "curl, shasum, jq, gpg (gnupg 2.4.1 or later) and two independent sop verifiers: sqop (sequoia-sop on sequoia 2.5.1 or later and openssl 3.5 or later) and rsopv (rpgpie-sop on rpgp 0.21.1 or later). a post-quantum signature counts only when both accept it."
@@ -127,13 +130,15 @@ export function postQuantumStepGroups(
             {
               command: [
                 `gpg --import ${certificate("classical")}`,
-                ...clearsigned.map(
-                  (artifact) =>
-                    `gpg --assert-signer "$(jq -r '.identities[] | select(.role == "classical") | .fingerprint' policy.json | tr a-f A-F)" --verify ${artifact.name}`
+                ...clearsigned.map((artifact) =>
+                  verifiedTextCommand(
+                    `"$(jq -r '.identities[] | select(.role == "classical") | .fingerprint' policy.json | tr a-f A-F)"`,
+                    artifact.name
+                  )
                 ),
               ].join(chained),
               comment:
-                "check the classical signature on each clearsigned file. gpg exits with an error unless each carries a good signature by the classical key policy.json names (gnupg 2.4.1 or later).",
+                "check the classical signature on each clearsigned file. gpg exits with an error unless each carries a good signature by the classical key policy.json names (gnupg 2.4.1 or later), and only then is that file's signed text saved beside it as <file>.signed.txt.",
             },
           ]),
     ],

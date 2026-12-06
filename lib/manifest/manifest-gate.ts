@@ -1,11 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 
 import { posts } from "@/lib/blog/posts"
 import { builtArticleText, hashArticleText } from "@/lib/manifest/article-hash"
 import { manifestClearsignMarker } from "@/lib/manifest/manifest-lookup"
 import {
   archivedArticleTextPath,
-  articleTextArchiveDir,
   articleTextPath,
   defaultArticleTextDir,
 } from "@/lib/manifest/manifest-paths"
@@ -42,7 +42,7 @@ export type ManifestGateState =
   | {
       readonly kind: "verified"
       readonly drift: readonly PostDrift[]
-      readonly orphanArticleTextFiles: readonly string[]
+      readonly strayArticleTextEntries: readonly string[]
       readonly corruptArchiveFiles: readonly string[]
     }
 
@@ -84,48 +84,51 @@ function evaluateArchive(
     : "missing"
 }
 
-function corruptArchiveFiles(
+const archivedRevisionName = /^[0-9a-f]{64}\.txt$/
+
+type ArticleTextTree = {
+  readonly strayEntries: readonly string[]
+  readonly corruptArchiveFiles: readonly string[]
+}
+
+function inspectArticleTextTree(
   articleTextDir: string,
   publishedSlugs: ReadonlySet<string>
-): string[] {
+): ArticleTextTree {
+  const stray: string[] = []
   const corrupt: string[] = []
 
-  for (const slug of [...publishedSlugs].sort((a, b) => a.localeCompare(b))) {
-    const directory = articleTextArchiveDir(articleTextDir, slug)
-    if (!existsSync(directory)) {
+  const entries = existsSync(articleTextDir)
+    ? readdirSync(articleTextDir, { withFileTypes: true })
+    : []
+  for (const entry of entries) {
+    const path = join(articleTextDir, entry.name)
+
+    if (entry.isDirectory()) {
+      for (const revision of readdirSync(path, { withFileTypes: true })) {
+        const revisionPath = join(path, revision.name)
+        if (!revision.isFile() || !archivedRevisionName.test(revision.name)) {
+          stray.push(revisionPath)
+        } else if (
+          `${hashArticleText(readFileSync(revisionPath, "utf8"))}.txt` !==
+          revision.name
+        ) {
+          corrupt.push(revisionPath)
+        }
+      }
       continue
     }
 
-    for (const name of readdirSync(directory).sort()) {
-      if (!name.endsWith(".txt")) {
-        corrupt.push(`${directory}/${name}`)
-        continue
-      }
-
-      const path = `${directory}/${name}`
-      const claimed = name.slice(0, -".txt".length)
-      if (hashArticleText(readFileSync(path, "utf8")) !== claimed) {
-        corrupt.push(path)
-      }
+    const isCurrentText =
+      entry.isFile() &&
+      entry.name.endsWith(".txt") &&
+      publishedSlugs.has(entry.name.slice(0, -".txt".length))
+    if (!isCurrentText) {
+      stray.push(path)
     }
   }
 
-  return corrupt
-}
-
-function orphanArticleTextFiles(
-  articleTextDir: string,
-  publishedSlugs: ReadonlySet<string>
-): string[] {
-  if (!existsSync(articleTextDir)) {
-    return []
-  }
-
-  return readdirSync(articleTextDir)
-    .filter((name) => name.endsWith(".txt"))
-    .map((name) => name.slice(0, -".txt".length))
-    .filter((slug) => !publishedSlugs.has(slug))
-    .sort((a, b) => a.localeCompare(b))
+  return { strayEntries: stray.sort(), corruptArchiveFiles: corrupt.sort() }
 }
 
 function errorMessage(error: unknown): string {
@@ -217,13 +220,11 @@ export async function evaluateManifestGate(
     }
   }
 
+  const tree = inspectArticleTextTree(articleTextDir, publishedSlugs)
   return {
     kind: "verified",
     drift,
-    corruptArchiveFiles: corruptArchiveFiles(articleTextDir, publishedSlugs),
-    orphanArticleTextFiles: orphanArticleTextFiles(
-      articleTextDir,
-      publishedSlugs
-    ),
+    strayArticleTextEntries: tree.strayEntries,
+    corruptArchiveFiles: tree.corruptArchiveFiles,
   }
 }

@@ -4,6 +4,7 @@ import { join } from "node:path"
 
 import { execa } from "execa"
 
+import { executablePath } from "@/lib/executable-path"
 import {
   cardSerialForKey,
   signingFingerprintFromCard,
@@ -22,7 +23,11 @@ const silentLogger: Logger = {
 }
 
 export async function exportPublicKey(key: string): Promise<string> {
-  const result = await execa("gpg", ["--armor", "--export", key])
+  const result = await execa(executablePath("gpg"), [
+    "--armor",
+    "--export",
+    key,
+  ])
   if (result.stdout.trim() === "") {
     throw new Error(`gpg exported an empty public key for ${key}`)
   }
@@ -38,8 +43,9 @@ export async function cardSigningKey(
 }
 
 async function cardStatus(): Promise<string> {
+  const gpg = executablePath("gpg")
   try {
-    const result = await execa("gpg", ["--with-colons", "--card-status"])
+    const result = await execa(gpg, ["--with-colons", "--card-status"])
     return result.stdout
   } catch (error) {
     throw new Error(
@@ -50,8 +56,9 @@ async function cardStatus(): Promise<string> {
 }
 
 async function secretKeyListing(key: string): Promise<string> {
+  const gpg = executablePath("gpg")
   try {
-    const result = await execa("gpg", [
+    const result = await execa(gpg, [
       "--with-colons",
       "--list-secret-keys",
       key,
@@ -83,7 +90,7 @@ export async function clearsignWithCard(
     logger.info("Enter your OpenPGP user PIN when pinentry appears\u2026")
     logger.info("Touch the YubiKey when it blinks (signature UIF is on)\u2026")
     await execa(
-      "gpg",
+      executablePath("gpg"),
       [
         "--clearsign",
         "--armor",

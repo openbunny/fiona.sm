@@ -159,7 +159,11 @@ deliberately. `bun run verify-asc` (`scripts/verify-asc.ts`) runs before
 fails the pipeline if `public/canary.asc` is missing, malformed, or
 does not clearsign-verify against `public/fiona.asc`, or if the statement's
 claims (origin, key location, fingerprint, dates, chained hash) disagree
-with the constants in `lib/canary/canary.ts`.
+with the constants in `lib/canary/canary.ts`. Every armored file it reads,
+`public/posts.asc` included, must also equal the armor gpg itself writes for
+the same packets (`canonicalArmor` in `lib/openpgp-armor.ts`), so an added
+armor header, a needless dash escape, a trailing space or a CR, none of which
+a signature covers, fails the build.
 
 This is intentional: a site that would silently serve without a verifiable
 canary is a site that could hide a compromise. Do not make `verify-asc`
@@ -177,12 +181,16 @@ anything that touches the canary.
 Renew only through `bun run canary renew` (`lib/renew/canary-renew.ts`), never
 by hand-running `gpg --clearsign`. The statement's proof of date is a live
 Monero block height and hash quoted at signing time, and the renewal command
-is what fetches that block, checks its height exceeds the currently published
-one, and rejects an advance implausible for the time elapsed since the last
-signing — a hand-signed statement has no source for that block and no check
-against a fabricated or stale one. Renewal needs two YubiKey touches: the
-command rehearses every output file against provisional values first, so a
-mistake caught during rehearsal aborts before either touch.
+is what fetches that block, ten below the chain tip so a reorganisation of the
+newest blocks cannot replace it, requires two hosts to agree on its hash,
+checks its height exceeds the currently published one, and rejects an advance
+implausible for the time elapsed since the last signing — a hand-signed
+statement has no source for that block and no check against a fabricated or
+stale one. Renewal needs two YubiKey touches: the command rehearses every
+output file against provisional values first, so a mistake caught during
+rehearsal aborts before either touch. It also refuses to start while an
+earlier run's `.prev` or `.tmp` file sits beside an output, before the card is
+asked for anything, and writes nothing whose armor `verify-asc` would reject.
 
 ## 5. The CSP has one external script exception
 
@@ -205,7 +213,8 @@ this forbids, anywhere in the app:
 - An inline `style` attribute. `style-src-attr 'none'` blocks it outright,
   so a component cannot fall back to `style={{ ... }}` for something
   Tailwind cannot express — find the Tailwind or CSS-file route instead.
-- Each exported HTML page opens its `<head>` with a
+- Each exported HTML page carries, directly after its `<meta charset>` and
+  before any script, style or script preload, a
   `<meta http-equiv="Content-Security-Policy">` whose `script-src` lists the
   SHA-256 of every executable inline script on that page
   (`lib/site/csp-meta.ts`, applied by `scripts/inject-csp-meta.ts` in
@@ -218,10 +227,14 @@ this forbids, anywhere in the app:
   proves an injected script is blocked. A page without the meta would fall
   back to the header's `'unsafe-inline'`, which is why
   `tests/unit/csp-meta.build-output.test.ts` fails the build on any page
-  whose meta is missing, not first in `<head>`, or lists other hashes than
-  the page carries. Keeping hashes out of `_headers` keeps them clear of
-  Cloudflare's 2000-character line and 100-rule limits however many inline
-  scripts a page or a Next release emits. In the meta, `'unsafe-inline'`
+  whose meta is missing, follows a script-bearing element, or lists other
+  hashes than the page carries. The same test fails a page whose
+  `<meta charset>` lies past the first 1024 bytes, beyond which a browser
+  stops looking for it, or that `lib/site/route-headers.ts` does not serve as
+  `text/html; charset=utf-8`; the 404 Worker sets the same type. Keeping
+  hashes out of `_headers` keeps them clear of Cloudflare's 2000-character
+  line and 100-rule limits however many inline scripts a page or a Next
+  release emits. In the meta, `'unsafe-inline'`
   stays only as the CSP1 fallback, ignored once a hash is present; a page
   with no inline script gets none. Development also allows
   `'unsafe-eval'`.
@@ -279,7 +292,9 @@ archive or `/canary/:date.asc` is therefore never cached, with no positive
 A colocated `*.test.ts(x)` tests the file beside it. `tests/unit/*.test.ts`
 tests a cross-cutting or build-output invariant with no single colocated
 subject; a `*.build-output.test.ts` suffix additionally marks one that
-requires a prior `bun run build`. `test/*.ts` holds non-test setup and
+requires a prior `bun run build`, and a `*.integration.test.ts` suffix one
+that runs the real gpg, shasum, rsopv or sqop, which only
+`just pqc-fixtures` runs. `test/*.ts` holds non-test setup and
 realm-shim files consumed through `vitest.config.ts`'s `setupFiles`, never
 a `*.test.ts` spec itself.
 
@@ -329,17 +344,19 @@ It fails the pipeline on any of, each a distinct state in
   text, or its own sha-256 disagreeing with the manifest's entry (exit 512)
   — the manifest can verify while this unsigned companion file has drifted
   from it, which is exactly what this check closes.
-- A `public/posts/*.txt` file for a slug `lib/blog/posts.ts` no longer
-  publishes (exit 1024).
+- An entry under `public/posts/` that is neither a published post's
+  `<slug>.txt` nor an archived revision `<slug>/<sha-256>.txt`, both regular
+  files (exit 1024): an unpublished post's current text, any other file, a
+  nested directory or a symbolic link.
 - A published post's current digest with no archived revision at
   `public/posts/<slug>/<sha-256>.txt` (exit 2048) — a citation carrying that
   digest would resolve to nothing.
-- An archived revision whose content no longer hashes to the digest its own
-  file name claims (exit 4096). The archive is addressed by content, so this
+- An archived revision, published slug or not, whose content no longer
+  hashes to the digest its own file name claims (exit 4096). The archive is addressed by content, so this
   is the check that makes it worth citing; an archive nobody verifies is a
   promise rather than a record.
 
-Exits 1, 2, 4, 256, 512, 2048, and 4096 combine bitwise when more than one
+Exits 1, 2, 4, 256, 512, 1024, 2048, and 4096 combine bitwise when more than one
 post or check drifts; 8, 16, 32, and 128 each replace the per-post checks entirely, since
 nothing about post content can be trusted once the manifest itself does not
 verify, or there is no post for it to verify; 64 means the verifier itself
@@ -434,8 +451,13 @@ lets two installs of the same commit resolve a different version of the
 same package, which is exactly what a lockfile-pinned, reproducible
 build is supposed to prevent — the gate exists because nothing else in
 this list closes that gap. The checker scans `dependencies`,
-`devDependencies`, `optionalDependencies`, and `peerDependencies` only;
-it never visits `engines` or `packageManager`, where a version string is
+`devDependencies`, `optionalDependencies`, `peerDependencies`, and every
+value in `overrides` and `resolutions`, nested ones included. It accepts
+an exact version, an `npm:` alias to one, or a
+`git+https://github.com/<owner>/<repo>` URL ending in a full 40-character
+lowercase commit SHA. Any other URL, host or shorthand fails: a 40-hex
+fragment on a tarball URL pins nothing, and no other form is in use. It
+never visits `engines` or `packageManager`, where a version string is
 a tool-version constraint, not an installable package pin, and a range
 there is a different decision this gate does not make.
 

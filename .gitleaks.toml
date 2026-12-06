@@ -32,9 +32,9 @@ paths = [
   '''^public/\.well-known/openpgpkey/''',
 ]
 
+# Root only, as in .gitignore: a nested .next/ would be tracked and served.
+# node_modules/ needs no entry: the default config already exempts it at any
+# depth, and an extending config cannot narrow a default allowlist.
 [[allowlists]]
 description = "not source"
-paths = [
-  '''(^|/)node_modules/''',
-  '''(^|/)\.next/''',
-]
+paths = ['''^\.next/''']

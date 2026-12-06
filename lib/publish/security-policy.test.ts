@@ -97,3 +97,25 @@ describe("the monitoring disclaimer", () => {
     expect(watchers).not.toContain("fiona.sm")
   })
 })
+
+describe("the expiry clause", () => {
+  it("says an expired statement still verifies and has the reader compare the signed date with a clock", () => {
+    const outOfScope = section(buildSecurityPolicy(input), "out of scope")
+
+    expect(outOfScope).not.toContain("no longer verifies")
+    expect(outOfScope).toContain("its signature still")
+    expect(outOfScope).toContain(
+      "compare the signed renew-by line with your own clock"
+    )
+  })
+
+  it("has the reader take the renew-by date from gpg's output, not the raw file", () => {
+    const watchers = section(
+      buildSecurityPolicy(input),
+      "who checks this canary"
+    )
+
+    expect(watchers).toContain("the text gpg writes with --output")
+    expect(watchers).toContain("only\nafter gpg exits 0")
+  })
+})

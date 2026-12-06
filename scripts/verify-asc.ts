@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
+import { existsSync } from "node:fs"
 import { readFile } from "node:fs/promises"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 
 import { canary } from "@/lib/canary/canary"
 import { listCanaryArchives } from "@/lib/canary/canary-history"
@@ -11,6 +12,7 @@ import {
 import { formatLongDate, formatLongDateTime } from "@/lib/iso-date"
 import {
   algorithmFromPublicKey,
+  canonicalArmor,
   fingerprintFromPublicKey,
   primaryUserIdFromPublicKey,
   verifiedPublicKeyArmor,
@@ -148,6 +150,26 @@ async function attempt<Value>(
   }
 }
 
+async function assertCanonicalArmor(
+  armored: string,
+  source: string
+): Promise<void> {
+  const canonical = await attempt(`${source} armor is not readable`, () =>
+    canonicalArmor(armored)
+  )
+  if (canonical === undefined || canonical === armored) return
+
+  const found = armored.split("\n")
+  const expected = canonical.split("\n")
+  let line = 0
+  while (found[line] === expected[line]) line += 1
+  const quote = (text: string | undefined) =>
+    text === undefined ? "end of file" : JSON.stringify(text)
+  fail(
+    `${source} is not byte-identical to its canonical armor at line ${String(line + 1)} (${quote(found[line])} where ${quote(expected[line])} belongs): no signature covers that difference, so a reader would see unsigned text`
+  )
+}
+
 async function readText(
   filePath: string,
   source: string
@@ -227,8 +249,8 @@ const keyArmor =
         () => verifiedPublicKeyArmor(publicKey)
       )
 
-if (keyArmor !== undefined && keyArmor !== publicKey) {
-  fail("public/fiona.asc is not exactly one armored key block")
+if (keyArmor !== undefined && publicKey !== undefined) {
+  await assertCanonicalArmor(publicKey, "public/fiona.asc")
 }
 
 const verifyingKey = keyArmor === undefined ? undefined : publicKey
@@ -285,6 +307,10 @@ await checkKeyProperty(
   }
 )
 
+if (statement !== undefined) {
+  await assertCanonicalArmor(statement, "public/canary.asc")
+}
+
 if (statement !== undefined && verifyingKey === undefined) {
   fail(`public/canary.asc not verified: ${unreadableKey}`)
 }
@@ -332,6 +358,10 @@ if (statement !== undefined && verifyingKey !== undefined) {
   }
 }
 
+if (securityTxt !== undefined) {
+  await assertCanonicalArmor(securityTxt, "public/.well-known/security.txt")
+}
+
 if (securityTxt !== undefined && verifyingKey === undefined) {
   fail(`public/.well-known/security.txt not verified: ${unreadableKey}`)
 }
@@ -373,6 +403,14 @@ if (securityTxt !== undefined && verifyingKey !== undefined) {
   }
 }
 
+const manifestPath = join(root, "public/posts.asc")
+const manifest = existsSync(manifestPath)
+  ? await readText(manifestPath, "public/posts.asc")
+  : undefined
+if (manifest !== undefined) {
+  await assertCanonicalArmor(manifest, "public/posts.asc")
+}
+
 const archives = (() => {
   try {
     return listCanaryArchives()
@@ -395,13 +433,22 @@ for (const archive of archives) {
     readFile(archive.filePath)
   )
   const armored = bytes === undefined ? undefined : utf8.decode(bytes)
+  const keySource =
+    archive.keyPath === undefined
+      ? "public/fiona.asc"
+      : `/canary/${basename(archive.keyPath)}`
   const archiveKey =
     archive.keyPath === undefined
       ? verifyingKey
-      : await readText(archive.keyPath, `${archive.href} key`)
+      : await readText(archive.keyPath, keySource)
 
   if (armored === undefined) {
     continue
+  }
+
+  await assertCanonicalArmor(armored, archive.href)
+  if (archive.keyPath !== undefined && archiveKey !== undefined) {
+    await assertCanonicalArmor(archiveKey, keySource)
   }
 
   if (archiveKey === undefined) {
@@ -412,7 +459,7 @@ for (const archive of archives) {
   }
 
   const archiveFingerprint = await attempt(
-    `${archive.href} key is not readable as one armored key block`,
+    `${keySource} is not readable as one armored key block`,
     () => fingerprintFromPublicKey(archiveKey)
   )
   if (archiveFingerprint === undefined) {
