@@ -53,6 +53,11 @@ describe("exported citation graph", () => {
       )
       expect(new Set(marks.map(({ id }) => id))).toEqual(new Set(entryIds))
       expect(isConcealed(bibliography)).toBe(false)
+      entries.forEach((entry, index) => {
+        expect(entry.textContent, `${entry.id} shows its number`).toMatch(
+          new RegExp(`^\\[${String(index + 1)}\\] `, "u")
+        )
+      })
 
       for (const { anchor, id } of marks) {
         expect(article.contains(anchor), `${anchor.id} outside article`).toBe(

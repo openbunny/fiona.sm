@@ -32,8 +32,9 @@ production key, signature, policy epoch or external setting changes.
 - [x] Builds and browser tests send no telemetry or analytics; deploy checks the exact export it uploads.
 - [x] A GitHub protection proposal exists; nothing in it has been applied.
 - [x] The owner signed the first manifest candidate and both post-quantum sidecars; `03b062d` deployed green.
-- [x] The owner signed the revised `post-quantum-ssh` candidate and both sidecars; the local release build passes.
-- [ ] The hosted `release`, `deploy` and `verify` jobs pass for the revision.
+- [x] The owner signed revision `a2096078…` and both sidecars; `9409abdcf407` deployed and its signatures verify live.
+- [x] Every post's reference list shows each entry's citation number.
+- [ ] The owner signs revision `531984fa…` and both sidecars, and the release build passes.
 - [x] The owner chose `every-listed` custody for the renewal due 2027-01-03.
 - [ ] The owner confirms `every-listed` at signing time and renews with `--custody every-listed`.
 - [x] `deploy` refuses a head not signed by the owner's subkey `F39854405552A54D3503D0F65E86E684E851380C`.
@@ -42,29 +43,29 @@ production key, signature, policy epoch or external setting changes.
 
 ## Current position
 
-Commit `03b062d`, signed by the owner, published `post-quantum-ssh` at
-revision `eb5af341…`. The working tree revises that post from sources read
-until 15:18 utc on 6 December and from an owner probe of github.com at 15:15
-utc, and cites the nsa advisory pp-26-4956 from the copy the owner supplied;
-four independent read-only checks of every cited claim found no factual
-error, and their wording corrections are applied. The owner signed the
-manifest (wrapper SHA-256
-`8ea03eb32e2222fd820f54604ac9cb6eae59188a973b756e6232af73db44ab3d`) and both
-post-quantum sidecars at 16:50 utc; `bun run build:cloudflare` passes. The
-frozen review directory is `~/.fiona-review-2026-12-06/signing/candidate-7/`
+Commit `9409abdcf407`, signed by the owner, published `post-quantum-ssh` at
+revision `a2096078…`; the live article text, `posts.asc` and both post-quantum
+signatures verified against the deployed site before 16:26 utc. A proofread of
+the live page found the reference lists on every post unnumbered and text
+faults in that revision, including a reading window that ended before the nsa
+advisory was read. The working tree numbers every reference list and revises
+the post; an independent check of each changed sentence found no factual
+error, and its wording corrections are applied. The revision needs a new
+manifest signature and both post-quantum sidecars before it is committed. The
+frozen review directory is `~/.fiona-review-2026-12-06/signing/candidate-8/`
 on the owner's Mac, outside the checkout; the commands follow
 [the manifest procedure](../../post-manifest.md#regenerating-and-signing).
 
 | Input                                                                  | SHA-256                                                            |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `candidate-7/manifest.txt`, the unsigned plaintext (`reviewed_sha256`) | `50a85a2aa73b886482c5318050a342f1613ca61e78fc9b6afca195f64059a8b9` |
-| `candidate-7/html.sha256`, the frozen blog HTML list                   | `f646ef0ecbbe726844c972bc7ae3837c5a06709b0cb280704bf97ddfe0fe5e8b` |
-| `post-quantum-ssh` article text, companion and new archive             | `a20960787adc00da1b543f96c0355ae30ddf2b801da52b1fc762117f4537c8c0` |
+| `candidate-8/manifest.txt`, the unsigned plaintext (`reviewed_sha256`) | `eb967e20972a050e00c0e7a074c78228796ff0021db04018bbef5e986465f492` |
+| `candidate-8/html.sha256`, the frozen blog HTML list                   | `76dcc592fe1a680efbb5cfc75183b643050937cff624df3b0375d303694fc031` |
+| `post-quantum-ssh` article text, companion and new archive             | `531984fa9bb7972a8197926b5e8e7e6fe4e8c60d502018a82f1118d55638ef67` |
 
-The plaintext differs from the signed body at `03b062d` in one line, the
-`post-quantum-ssh` digest. The archive of `eb5af341…` stays published
-unchanged. Any change to a post's source invalidates these inputs: rebuild,
-regenerate and review before signing.
+The plaintext differs from the signed body at `9409abdcf407` in one line, the
+`post-quantum-ssh` digest. The archives of `eb5af341…` and `a2096078…` stay
+published unchanged. Any change to a post's source invalidates these inputs:
+rebuild, regenerate and review before signing.
 
 ## Requirements
 
@@ -111,5 +112,5 @@ For the revised candidate, on the signed tree: `just cloudflare-build
 quality` passed, with the manifest and the post-quantum gate verifying and
 2,083 tests; the Playwright suite passed 390 tests against the export.
 
-Pending: the hosted release of the revision, and post-deployment
+Pending: the signatures and release of revision `531984fa…`, and post-deployment
 read-only checks.

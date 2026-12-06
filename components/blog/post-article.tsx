@@ -205,6 +205,10 @@ export async function PostArticle({
   assertDistinctReferenceIds(post, selfCites, references)
   const items = [...selfCites, ...references]
   assertCitationGraph(post, items, cited)
+  const numberedItems = items.map((item) => ({
+    ...item,
+    authors: `[${String(cited.numberOf(item.id))}] ${item.authors}`,
+  }))
   const imageUrl = isOgCardKey(slug)
     ? (await ogCardImage(slug, post.href)).url
     : undefined
@@ -238,7 +242,7 @@ export async function PostArticle({
           references
         </h2>
         <References
-          items={items}
+          items={numberedItems}
           registry={bibliographyRegistry(cited)}
           sourceLabel="source"
           backLinkLabel={backLinkLabel}

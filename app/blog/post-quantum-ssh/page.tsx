@@ -369,7 +369,7 @@ export default async function PostQuantumSshPage(): Promise<ReactElement> {
           </code>
           . those posts leave out ssh, where openssh has released one hybrid
           post-quantum signature type and added a second in development. i read
-          the sources below on 6 december 2026 between 12:32 and 15:18 utc.
+          the sources below on 6 december 2026 between 12:32 and 15:34 utc.
         </Paragraph>
         <ArticleSection heading={headings[0]}>
           <Paragraph>
@@ -389,16 +389,16 @@ export default async function PostQuantumSshPage(): Promise<ReactElement> {
           <Paragraph>
             on 2 december the nsa, cisa and the office of the national cyber
             director said that american companies building what the statement
-            calls si models had disclosed discoveries that &quot;impact the
-            security of some cryptography currently in use&quot;, and assessed
-            no immediate and widespread threat {cite("joint-statement")}. the
-            statement names no algorithm. an nsa advisory of the same month
-            lists ssh among the systems to inventory and tells readers to check
-            for algorithms that cnsa 2.0 and cnsa 1.0 do not approve, among them
-            eddsa and elliptic curves other than p-384 or p-521 for ecdh or
-            ecdsa {cite("nsa-advisory")}. it names no attack; valsorda reads it
-            as a classical attack on 256-bit curves, ed25519 among them{" "}
-            {cite("valsorda")}.
+            calls si (super intelligence) models had disclosed discoveries that
+            &quot;impact the security of some cryptography currently in
+            use&quot;, and assessed no immediate and widespread threat{" "}
+            {cite("joint-statement")}. the statement names no algorithm. an nsa
+            advisory of the same month lists ssh among the systems to inventory
+            and tells readers to check for algorithms that cnsa 2.0 and cnsa 1.0
+            do not approve, among them eddsa and elliptic curves other than
+            p-384 or p-521 for ecdh or ecdsa {cite("nsa-advisory")}. it names no
+            attack; valsorda reads it as a classical attack on 256-bit curves,
+            ed25519 among them {cite("valsorda")}.
           </Paragraph>
         </ArticleSection>
         <ArticleSection heading={headings[1]}>
@@ -418,21 +418,21 @@ export default async function PostQuantumSshPage(): Promise<ReactElement> {
             yubikey firmware signs with p-384 but not ed25519{" "}
             {cite("ml-patton")}. miller wrote that interop testing gives it a
             chance of being enabled by default in the next release; a tester
-            using russh and the author of asyncssh reported interop the same day
-            in utc {cite("ml-miller", "ml-russh", "ml-frederick")}. the asyncssh
-            test found ssh-keygen&apos;s fixed 8096-byte rfc 4716 import buffer
-            too small for such keys, and a 6 december commit replaced it{" "}
-            {cite("ml-frederick", "commit-import")}: integration work, not a
-            vulnerability.
+            using russh and the author of asyncssh reported working interop the
+            same day in utc {cite("ml-miller", "ml-russh", "ml-frederick")}. the
+            asyncssh test found ssh-keygen&apos;s fixed 8096-byte rfc 4716
+            import buffer too small for such keys, and a 6 december commit
+            replaced it {cite("ml-frederick", "commit-import")}: integration
+            work, not a vulnerability.
           </Paragraph>
           <Paragraph>
             the development tree has moved further, none of it released. since 3
             december ssh-keygen generates ecdsa p-384 keys by default instead of
             ed25519 {cite("commit-keytype")}. the default host-key and
             public-key lists ssh and sshd share put ssh-mldsa44-ed25519 first,
-            its certificate before it, then ecdsa-sha2-nistp384, then
-            ssh-ed25519; accepted ca algorithms keep the hybrid last, and no
-            list names ssh-mldsa87-p384{" "}
+            then ecdsa-sha2-nistp384, then ssh-ed25519, among certificate types
+            and plain keys alike; accepted ca algorithms keep the hybrid last,
+            and no list names ssh-mldsa87-p384{" "}
             {cite("commit-order", "myproposal-a80500e")}.
             sk-ecdsa-sha2-nistp384@openssh.com adds a p-384 security key, tested
             against a yubikey and a modified opensk {cite("commit-es384")}; it
@@ -452,22 +452,24 @@ export default async function PostQuantumSshPage(): Promise<ReactElement> {
             with each component key, pass the label to ml-dsa as its context,
             and accept only when both component signatures verify{" "}
             {cite("draft")}. the 10.6p2 verifier {cite("verify-10.6p2")} and
-            both verifiers at a80500e {cite("eddsa-a80500e", "ecdsa-a80500e")}{" "}
-            reject when either check fails. breaking ed25519 alone therefore
-            forges nothing: the forger still needs an ml-dsa-44 signature on{" "}
-            <MathFormula tex="M'" after="." /> that reduction assumes ml-dsa-44
-            is euf-cma, sha-512 is collision resistant and neither component key
-            is used outside its composite {cite("draft", "rfc10073")}; it also
-            needs an implementation that parses strictly. the draft&apos;s own
-            security section states its claim more narrowly, assuming every
-            component scheme is euf-cma. the draft notes that the composite is
-            not strongly unforgeable. ml-dsa-44 targets nist category 2;
-            ml-dsa-87, in ssh-mldsa87-p384 and in this site&apos;s openpgp
-            composite, targets category 5 {cite("fips204")}. the advisory&apos;s
-            cnsa 2.0 table names ml-dsa-87 as its only general-purpose
-            signature, with lms and xmss for signing firmware and software, and
-            its cnsa 1.0 table allows ecdsa only on p-384, so ssh-mldsa87-p384
-            pairs two components it approves and ssh-mldsa44-ed25519 neither{" "}
+            both verifiers in the development tree at a80500e{" "}
+            {cite("eddsa-a80500e", "ecdsa-a80500e")} reject when either check
+            fails. breaking ed25519 alone therefore forges nothing: the forger
+            still needs an ml-dsa-44 signature on{" "}
+            <MathFormula tex="M'" after="." /> the reduction, as rfc 10073
+            states it for its composites, assumes ml-dsa-44 is euf-cma and
+            sha-512 is collision resistant {cite("rfc10073")}. the draft forbids
+            using either component key outside its composite, states its own
+            claim assuming every component scheme is euf-cma, and notes that the
+            composite is not strongly unforgeable {cite("draft")}. either claim
+            also needs an implementation that parses strictly. ml-dsa-44 targets
+            nist category 2; ml-dsa-87, in ssh-mldsa87-p384 and in this
+            site&apos;s openpgp composite, targets category 5 {cite("fips204")}.
+            the advisory&apos;s cnsa 2.0 table names ml-dsa-87 as its only
+            general-purpose signature, with lms and xmss for signing firmware
+            and software, and its cnsa 1.0 table, unlike the inventory step,
+            allows ecdsa only on p-384, so ssh-mldsa87-p384 pairs two components
+            the advisory approves and ssh-mldsa44-ed25519 neither{" "}
             {cite("nsa-advisory")}.
           </Paragraph>
           <Paragraph>
@@ -485,24 +487,26 @@ export default async function PostQuantumSshPage(): Promise<ReactElement> {
             and rsa of at least 3072 bits, as an interim step for systems that
             cannot move yet {cite("nsa-advisory")}. github&apos;s 3072-bit
             minimum for rsa keys uploaded after 14 october 2026 is classical
-            hygiene {cite("github-changelog")}. the pinned client lists no
-            security-key form of the hybrid type under <code>ssh -Q key</code>,
-            and neither does upstream. the security keys in development,
-            sk-mldsa44@openssh.com to sk-mldsa87@openssh.com, are ml-dsa alone,
-            minimally tested against a yubikey with alpha firmware{" "}
-            {cite("wip-pr15")}. adopting a hybrid key today moves it off its
-            token into a file or an agent.
+            hygiene {cite("github-changelog")}. the nix-pinned 10.6p2 client
+            lists no security-key form of the hybrid type under{" "}
+            <code>ssh -Q key</code>, and neither does upstream. the security
+            keys in development, sk-mldsa44@openssh.com to
+            sk-mldsa87@openssh.com, are ml-dsa alone, minimally tested against a
+            yubikey with alpha firmware {cite("wip-pr15")}. adopting a hybrid
+            key today means keeping it in a file or an agent instead of on a
+            token.
           </Paragraph>
         </ArticleSection>
         <ArticleSection heading={headings[3]}>
           <Paragraph>
             github announced sntrup761x25519-sha512 for 17 september 2025{" "}
             {cite("github-sntrup")} and mlkem768x25519-sha256 for 14 october
-            2026, both outside its us data-residency region{" "}
-            {cite("github-changelog")}; both are key exchanges. neither its host
-            keys nor the key types its guide names include ml-dsa{" "}
-            {cite("github-hostkeys", "github-keys")}. a connection to github can
-            resist later decryption while its authentication stays classical.
+            2026, both on github.com and in its data-residency regions other
+            than the us {cite("github-changelog", "github-sntrup")}; both are
+            key exchanges. neither its host keys nor the key types its guide
+            names include ml-dsa {cite("github-hostkeys", "github-keys")}. a
+            connection to github can resist later decryption while its
+            authentication stays classical.
           </Paragraph>
         </ArticleSection>
         <ArticleSection heading={headings[4]}>
@@ -519,13 +523,14 @@ export default async function PostQuantumSshPage(): Promise<ReactElement> {
           <Paragraph>
             that is not a negotiation result: the server, configuration and
             known_hosts decide. a client that already knows a host&apos;s
-            classical key keeps using it and adds the hybrid key to known_hosts;{" "}
-            <code>HostKeyAlgorithms ^ssh-mldsa44-ed25519</code> skips that
-            ordering, and the client refuses to connect, reporting the host key
-            as changed {cite("ml-hostkey", "ml-hostkey-miller")}. at 15:15 utc
-            that client, offering no key, reached github.com: it negotiated
-            mlkem768x25519-sha256 and an ssh-ed25519 host key, and asked for
-            ssh-mldsa44-ed25519 alone, it found no match among ssh-ed25519,
+            classical key keeps using it and adds the hybrid key to known_hosts.{" "}
+            <code>HostKeyAlgorithms ^ssh-mldsa44-ed25519</code> puts the hybrid
+            first regardless of known_hosts, so a client that knows only the
+            classical key refuses to connect, reporting the host key as changed{" "}
+            {cite("ml-hostkey", "ml-hostkey-miller")}. at 15:15 utc the
+            nix-pinned client, offering no key, reached github.com: it
+            negotiated mlkem768x25519-sha256 and an ssh-ed25519 host key. asked
+            for ssh-mldsa44-ed25519 alone, it found no match among ssh-ed25519,
             ecdsa-sha2-nistp256, rsa-sha2-512, rsa-sha2-256 and ssh-rsa.
             github&apos;s banner names no sshd version.
           </Paragraph>
@@ -543,33 +548,35 @@ export default async function PostQuantumSshPage(): Promise<ReactElement> {
             the token, and github&apos;s guide names no hybrid type{" "}
             {cite("github-keys")}. every security-key type in 10.6p2 uses an
             algorithm the advisory lists, eddsa or ecdsa on p-256{" "}
-            {cite("nsa-advisory")}; valsorda reads the risk as classical, and
-            the statement, naming no algorithm, assesses no immediate and
-            widespread threat. the security keys in development are ml-dsa
-            alone; i would pair one with my classical key rather than replace
-            it, and switch once a release and github accept both.
+            {cite("nsa-advisory")}. if valsorda&apos;s reading of a classical
+            attack on 256-bit curves holds, those are the keys it threatens; the
+            statement, naming no algorithm, assesses no immediate and widespread
+            threat. keeping them trades that risk against the exposure of a
+            hybrid key held in a file. the security keys in development are
+            ml-dsa alone; i would adopt a security-key type only if it keeps a
+            classical half, once a release ships it and github accepts it.
           </Paragraph>
         </ArticleSection>
         <ArticleSection heading={headings[5]}>
           <Paragraph>
             none of this changes this site&apos;s signatures. under policy epoch
             1, phase dual, each signed file needs the classical ed25519
-            signature, the ml-dsa-87 and ed448 composite and slh-dsa-shake-256s,
-            and both rpgp and sequoia must accept each post-quantum signature{" "}
+            signature, the ml-dsa-87+ed448 composite and slh-dsa-shake-256s, and
+            both rpgp and sequoia must accept each post-quantum signature{" "}
             {cite(selfCiteId("post-quantum-migration"))}. an ssh key&apos;s
             algorithm decides who can push, not what a reader verifies.
           </Paragraph>
         </ArticleSection>
         <ArticleSection heading={headings[6]}>
           <Paragraph>
-            three statements in the migration post at sha-256{" "}
+            three things in the migration post at sha-256{" "}
             <code>
               ce4839cb66961da1c0f4756340b40500ea2d27e9d04359fc06557923d4535cda
             </code>{" "}
             need correcting. that revision stays published unchanged.
           </Paragraph>
           <Paragraph>
-            first, it says the signature of every email from mail@fiona.sm
+            first, it says the signature block of every email from mail@fiona.sm
             publishes the policy digest outside this site. a footer distributes
             a digest without authenticating it, as does a copy from this
             website, its repository or a keyserver. obtain the full digest over
@@ -589,8 +596,8 @@ export default async function PostQuantumSshPage(): Promise<ReactElement> {
           <Paragraph>
             third, its deployed page listed six of its 25 cited sources at 12:37
             utc on 6 december. that list sits outside the signed article text,
-            so the manifest could not detect the gap. this release lists every
-            cited source under the signed numbers, and the build fails on a
+            so the manifest could not detect the gap. the site now lists every
+            cited source under its signed number, and the build fails on a
             citation with no entry.
           </Paragraph>
         </ArticleSection>

@@ -128,6 +128,11 @@ describe("PostArticle citations", () => {
       [...document.querySelectorAll('li[id^="ref-"]')].map((item) => item.id)
     ).toEqual(["ref-late", "ref-both", "ref-early"])
     expect(
+      [...document.querySelectorAll('li[id^="ref-"]')].map((item) =>
+        (item.textContent ?? "").slice(0, 9)
+      )
+    ).toEqual(["[1] late ", "[2] both ", "[3] early"])
+    expect(
       [...document.querySelectorAll("article a")].map(
         (link) => `${link.id} ${link.textContent ?? ""}`
       )
