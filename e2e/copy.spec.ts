@@ -109,7 +109,7 @@ test("offers one copy field per verify command", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"])
   await page.goto("/canary")
   const commands = commandsUnder(page, "verify")
-  await expect(commands).toHaveCount(5)
+  await expect(commands).toHaveCount(6)
 
   const download =
     "curl -fsS --fail-early -O https://fiona.sm/fiona.asc -O https://fiona.sm/canary.asc"
