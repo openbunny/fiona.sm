@@ -3,6 +3,7 @@ import {
   OPENBUNNY_BULK_RELEASE_PLATE,
   type PlateAsset,
   POST_QUANTUM_MIGRATION_PLATE,
+  POST_QUANTUM_SSH_PLATE,
   TICKERBOX_CLI_PLATE,
   TRANSITION_PLATE,
   WORMS_WMD_PLATE,
@@ -37,6 +38,7 @@ export const posts: readonly BlogPost[] = [
       "which ssh controls openssh 10.6 makes post-quantum, what github's key exchange leaves classical, why this site's openpgp signing policy stays as it is, and three corrections to the migration post.",
     date: "2026-12-06",
     href: "/blog/post-quantum-ssh",
+    artwork: POST_QUANTUM_SSH_PLATE,
     relations: [
       {
         role: "follows",

@@ -158,18 +158,12 @@ export default async function VerifyPage(): Promise<ReactElement> {
           lead={
             <>
               <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
-                <code className="font-mono text-[0.85em]">
-                  /posts/{examplePost.slug}.txt
-                </code>{" "}
-                is the exact text the manifest hashed. hashing the live page
-                instead, with{" "}
-                <code className="font-mono text-[0.85em]">
-                  curl &lt;post-url&gt; | shasum -a 256
-                </code>
-                , hashes different bytes — markup, scripts, styling, and
-                anything outside{" "}
-                <code className="font-mono text-[0.85em]">&lt;article&gt;</code>{" "}
-                — so a mismatch there is not evidence of tampering.
+                <code>/posts/{examplePost.slug}.txt</code> is the exact text the
+                manifest hashed. hashing the live page instead, with{" "}
+                <code>curl &lt;post-url&gt; | shasum -a 256</code>, hashes
+                different bytes — markup, scripts, styling, and anything outside{" "}
+                <code>&lt;article&gt;</code> — so a mismatch there is not
+                evidence of tampering.
               </p>
               <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
                 the .txt file keeps the post&apos;s text as marked up, not as a

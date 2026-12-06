@@ -224,7 +224,7 @@ export function SignerVerifierMap({
         <ul className="flex flex-col">
           {policy.artifacts.map((artifact) => (
             <li key={artifact.path}>
-              <code className="font-mono text-[0.78rem]">{artifact.path}</code>
+              <code>{artifact.path}</code>
             </li>
           ))}
         </ul>

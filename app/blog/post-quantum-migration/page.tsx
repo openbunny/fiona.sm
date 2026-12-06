@@ -312,9 +312,7 @@ function Orientation({
       policy, the epoch that activated post-quantum signatures. under it,{" "}
       {listed(
         policy.artifacts.map((artifact) => (
-          <code key={artifact.path} className="font-mono text-[0.85em]">
-            {artifact.path}
-          </code>
+          <code key={artifact.path}>{artifact.path}</code>
         ))
       )}{" "}
       each carry {count} signatures where they carried one: the yubikey&apos;s

@@ -9,11 +9,8 @@ export function MailLink({
   readonly className?: string
 }): ReactElement {
   return (
-    <a
-      href={`mailto:${canary.email}`}
-      className={cn("link font-mono text-[0.72rem]", className)}
-    >
-      {canary.email}
+    <a href={`mailto:${canary.email}`} className={cn("link", className)}>
+      <code>{canary.email}</code>
     </a>
   )
 }

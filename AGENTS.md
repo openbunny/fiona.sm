@@ -67,6 +67,12 @@ display-name change rather than assuming the two stay in sync on their own.
   the voice (`--font-display`, `--font-sc`, body copy, headings, prose)
   and JetBrains Mono is the machine (`--font-mono`, code, commands,
   fingerprints, anything quoting a literal value).
+  A literal inside Courier Prime text is a `<code>` element with no size
+  class, and a mono link wraps its text in one: `app/globals.css` gives
+  `code` its sentence's size and, through `font-size-adjust`, Courier
+  Prime's x-height (`--font-display-ex`). At equal size JetBrains Mono's
+  x-height is 22% taller, so a digest set otherwise reads larger than the
+  words around it.
   Formulas use neither family and no web font: `MathFormula`
   (`components/blog/math-formula.tsx`) typesets TeX with MathJax at build
   time into inline SVG paths in New Computer Modern, so they render the
@@ -125,8 +131,9 @@ display-name change rather than assuming the two stay in sync on their own.
   clear of its neighbours.
 - `just mobile-layout` (§6) measures this section's rules on every built
   page at 320 px: sideways scroll, the text floor, tap targets, a rounded
-  corner, a border other than `1px var(--line)`, and the accent on an
-  element outside `[data-state]`. An element that shows a state in the
+  corner, a border other than `1px var(--line)`, the accent on an
+  element outside `[data-state]`, and inline mono text in Courier Prime
+  text off that text's size or x-height. An element that shows a state in the
   accent carries `data-state` naming it, so the gate can tell state from
   decoration. Where `@openbunny/react` breaks a rule, `app/globals.css`
   overrides it in one marked block until the package is fixed.

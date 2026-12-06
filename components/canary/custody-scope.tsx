@@ -63,8 +63,7 @@ function ScopeText({
         ? "the classical key the statement lists"
         : `every key the statement lists (${String(scope.keys.length)})`}
       . the list names trust policy epoch {String(scope.policyEpoch)}, sha-256{" "}
-      <span className="font-mono text-[0.85em]">{scope.policySha256}</span>,
-      which{" "}
+      <code>{scope.policySha256}</code>, which{" "}
       {matches
         ? "is the policy this page shows"
         : `differs from the policy this page shows, epoch ${String(policy.epoch)}`}

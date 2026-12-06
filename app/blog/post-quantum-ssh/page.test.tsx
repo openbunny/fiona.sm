@@ -5,6 +5,7 @@ import { renderToReadableStream } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 
 import { requirePostBySlug } from "@/lib/blog/posts"
+import { POST_QUANTUM_SSH_PLATE } from "@/lib/images/plates"
 import { selfCiteId } from "@/lib/blog/self-cite"
 import { extractArticleText } from "@/lib/manifest/article-text"
 
@@ -104,14 +105,21 @@ describe("the post-quantum ssh follow-up", () => {
     }
   })
 
-  it("renders the post's metadata without artwork and ends on the signature", async () => {
+  it("renders the post's metadata and its artwork and ends on the signature", async () => {
     const post = requirePostBySlug("post-quantum-ssh")
     const doc = new DOMParser().parseFromString(await renderPage(), "text/html")
     expect(doc.querySelector("h1")?.textContent).toBe(post.title)
     expect(doc.querySelector("time")?.dateTime).toBe("2026-12-06")
     expect(metadata.alternates?.canonical).toBe(post.href)
-    expect(post.artwork).toBeUndefined()
-    expect(doc.querySelector("picture")).toBeNull()
+    expect(post.artwork).toBe(POST_QUANTUM_SSH_PLATE)
+    const picture = doc.querySelector("main picture")
+    expect(picture?.querySelector("img")?.getAttribute("src")).toBe(
+      POST_QUANTUM_SSH_PLATE.animatedSrc
+    )
+    expect(picture?.querySelector("source")?.getAttribute("srcset")).toBe(
+      POST_QUANTUM_SSH_PLATE.staticSrc
+    )
+    expect(doc.querySelector("article picture")).toBeNull()
     expect(doc.getElementById("corrections")?.tagName).toBe("H2")
     expect(doc.querySelector("article")?.textContent?.trimEnd()).toMatch(/-f$/u)
   })

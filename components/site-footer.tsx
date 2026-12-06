@@ -21,7 +21,7 @@ export function SiteFooter(): ReactElement {
         <span className="sr-only">{`build ${hash}`}</span>
         <span aria-hidden="true">{hash}</span>
       </span>
-      <MailLink />
+      <MailLink className="font-mono text-[0.72rem]" />
     </footer>
   )
 }

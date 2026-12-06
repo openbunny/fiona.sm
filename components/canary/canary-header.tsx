@@ -57,18 +57,14 @@ export function CanaryHeader(): ReactElement {
             not have been known before it was mined.{" "}
             {hasPostQuantum ? (
               <>
-                <code className="font-mono text-[0.85em]">gpg</code> checks the
-                classical signature only, which does not complete the policy;
-                the post-quantum signatures also need{" "}
-                <code className="font-mono text-[0.85em]">sqop</code> and{" "}
-                <code className="font-mono text-[0.85em]">rsopv</code>. the
-                commands are on this page.
+                <code>gpg</code> checks the classical signature only, which does
+                not complete the policy; the post-quantum signatures also need{" "}
+                <code>sqop</code> and <code>rsopv</code>. the commands are on
+                this page.
               </>
             ) : (
               <>
-                verify it with{" "}
-                <code className="font-mono text-[0.85em]">gpg</code>; the
-                commands are on this page.
+                verify it with <code>gpg</code>; the commands are on this page.
               </>
             )}
           </p>

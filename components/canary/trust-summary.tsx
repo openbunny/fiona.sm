@@ -6,7 +6,6 @@ import type { ParsedPolicy } from "@/lib/pqc/policy"
 import { securitySummary } from "@/lib/pqc/summary"
 
 const prose = "font-display text-[0.92rem] leading-[1.6] text-pretty"
-const code = "font-mono text-[0.85em]"
 const ecdsa = 19
 
 function Row({
@@ -32,7 +31,7 @@ function Files({
   return paths.map((path, index) => (
     <span key={path}>
       {index === 0 ? null : index === paths.length - 1 ? " and " : ", "}
-      <code className={code}>{path}</code>
+      <code>{path}</code>
     </span>
   ))
 }
@@ -79,16 +78,15 @@ export function TrustSummary({
           <Row term="observation history">
             a first check cannot detect a rollback to an older policy or a
             replayed older statement. that needs an earlier observation you
-            kept: <code className={code}>pqc verify --state</code> records one,
-            and <code className={code}>--require-existing-state</code> refuses
-            to run without it.
+            kept: <code>pqc verify --state</code> records one, and{" "}
+            <code>--require-existing-state</code> refuses to run without it.
           </Row>
           <Row term="signed scope">
             the signatures cover the exact bytes of <Files paths={paths} />, and
-            the policy file <code className={code}>{summary.policyHref}</code>{" "}
-            carries its own detached signatures, which the chain check verifies.
-            nothing else is signed: not this page and not the rest of the site.
-            a valid signature shows which key signed those bytes, not that the
+            the policy file <code>{summary.policyHref}</code> carries its own
+            detached signatures, which the chain check verifies. nothing else is
+            signed: not this page and not the rest of the site. a valid
+            signature shows which key signed those bytes, not that the
             statement&apos;s clauses are true.
           </Row>
         </dl>

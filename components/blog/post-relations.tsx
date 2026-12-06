@@ -34,8 +34,8 @@ function RelationLine({
     </Link>
   )
   const digest = (
-    <Link href={archive} className="link font-mono">
-      {sha256}
+    <Link href={archive} className="link">
+      <code>{sha256}</code>
     </Link>
   )
 

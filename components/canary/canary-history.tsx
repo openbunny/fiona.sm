@@ -31,10 +31,12 @@ export function CanaryHistory({
             key={entry.href}
             className="flex items-baseline justify-between gap-4 hover:bg-paper-deep"
           >
-            <a href={entry.href} className="link font-mono text-[0.78rem]">
-              <time dateTime={entry.signedOn}>
-                {formatLongDate(entry.signedOn)}
-              </time>
+            <a href={entry.href} className="link">
+              <code>
+                <time dateTime={entry.signedOn}>
+                  {formatLongDate(entry.signedOn)}
+                </time>
+              </code>
             </a>
             <a
               href={entry.href}

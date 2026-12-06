@@ -76,6 +76,23 @@
     font-variant-ligatures: none;
     font-feature-settings: "calt" 0;
   }
+
+  /* Courier Prime's x-height per em (924/2048); inline code takes its
+    sentence's size and this x-height. AGENTS.md §3. */
+  :root {
+    --font-display-ex: 0.4512;
+  }
+
+  code,
+  kbd,
+  samp {
+    font-size: 1em;
+    font-size-adjust: var(--font-display-ex);
+  }
+
+  :is(pre, .font-mono) :is(code, kbd, samp) {
+    font-size-adjust: none;
+  }
 }
 
 @layer components {

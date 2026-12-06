@@ -16,7 +16,6 @@ type Requirement = {
 }
 
 const prose = "font-display text-[0.92rem] leading-[1.6] text-pretty"
-const code = "font-mono text-[0.85em]"
 const linkClass = "link inline-flex min-h-6 items-center"
 
 function form(signature: SignatureForm, algorithm: string): string {
@@ -71,8 +70,8 @@ function Covers({
     return (
       <p className={prose}>
         it covers the statement text between the armor headers and{" "}
-        <code className={code}>-----BEGIN PGP SIGNATURE-----</code>, after the
-        canonicalisation of{" "}
+        <code>-----BEGIN PGP SIGNATURE-----</code>, after the canonicalisation
+        of{" "}
         <a
           href="https://www.rfc-editor.org/rfc/rfc9580.html#section-7"
           className="link"
@@ -86,10 +85,10 @@ function Covers({
   }
   return (
     <p className={prose}>
-      it covers every byte of <code className={code}>{file}</code> as published,
-      from <code className={code}>-----BEGIN PGP SIGNED MESSAGE-----</code> to{" "}
-      <code className={code}>-----END PGP SIGNATURE-----</code>, the classical
-      signature included.{" "}
+      it covers every byte of <code>{file}</code> as published, from{" "}
+      <code>-----BEGIN PGP SIGNED MESSAGE-----</code> to{" "}
+      <code>-----END PGP SIGNATURE-----</code>, the classical signature
+      included.{" "}
       {requirement.signaturePath === undefined ? null : (
         <a href={requirement.signaturePath} className={linkClass}>
           <span className="sr-only">{requirement.role}&nbsp;</span>signature
@@ -108,7 +107,7 @@ function Verifiers({
   return names.map((verifier, index) => (
     <span key={verifier}>
       {index === 0 ? null : " and "}
-      <code className={code}>{verifier}</code>
+      <code>{verifier}</code>
     </span>
   ))
 }
@@ -131,10 +130,10 @@ export function SignatureRequirements({
     <figure className="mt-10 flex flex-col gap-4">
       <figcaption className="font-display text-[0.92rem] leading-[1.7] text-pretty">
         under the {policy.policy.phase} policy, epoch{" "}
-        {String(policy.policy.epoch)}, <code className={code}>{file}</code>{" "}
-        needs <strong>{String(requirements.length)} signatures</strong>, checked
-        in <strong>{String(runs)} verifier runs</strong>. every run must
-        succeed: this is not a threshold, and one failure rejects the file. a
+        {String(policy.policy.epoch)}, <code>{file}</code> needs{" "}
+        <strong>{String(requirements.length)} signatures</strong>, checked in{" "}
+        <strong>{String(runs)} verifier runs</strong>. every run must succeed:
+        this is not a threshold, and one failure rejects the file. a
         post-quantum signature counts only when both sqop and rsopv accept it.
       </figcaption>
       <dl className="flex flex-col border-t border-line">

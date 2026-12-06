@@ -95,9 +95,8 @@ function Epoch({
       {pin === undefined ? null : (
         <p className="border-t border-line pt-3 font-display text-[0.85rem] leading-[1.6]">
           <span className="font-sc text-muted">repository build pin:</span>{" "}
-          <code className="font-mono text-[0.75rem]">{PIN_FILE}</code> names
-          this policy by its sha-256. it is a reference to epoch {n}, not a
-          further epoch.
+          <code>{PIN_FILE}</code> names this policy by its sha-256. it is a
+          reference to epoch {n}, not a further epoch.
         </p>
       )}
     </div>

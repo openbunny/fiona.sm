@@ -80,9 +80,9 @@ export const ogCards = {
     alt: `a black and white halftone close-up of an eye, captioned "${postTitle("what-a-key-transition-preserves")}".`,
   },
   "post-quantum-ssh": {
-    artwork: ogArtFiles.blog,
+    artwork: ogArtFiles.postQuantumSsh,
     title: postTitle("post-quantum-ssh"),
-    alt: `a white cat dozing under a pink heart, captioned "${postTitle("post-quantum-ssh")}".`,
+    alt: `a pixel-art detective in a hat and tie shining a torch, captioned "${postTitle("post-quantum-ssh")}".`,
   },
 } as const satisfies Record<string, OgCardSpec>
 

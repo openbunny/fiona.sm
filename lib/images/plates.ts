@@ -119,6 +119,15 @@ export const POST_QUANTUM_MIGRATION_PLATE: PlateAsset = {
   height: 500,
 }
 
+export const POST_QUANTUM_SSH_PLATE: PlateAsset = {
+  animatedSrc:
+    "/img/aa784f34a7fd4ff35986f92f32ae258da19f24fecd2a749308b24b59942b592fbc8af1d767451e249a1a3caf043c79a89fce0a16ec198571640ce5a6065ce191.webp",
+  staticSrc:
+    "/img/a9d310f98ce265a18d713063df5e6d0972d54ea56fc50d7919a07c1cfaeb9d3e2c08b13af24aa06fbc51c8160158d5fc1c85bf9bcc7d949f503bea7659923a95.png",
+  width: 500,
+  height: 500,
+}
+
 export const TRANSITION_PLATE: PlateAsset = {
   animatedSrc:
     "/img/41c6ff7976bf1f3f10fcf1a960ba08e49168a75f59afc2c65716ae8431a54de90ee513be223f7d507b179c8782b5125d4804305898cc57d34a82ce65347bff0a.webp",

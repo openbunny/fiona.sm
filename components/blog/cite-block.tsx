@@ -40,12 +40,10 @@ export function CiteBlock({
         <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
           each form carries the sha-256 above and the date the manifest holding
           it was signed. every revision stays published at{" "}
-          <code className="font-mono text-[0.85em]">
-            /posts/{citation.post.slug}/&lt;sha-256&gt;.txt
-          </code>
-          , named by its own digest, so a citation keeps resolving after the
-          post is revised and the reader can confirm the file is the text that
-          was cited by hashing it.
+          <code>/posts/{citation.post.slug}/&lt;sha-256&gt;.txt</code>, named by
+          its own digest, so a citation keeps resolving after the post is
+          revised and the reader can confirm the file is the text that was cited
+          by hashing it.
         </p>
         <CitationForm label="plain" text={plainCitation(citation)} />
         <CitationForm label="bibtex" text={bibtexCitation(citation)} />
