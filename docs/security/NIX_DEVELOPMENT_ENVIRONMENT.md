@@ -48,7 +48,8 @@ each invocation with a separate GnuPG home.
 The runner uses packages from `flake.lock`, the Cargo lockfile for the two SOP
 implementations and the inspector, and `package.json` for the Bun version.
 `bun.lock` supplies the application tools. GitHub jobs use the runners named
-in [deployment](../deployment.md). This shell is the local entry point.
+in [deployment](../deployment.md): `quality-runner`, `browser-runner`,
+`release-runner`, `deploy-runner`, `policy-runner` and `renovate-runner`. This shell is the local entry point.
 The justfile inherits its PATH. The Nix runner also supplies the scheduled dependency updater.
 
 The default mode disables scdaemon and automatic key retrieval, removes the
@@ -105,11 +106,14 @@ The local Nix client reported `require-sigs = true`,
 official cache with its named public key. These are configuration observations.
 They do not attest to the daemon or a build host.
 
-Building `pqc-openpgp` runs the Rust interop suite with disposable keys.
+Building `pqc-openpgp` runs the Rust interop suite with disposable keys, and
+building `gnupg` runs the upstream tests. The development shell and the flake
+checks `pqc-interop` and `gnupg` use these tested builds; the CI runners carry
+the same sources built without tests, and CI's `e2e` job builds both checks.
 `just pqc-fixtures` selects the separate TypeScript real-signature project;
 CI runs it before deployment. The exact upstream GnuPG 2.5.24 archive is pinned
-by SHA-256. Its build retains the nixpkgs libusb discovery change, omits the
-2.4-specific FreePG patch series and runs the upstream tests. The release
+by SHA-256. Its build retains the nixpkgs libusb discovery change and omits the
+2.4-specific FreePG patch series. The release
 repairs the 2.5.23 smart card regression. The source archive matched both
 release signatures in the distribution keyring shipped by the previously
 pinned nixpkgs GnuPG 2.4.9 package.

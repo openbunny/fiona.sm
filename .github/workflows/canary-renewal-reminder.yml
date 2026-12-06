@@ -14,7 +14,8 @@ jobs:
   # dispatch on a branch would add a second "check" run to its head.
   renewal:
     name: renewal
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -22,6 +23,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          extra_nix_config: |
+            http-connections = 64
+            max-substitution-jobs = 32
       # No install step: the script imports no package, reads the pinned policy
       # as plain JSON, and bun resolves the tsconfig "@/*" path itself.
       - run: nix run .#bun -- run scripts/canary-renewal-check.ts

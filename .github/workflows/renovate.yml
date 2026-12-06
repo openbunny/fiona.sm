@@ -10,7 +10,8 @@ permissions: {}
 jobs:
   renovate:
     name: renovate
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 30
     permissions:
       contents: write # Renovate pushes each update to its own branch.
       pull-requests: write # it opens and closes the PR for each branch.
@@ -20,6 +21,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          extra_nix_config: |
+            http-connections = 64
+            max-substitution-jobs = 32
       - run: nix run .#renovate-runner -- --ci-renovate renovate
         env:
           RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN || secrets.GITHUB_TOKEN }}

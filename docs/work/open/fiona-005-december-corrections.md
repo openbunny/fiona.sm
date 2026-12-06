@@ -31,7 +31,9 @@ production key, signature, policy epoch or external setting changes.
 - [x] `post-quantum-ssh` is written, self-cites the exact revisions and carries the corrections.
 - [x] Builds and browser tests send no telemetry or analytics; deploy checks the exact export it uploads.
 - [x] A GitHub protection proposal exists; nothing in it has been applied.
-- [ ] The owner signs the manifest candidate and both post-quantum sidecars, and the release build passes.
+- [x] The owner signed the first manifest candidate and both post-quantum sidecars; `03b062d` deployed green.
+- [x] The owner signed the revised `post-quantum-ssh` candidate and both sidecars; the local release build passes.
+- [ ] The hosted `release`, `deploy` and `verify` jobs pass for the revision.
 - [x] The owner chose `every-listed` custody for the renewal due 2027-01-03.
 - [ ] The owner confirms `every-listed` at signing time and renews with `--custody every-listed`.
 - [x] `deploy` refuses a head not signed by the owner's subkey `F39854405552A54D3503D0F65E86E684E851380C`.
@@ -40,22 +42,29 @@ production key, signature, policy epoch or external setting changes.
 
 ## Current position
 
-The working tree holds the complete changeset for one owner commit. Before
-committing, the owner signs the post manifest that adds `post-quantum-ssh`;
-`bun run build:cloudflare` refuses the tree until then (manifest exit 2). The
-frozen review directory is `~/.fiona-review-2026-12-06/signing/candidate-5/`
+Commit `03b062d`, signed by the owner, published `post-quantum-ssh` at
+revision `eb5af341…`. The working tree revises that post from sources read
+until 15:18 utc on 6 December and from an owner probe of github.com at 15:15
+utc, and cites the nsa advisory pp-26-4956 from the copy the owner supplied;
+four independent read-only checks of every cited claim found no factual
+error, and their wording corrections are applied. The owner signed the
+manifest (wrapper SHA-256
+`8ea03eb32e2222fd820f54604ac9cb6eae59188a973b756e6232af73db44ab3d`) and both
+post-quantum sidecars at 16:50 utc; `bun run build:cloudflare` passes. The
+frozen review directory is `~/.fiona-review-2026-12-06/signing/candidate-7/`
 on the owner's Mac, outside the checkout; the commands follow
 [the manifest procedure](../../post-manifest.md#regenerating-and-signing).
 
 | Input                                                                  | SHA-256                                                            |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `candidate-5/manifest.txt`, the unsigned plaintext (`reviewed_sha256`) | `098f12c2e19af2caf8e980c80723fc2ea8c8d8f883929b6822aff8ce09c0e4be` |
-| `candidate-5/html.sha256`, the frozen blog HTML list                   | `31f83b040799d9f3a49359da500f0e7089ea504f551c89620da0e9249aa1f39c` |
-| `post-quantum-ssh` article text, companion and archive                 | `eb5af341c5f29ff52834858828790b409a4210434abe08b6d9134b1b94c2051e` |
+| `candidate-7/manifest.txt`, the unsigned plaintext (`reviewed_sha256`) | `50a85a2aa73b886482c5318050a342f1613ca61e78fc9b6afca195f64059a8b9` |
+| `candidate-7/html.sha256`, the frozen blog HTML list                   | `f646ef0ecbbe726844c972bc7ae3837c5a06709b0cb280704bf97ddfe0fe5e8b` |
+| `post-quantum-ssh` article text, companion and new archive             | `a20960787adc00da1b543f96c0355ae30ddf2b801da52b1fc762117f4537c8c0` |
 
-The plaintext differs from the signed 5 December body by one added line,
-the `post-quantum-ssh` entry. Any change to a post's source invalidates
-these inputs: rebuild, regenerate and review before signing.
+The plaintext differs from the signed body at `03b062d` in one line, the
+`post-quantum-ssh` digest. The archive of `eb5af341…` stays published
+unchanged. Any change to a post's source invalidates these inputs: rebuild,
+regenerate and review before signing.
 
 ## Requirements
 
@@ -67,7 +76,7 @@ these inputs: rebuild, regenerate and review before signing.
 | Missing or corrupt monitoring state       | verified unchanged                   | `--require-existing-state` fails on a missing file; a corrupt file fails the strict parse; the remote policy never replaces `--trust-anchor`                                                                                         |
 | Security presentation                     | implemented                          | `components/canary/canary-facts.tsx`, `signature-requirements.tsx`, `trust-summary.tsx`                                                                                                                                              |
 | Canary scope and renewal draft            | implemented, owner assertion pending | `components/canary/custody-scope.tsx`, `lib/canary/statement-scope.ts`, `lib/renew/canary-text.ts`, `cli/canary.ts --custody`                                                                                                        |
-| SSH follow-up                             | implemented, signature pending       | `app/blog/post-quantum-ssh/`, `lib/blog/posts.ts`, `public/posts/post-quantum-ssh.txt` and its archive                                                                                                                               |
+| SSH follow-up                             | revised, signature pending           | `app/blog/post-quantum-ssh/`, `lib/blog/posts.ts`, `public/posts/post-quantum-ssh.txt` and its archive                                                                                                                               |
 | Signed-text boundary                      | documented                           | `docs/post-manifest.md`: titles, urls, relations and back-links are outside the hashed text                                                                                                                                          |
 | Draft mechanism                           | verified unchanged                   | none exists; an unsigned post stays in source and the release build refuses it, as for the 5 December follow-up                                                                                                                      |
 | Effective CSP                             | verified unchanged                   | header plus per-page meta; `e2e/headers.spec.ts` inserts a script element and rewrites served HTML                                                                                                                                   |
@@ -98,5 +107,9 @@ export; `just spelling`, `renovate`, `semgrep`, `mobile-layout`, `osv` and
 missing `post-quantum-ssh` entry (exit 2); `bun run pqc verify --site public
 --require-current` authenticated the unchanged published artifacts.
 
-Pending: the release build after the owner's signatures, and post-deployment
+For the revised candidate, on the signed tree: `just cloudflare-build
+quality` passed, with the manifest and the post-quantum gate verifying and
+2,083 tests; the Playwright suite passed 390 tests against the export.
+
+Pending: the hosted release of the revision, and post-deployment
 read-only checks.

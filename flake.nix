@@ -270,6 +270,8 @@
           pkgs.taplo
         ];
 
+      withoutTests = drv: drv.overrideAttrs { doCheck = false; };
+
       # `quality` matches `just ci-quality`. `gateTools` also carries the
       # workflow-policy programs, so the source job must not reuse it.
       runnerFor =
@@ -287,9 +289,11 @@
             (bunFor pkgs)
             pkgs.nodejs
           ];
+          # `checks` runs both test suites; the runners carry the same
+          # sources without them, so a fresh deploy build compiles only.
           crypto = [
-            (gnupgFor pkgs)
-            (pqcOpenpgpFor pkgs)
+            (withoutTests (gnupgFor pkgs))
+            (withoutTests (pqcOpenpgpFor pkgs))
           ];
           tools = {
             development = projectTools pkgs ++ languageServers pkgs ++ nixTools pkgs;
@@ -328,6 +332,14 @@
               ++ [
                 pkgs.git
                 pkgs.curl
+                pkgs.gnutar
+              ];
+            deploy =
+              bun
+              ++ core
+              ++ [
+                pkgs.git
+                pkgs.gnutar
               ];
             policy = core ++ [
               pkgs.just
@@ -414,17 +426,20 @@
         quality-runner = runnerFor pkgs { mode = "quality"; };
         browser-runner = runnerFor pkgs { mode = "browser"; };
         release-runner = runnerFor pkgs { mode = "release"; };
+        deploy-runner = runnerFor pkgs { mode = "deploy"; };
         policy-runner = runnerFor pkgs { mode = "policy"; };
         renovate-runner = runnerFor pkgs { mode = "renovate"; };
         pqc-openpgp = pqcOpenpgpFor pkgs;
         gnupg = gnupgFor pkgs;
       });
 
-      # Building the package runs `cargo test`: the RFC 9980 interop suite
+      # Building pqc-interop runs `cargo test`: the RFC 9980 interop suite
       # drives rPGP and Sequoia through the `sop` library interface with
       # TEST-ONLY keys generated in the sandbox, no network and no YubiKey.
+      # Building gnupg runs upstream's suite against the pinned 2.5.24.
       checks = forEachSystem (pkgs: {
         pqc-interop = pqcOpenpgpFor pkgs;
+        gnupg = gnupgFor pkgs;
       });
 
       formatter = forEachSystem (pkgs: pkgs.nixfmt);

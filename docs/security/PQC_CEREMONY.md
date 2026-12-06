@@ -40,9 +40,10 @@ check it in production.
      deploys `main` after every gate passes (`docs/deployment.md`). Create
      its Cloudflare API token and the `production` environment secret first,
      and confirm one deploy from CI before disconnecting.
-   - **GitHub CI**: the `e2e` and `deploy` jobs build `.#pqc-openpgp` with
-     Nix and put the three binaries on their `PATH` before
-     `build:cloudflare`, which runs the gate.
+   - **GitHub CI**: the `e2e` and `release` jobs build `release-runner`
+     with Nix, which puts the three binaries on its `PATH`, before
+     `build:cloudflare` runs the gate; `verify` builds it again for the live
+     release check.
 
    Also confirm that `https://fiona.sm` is served by the Cloudflare Worker
    (`docs/cloudflare-todo.md`); the last step verifies that origin.
@@ -270,15 +271,16 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
     deploys the push, and a local upload would publish the commit twice and
     skip the CI-only gates. CI's `check` (`just ci-quality`) and `e2e` jobs run
     on the pushed commit, the `admit` job and the `deploy` job refuse it once
-    `main` has moved past it, and `deploy` repeats the `build:cloudflare`
-    gates before the token is used. Wait for the `deploy` job to pass. If a
+    `main` has moved past it, `release` repeats the `build:cloudflare` gates, and
+    `deploy` uploads only that export, matched by its SHA-256, before the
+    token is used. Wait for the `verify` job to pass. If a
     job fails for a transient reason, rerun the whole current workflow
     (**Re-run all jobs**): `deploy` accepts only its own attempt's `admit`. If
     it fails for a real reason, fix the cause, commit and push again;
     rerunning an older run is refused. `docs/deployment.md` describes the job and the emergency
     fallback.
 
-22. After the `deploy` job passes, verify the live site from the second
+22. After the `verify` job passes, verify the live site from the second
     machine against a copy of `/crypto/policy/<epoch>.json` and the SHA-256
     you recorded in step 12, not one fetched from the site. Then check the
     production headers, and that `/canary` shows the policy's epoch and
@@ -502,8 +504,7 @@ until final verification.
 The gate runs in the deploy build, `build:cloudflare`, with `--site out`.
 Before activation it
 passes, but only while no `/crypto/` directory exists. After activation it
-requires both verifiers, and so do GitHub CI's `e2e` and `deploy` jobs, which
-build the Cloudflare export. Step 2 lists what to change before an activated
+requires both verifiers, and so do GitHub CI's `e2e` and `release` jobs, which build the Cloudflare export. Step 2 lists what to change before an activated
 commit reaches `main`.
 
 ### Partial or failed ceremonies

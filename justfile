@@ -14,8 +14,8 @@ check: (_all check_gates)
 # The merge gate: adds the history scan and the dependency scan.
 quality: (_all quality_gates)
 
-# The e2e job runs mobile-layout against the signed export.
-ci-quality: (_all ci_quality_gates)
+# CI's gates, side by side (none reads what `bun` builds); e2e runs mobile-layout.
+ci-quality: (_concurrent ci_quality_gates)
 
 # quality + the end-to-end browser suite. Not a merge gate.
 exhaustive: (_all exhaustive_gates)
@@ -34,6 +34,14 @@ _all +gates:
         exit 1
     fi
     printf '\n\033[1;32mall gates passed:\033[0m %s\n' "{{ gates }}"
+
+# Every gate runs to completion; output is grouped per gate and any failure fails the recipe.
+_concurrent +gates:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    commands=()
+    for gate in {{ gates }}; do commands+=("just $gate"); done
+    bun x --no-install concurrently --group --names "$(tr ' ' ',' <<<"{{ gates }}")" "${commands[@]}"
 
 # package.json: prettier, eslint, tsc, markdownlint, cspell, ec, taplo, knip, vitest, stylelint, html-validate, check-pinned-deps.
 bun:
@@ -188,13 +196,23 @@ actions-audit:
     test -n "$(git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml')"
     zizmor --offline --persona=pedantic $(git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml')
 
-# -n validates structure only: it never pulls the image or runs a step.
+# -n validates structure only; maps ubuntu-24.04 (reusable DCO) and each .github/actionlint.yaml label to act's image.
 actions-events:
+    #!/usr/bin/env bash
+    set -euo pipefail
     test -n "$(git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml')"
-    act pull_request -n --eventpath .github/events/pull_request.json -W .github/workflows -P ubuntu-24.04=catthehacker/ubuntu:act-24.04 --quiet
-    act push -n --eventpath .github/events/push.json -W .github/workflows -P ubuntu-24.04=catthehacker/ubuntu:act-24.04 --quiet
-    act merge_group -n --eventpath .github/events/merge_group.json -W .github/workflows -P ubuntu-24.04=catthehacker/ubuntu:act-24.04 --quiet
-    act workflow_dispatch -n --eventpath .github/events/workflow_dispatch.json -W .github/workflows -P ubuntu-24.04=catthehacker/ubuntu:act-24.04 --quiet
+    mapfile -t labels < <(sed -nE 's/^ +- (blacksmith-[a-z0-9-]+)$/\1/p' .github/actionlint.yaml)
+    if ((${#labels[@]} == 0)); then
+        printf '.github/actionlint.yaml lists no blacksmith runner label.\n' >&2
+        exit 1
+    fi
+    platforms=(-P ubuntu-24.04=catthehacker/ubuntu:act-24.04)
+    for label in "${labels[@]}"; do
+        platforms+=(-P "$label=catthehacker/ubuntu:act-24.04")
+    done
+    for event in pull_request push merge_group workflow_dispatch; do
+        act "$event" -n --eventpath ".github/events/$event.json" -W .github/workflows "${platforms[@]}" --quiet
+    done
 
 # No check here stops at its own failure: proves actionlint, pinact and zizmor each catch their violation.
 actions-check-selftest:

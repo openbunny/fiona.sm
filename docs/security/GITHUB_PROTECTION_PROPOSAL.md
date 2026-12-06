@@ -47,14 +47,16 @@ Local repository evidence, read with `git cat-file` on 6 December 2026:
 Each job creates its own check run. The table assumes the check run carries
 the job's `name`; the last read-only command below confirms it.
 
-| Check    | Workflow              | Runs on pull requests        | Proposed as required |
-| -------- | --------------------- | ---------------------------- | -------------------- |
-| `check`  | `ci.yml`              | always                       | yes                  |
-| `e2e`    | `ci.yml`              | always                       | yes                  |
-| `policy` | `workflow-policy.yml` | only when its `paths` match  | no                   |
-| `dco`    | `dco.yml` (reusable)  | always; skipped for Renovate | no                   |
-| `admit`  | `ci.yml`              | never (push to `main` only)  | no                   |
-| `deploy` | `ci.yml`              | never (push to `main` only)  | no                   |
+| Check     | Workflow              | Runs on pull requests        | Proposed as required |
+| --------- | --------------------- | ---------------------------- | -------------------- |
+| `check`   | `ci.yml`              | always                       | yes                  |
+| `e2e`     | `ci.yml`              | always                       | yes                  |
+| `policy`  | `workflow-policy.yml` | only when its `paths` match  | no                   |
+| `dco`     | `dco.yml` (reusable)  | always; skipped for Renovate | no                   |
+| `release` | `ci.yml`              | never (push to `main` only)  | no                   |
+| `admit`   | `ci.yml`              | never (push to `main` only)  | no                   |
+| `deploy`  | `ci.yml`              | never (push to `main` only)  | no                   |
+| `verify`  | `ci.yml`              | never (push to `main` only)  | no                   |
 
 A workflow skipped by path filtering leaves its required check pending and
 blocks the merge; a job skipped by an `if:` condition reports success
@@ -230,6 +232,13 @@ Not applied ([Actions permissions REST](https://docs.github.com/en/rest/actions/
 Every workflow already declares `permissions: {}` and grants per job, so this
 changes only a workflow added without that declaration.
 
+Every job except `dco` runs on a Blacksmith runner label
+([deployment](../deployment.md)). The owner installs the Blacksmith GitHub App
+on the `openbunny` organization with access to `openbunny/fiona.sm` before
+those jobs can start; until then they stay queued and nothing deploys. The
+installation is an organization setting outside this repository and outside
+the Actions policy below.
+
 `PUT /repos/openbunny/fiona.sm/actions/permissions/fork-pr-contributor-approval`
 
 ```json
@@ -297,8 +306,8 @@ GitHub lists EdDSA among its supported GPG key algorithms
 which covers the owner's observed signature. GitHub's documentation does not
 mention OpenPGP version 6 keys or post-quantum algorithms.
 
-`deploy` now refuses a head that the owner's subkey
-`F39854405552A54D3503D0F65E86E684E851380C` did not sign, verified in a
+`release`, whose export `deploy` uploads, refuses a head that the owner's
+subkey `F39854405552A54D3503D0F65E86E684E851380C` did not sign, verified in a
 disposable GnuPG home against the public certificate at
 `.github/owner-commit-signing-key.asc`; no secret enters CI. Renovate's
 automerged squash commits, which GitHub signs, merge but wait for the owner's
@@ -322,11 +331,13 @@ with the change that adds the check; until it exists, every deploy fails.
 - The `dco` check name; DCO stays advisory by the owner's decision.
 - Repository visibility and plan, which decide whether rulesets and
   environment protection are available.
-- Whether `actions: write`, which `check` and `e2e` hold on pull requests so
-  that pushes to `main` can save the Nix cache, is required by
+- Whether `actions: write`, which `e2e` holds on pull requests so that
+  pushes to `main` can save the Nix cache, is required by
   `nix-community/cache-nix-action` when it only restores. A pull-request job
   from a branch in this repository could use that permission to cancel, rerun
   or dispatch workflows and delete caches. A cache saved by a pull-request run
   belongs to its merge ref and "cannot be restored by the base branch"
   ([dependency caching](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)),
-  `deploy` restores no cache, and `deploy` runs only on a push to `main`.
+  and `release` and `verify`, which restore `main`'s entries, run only on a push to `main`.
+- Whether Blacksmith's Actions-cache service, which serves `e2e`'s Nix cache
+  on Blacksmith runners, applies the same ref scoping as GitHub's. If it does not, a pull-request run could seed the cache that `e2e` and `release` restore on `main`, and through `release` the published export. Enable Blacksmith's branch-protected caches for this repository.

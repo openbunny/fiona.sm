@@ -15,10 +15,10 @@ permissions: {}
 jobs:
   check:
     name: check
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-8vcpu-ubuntu-2404
+    timeout-minutes: 20
     permissions:
       contents: read
-      actions: write # cache the source-check runner; pull requests only restore it
     steps:
       # secrets-history scans the full log (gitleaks --log-opts=--all), which
       # a shallow checkout cannot provide.
@@ -27,64 +27,60 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-      - name: Identify the source-check runner
-        id: quality
-        shell: bash
-        run: |
-          drv=$(nix eval --raw .#quality-runner.drvPath)
-          echo "key=quality-v1-${RUNNER_ARCH}-${drv##*/}" >> "$GITHUB_OUTPUT"
-      - name: Restore the source-check runner
-        id: quality-cache
-        uses: nix-community/cache-nix-action/restore@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
         with:
-          primary-key: ${{ steps.quality.outputs.key }}
-          save: false
+          extra_nix_config: |
+            http-connections = 64
+            max-substitution-jobs = 32
+            download-buffer-size = 268435456
+      # cache.nixos.org serves the whole closure; substituting it took 8
+      # seconds where restoring an Actions cache of it took 103.
       - name: Build the source-check runner
         run: nix build .#quality-runner --out-link "$RUNNER_TEMP/quality-runner"
-      - name: Save the source-check runner
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.quality-cache.outputs.hit-primary-key != 'true'
-        uses: nix-community/cache-nix-action/save@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
-        with:
-          primary-key: ${{ steps.quality.outputs.key }}
-          gc-max-store-size-linux: "0"
       - run: |
           "$RUNNER_TEMP/quality-runner/bin/fiona-run" bun install --frozen-lockfile --ignore-scripts
       - run: |
           "$RUNNER_TEMP/quality-runner/bin/fiona-run" just ci-quality
   e2e:
     name: e2e
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-8vcpu-ubuntu-2404
+    timeout-minutes: 35
     permissions:
       contents: read
-      actions: write # cache the browser and release runners; pull requests only restore them
+      actions: write # cache the runners and test suites; pull requests only restore them
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-      - name: Identify the browser and release runners
-        id: native
-        shell: bash
-        run: |
-          browser=$(nix eval --raw .#browser-runner.drvPath)
-          release=$(nix eval --raw .#release-runner.drvPath)
-          echo "key=e2e-v1-${RUNNER_ARCH}-${browser##*/}-${release##*/}" >> "$GITHUB_OUTPUT"
-      - name: Restore the browser and release runners
+        with:
+          extra_nix_config: |
+            http-connections = 64
+            max-substitution-jobs = 32
+            download-buffer-size = 268435456
+      # Keyed by every file the runner derivations read; a miss restores
+      # main's newest store and builds only what changed.
+      - name: Restore the runners and test suites
         id: cache
         uses: nix-community/cache-nix-action/restore@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
         with:
-          primary-key: ${{ steps.native.outputs.key }}
+          primary-key: nix-v3-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock', 'package.json', 'scripts/project-environment.sh', 'tools/pqc-openpgp/**') }}
+          restore-prefixes-first-match: nix-v3-${{ runner.arch }}-
           save: false
-      - name: Build the browser and release runners
+      # One build overlaps the compiles. Building a check runs its suite: the
+      # Rust RFC 9980 interop tests and GnuPG's upstream tests. Each out-link
+      # is a root the save's GC keeps.
+      - name: Build the runners and test suites
         run: |
-          nix build .#browser-runner --out-link "$RUNNER_TEMP/browser-runner"
-          nix build .#release-runner --out-link "$RUNNER_TEMP/release-runner"
-      - name: Save the browser and release runners
+          system=$(nix eval --impure --raw --expr builtins.currentSystem)
+          nix build .#browser-runner .#release-runner ".#checks.$system.pqc-interop" ".#checks.$system.gnupg" --out-link "$RUNNER_TEMP/out"
+          ln -s "$RUNNER_TEMP/out" "$RUNNER_TEMP/browser-runner"
+          ln -s "$RUNNER_TEMP/out-1" "$RUNNER_TEMP/release-runner"
+      - name: Save the runners and test suites
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.hit-primary-key != 'true'
         uses: nix-community/cache-nix-action/save@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
         with:
-          primary-key: ${{ steps.native.outputs.key }}
+          primary-key: nix-v3-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock', 'package.json', 'scripts/project-environment.sh', 'tools/pqc-openpgp/**') }}
           gc-max-store-size-linux: "0"
       - name: Check the development shell when its inputs change
         shell: bash
@@ -99,20 +95,93 @@ jobs:
           nix develop .#agent -c fiona-run --preflight
       - run: |
           "$RUNNER_TEMP/browser-runner/bin/fiona-run" bun install --frozen-lockfile --ignore-scripts
-      - run: |
-          "$RUNNER_TEMP/browser-runner/bin/fiona-run" just pqc-fixtures
-      - run: |
-          "$RUNNER_TEMP/release-runner/bin/fiona-run" bun run build:cloudflare
-      - run: |
-          "$RUNNER_TEMP/browser-runner/bin/fiona-run" bun run test:e2e:export
+      # The fixtures use only temporary directories and GnuPG homes, so they
+      # run beside the export and Playwright; either failure fails the step.
+      - name: Run the fixtures, the signed export and Playwright
+        shell: bash
+        run: |
+          "$RUNNER_TEMP/browser-runner/bin/fiona-run" just pqc-fixtures >"$RUNNER_TEMP/fixtures.log" 2>&1 &
+          fixtures=$!
+          status=0
+          "$RUNNER_TEMP/release-runner/bin/fiona-run" bun run build:cloudflare &&
+            "$RUNNER_TEMP/browser-runner/bin/fiona-run" bun run test:e2e:export || status=$?
+          wait "$fixtures" || { echo "::error::just pqc-fixtures failed"; status=1; }
+          echo "::group::just pqc-fixtures"
+          cat "$RUNNER_TEMP/fixtures.log"
+          echo "::endgroup::"
+          exit "$status"
+  # Builds the export deploy uploads, beside check and e2e, from main's Nix
+  # cache (owner decision 2026-12-06, docs/deployment.md). The job output
+  # pins the uploaded tarball, which no other job can set.
+  release:
+    name: release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: blacksmith-16vcpu-ubuntu-2404
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.export.outputs.artifact }}
+      digest: ${{ steps.export.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          extra_nix_config: |
+            http-connections = 64
+            max-substitution-jobs = 32
+            download-buffer-size = 268435456
+      # Keyed by every file the runner derivations read; a miss restores
+      # main's newest store and builds only what changed.
+      - name: Restore the runners
+        id: cache
+        uses: nix-community/cache-nix-action/restore@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        with:
+          primary-key: nix-v3-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock', 'package.json', 'scripts/project-environment.sh', 'tools/pqc-openpgp/**') }}
+          restore-prefixes-first-match: nix-v3-${{ runner.arch }}-
+          save: false
+      - name: Build the release runner
+        run: |
+          nix build .#release-runner --out-link "$RUNNER_TEMP/release-runner"
+          echo "$RUNNER_TEMP/release-runner/bin" >> "$GITHUB_PATH"
+      # Only a head the owner signed deploys; a GitHub-signed merge waits for
+      # the owner's next signed commit.
+      - name: Refuse a head the owner did not sign
+        run: fiona-run bash .github/scripts/assert-owner-signed-head.sh .github/owner-commit-signing-key.asc F39854405552A54D3503D0F65E86E684E851380C "$GITHUB_SHA"
+      - run: fiona-run bun install --frozen-lockfile --ignore-scripts
+      # Every signed and post-quantum gate runs here.
+      - run: fiona-run bun run build:cloudflare
+      # Next names each build randomly, so this export's inline scripts and
+      # CSP hashes differ from the one e2e tested; check the bytes to upload.
+      - name: Check the export to upload
+        run: fiona-run bun x --no-install vitest run --project build-output
+      - name: Pack the export
+        id: export
+        shell: bash
+        run: |
+          fiona-run tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C out -cf "$RUNNER_TEMP/export.tar" .
+          digest=$(fiona-run sha256sum "$RUNNER_TEMP/export.tar")
+          echo "artifact=export-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
+      # A name taken earlier in the run fails this upload rather than
+      # replacing the artifact deploy reads.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.export.outputs.artifact }}
+          path: ${{ runner.temp }}/export.tar
+          if-no-files-found: error
+          retention-days: 1
   # A rerun keeps its original commit. Refuse a commit main has moved past
   # before it joins deploy-production; deploy runs only on this attempt's
   # admission, never one reused from an earlier attempt.
   admit:
     name: admit
-    needs: [check, e2e]
+    needs: [check, e2e, release]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 5
     permissions:
       contents: read
     outputs:
@@ -133,9 +202,10 @@ jobs:
           echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
   deploy:
     name: deploy
-    needs: [check, e2e, admit]
+    needs: [check, e2e, admit, release]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.admit.outputs.attempt == format('{0}', github.run_attempt)
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
     environment: production
     permissions:
       contents: read
@@ -147,23 +217,25 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-      - name: Build the release runner
+        with:
+          extra_nix_config: |
+            http-connections = 64
+            max-substitution-jobs = 32
+            download-buffer-size = 268435456
+      - name: Build the deploy runner
         run: |
-          nix build .#release-runner --out-link "$RUNNER_TEMP/release-runner"
-          echo "$RUNNER_TEMP/release-runner/bin" >> "$GITHUB_PATH"
-      # Only a head the owner signed deploys; a GitHub-signed merge waits for
-      # the owner's next signed commit.
-      - name: Refuse a head the owner did not sign
-        run: fiona-run bash .github/scripts/assert-owner-signed-head.sh .github/owner-commit-signing-key.asc F39854405552A54D3503D0F65E86E684E851380C "$GITHUB_SHA"
+          nix build .#deploy-runner --out-link "$RUNNER_TEMP/deploy-runner"
+          echo "$RUNNER_TEMP/deploy-runner/bin" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.release.outputs.artifact }}
+          path: ${{ runner.temp }}/export
+      - name: Refuse an export the release job did not pack
+        env:
+          DIGEST: ${{ needs.release.outputs.digest }}
+        run: fiona-run bash .github/scripts/unpack-export.sh "$RUNNER_TEMP/export/export.tar" "$DIGEST" out
       - run: fiona-run bun install --frozen-lockfile --ignore-scripts
-      # Every signed and post-quantum gate runs here, before any step holds
-      # the token.
-      - run: fiona-run bun run build:cloudflare
-      # Next names each build randomly, so this export's inline scripts and
-      # CSP hashes differ from the one e2e tested; check the bytes to upload.
-      - name: Check the export to upload
-        run: fiona-run bun x --no-install vitest run --project build-output
-      # main can move during the build; check again before the upload.
+      # main can move while release builds; check again before the upload.
       - name: Refuse a commit that is not main's head
         shell: bash
         env:
@@ -172,6 +244,47 @@ jobs:
       - run: fiona-run --ci-deploy bun x --no-install wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  verify:
+    name: verify
+    needs: [release, deploy]
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          extra_nix_config: |
+            http-connections = 64
+            max-substitution-jobs = 32
+            download-buffer-size = 268435456
+      # Keyed by every file the runner derivations read; a miss restores
+      # main's newest store and builds only what changed.
+      - name: Restore the runners
+        id: cache
+        uses: nix-community/cache-nix-action/restore@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        with:
+          primary-key: nix-v3-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock', 'package.json', 'scripts/project-environment.sh', 'tools/pqc-openpgp/**') }}
+          restore-prefixes-first-match: nix-v3-${{ runner.arch }}-
+          save: false
+      # verify-release needs rsopv and sqop.
+      - name: Build the release runner
+        run: |
+          nix build .#release-runner --out-link "$RUNNER_TEMP/release-runner"
+          echo "$RUNNER_TEMP/release-runner/bin" >> "$GITHUB_PATH"
+      # verify-release compares production with the uploaded export.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.release.outputs.artifact }}
+          path: ${{ runner.temp }}/export
+      - name: Refuse an export the release job did not pack
+        env:
+          DIGEST: ${{ needs.release.outputs.digest }}
+        run: fiona-run bash .github/scripts/unpack-export.sh "$RUNNER_TEMP/export/export.tar" "$DIGEST" out
+      - run: fiona-run bun install --frozen-lockfile --ignore-scripts
       - name: Verify the released policy, artifacts and signature bytes
         run: fiona-run timeout 6m bun run scripts/verify-release.ts
       - name: Verify the published CV

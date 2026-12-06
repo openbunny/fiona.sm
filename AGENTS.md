@@ -583,8 +583,12 @@ Only the owner generates post-quantum keys, signs, and runs
 The CLI refuses TEST-ONLY certificates; fixture rehearsals run through
 `just pqc`, which runs the Rust interop suite (`tools/pqc-openpgp/tests`,
 both implementations driven through the `sop` library interface) and
-`lib/pqc/pqc.integration.test.ts`. `nix flake check` runs the Rust suite in
-the build sandbox. CI builds that package and runs the TypeScript real-signature project and the GnuPG recovery fixtures through `just pqc-fixtures`.
+`lib/pqc/pqc.integration.test.ts`. `nix flake check` runs the Rust suite
+(`checks.<system>.pqc-interop`) and GnuPG's upstream suite
+(`checks.<system>.gnupg`) in the build sandbox; the CI runners carry both
+packages built without their tests. CI's `e2e` job builds both checks and runs
+the TypeScript real-signature project and the GnuPG recovery fixtures through
+`just pqc-fixtures`.
 
 <!-- BEGIN:nextjs-agent-upgrade -->
 

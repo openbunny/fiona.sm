@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-// cspell:ignore sntrup hostkeys
+// cspell:ignore sntrup hostkeys myproposal valsorda russh keytype hostkey
 
 import { renderToReadableStream } from "react-dom/server"
 import { describe, expect, it } from "vitest"
@@ -16,16 +16,40 @@ const sources = [
   "rfc4253",
   "rfc4252",
   "openssh-10.6p2",
+  "joint-statement",
+  "nsa-advisory",
+  "valsorda",
   "openssh-10.6",
   "draft",
   "commit-mldsa87",
+  "ml-patton",
+  "ml-miller",
+  "ml-russh",
+  "ml-frederick",
   "commit-import",
+  "commit-keytype",
+  "commit-order",
+  "myproposal-a80500e",
+  "commit-es384",
+  "verify-10.6p2",
+  "eddsa-a80500e",
+  "ecdsa-a80500e",
+  "rfc10073",
   "fips204",
+  "djb-post",
+  "cve-2023-6135",
+  "ecdsa-sign-a80500e",
   "github-changelog",
+  "wip-pr15",
   "github-sntrup",
   "github-hostkeys",
   "github-keys",
   "flake",
+  "flake-lock",
+  "openssh-10.0",
+  "ml-hostkey",
+  "ml-hostkey-miller",
+  "apple-se",
   "csp",
   "security-headers",
 ]
@@ -56,7 +80,7 @@ describe("the post-quantum ssh follow-up", () => {
       "follows what-a-key-transition-preserves",
       "cites post-quantum-migration",
     ])
-    expect(article).toContain("between 12:32 and 12:40 utc")
+    expect(article).toContain("between 12:32 and 15:18 utc")
     expect(article).toContain("not yet enabled by default")
   })
 

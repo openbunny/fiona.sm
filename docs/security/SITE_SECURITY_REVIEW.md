@@ -42,9 +42,9 @@ The `openssl` probe needs an OpenSSL build that supports the `X25519MLKEM768` gr
 ## Deferred controls
 
 - **Signed whole-site release inventory.** Deferred to Tier B. It needs a manifest format and a signing ceremony, and the PQ policy layer has to settle first.
-- **PQ verification in the deploy path.** Resolved in code: the CI `deploy` job builds `rsopv` and `sqop` with Nix before `build:cloudflare`.
+- **PQ verification in the deploy path.** Resolved in code: the CI `release` job builds `rsopv` and `sqop` with Nix before `build:cloudflare`, and `deploy` uploads only that job's export, matched by its SHA-256.
 - **Secret scan of `out/`.** Partly addressed. `bun run build`, which every deploy path runs, scans `public/` before `next build` copies it and `out/` after (`bun run export-privacy`, `lib/site/export-privacy.ts`), and `tests/unit/export-privacy.build-output.test.ts` repeats the export scan. It refuses a scanned root or entry that is a symbolic link or not a regular file, key, environment, backup, source-map, draft and post-quantum ceremony staging, work, run and lock paths, and private-key and draft markers. It is a bounded check of common classes, not exhaustive secret detection. The PDF.js worker is copied into `out/` before the output scan. Only `_headers` is added afterward: `scripts/build-cloudflare-headers.ts` generates it from the route policy in `build:cloudflare`, and that generated output is trusted, not rescanned.
-- **Real-crypto PQ suite in GitHub CI.** Deferred. CI installs Nix and builds the verifiers for `e2e` and `deploy`, which run the PQ gate on the export, but does not run `just pqc` (the Rust interop suite and the real-crypto integration tests).
+- **Real-crypto PQ suite in GitHub CI.** Partly addressed. `e2e` builds `checks.pqc-interop`, which runs the Rust interop suite, and runs `just pqc-fixtures`; `e2e` and `release` run the PQ gate on the export. CI does not run `lib/pqc/pqc.integration.test.ts`, the rest of `just pqc`.
 - **External witness or transparency log for policy state.** Deferred. Rollback detection relies on the local state file.
 - **`cargo-audit`.** Not adopted, because owner rules forbid the GitHub clone it performs.
 - **HSTS preload submission, DNS, the deploy token and Workers Builds disconnection.** Owner-only.
