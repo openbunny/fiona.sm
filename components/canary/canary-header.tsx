@@ -7,12 +7,17 @@ import { canary } from "@/lib/canary/canary"
 import { formatLongDate } from "@/lib/iso-date"
 import { CANARY_PLATE } from "@/lib/images/plates"
 import { loadAnchor } from "@/lib/pqc/anchor"
+import type { IdentityRole } from "@/lib/pqc/policy"
+import { signingKeys } from "@/lib/pqc/signing-keys"
 import { siteLastChangedAt } from "@/lib/site/commit-date"
 
 export function CanaryHeader(): ReactElement {
   const lastChangedAt = siteLastChangedAt()
   const { policy } = loadAnchor()
   const hasPostQuantum = policy.phase !== "legacy"
+  const keys = signingKeys(policy)
+  const algorithmFor = (role: IdentityRole): string =>
+    keys.find((key) => key.role === role)?.algorithmName ?? role
 
   return (
     <>
@@ -34,14 +39,15 @@ export function CanaryHeader(): ReactElement {
           </h1>
           <p className="max-w-[58ch] font-display text-[0.95rem] leading-[1.7] text-pretty text-muted">
             a statement <strong className="text-foreground">clearsigned</strong>{" "}
-            with the {canary.algorithm} key below
+            with the {canary.algorithm.toLowerCase()} key below
             {hasPostQuantum ? (
               <>
                 {" "}
                 and, under the pinned {policy.phase} policy, also signed with a{" "}
-                <strong className="text-foreground">composite</strong> and a{" "}
+                <strong className="text-foreground">composite</strong>{" "}
+                {algorithmFor("composite")} and a{" "}
                 <strong className="text-foreground">hash-based</strong>{" "}
-                post-quantum key
+                {algorithmFor("hash-based")} post-quantum key
               </>
             ) : null}
             , replaced on a{" "}

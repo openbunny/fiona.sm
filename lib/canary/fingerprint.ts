@@ -30,3 +30,24 @@ export function fingerprintRows(fingerprint: string): {
 export function fingerprintLine(fingerprint: string): string {
   return fingerprintGroups(fingerprint).join(" ")
 }
+
+const groupCountWords: Readonly<Record<number, string>> = {
+  10: "ten",
+  16: "sixteen",
+}
+
+export function fingerprintSpoken(fingerprint: string): string {
+  const groups = fingerprintGroups(fingerprint)
+  const count = groupCountWords[groups.length] ?? String(groups.length)
+  return `in ${count} groups of four: ${groups.join(" ")}`
+}
+
+export function fingerprintLines(fingerprint: string): ReadonlyArray<string> {
+  const groups = fingerprintGroups(fingerprint)
+  const perLine = groups.length === 10 ? 5 : 4
+  const lines: string[] = []
+  for (let start = 0; start < groups.length; start += perLine) {
+    lines.push(groups.slice(start, start + perLine).join(" "))
+  }
+  return lines
+}

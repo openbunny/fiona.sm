@@ -110,6 +110,22 @@ describe("buildLlmsTxt", () => {
     expect(listed).not.toMatch(/^- (?:Name|Email|Fingerprint|Key):/m)
   })
 
+  it("lists each signing key with its algorithm, fingerprint and certificate", () => {
+    const composite = {
+      role: "composite" as const,
+      algorithm: 31,
+      algorithmName: "ml-dsa-87+ed448",
+      fingerprint: "e".repeat(64),
+      certificate: `/crypto/keys/${"e".repeat(64)}/${"1".repeat(64)}.asc`,
+    }
+    const listed = buildLlmsTxt({ ...input, signingKeys: [composite] })
+
+    expect(listed).toContain(
+      `- composite key: ml-dsa-87+ed448, openpgp algorithm 31, fingerprint ${"e".repeat(64)}, certificate https://fiona.sm${composite.certificate}\n`
+    )
+    expect(buildLlmsTxt(input)).not.toContain("composite key")
+  })
+
   it("lists each post newest first, with its description, date and plain text", () => {
     const listed = buildLlmsTxt(input)
     const section = listed.slice(listed.indexOf("## posts"))

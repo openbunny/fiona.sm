@@ -11,14 +11,20 @@ import { PathTrail, pathSegments } from "@/components/path-link"
 import { SiteBar } from "@/components/site-bar"
 import { SiteFooter } from "@/components/site-footer"
 import { canary } from "@/lib/canary/canary"
-import { fingerprintRows } from "@/lib/canary/fingerprint"
+import { fingerprintLines, fingerprintSpoken } from "@/lib/canary/fingerprint"
 import { formatLongDate } from "@/lib/iso-date"
 import { postsByNewest } from "@/lib/blog/posts"
+import { loadAnchor } from "@/lib/pqc/anchor"
+import { policyPath } from "@/lib/pqc/policy"
+import { type SigningKey, signingKeys } from "@/lib/pqc/signing-keys"
 import { linkLabel } from "@/lib/site/navigation"
 import { homeJsonLd } from "@/lib/site/structured-data"
 
 export default function Page(): ReactElement {
-  const rows = fingerprintRows(canary.fingerprint)
+  const { policy } = loadAnchor()
+  const keys = signingKeys(policy)
+  const hasPolicy = policy.phase !== "legacy"
+  const policyHref = policyPath(policy.epoch)
   const newestPost = postsByNewest()[0]
 
   return (
@@ -64,22 +70,40 @@ export default function Page(): ReactElement {
               linkedin.com/in/fionapesch
             </a>
           </Row>
-          <Row label="key">
-            {canary.algorithm},{" "}
-            <a href={canary.publicKeyHref} className="link">
-              {canary.publicKeyHref.slice(1)}
-            </a>
-          </Row>
-          <Row label="fingerprint">
-            <span className="sr-only">
-              {`in ten groups of four: ${rows.top} ${rows.bottom}`}
-            </span>
-            <span aria-hidden="true" className="block">
-              {rows.top}
-              <br />
-              {rows.bottom}
-            </span>
-          </Row>
+          {hasPolicy ? (
+            <Row label="policy">
+              {policy.phase}, epoch {String(policy.epoch)},{" "}
+              <a href={policyHref} className="link">
+                {policyHref.slice(1)}
+              </a>
+            </Row>
+          ) : null}
+          {keys.map((key) => (
+            <Row key={key.role} label={key.role}>
+              <span className="block">
+                {key.algorithmName},{" "}
+                <a href={certificateHref(key)} className="link">
+                  {key.role === "classical" ? (
+                    canary.publicKeyHref.slice(1)
+                  ) : (
+                    <>
+                      <span className="sr-only">{key.role}</span> certificate
+                    </>
+                  )}
+                </a>
+              </span>
+              <span className="sr-only">
+                {`fingerprint ${fingerprintSpoken(key.fingerprint)}`}
+              </span>
+              <span aria-hidden="true" className="block">
+                {fingerprintLines(key.fingerprint).map((line, index) => (
+                  <span key={line + String(index)} className="block">
+                    {line}
+                  </span>
+                ))}
+              </span>
+            </Row>
+          ))}
           <Row label="canary">
             <Link href="/canary" className="link no-underline">
               {linkLabel("/canary")}
@@ -93,6 +117,10 @@ export default function Page(): ReactElement {
       <SiteFooter />
     </PageShell>
   )
+}
+
+function certificateHref(key: SigningKey): string {
+  return key.role === "classical" ? canary.publicKeyHref : key.certificate
 }
 
 function Row({

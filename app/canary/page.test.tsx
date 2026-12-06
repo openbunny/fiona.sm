@@ -56,7 +56,7 @@ describe("Page (minimal)", () => {
 
     const fingerprint = screen.getByRole("heading", {
       level: 2,
-      name: "key fingerprint",
+      name: "key fingerprints",
     })
 
     expect(fingerprint.className).toMatch(/\bsr-only\b/)
@@ -75,17 +75,17 @@ describe("Page (minimal)", () => {
     expect(outline.slice(0, 6)).toEqual([
       "h1 key canary",
       "h2 canary status",
-      "h2 key fingerprint",
+      "h2 key fingerprints",
       "h2 about this canary",
       "h2 statement",
-      "h2 public key",
+      "h2 classical public key",
     ])
   })
 
   it("heads a section with each of the two hidden headings", async () => {
     await renderPage()
 
-    for (const name of ["key fingerprint", "about this canary"]) {
+    for (const name of ["key fingerprints", "about this canary"]) {
       const heading = screen.getByRole("heading", { level: 2, name })
 
       expect(heading.className).toMatch(/\bsr-only\b/)

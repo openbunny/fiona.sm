@@ -105,6 +105,21 @@ describe("VerifyPage", () => {
     expect(screen.getByText(expected)).toBeTruthy()
   })
 
+  it("names every signature the policy requires on the manifest in its summary", async () => {
+    await renderPage()
+
+    const summary =
+      document
+        .querySelector("#attests p")
+        ?.textContent?.replaceAll(/\s+/g, " ") ?? ""
+    expect(summary).toContain("classical key canary verifies")
+    const signers = postQuantumSigners(loadAnchor().policy, "/posts.asc")
+    expect(signers.length).toBeGreaterThan(0)
+    expect(summary).toContain(
+      `detached ${signers.map((signer) => signer.algorithm).join(" and ")} signatures`
+    )
+  })
+
   it("offers the manifest-verify commands for fiona's actual key", async () => {
     await renderPage()
 

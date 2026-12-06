@@ -7,6 +7,8 @@ import { dynamic, GET } from "@/app/llms.txt/route"
 import { posts } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { listCanaryArchives } from "@/lib/canary/canary-history"
+import { loadAnchor } from "@/lib/pqc/anchor"
+import { signingKeys } from "@/lib/pqc/signing-keys"
 import { absoluteUrl } from "@/lib/site/site"
 
 describe("/llms.txt", () => {
@@ -26,6 +28,11 @@ describe("/llms.txt", () => {
       "text/plain; charset=utf-8"
     )
     expect(text).toContain(`- fingerprint: ${canary.fingerprint}`)
+    for (const key of signingKeys(loadAnchor().policy)) {
+      expect(text).toContain(
+        `- ${key.role} key: ${key.algorithmName}, openpgp algorithm ${String(key.algorithm)}, fingerprint ${key.fingerprint}, certificate ${absoluteUrl(key.certificate)}`
+      )
+    }
     for (const post of posts) {
       expect(text).toContain(`- [${post.title}](${absoluteUrl(post.href)}): `)
     }

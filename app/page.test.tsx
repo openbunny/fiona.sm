@@ -8,7 +8,11 @@ import { afterEach, describe, expect, it } from "vitest"
 import Page from "@/app/page"
 import { posts, requirePostBySlug } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
+import { fingerprintSpoken } from "@/lib/canary/fingerprint"
 import { formatLongDate } from "@/lib/iso-date"
+import { loadAnchor } from "@/lib/pqc/anchor"
+import { policyPath } from "@/lib/pqc/policy"
+import { signingKeys } from "@/lib/pqc/signing-keys"
 import { homeJsonLd, personSameAs } from "@/lib/site/structured-data"
 
 afterEach(() => {
@@ -95,6 +99,43 @@ describe("Page (personal home)", () => {
 
     const grouped = canary.fingerprint.replaceAll(/(.{4})(?=.)/g, "$1 ")
     expect(screen.getByText(grouped, { exact: false })).toBeInTheDocument()
+  })
+
+  it("lists every key the pinned policy names, with algorithm, fingerprint and certificate", async () => {
+    await renderPage()
+
+    const main = within(screen.getByRole("main"))
+    const keys = signingKeys(loadAnchor().policy)
+    const terms = [...document.querySelectorAll("main dt")].map(
+      (term) => term.textContent
+    )
+    expect(terms).toEqual(expect.arrayContaining(keys.map((key) => key.role)))
+    for (const key of keys) {
+      expect(
+        main.getByText(`fingerprint ${fingerprintSpoken(key.fingerprint)}`)
+      ).toBeInTheDocument()
+      expect(
+        main.getByText(key.algorithmName, { exact: false })
+      ).toBeInTheDocument()
+      const name =
+        key.role === "classical" ? "fiona.asc" : `${key.role} certificate`
+      expect(main.getByRole("link", { name })).toHaveAttribute(
+        "href",
+        key.role === "classical" ? canary.publicKeyHref : key.certificate
+      )
+    }
+  })
+
+  it("links the pinned trust policy", async () => {
+    await renderPage()
+
+    const { policy } = loadAnchor()
+    const href = policyPath(policy.epoch)
+    expect(
+      within(screen.getByRole("main")).getByRole("link", {
+        name: href.slice(1),
+      })
+    ).toHaveAttribute("href", href)
   })
 
   it("gives the main region the id the skip link targets", async () => {

@@ -1,4 +1,5 @@
 import { type BlogPost, postTextHref, postsByNewest } from "@/lib/blog/posts"
+import type { SigningKey } from "@/lib/pqc/signing-keys"
 import { securityPolicyHref } from "@/lib/publish/security-policy"
 import { securityTxtHref } from "@/lib/publish/security-txt"
 import { joinOrigin } from "@/lib/publish/url"
@@ -19,6 +20,7 @@ export type LlmsTxtInput = {
   readonly correspondence?:
     { readonly fingerprint: string; readonly certificate: string } | undefined
   readonly policyHref?: string | undefined
+  readonly signingKeys?: ReadonlyArray<SigningKey>
 }
 
 export function buildLlmsTxt(input: LlmsTxtInput): string {
@@ -35,6 +37,10 @@ export function buildLlmsTxt(input: LlmsTxtInput): string {
     `- email: ${input.email}`,
     `- fingerprint: ${input.fingerprint}`,
     `- key: ${input.algorithm}`,
+    ...(input.signingKeys ?? []).map(
+      (key) =>
+        `- ${key.role} key: ${key.algorithmName}, openpgp algorithm ${String(key.algorithm)}, fingerprint ${key.fingerprint}, certificate ${url(key.certificate)}`
+    ),
     "",
     "## pages",
     "",
@@ -48,7 +54,7 @@ export function buildLlmsTxt(input: LlmsTxtInput): string {
           `- [every post in full](${url("/llms-full.txt")}): each post's url, date, sha-256 and article text in one file`,
         ]
       : []),
-    `- [canary](${url("/canary")}): key canary, fingerprint, signed statement, public key`,
+    `- [canary](${url("/canary")}): key canary, signing key fingerprints, signed statement, public key`,
     `- [privacy](${url("/privacy")}): what this site records about a visit, and what it does not`,
     ...(posts.length > 0
       ? [

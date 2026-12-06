@@ -1,20 +1,9 @@
 import type { ReactElement } from "react"
 
-import { canary } from "@/lib/canary/canary"
 import { formatLongDate, formatLongDateTime } from "@/lib/iso-date"
 import { loadAnchor } from "@/lib/pqc/anchor"
-import type { TrustPolicy } from "@/lib/pqc/policy"
-import { algorithmNames } from "@/lib/pqc/policy"
+import { signingKeys } from "@/lib/pqc/signing-keys"
 import { postQuantumSummary } from "@/lib/pqc/summary"
-
-function classicalKeyType(policy: TrustPolicy): string {
-  const classical = policy.identities.find(
-    (identity) => identity.role === "classical"
-  )
-  if (classical === undefined) return canary.algorithm
-  const name = algorithmNames[classical.algorithm] ?? canary.algorithm
-  return `${name}, openpgp algorithm ${String(classical.algorithm)}`
-}
 
 export function CanaryFacts({
   signedAt,
@@ -37,7 +26,13 @@ export function CanaryFacts({
         value={formatLongDate(renewBy)}
         datetime={renewBy}
       />
-      <Fact label="key type" value={classicalKeyType(anchor.policy)} />
+      {signingKeys(anchor.policy).map((key) => (
+        <Fact
+          key={key.role}
+          label={`${key.role} key`}
+          value={`${key.algorithmName}, openpgp algorithm ${String(key.algorithm)}`}
+        />
+      ))}
       <Fact label="post-quantum" value={summary.state} />
       {summary.policyHref === undefined ||
       summary.policySha256 === undefined ? null : (

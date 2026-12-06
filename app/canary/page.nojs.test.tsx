@@ -9,6 +9,8 @@ import { listCanaryArchives } from "@/lib/canary/canary-history"
 import { fingerprintRows } from "@/lib/canary/fingerprint"
 import { daysUntil, formatLongDate, formatLongDateTime } from "@/lib/iso-date"
 import { proofOfDateCommands } from "@/lib/canary/proof-of-date"
+import { loadAnchor } from "@/lib/pqc/anchor"
+import { signingKeys } from "@/lib/pqc/signing-keys"
 import { siteLastChangedAt } from "@/lib/site/commit-date"
 import { isRelativeAssetPath } from "@/lib/site/site"
 import { verifyCommands } from "@/lib/canary/verify-commands"
@@ -52,10 +54,14 @@ describe("Page without JavaScript", () => {
       `site last changed ${formatLongDate(lastChangedAt.slice(0, 10))}`,
       canary.displayName,
       canary.email,
-      canary.algorithm,
+      canary.algorithm.toLowerCase(),
       canary.fingerprint,
       rows.top,
       rows.bottom,
+      ...signingKeys(loadAnchor().policy).flatMap((key) => {
+        const keyRows = fingerprintRows(key.fingerprint)
+        return [key.algorithmName, keyRows.top, keyRows.bottom]
+      }),
       formatLongDateTime(canary.signedAt),
       formatLongDate(canary.signedOn),
       formatLongDate(canary.renewBy),

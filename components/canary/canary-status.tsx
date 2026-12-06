@@ -6,7 +6,7 @@ import { CanaryFreshnessNotice } from "@/components/canary/canary-freshness"
 import { useCanaryFreshness } from "@/hooks/use-canary-freshness"
 import { formatLongDate } from "@/lib/iso-date"
 
-const FINGERPRINT_HEADING = "key fingerprint"
+const FINGERPRINT_HEADING = "key fingerprints"
 
 function FingerprintSection({
   fingerprint,

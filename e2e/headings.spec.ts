@@ -88,14 +88,14 @@ test("bounds every h2's scope with the section it heads", async ({ page }) => {
   }
 })
 
-test("files the fingerprint under key fingerprint and nothing else", async ({
+test("files the fingerprints under key fingerprints and nothing else", async ({
   page,
 }) => {
   await page.goto("/canary")
 
   const headings = await outlineOf(page)
   const fingerprint = headings.find(
-    (heading) => heading.text === "key fingerprint"
+    (heading) => heading.text === "key fingerprints"
   )
 
   expect(fingerprint).toBeDefined()

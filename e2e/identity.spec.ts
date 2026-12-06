@@ -4,6 +4,8 @@ import { canary } from "@/lib/canary/canary"
 import { fingerprintLine } from "@/lib/canary/fingerprint"
 import { iconUrls } from "@/lib/images/icon-urls"
 import { formatLongDateTime } from "@/lib/iso-date"
+import { loadAnchor } from "@/lib/pqc/anchor"
+import { signingKeys } from "@/lib/pqc/signing-keys"
 import { site } from "@/lib/site/site"
 
 test("serves identity, key material, and SEO landmarks", async ({ page }) => {
@@ -18,6 +20,11 @@ test("serves identity, key material, and SEO landmarks", async ({ page }) => {
     page.getByText(`openpgp fingerprint, in ten groups of four: ${line}`)
   ).toBeAttached()
   await expect(page.getByText(line, { exact: true })).toBeVisible()
+  for (const key of signingKeys(loadAnchor().policy)) {
+    await expect(
+      page.getByText(fingerprintLine(key.fingerprint), { exact: true })
+    ).toBeVisible()
+  }
   await expect(page.getByText(/must be replaced by/)).toBeVisible()
   await expect(
     page.locator(`time[datetime='${canary.signedAt}']`).first()

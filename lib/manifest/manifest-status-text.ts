@@ -9,5 +9,5 @@ export function manifestStatusText(lookup: ManifestLookup): string {
     return "this build publishes /posts.asc unsigned: the file is plain text, not a pgp message. a signature needs the key held on a yubikey; nothing here can add one automatically."
   }
 
-  return "this build publishes /posts.asc as a clearsigned message, signed with the key the canary page verifies."
+  return "this build publishes /posts.asc as a message clearsigned with the classical key the canary page verifies."
 }

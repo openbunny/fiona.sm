@@ -19,7 +19,7 @@ describe("CanaryIntro", () => {
     const text = screen.getByText(/cryptographic canary/).textContent ?? ""
     expect(text).toMatch(/tampered with/)
     expect(text).toMatch(/missed renewal/)
-    expect(text).toMatch(/not that the key is known to be compromised/)
+    expect(text).toMatch(/not that a key is known to be compromised/)
   })
 
   it("does not tell a reader to assume compromise on a late renewal", () => {

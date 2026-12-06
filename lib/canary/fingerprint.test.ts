@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { fingerprintLine, fingerprintRows } from "@/lib/canary/fingerprint"
+import {
+  fingerprintLine,
+  fingerprintLines,
+  fingerprintRows,
+  fingerprintSpoken,
+} from "@/lib/canary/fingerprint"
 
 const sampleFingerprint = "AE1B22CE50A9BF418806DB1D72068EC01B6A2CF8"
 
@@ -63,5 +68,36 @@ describe("fingerprintLine", () => {
 
   it("rejects non-hex characters even at length 40", () => {
     expect(() => fingerprintLine("G".repeat(40))).toThrow(/40 hex characters/)
+  })
+})
+
+describe("fingerprintSpoken", () => {
+  it("counts the ten groups of a v4 fingerprint", () => {
+    expect(fingerprintSpoken(sampleFingerprint)).toBe(
+      `in ten groups of four: ${fingerprintLine(sampleFingerprint)}`
+    )
+  })
+
+  it("counts the sixteen groups of a v6 fingerprint", () => {
+    const fpr = "1234abcd".repeat(8)
+    expect(fingerprintSpoken(fpr)).toBe(
+      `in sixteen groups of four: ${fingerprintLine(fpr)}`
+    )
+  })
+})
+
+describe("fingerprintLines", () => {
+  it("splits a v4 fingerprint into two lines of five groups", () => {
+    expect(fingerprintLines(sampleFingerprint)).toEqual([
+      "AE1B 22CE 50A9 BF41 8806",
+      "DB1D 7206 8EC0 1B6A 2CF8",
+    ])
+  })
+
+  it("splits a v6 fingerprint into four lines of four groups", () => {
+    const fpr = "1234abcd".repeat(8)
+    const lines = fingerprintLines(fpr)
+    expect(lines).toHaveLength(4)
+    expect(lines.every((line) => line === "1234 ABCD 1234 ABCD")).toBe(true)
   })
 })

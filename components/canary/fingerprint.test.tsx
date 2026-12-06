@@ -1,70 +1,111 @@
 /** @vitest-environment jsdom */
 
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { Fingerprint } from "@/components/canary/fingerprint"
 import { canary } from "@/lib/canary/canary"
-import { fingerprintLine, fingerprintRows } from "@/lib/canary/fingerprint"
+import {
+  fingerprintLine,
+  fingerprintRows,
+  fingerprintSpoken,
+} from "@/lib/canary/fingerprint"
+import { loadAnchor } from "@/lib/pqc/anchor"
+import { signingKeys } from "@/lib/pqc/signing-keys"
 
 afterEach(() => {
   cleanup()
 })
 
-const line = fingerprintLine(canary.fingerprint)
+const keys = signingKeys(loadAnchor().policy)
+
+function fingerprintParagraphs(container: HTMLElement): HTMLElement[] {
+  return [...container.querySelectorAll<HTMLElement>("p[tabindex]")]
+}
 
 describe("Fingerprint", () => {
-  it("names itself with hidden text rather than aria-label on a paragraph", () => {
+  it("shows one fingerprint per key the pinned policy names, classical first", () => {
     const { container } = render(<Fingerprint />)
-    const paragraph = container.querySelector("p")
-    expect(paragraph).not.toBeNull()
-    expect(paragraph?.getAttribute("aria-label")).toBeNull()
-    expect(
-      screen.getByText(`openpgp fingerprint, in ten groups of four: ${line}`)
-        .className
-    ).toMatch(/sr-only/)
-  })
-
-  it("hides the visible line so the groups are not read twice", () => {
-    const { container } = render(<Fingerprint />)
-    expect(container.querySelector('[aria-hidden="true"]')?.textContent).toBe(
-      line
+    const shown = fingerprintParagraphs(container).map(
+      (paragraph) =>
+        paragraph.querySelector('[aria-hidden="true"]')?.textContent
     )
+
+    expect(shown).toEqual(keys.map((key) => fingerprintLine(key.fingerprint)))
+    expect(shown[0]).toBe(fingerprintLine(canary.fingerprint))
   })
 
-  it("wraps only between the two halves of five groups", () => {
-    const { container } = render(<Fingerprint />)
-    const rows = fingerprintRows(canary.fingerprint)
-    const halves = [
-      ...container.querySelectorAll('[aria-hidden="true"] > span'),
-    ].map((half) => ({
-      text: half.textContent,
-      nowrap: half.className.includes("whitespace-nowrap"),
-    }))
+  it("labels each fingerprint with its role and algorithm", () => {
+    render(<Fingerprint />)
 
-    expect(halves).toEqual([
-      { text: rows.top, nowrap: true },
-      { text: rows.bottom, nowrap: true },
-    ])
+    for (const key of keys) {
+      expect(
+        screen.getByText(`${key.role} · ${key.algorithmName} ·`, {
+          exact: false,
+        })
+      ).toBeInTheDocument()
+    }
   })
 
-  it("scrolls rather than pushing the page sideways", () => {
-    const { container } = render(<Fingerprint />)
-    expect(container.querySelector("p")?.className).toMatch(/overflow-x-auto/)
+  it("links each key's certificate, the classical one as fiona.asc", () => {
+    render(<Fingerprint />)
+
+    for (const key of keys) {
+      const name =
+        key.role === "classical" ? "fiona.asc" : `${key.role} certificate`
+      expect(screen.getByRole("link", { name })).toHaveAttribute(
+        "href",
+        key.role === "classical" ? canary.publicKeyHref : key.certificate
+      )
+    }
   })
 
-  it("centers the fingerprint block horizontally", () => {
+  it("names each fingerprint with hidden text rather than aria-label", () => {
     const { container } = render(<Fingerprint />)
-    expect(container.querySelector("p")?.className).toMatch(/text-center/)
+
+    for (const [index, paragraph] of fingerprintParagraphs(
+      container
+    ).entries()) {
+      const key = keys[index]
+      if (key === undefined) throw new Error("more fingerprints than keys")
+      expect(paragraph.getAttribute("aria-label")).toBeNull()
+      expect(
+        within(paragraph).getByText(
+          `openpgp fingerprint, ${fingerprintSpoken(key.fingerprint)}`
+        ).className
+      ).toMatch(/sr-only/)
+    }
   })
 
-  it("keeps a deliberate keyboard stop, which is not the overflow pairing", () => {
+  it("wraps each fingerprint only between its two halves", () => {
     const { container } = render(<Fingerprint />)
-    const paragraph = container.querySelector("p")
 
-    expect(paragraph?.getAttribute("tabindex")).toBe("0")
-    expect(paragraph?.textContent).toContain(
-      "openpgp fingerprint, in ten groups of four"
-    )
+    for (const [index, paragraph] of fingerprintParagraphs(
+      container
+    ).entries()) {
+      const key = keys[index]
+      if (key === undefined) throw new Error("more fingerprints than keys")
+      const rows = fingerprintRows(key.fingerprint)
+      const halves = [
+        ...paragraph.querySelectorAll('[aria-hidden="true"] > span'),
+      ].map((half) => ({
+        text: half.textContent,
+        nowrap: half.className.includes("whitespace-nowrap"),
+      }))
+      expect(halves).toEqual([
+        { text: rows.top, nowrap: true },
+        { text: rows.bottom, nowrap: true },
+      ])
+    }
+  })
+
+  it("scrolls and centers each fingerprint rather than pushing the page sideways", () => {
+    const { container } = render(<Fingerprint />)
+
+    for (const paragraph of fingerprintParagraphs(container)) {
+      expect(paragraph.className).toMatch(/overflow-x-auto/)
+      expect(paragraph.className).toMatch(/text-center/)
+      expect(paragraph.getAttribute("tabindex")).toBe("0")
+    }
   })
 })

@@ -27,6 +27,7 @@ import {
   manifestVerifySteps,
 } from "@/lib/manifest/verify-commands"
 import { loadAnchor } from "@/lib/pqc/anchor"
+import { postQuantumSigners } from "@/lib/pqc/artifact-signatures"
 import { siteLastChangedAt } from "@/lib/site/commit-date"
 import { routeSocialMetadata } from "@/lib/site/metadata"
 
@@ -65,6 +66,10 @@ export default async function VerifyPage(): Promise<ReactElement> {
   const signedAt = await manifestSignedAt()
   const lastChangedAt = siteLastChangedAt()
   const examplePost = postsByNewest()[0]
+  const { policy } = loadAnchor()
+  const postQuantumNames = postQuantumSigners(policy, "/posts.asc").map(
+    (signer) => signer.algorithm
+  )
   if (examplePost === undefined) {
     throw new Error(
       "lib/blog/posts.ts publishes no posts, so /blog/verify-posts has no post to demonstrate the per-post check with."
@@ -90,11 +95,20 @@ export default async function VerifyPage(): Promise<ReactElement> {
             browser renders: scripts, styles, and screen-reader-only content are
             dropped, whitespace collapses to single spaces, and each block
             element — paragraph, heading, list item, and similar — ends its own
-            line. signed, it carries a pgp clearsign wrapper with the key{" "}
+            line. signed, it carries a pgp clearsign wrapper made with the
+            classical key{" "}
             <Link href="/canary" className="link">
               canary
             </Link>{" "}
-            verifies.
+            verifies
+            {postQuantumNames.length > 0 ? (
+              <>
+                , and the trust policy adds detached{" "}
+                {postQuantumNames.join(" and ")} signatures over the same bytes,
+                which section {number("verify-post-quantum")} checks
+              </>
+            ) : null}
+            .
           </p>
           <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
             {manifestStatusText(lookup)}
@@ -128,7 +142,7 @@ export default async function VerifyPage(): Promise<ReactElement> {
           id="verify-post-quantum"
           number={number("verify-post-quantum")}
           manifestStep={number("verify-manifest")}
-          policy={loadAnchor().policy}
+          policy={policy}
           origin={canary.siteOrigin}
           classicalFingerprint={canary.fingerprint}
         />

@@ -23,6 +23,7 @@ import { isRelativeAssetPath } from "@/lib/site/site"
 
 const STATEMENT_TITLE = "statement"
 const PUBLIC_KEY_TITLE = "public key"
+const CLASSICAL_KEY_TITLE = "classical public key"
 const VERIFY_TITLE = "verify"
 const POST_QUANTUM_TITLE = "post-quantum"
 const PROOF_OF_DATE_TITLE = "proof of date"
@@ -104,7 +105,7 @@ export function CanaryPage(): ReactElement {
         <ArmorBlock
           id="public-key"
           number={number("public-key")}
-          title={PUBLIC_KEY_TITLE}
+          title={hasPostQuantum ? CLASSICAL_KEY_TITLE : PUBLIC_KEY_TITLE}
           armor="public-key"
           text={canary.publicKey}
           downloadHref={canary.publicKeyHref}

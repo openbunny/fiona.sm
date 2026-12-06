@@ -4,6 +4,7 @@ import { listCanaryArchives } from "@/lib/canary/canary-history"
 import { readManifestLookup } from "@/lib/manifest/manifest-lookup"
 import { loadAnchor } from "@/lib/pqc/anchor"
 import { policyPath } from "@/lib/pqc/policy"
+import { signingKeys } from "@/lib/pqc/signing-keys"
 import { buildLlmsTxt } from "@/lib/publish/llms-txt"
 
 export const dynamic = "force-static"
@@ -31,6 +32,7 @@ export function GET(): Response {
       correspondence: policy.correspondence,
       policyHref:
         policy.phase === "legacy" ? undefined : policyPath(policy.epoch),
+      signingKeys: signingKeys(policy),
     }),
     { headers: { "Content-Type": "text/plain; charset=utf-8" } }
   )
