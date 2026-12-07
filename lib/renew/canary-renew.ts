@@ -175,7 +175,7 @@ async function waitOutLateMinute(deps: RenewDeps): Promise<void> {
     "  and a stamp in the next minute would abort the renewal after your touch."
   )
   deps.logger?.info(
-    "  The card has not been asked for anything yet; the PIN prompt comes after this."
+    "  Nothing has been signed yet; the PIN prompt comes after this."
   )
   await deps.sleep(remainingMilliseconds)
 }
@@ -294,8 +294,6 @@ async function renewUnderLock(
     canary.fingerprint
   )
 
-  await waitOutLateMinute(deps)
-
   log?.info("Reading the signing key from the YubiKey\u2026")
   const key = await deps.cardSigningKey(log)
   log?.info("Exporting the public key\u2026")
@@ -367,6 +365,8 @@ async function renewUnderLock(
     },
     deps
   )
+
+  await waitOutLateMinute(deps)
 
   log?.info("Building the canary statement\u2026")
   const statement = buildStatement(
@@ -995,6 +995,21 @@ async function commitWrites(writes: readonly PendingWrite[]): Promise<void> {
   } catch (error) {
     await discardStaged(staged)
     throw error
+  }
+
+  const occupied = writes
+    .map((write) => `${write.path}${backupSuffix}`)
+    .filter((path) => lstatSync(path, { throwIfNoEntry: false }) !== undefined)
+  if (occupied.length > 0) {
+    await discardStaged(staged)
+    throw new Error(
+      [
+        `A ${backupSuffix} copy appeared beside an output during this renewal:`,
+        ...occupied.map((path) => `  ${path}`),
+        "  Nothing was replaced, and that copy is untouched. Find what wrote it,",
+        "  keep or delete it, then re-run renew; the signatures from this run are discarded.",
+      ].join("\n")
+    )
   }
 
   const displaced: Displaced[] = []

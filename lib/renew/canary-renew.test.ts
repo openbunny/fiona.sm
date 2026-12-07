@@ -295,7 +295,7 @@ describe("renewCanary", () => {
 
     const output = await renewCanary(live, deps)
 
-    expect(order).toEqual(["sleep 5000", "card"])
+    expect(order).toEqual(["card", "sleep 5000"])
     expect(signed).toEqual([
       "public/canary.asc",
       "public/.well-known/security.txt",
@@ -306,6 +306,27 @@ describe("renewCanary", () => {
     expect(read(root, "lib/canary/canary.ts")).toContain(
       'signedAt: "2026-08-26T12:01:00Z"'
     )
+    expect(output).toContain("signedAt 2026-08-26T12:01:00Z")
+  })
+
+  it("measures the minute after the card query and rehearsal, just before the statement is built", async () => {
+    freezeAt("2026-08-26T12:00:00Z")
+    const root = fixtureRoot()
+    const sleeps: number[] = []
+    const { deps } = stubDeps(root, {
+      sleep: async (milliseconds) => {
+        sleeps.push(milliseconds)
+        vi.setSystemTime(new Date(Date.now() + milliseconds))
+      },
+      cardSigningKey: async () => {
+        vi.setSystemTime(new Date("2026-08-26T12:00:50Z"))
+        return canary.fingerprint
+      },
+    })
+
+    const output = await renewCanary(live, deps)
+
+    expect(sleeps).toEqual([10_000])
     expect(output).toContain("signedAt 2026-08-26T12:01:00Z")
   })
 
@@ -1131,6 +1152,23 @@ describe("renewCanary", () => {
     expect(message).toContain("public/canary.asc.prev")
     expect(cardQueries).toEqual([])
     expect(signed).toEqual([])
+    expect(read(root, "public/canary.asc")).toBe(outgoingStatement)
+  })
+
+  it("keeps a .prev file that appeared after the stranded-file check instead of replacing it", async () => {
+    const root = fixtureRoot()
+    const intruder = "a copy someone else placed mid-run"
+    const { deps } = stubDeps(root, {
+      cardSigningKey: async () => {
+        writeFileSync(join(root, "public/canary.asc.prev"), intruder)
+        return canary.fingerprint
+      },
+    })
+
+    const message = await rejectionMessage(renewCanary(live, deps))
+
+    expect(message).toContain("public/canary.asc.prev")
+    expect(read(root, "public/canary.asc.prev")).toBe(intruder)
     expect(read(root, "public/canary.asc")).toBe(outgoingStatement)
   })
 
