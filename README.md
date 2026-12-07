@@ -12,7 +12,7 @@
 
 <!-- markdownlint-enable MD041 -->
 
-[![renew by 3 january 2027](https://img.shields.io/badge/renew%20by-3%20january%202027-000000)](https://fiona.sm/canary.asc)
+[![renew by 6 january 2027](https://img.shields.io/badge/renew%20by-6%20january%202027-000000)](https://fiona.sm/canary.asc)
 
 ## Abstract
 
@@ -91,8 +91,8 @@ The signed document is `https://fiona.sm/canary.asc`, not the rendered
 The statement's proof-of-date lines name a Monero block and its hash:
 
 ```text
-proof of date: monero block 3820568
-d9c5c1134d60b475a68cfed04ced197520b7f037da8c869c2901ab702b64e24a
+proof of date: monero block 3822499
+e4d17cbc08c1aa9a43adedb57f59ea482968a9e260493e16189bc01032de5c06
 ```
 
 That block did not exist until it was mined, so the pairing puts a floor under
@@ -107,13 +107,13 @@ hash:
 ```bash
 curl --fail --max-time 20 -sS https://xmr-node.cakewallet.com:18081/json_rpc \
   -H 'content-type: application/json' \
-  -d '{"jsonrpc":"2.0","id":"0","method":"get_block_header_by_height","params":{"height":3820568}}'
+  -d '{"jsonrpc":"2.0","id":"0","method":"get_block_header_by_height","params":{"height":3822499}}'
 ```
 
 In the reply, `result.block_header.hash` must equal the hash in the statement,
 and `result.block_header.timestamp` (Unix seconds, UTC) must fall at or before
 the signing instant the statement stamps. A block explorer answers the same
-question in a browser: <https://xmrchain.net/block/3820568>.
+question in a browser: <https://xmrchain.net/block/3822499>.
 
 Substitute the height and hash from the statement you fetched.
 

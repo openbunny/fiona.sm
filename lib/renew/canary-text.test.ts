@@ -52,7 +52,10 @@ describe("the five clauses", () => {
       readFileSync(join(root, "public/fiona.asc"), "utf8")
     )
 
-    expect(numberedClauses(cleartext)).toEqual(clauses)
+    expect(numberedClauses(cleartext)).toEqual([
+      ...custodyClauses["every-listed"],
+      ...clauses.slice(2),
+    ])
   })
 })
 

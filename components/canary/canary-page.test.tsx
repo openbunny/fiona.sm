@@ -147,10 +147,11 @@ describe("CanaryPage with an activated post-quantum policy", () => {
     await renderPage()
 
     const scope = document.querySelector("[data-scope]")
-    expect(scope?.getAttribute("data-scope")).toBe("unnamed")
+    expect(scope?.getAttribute("data-scope")).toBe("named")
     expect(scope?.textContent).toContain(
-      `it is not a custody statement about all ${String(loadAnchor().policy.identities.length)}`
+      `every key the statement lists (${String(loadAnchor().policy.identities.length)})`
     )
+    expect(scope?.textContent).toContain("is the policy this page shows")
   })
 
   it("claims no verification and bakes no currentness into the html", async () => {

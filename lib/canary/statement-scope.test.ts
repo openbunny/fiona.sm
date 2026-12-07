@@ -28,13 +28,16 @@ function statement(keyScope?: KeyScope): string {
 }
 
 describe("statementKeyScope", () => {
-  it("reads the published statement as one unnamed key", async () => {
+  it("reads the published statement as naming every key the pinned policy lists", async () => {
     const root = process.cwd()
     const cleartext = await verifyClearsigned(
       readFileSync(join(root, "public/canary.asc"), "utf8"),
       readFileSync(join(root, "public/fiona.asc"), "utf8")
     )
-    expect(statementKeyScope(cleartext)).toEqual({ kind: "unnamed" })
+    expect(statementKeyScope(cleartext)).toEqual({
+      kind: "named",
+      ...policyKeyScope(loadAnchor(), "every-listed"),
+    })
   })
 
   it("reads the unnamed wording the template still emits by default", () => {
