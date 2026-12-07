@@ -26,7 +26,7 @@ decisions are in [deployment](../../deployment.md).
 
 ## Current position
 
-Commit `9409abd` carries the change. Deferred by the owner on 7 December 2026
+Commit `9409abdcf407` carries the change. Deferred by the owner on 7 December 2026
 until the branch-protected cache setting is enabled. `just
 actions-events` needs Docker, which the owner's Mac lacks, so the event
 simulation has not run; the hosted run is the first execution on Blacksmith.

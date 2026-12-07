@@ -309,7 +309,7 @@ describe("renewCanary", () => {
     expect(output).toContain("signedAt 2026-08-26T12:01:00Z")
   })
 
-  it("measures the minute after the card query and rehearsal, just before the statement is built", async () => {
+  it("measures the minute after the card query and rehearsal, immediately before the statement is built", async () => {
     freezeAt("2026-08-26T12:00:00Z")
     const root = fixtureRoot()
     const sleeps: number[] = []
