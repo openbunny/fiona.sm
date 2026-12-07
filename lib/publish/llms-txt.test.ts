@@ -126,7 +126,7 @@ describe("buildLlmsTxt", () => {
     expect(buildLlmsTxt(input)).not.toContain("composite key")
   })
 
-  it("lists each post newest first, with its description, date and plain text", () => {
+  it("lists each post latest first, with its description, date and plain text", () => {
     const listed = buildLlmsTxt(input)
     const section = listed.slice(listed.indexOf("## posts"))
 

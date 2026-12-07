@@ -28,7 +28,7 @@ export async function generateMetadata({
   const { page } = await params
   const title = `blog — page ${page}`
   const description =
-    "fiona's notes on platform engineering, openpgp, post-quantum signatures and macos tooling, newest first."
+    "fiona's notes on platform engineering, openpgp, post-quantum signatures and macos tooling, latest first."
   const path = blogPageHref(Number(page))
   const social = routeSocialMetadata({
     title,

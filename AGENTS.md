@@ -58,7 +58,13 @@ display-name change rather than assuming the two stay in sync on their own.
   are the manifest note and the cite block. The count covers page
   sections, not blocks inside a post's body: a `CommandLine` or a
   `Screenshot` carries the same `bg-paper-inset` ground and does not
-  count toward it.
+  count toward it. Site chrome does not count either: the latest-post
+  banner that `SiteBar` renders above every page's path bar carries the
+  hire-me banner's `--sprout-fill` ground and `1px var(--line)` border.
+  It shows the latest post, or the second latest on the latest post's
+  own page (`bannerPostFor` in `lib/blog/posts.ts`). Text on that ground
+  is `--foreground` (10.17:1) or `--ink` (5.44:1); `--muted` is 3.73:1
+  there and fails body-text contrast.
 - One accent, `var(--sprout)`, used structurally — state (valid/signed),
   a rail, a rare emphasis mark. It is not a decoration color; if a use
   does not mark a state or a structural role, it does not qualify.

@@ -246,6 +246,11 @@ async function renewUnderLock(
   const emailPolicy = signaturePolicy(context.pinned)
   const mail = context.pinned.policy.correspondence
   const checkedAt = nowIsoUtc()
+  if (checkedAt.slice(0, 10) === canary.signedOn) {
+    throw new Error(
+      `The published statement is dated ${canary.signedOn}, today in UTC, and public/canary/${canary.signedOn}.asc can archive only one statement, so a second renewal today would block every later one. Renew after 00:00 UTC. Nothing has been signed.`
+    )
+  }
   const outgoingStatement = existsSync(paths.statement)
     ? await readFile(paths.statement, "utf8")
     : undefined
@@ -356,6 +361,9 @@ async function renewUnderLock(
       moneroBlockHeight: block.height,
       moneroBlockHash: block.hash.toLowerCase(),
       ...(previousStatementHash === undefined ? {} : { previousStatementHash }),
+      mailFingerprint,
+      mailHref,
+      signaturePolicy: emailPolicy,
     },
     deps
   )
@@ -573,6 +581,9 @@ async function rehearseOutputs(
     readonly moneroBlockHeight: number
     readonly moneroBlockHash: string
     readonly previousStatementHash?: string
+    readonly mailFingerprint: string
+    readonly mailHref: string
+    readonly signaturePolicy: ReturnType<typeof signaturePolicy>
   },
   deps: RenewDeps
 ): Promise<RehearsedOutputs> {
@@ -616,6 +627,31 @@ async function rehearseOutputs(
       }),
       input.paths.canaryModule
     )
+    buildSecurityTxt({
+      email: canary.email,
+      fingerprint: input.mailFingerprint,
+      siteOrigin: canary.siteOrigin,
+      publicKeyHref: input.mailHref,
+      expires: renewBy,
+      policyUrl: `${canary.siteOrigin}${securityPolicyHref}`,
+    })
+    buildSecurityPolicy({
+      name: canary.name,
+      email: canary.email,
+      fingerprint: input.mailFingerprint,
+      siteOrigin: canary.siteOrigin,
+      publicKeyHref: input.mailHref,
+      statementHref: canary.statementHref,
+    })
+    buildWkdPolicy(canary.email)
+    const signature = {
+      mailFingerprint: input.mailFingerprint,
+      signingFingerprint: input.fingerprint,
+      siteOrigin: canary.siteOrigin,
+      policy: input.signaturePolicy,
+    }
+    buildEmailSignatureText(signature)
+    buildEmailSignatureHtml(signature)
 
     return { algorithm, wkdKey, readmeSource }
   } catch (error) {

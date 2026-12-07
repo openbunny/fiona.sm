@@ -4,7 +4,8 @@ import { cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { SiteBar } from "@/components/site-bar"
-import { postsByNewest } from "@/lib/blog/posts"
+import { postsLatestFirst } from "@/lib/blog/posts"
+import { formatLongDate } from "@/lib/iso-date"
 
 afterEach(() => {
   cleanup()
@@ -98,7 +99,7 @@ describe("SiteBar on /blog", () => {
       "href",
       "/"
     )
-    const current = screen.getByText("blog")
+    const current = within(screen.getByRole("navigation")).getByText("blog")
     expect(current.getAttribute("aria-current")).toBe("page")
   })
 
@@ -111,8 +112,8 @@ describe("SiteBar on /blog", () => {
       .filter((entry) => entry.getAttribute("aria-label") === null)
       .filter((entry) => entry.closest(".chip") === null)
     expect(entries.map((entry) => entry.textContent)).toEqual(["/verify-posts"])
-    for (const post of postsByNewest()) {
-      expect(screen.queryByText(post.slug)).toBeNull()
+    for (const post of postsLatestFirst()) {
+      expect(within(nav).queryByText(post.slug)).toBeNull()
     }
   })
 
@@ -179,10 +180,9 @@ describe("SiteBar on /blog/page/2", () => {
       "href",
       "/"
     )
-    expect(screen.getByRole("link", { name: "blog" })).toHaveAttribute(
-      "href",
-      "/blog"
-    )
+    expect(
+      within(screen.getByRole("navigation")).getByRole("link", { name: "blog" })
+    ).toHaveAttribute("href", "/blog")
     const current = screen.getByText("p2")
     expect(current.tagName.toLowerCase()).toBe("span")
     expect(current.getAttribute("aria-current")).toBe("page")
@@ -225,10 +225,9 @@ describe("SiteBar on /blog/tickerbox-cli", () => {
       "href",
       "/"
     )
-    expect(screen.getByRole("link", { name: "blog" })).toHaveAttribute(
-      "href",
-      "/blog"
-    )
+    expect(
+      within(screen.getByRole("navigation")).getByRole("link", { name: "blog" })
+    ).toHaveAttribute("href", "/blog")
     const current = screen.getByText("tickerbox-cli")
     expect(current.tagName.toLowerCase()).toBe("span")
     expect(current.getAttribute("aria-current")).toBe("page")
@@ -321,5 +320,54 @@ describe("the entry list's layout", () => {
     expect(container.querySelector(".grid")?.className).not.toContain(
       "grid-cols-2"
     )
+  })
+})
+
+describe("SiteBar's latest-post banner", () => {
+  const [latest, secondLatest] = postsLatestFirst()
+  if (latest === undefined || secondLatest === undefined) {
+    throw new Error("the banner tests need at least two published posts")
+  }
+
+  function banner(): HTMLElement {
+    const label = screen.getByText(/^(second )?latest post$/u)
+    const line = label.parentElement
+    if (line === null) {
+      throw new Error("the banner label has no enclosing line")
+    }
+    return line
+  }
+
+  it("links the latest post, with its date, outside the navigation", () => {
+    render(<SiteBar route="/canary" />)
+
+    expect(within(banner()).getByText("latest post")).toBeInTheDocument()
+    expect(
+      within(banner()).getByRole("link", { name: latest.slug })
+    ).toHaveAttribute("href", latest.href)
+    expect(
+      within(banner()).getByText(`· ${formatLongDate(latest.date)}`)
+    ).toBeInTheDocument()
+    expect(banner().closest("nav")).toBeNull()
+  })
+
+  it("carries the hire-me banner's green ground and border", () => {
+    render(<SiteBar route="/" />)
+
+    expect(banner().className.split(" ")).toEqual(
+      expect.arrayContaining(["bg-sprout-fill", "border", "border-line"])
+    )
+  })
+
+  it("shows the second latest post on the latest post's own page", () => {
+    render(<SiteBar route={latest.href} />)
+
+    expect(within(banner()).getByText("second latest post")).toBeInTheDocument()
+    expect(
+      within(banner()).getByRole("link", { name: secondLatest.slug })
+    ).toHaveAttribute("href", secondLatest.href)
+    expect(
+      within(banner()).queryByRole("link", { name: latest.slug })
+    ).toBeNull()
   })
 })

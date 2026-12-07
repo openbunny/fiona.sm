@@ -49,7 +49,7 @@ describe("buildAtomFeed", () => {
     expect(doc.getElementsByTagName("entry").length).toBe(0)
   })
 
-  it("carries exactly one well-formed entry per input post, newest first order preserved", () => {
+  it("carries exactly one well-formed entry per input post, latest first order preserved", () => {
     const entries = [
       entry("newer", "the newer post", "2026-09-30T00:00:00Z"),
       entry("older", "the older post", "2026-08-01T00:00:00Z"),

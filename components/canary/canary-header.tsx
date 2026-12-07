@@ -4,6 +4,7 @@ import { StateCursor } from "@/components/canary/state-cursor"
 import { Plate } from "@openbunny/react"
 import { SiteBar } from "@/components/site-bar"
 import { canary } from "@/lib/canary/canary"
+import { renewalWindowDays } from "@/lib/canary/renewal-progress"
 import { formatLongDate } from "@/lib/iso-date"
 import { CANARY_PLATE } from "@/lib/images/plates"
 import { loadAnchor } from "@/lib/pqc/anchor"
@@ -50,9 +51,11 @@ export function CanaryHeader(): ReactElement {
                 {algorithmFor("hash-based")} post-quantum key
               </>
             ) : null}
-            , replaced on a{" "}
-            <strong className="text-foreground">30-day schedule</strong>, and
-            dated against a{" "}
+            , replaced before its{" "}
+            <strong className="text-foreground">
+              {renewalWindowDays(canary.signedOn, canary.renewBy)}-day window
+            </strong>{" "}
+            closes, and dated against a{" "}
             <strong className="text-foreground">monero block</strong> that could
             not have been known before it was mined.{" "}
             {hasPostQuantum ? (

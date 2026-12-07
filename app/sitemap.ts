@@ -5,7 +5,7 @@ import {
   blogPageHref,
   postModifiedOn,
   posts,
-  postsByNewest,
+  postsLatestFirst,
 } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { absoluteUrl } from "@/lib/site/site"
@@ -13,7 +13,7 @@ import { absoluteUrl } from "@/lib/site/site"
 export const dynamic = "force-static"
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const newest = postsByNewest(posts)[0]
+  const latest = postsLatestFirst(posts)[0]
   const laterBlogPages = Array.from(
     { length: blogPageCount(posts) - 1 },
     (_, index) => ({ url: absoluteUrl(blogPageHref(index + 2)) })
@@ -24,10 +24,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: absoluteUrl("/cv") },
     {
       url: absoluteUrl("/blog"),
-      ...(newest === undefined ? {} : { lastModified: newest.date }),
+      ...(latest === undefined ? {} : { lastModified: latest.date }),
     },
     ...laterBlogPages,
-    ...postsByNewest(posts).map((post) => ({
+    ...postsLatestFirst(posts).map((post) => ({
       url: absoluteUrl(post.href),
       lastModified: postModifiedOn(post),
     })),

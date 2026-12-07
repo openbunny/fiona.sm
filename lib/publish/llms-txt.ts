@@ -1,4 +1,4 @@
-import { type BlogPost, postTextHref, postsByNewest } from "@/lib/blog/posts"
+import { type BlogPost, postTextHref, postsLatestFirst } from "@/lib/blog/posts"
 import type { SigningKey } from "@/lib/pqc/signing-keys"
 import { securityPolicyHref } from "@/lib/publish/security-policy"
 import { securityTxtHref } from "@/lib/publish/security-txt"
@@ -81,7 +81,7 @@ export function buildLlmsTxt(input: LlmsTxtInput): string {
 
   if (posts.length > 0) {
     lines.push("", "## posts", "")
-    for (const post of postsByNewest(posts)) {
+    for (const post of postsLatestFirst(posts)) {
       const sha256 = input.digests?.get(post.slug)
       const citation =
         sha256 === undefined

@@ -99,9 +99,9 @@ describe("README.md", () => {
   it("carries the proof-of-date values published in lib/canary/canary.ts", () => {
     const readme = readFileSync(join(process.cwd(), "README.md"), "utf8")
 
-    expect(readme).toContain(
-      `Proof of date: Monero block ${canary.moneroBlockHeight}`
-    )
+    const quoted = `proof of date: monero block ${canary.moneroBlockHeight}\n${canary.moneroBlockHash}`
+    expect(readme).toContain(quoted)
+    expect(canary.signedStatement).toContain(quoted)
     expect(readme).toContain(canary.moneroBlockHash)
     expect(readme).toContain(`"height":${canary.moneroBlockHeight}`)
     expect(readme).toContain(

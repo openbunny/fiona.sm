@@ -22,23 +22,24 @@ export function buildReadmeProofDate(input: ReadmeProofDateInput): string {
   const height = input.moneroBlockHeight
   return `${sectionStart}
 
-The last line of the statement names a Monero block and its hash:
+The statement's proof-of-date lines name a Monero block and its hash:
 
 \`\`\`text
-Proof of date: Monero block ${height}
+proof of date: monero block ${height}
 ${input.moneroBlockHash}
 \`\`\`
 
 That block did not exist until it was mined, so the pairing puts a floor under
 the signing time: the statement cannot have been written before that block.
-Renewal quotes the block ten below the chain tip, about 20 minutes deep, so a
-reorganisation of the newest blocks cannot replace it after signing. The number
+Renewals since 7 December 2026 quote the block ten below the chain tip, about
+20 minutes deep, so a reorganisation of the newest blocks cannot replace it
+after signing; earlier statements quote the tip itself. The number
 is that block's own height, not the chain height a daemon reports in its
 \`height\` field. Ask any public Monero node whether that height carries that
 hash:
 
 \`\`\`bash
-curl --max-time 20 -s https://xmr-node.cakewallet.com:18081/json_rpc \\
+curl --fail --max-time 20 -sS https://xmr-node.cakewallet.com:18081/json_rpc \\
   -H 'content-type: application/json' \\
   -d '{"jsonrpc":"2.0","id":"0","method":"get_block_header_by_height","params":{"height":${height}}}'
 \`\`\`

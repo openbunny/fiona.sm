@@ -6,7 +6,7 @@ import { JsonLd } from "@/components/json-ld"
 import {
   blogPageCount,
   blogPostsForPage,
-  postsByNewest,
+  postsLatestFirst,
 } from "@/lib/blog/posts"
 import { routeSocialMetadata } from "@/lib/site/metadata"
 import { site } from "@/lib/site/site"
@@ -14,7 +14,7 @@ import { blogJsonLd } from "@/lib/site/structured-data"
 
 const title = "blog"
 const description =
-  "fiona's notes on platform engineering, openpgp, post-quantum signatures and macos tooling, newest first."
+  "fiona's notes on platform engineering, openpgp, post-quantum signatures and macos tooling, latest first."
 
 export const metadata: Metadata = {
   title: { absolute: `${site.possessive} ${title}` },
@@ -37,7 +37,7 @@ export default function BlogPage(): ReactElement {
 
   return (
     <>
-      <JsonLd data={blogJsonLd({ description, posts: postsByNewest() })} />
+      <JsonLd data={blogJsonLd({ description, posts: postsLatestFirst() })} />
       <BlogIndex page={PAGE} pageCount={pageCount} posts={posts} />
     </>
   )

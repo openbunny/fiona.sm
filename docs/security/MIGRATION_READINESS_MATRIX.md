@@ -10,7 +10,7 @@ channel independently of this site. GitHub CI deployed it, and on 2026-12-05
 `pqc verify --remote https://fiona.sm`, started from that digest, authenticated
 epoch 1 with both verifiers; the production headers match the route policy.
 The 6 December rerun used the repository pin as its anchor, which shares the
-policy's origin ([fiona-005](../work/open/fiona-005-december-corrections.md)).
+policy's origin.
 The backup copy of the key volume is still to be evidenced.
 [PQC_CEREMONY.md](PQC_CEREMONY.md) is the activation procedure.
 

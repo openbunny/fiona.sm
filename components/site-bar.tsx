@@ -3,7 +3,9 @@ import Link from "next/link"
 import type { ReactElement } from "react"
 
 import { JsonLd } from "@/components/json-ld"
-import { PathTrail } from "@/components/path-link"
+import { PathTrail, pathSegments } from "@/components/path-link"
+import { bannerPostFor } from "@/lib/blog/posts"
+import { formatLongDate } from "@/lib/iso-date"
 import { barSpecFor, entryLabel } from "@/lib/site/navigation"
 import { breadcrumbJsonLd } from "@/lib/site/structured-data"
 
@@ -55,6 +57,7 @@ export function SiteBar({ route }: { readonly route: string }): ReactElement {
   return (
     <>
       {breadcrumbs === null ? null : <JsonLd data={breadcrumbs} />}
+      <LatestPostBanner route={route} />
       <nav
         aria-label="path and directory listing"
         className={cn(
@@ -79,5 +82,27 @@ export function SiteBar({ route }: { readonly route: string }): ReactElement {
         {wrapsToRows ? back : null}
       </nav>
     </>
+  )
+}
+
+function LatestPostBanner({
+  route,
+}: {
+  readonly route: string
+}): ReactElement | null {
+  const banner = bannerPostFor(route)
+  if (banner === undefined) {
+    return null
+  }
+
+  return (
+    <p className="chip no-print mb-4 w-full justify-center gap-x-2 border border-line bg-sprout-fill">
+      <span>{banner.label}</span>
+      <PathTrail
+        segments={pathSegments(banner.post.href)}
+        linkClassName="link -my-1.5 inline-block py-1.5 no-underline hover:underline"
+      />
+      <span className="text-ink">· {formatLongDate(banner.post.date)}</span>
+    </p>
   )
 }

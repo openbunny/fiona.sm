@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { JSDOM } from "jsdom"
 import { describe, expect, it } from "vitest"
 
-import { postModifiedOn, posts, postsByNewest } from "@/lib/blog/posts"
+import { postModifiedOn, posts, postsLatestFirst } from "@/lib/blog/posts"
 
 const BUILT_FEED = join(process.cwd(), ".next/server/app/feed.xml.body")
 
@@ -26,13 +26,13 @@ describe("the built /feed.xml artifact", () => {
     expect(() => parse(readBuiltFeed())).not.toThrow()
   })
 
-  it("carries exactly one entry per registered post, newest first", () => {
+  it("carries exactly one entry per registered post, latest first", () => {
     const doc = parse(readBuiltFeed())
     const entryIds = Array.from(doc.getElementsByTagName("entry")).map(
       (entry) => entry.getElementsByTagName("id")[0]?.textContent
     )
 
-    const expectedIds = postsByNewest(posts).map(
+    const expectedIds = postsLatestFirst(posts).map(
       (post) => `https://fiona.sm${post.href}`
     )
 
@@ -75,7 +75,7 @@ describe("the built /feed.xml artifact", () => {
           ?.getAttribute("href"),
       }))
     ).toEqual(
-      postsByNewest(posts).map((post) => ({
+      postsLatestFirst(posts).map((post) => ({
         summary: post.description,
         published: `${post.date}T00:00:00Z`,
         updated: `${postModifiedOn(post)}T00:00:00Z`,

@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest"
 
 import {
   BLOG_POSTS_PER_PAGE,
+  bannerPostFor,
   blogPageCount,
   blogPageHref,
   blogPostsForPage,
   postBySlug,
   postModifiedOn,
   postTextHref,
-  postsByNewest,
+  postsLatestFirst,
   posts,
   type BlogPost,
 } from "@/lib/blog/posts"
@@ -55,6 +56,33 @@ describe("post entries", () => {
       expect(postModifiedOn(post) >= post.date).toBe(true)
     }
   )
+})
+
+describe("bannerPostFor", () => {
+  const [older, latest] = makePosts(2)
+
+  it("shows the latest post on any route other than its own", () => {
+    expect(bannerPostFor("/", makePosts(2))).toEqual({
+      label: "latest post",
+      post: latest,
+    })
+    expect(bannerPostFor("/blog/post-0", makePosts(2))).toEqual({
+      label: "latest post",
+      post: latest,
+    })
+  })
+
+  it("shows the second latest post on the latest post's own page", () => {
+    expect(bannerPostFor("/blog/post-1", makePosts(2))).toEqual({
+      label: "second latest post",
+      post: older,
+    })
+  })
+
+  it("shows nothing when no other post exists to show", () => {
+    expect(bannerPostFor("/", [])).toBeUndefined()
+    expect(bannerPostFor("/blog/post-0", makePosts(1))).toBeUndefined()
+  })
 })
 
 describe("postModifiedOn", () => {
@@ -124,12 +152,12 @@ describe("postBySlug", () => {
   })
 })
 
-describe("postsByNewest", () => {
+describe("postsLatestFirst", () => {
   it("returns an empty array for an empty source", () => {
-    expect(postsByNewest([])).toEqual([])
+    expect(postsLatestFirst([])).toEqual([])
   })
 
-  it("orders posts newest-first by date", () => {
+  it("orders posts latest-first by date", () => {
     const oldest: BlogPost = {
       slug: "oldest",
       title: "Oldest",
@@ -144,16 +172,16 @@ describe("postsByNewest", () => {
       date: "2026-06-15",
       href: "/blog/middle",
     }
-    const newest: BlogPost = {
-      slug: "newest",
-      title: "Newest",
+    const latest: BlogPost = {
+      slug: "latest",
+      title: "Latest",
       description: "a fixture post.",
       date: "2026-09-01",
-      href: "/blog/newest",
+      href: "/blog/latest",
     }
 
-    expect(postsByNewest([oldest, newest, middle])).toEqual([
-      newest,
+    expect(postsLatestFirst([oldest, latest, middle])).toEqual([
+      latest,
       middle,
       oldest,
     ])
@@ -176,13 +204,13 @@ describe("postsByNewest", () => {
     }
     const source = [first, second]
 
-    postsByNewest(source)
+    postsLatestFirst(source)
 
     expect(source).toEqual([first, second])
   })
 
   it("defaults to the exported posts array", () => {
-    expect(postsByNewest()).toEqual(postsByNewest(posts))
+    expect(postsLatestFirst()).toEqual(postsLatestFirst(posts))
   })
 })
 
@@ -218,12 +246,12 @@ describe("blogPostsForPage", () => {
 
   it("returns every post on the single page at exactly the page size", () => {
     const source = makePosts(BLOG_POSTS_PER_PAGE)
-    expect(blogPostsForPage(1, source)).toEqual(postsByNewest(source))
+    expect(blogPostsForPage(1, source)).toEqual(postsLatestFirst(source))
   })
 
   it("splits one more than the page size across two pages", () => {
     const source = makePosts(BLOG_POSTS_PER_PAGE + 1)
-    const ordered = postsByNewest(source)
+    const ordered = postsLatestFirst(source)
 
     const firstPage = blogPostsForPage(1, source)
     const secondPage = blogPostsForPage(2, source)

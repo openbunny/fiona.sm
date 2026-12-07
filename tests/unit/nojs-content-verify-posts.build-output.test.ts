@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs"
 
 import { describe, expect, it } from "vitest"
 
-import { postsByNewest } from "@/lib/blog/posts"
+import { postsLatestFirst } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { readManifestLookup } from "@/lib/manifest/manifest-lookup"
 import { manifestStatusText } from "@/lib/manifest/manifest-status-text"
@@ -51,7 +51,7 @@ describe("no-JS content of /blog/verify-posts", () => {
       stripForNoScript(readFileSync(VERIFY_HTML, "utf8"))
     )
 
-    const examplePost = postsByNewest()[0]
+    const examplePost = postsLatestFirst()[0]
     if (examplePost === undefined) {
       throw new Error("expected at least one published post for this test")
     }

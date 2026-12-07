@@ -18,7 +18,7 @@ const source = `# title
 The last line of the statement names a Monero block and its hash:
 
 \`\`\`text
-Proof of date: Monero block 123
+proof of date: monero block 123
 ${oldHash}
 \`\`\`
 
@@ -40,7 +40,7 @@ describe("buildReadmeProofDate", () => {
       moneroBlockHash: nextHash,
     })
 
-    expect(section).toContain("Proof of date: Monero block 456")
+    expect(section).toContain("proof of date: monero block 456")
     expect(section).toContain(nextHash)
     expect(section).toContain('"height":456')
     expect(section).toContain("https://xmrchain.net/block/456")

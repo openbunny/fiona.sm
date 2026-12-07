@@ -9,6 +9,7 @@ import Page from "@/app/page"
 import { posts, requirePostBySlug } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { fingerprintSpoken } from "@/lib/canary/fingerprint"
+import { renewalWindowDays } from "@/lib/canary/renewal-progress"
 import { formatLongDate } from "@/lib/iso-date"
 import { loadAnchor } from "@/lib/pqc/anchor"
 import { policyPath } from "@/lib/pqc/policy"
@@ -45,20 +46,22 @@ describe("Page (personal home)", () => {
     expect(badge.closest("header")).toBe(animatedPlate?.closest("header"))
   })
 
-  it("links the newest post in a top banner, with its date alongside", async () => {
+  it("links the latest post in a top banner, with its date alongside", async () => {
     await renderPage()
+
+    expect(screen.getByText("latest post")).toBeInTheDocument()
 
     expect(screen.getByRole("link", { name: "blog" })).toHaveAttribute(
       "href",
       "/blog"
     )
-    const newest = requirePostBySlug(posts[0]?.slug ?? "")
-    expect(screen.getByRole("link", { name: newest.slug })).toHaveAttribute(
+    const latest = requirePostBySlug(posts[0]?.slug ?? "")
+    expect(screen.getByRole("link", { name: latest.slug })).toHaveAttribute(
       "href",
-      newest.href
+      latest.href
     )
     expect(
-      screen.getByText(`· ${formatLongDate(newest.date)}`)
+      screen.getByText(`· ${formatLongDate(latest.date)}`)
     ).toBeInTheDocument()
   })
 
@@ -82,7 +85,9 @@ describe("Page (personal home)", () => {
     const link = main.getByRole("link", { name: "/canary" })
     expect(link.getAttribute("href")).toBe("/canary")
     expect(
-      main.getByText(/signed statement, renewed every 30 days/)
+      main.getByText(
+        `— signed statement, renewed at least every ${String(renewalWindowDays(canary.signedOn, canary.renewBy))} days`
+      )
     ).toBeInTheDocument()
   })
 

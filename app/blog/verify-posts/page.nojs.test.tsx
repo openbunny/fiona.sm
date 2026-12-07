@@ -4,7 +4,7 @@ import { renderToReadableStream } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 
 import Page from "@/app/blog/verify-posts/page"
-import { postsByNewest } from "@/lib/blog/posts"
+import { postsLatestFirst } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { formatLongDate } from "@/lib/iso-date"
 import { readManifestLookup } from "@/lib/manifest/manifest-lookup"
@@ -48,7 +48,7 @@ describe("VerifyPage without JavaScript", () => {
     const html = unescapeHtml(stripForNoScript(await renderRawHtml()))
     const signedAt = await manifestSignedAt()
     const lastChangedAt = siteLastChangedAt()
-    const examplePost = postsByNewest()[0]
+    const examplePost = postsLatestFirst()[0]
     if (examplePost === undefined) {
       throw new Error("expected at least one published post for this test")
     }

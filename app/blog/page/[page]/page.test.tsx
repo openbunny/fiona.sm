@@ -34,8 +34,8 @@ vi.mock("@/lib/blog/posts", async () => {
     get posts() {
       return mockPosts.current
     },
-    postsByNewest: (source?: readonly blogPosts.BlogPost[]) =>
-      actual.postsByNewest(source ?? mockPosts.current),
+    postsLatestFirst: (source?: readonly blogPosts.BlogPost[]) =>
+      actual.postsLatestFirst(source ?? mockPosts.current),
     blogPageCount: (source?: readonly blogPosts.BlogPost[]) =>
       actual.blogPageCount(source ?? mockPosts.current),
     blogPostsForPage: (page: number, source?: readonly blogPosts.BlogPost[]) =>
@@ -120,7 +120,11 @@ describe("BlogPageByNumber with two pages", () => {
     await renderPage("2")
 
     expect(
-      screen.getByRole("link", { name: "blog" }).getAttribute("href")
+      within(
+        screen.getByRole("navigation", { name: "path and directory listing" })
+      )
+        .getByRole("link", { name: "blog" })
+        .getAttribute("href")
     ).toBe("/blog")
 
     const current = screen.getByText("p2")

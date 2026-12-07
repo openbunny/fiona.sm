@@ -2,7 +2,7 @@ import {
   postModifiedOn,
   postTextHref,
   posts,
-  postsByNewest,
+  postsLatestFirst,
 } from "@/lib/blog/posts"
 import { readPostText } from "@/lib/blog/post-text"
 import { canary } from "@/lib/canary/canary"
@@ -14,7 +14,7 @@ export const dynamic = "force-static"
 
 export function GET(): Response {
   const author = { name: site.name, uri: absoluteUrl("/cv") }
-  const entries = postsByNewest(posts).map((post) => ({
+  const entries = postsLatestFirst(posts).map((post) => ({
     id: absoluteUrl(post.href),
     title: post.title,
     summary: post.description,

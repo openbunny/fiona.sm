@@ -117,10 +117,31 @@ export const posts: readonly BlogPost[] = [
   },
 ]
 
-export function postsByNewest(
+export function postsLatestFirst(
   source: readonly BlogPost[] = posts
 ): readonly BlogPost[] {
   return [...source].sort((a, b) => b.date.localeCompare(a.date))
+}
+
+export type BannerPost = {
+  readonly label: "latest post" | "second latest post"
+  readonly post: BlogPost
+}
+
+export function bannerPostFor(
+  route: string,
+  source: readonly BlogPost[] = posts
+): BannerPost | undefined {
+  const [latest, secondLatest] = postsLatestFirst(source)
+  if (latest === undefined) {
+    return undefined
+  }
+  if (latest.href !== route) {
+    return { label: "latest post", post: latest }
+  }
+  return secondLatest === undefined
+    ? undefined
+    : { label: "second latest post", post: secondLatest }
 }
 
 export function postModifiedOn(post: BlogPost): string {
@@ -169,5 +190,5 @@ export function blogPostsForPage(
   }
 
   const start = (page - 1) * BLOG_POSTS_PER_PAGE
-  return postsByNewest(source).slice(start, start + BLOG_POSTS_PER_PAGE)
+  return postsLatestFirst(source).slice(start, start + BLOG_POSTS_PER_PAGE)
 }

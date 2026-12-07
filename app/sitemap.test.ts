@@ -6,7 +6,7 @@ import {
   type BlogPost,
   postModifiedOn,
   posts,
-  postsByNewest,
+  postsLatestFirst,
 } from "@/lib/blog/posts"
 import type * as blogPosts from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
@@ -57,13 +57,13 @@ describe("sitemap", () => {
     }
   })
 
-  it("dates the blog index by its newest post and the canary by its signature", () => {
+  it("dates the blog index by its latest post and the canary by its signature", () => {
     const entries = sitemap()
     const lastModified = (url: string): unknown =>
       entries.find((entry) => entry.url === url)?.lastModified
 
     expect(lastModified("https://fiona.sm/blog")).toBe(
-      postsByNewest(posts)[0]?.date
+      postsLatestFirst(posts)[0]?.date
     )
     expect(lastModified("https://fiona.sm/canary")).toBe(canary.signedAt)
   })

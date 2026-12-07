@@ -21,7 +21,7 @@ import {
 import { afterEach, describe, expect, it } from "vitest"
 
 import { postQuantumStepGroups } from "@/components/canary/post-quantum-verify"
-import { postsByNewest } from "@/lib/blog/posts"
+import { postsLatestFirst } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { signedTextName, verifySteps } from "@/lib/canary/verify-commands"
 import {
@@ -63,7 +63,7 @@ async function signedBody(clearsigned: string): Promise<string> {
 const key = publicFile("fiona.asc")
 const statement = publicFile("canary.asc")
 const manifest = publicFile("posts.asc")
-const slug = postsByNewest()[0]?.slug ?? ""
+const slug = postsLatestFirst()[0]?.slug ?? ""
 const article = publicFile(`posts/${slug}.txt`)
 const genuineLine = `${sha256(article)}  ${slug}`
 const altered = `${article}an added sentence.\n`

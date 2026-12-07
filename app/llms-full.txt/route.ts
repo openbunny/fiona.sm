@@ -1,4 +1,4 @@
-import { posts, postsByNewest } from "@/lib/blog/posts"
+import { posts, postsLatestFirst } from "@/lib/blog/posts"
 import { readPostText } from "@/lib/blog/post-text"
 import { canary } from "@/lib/canary/canary"
 import {
@@ -11,7 +11,7 @@ export const dynamic = "force-static"
 
 export function GET(): Response {
   const lookup = readManifestLookup()
-  const sections = postsByNewest(posts).map((post) => {
+  const sections = postsLatestFirst(posts).map((post) => {
     const sha256 = manifestEntryForSlug(post.slug, lookup)?.sha256
     return [
       `## ${post.title}`,

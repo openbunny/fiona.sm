@@ -14,7 +14,7 @@ import { PageTitle } from "@/components/page-title"
 import { SiteBar } from "@/components/site-bar"
 import { SiteFooter } from "@/components/site-footer"
 import { PostQuantumSection } from "@/app/blog/verify-posts/post-quantum-section"
-import { postsByNewest } from "@/lib/blog/posts"
+import { postsLatestFirst } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { signedTextName } from "@/lib/canary/verify-commands"
 import { formatLongDate } from "@/lib/iso-date"
@@ -66,7 +66,7 @@ export default async function VerifyPage(): Promise<ReactElement> {
   const lookup = readManifestLookup()
   const signedAt = await manifestSignedAt()
   const lastChangedAt = siteLastChangedAt()
-  const examplePost = postsByNewest()[0]
+  const examplePost = postsLatestFirst()[0]
   const { policy } = loadAnchor()
   const postQuantumNames = postQuantumSigners(policy, "/posts.asc").map(
     (signer) => signer.algorithm

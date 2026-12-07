@@ -3,9 +3,9 @@
 - ID: fiona-002
 - Type: task
 - Priority: high
-- Status: blocked
+- Status: paused
 - Assignee: owner
-- Updated: 2026-12-06
+- Updated: 2026-12-07
 
 ## Purpose
 
@@ -23,12 +23,24 @@ None.
 - [x] The follow-up cites the immutable migration text and historical bytes verify.
 - [x] The follow-up uses mathematical notation and an accessible figure. The example citation post is absent from the export.
 - [x] The follow-up is published and listed in the signed manifest.
-- [ ] The owner selects hardware and custody for any successor classical key.
+- [x] The owner selects custody and curve for any successor classical key: an offline certification-only primary and two independently generated signing subkeys on separate tokens, P-384 with SHA-512 (7 December 2026). Token eligibility awaits the device inventory.
 - [ ] A real mail-client trial preserves encryption and historical decryption.
 - [ ] The owner restores a production backup or records why the custody model has none.
 - [ ] A successor policy passes the release gates before the owner commits it.
 
 ## Current position
+
+Paused by the owner on 7 December 2026. Reopen on either trigger; nothing
+monitors them automatically:
+
+- Published or officially attributed evidence of a practical attack on
+  Ed25519 or on 256-bit elliptic curves.
+- Loss, failure or replacement of the YubiKey holding the current site key,
+  or a vendor advisory affecting it.
+
+On reopening, start with the device inventory: each intended token's model
+and firmware, checked against the vendor advisory, before any key is
+generated.
 
 The follow-up article is published. The 5 December manifest lists
 `what-a-key-transition-preserves` at
@@ -36,8 +48,8 @@ The follow-up article is published. The 5 December manifest lists
 classical signature dates from 2026-12-05T21:17:30Z and both post-quantum
 signatures from 21:22. Epoch 1 remains active and no successor policy exists.
 
-The remaining work is the successor transition only, blocked on the owner's
-hardware and custody selection, a mail-client trial, recovery validation and
+The remaining work is the successor transition only, which on reopening needs
+the token inventory, a mail-client trial, recovery validation and
 production signatures. Begin with the public certificate inventory in the
 [owner procedure](../../security/OWNER_TRANSITION.md). The private local
 checkpoint from 5 December contains `~/.fiona-transition-*/unsigned-manifest.txt`

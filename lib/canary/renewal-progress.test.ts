@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 
-import { renewalProgress } from "@/lib/canary/renewal-progress"
+import {
+  renewalProgress,
+  renewalWindowDays,
+} from "@/lib/canary/renewal-progress"
 
 describe("renewalProgress", () => {
   it("counts the days elapsed inside the window", () => {
@@ -28,5 +31,18 @@ describe("renewalProgress", () => {
     expect(() =>
       renewalProgress("2026-09-03", "2026-09-03", "2026-09-03")
     ).toThrow("Renew-by 2026-09-03 is not after signing date 2026-09-03")
+  })
+})
+
+describe("renewalWindowDays", () => {
+  it("counts the days from signing to the renew-by date", () => {
+    expect(renewalWindowDays("2026-12-04", "2027-01-03")).toBe(30)
+    expect(renewalWindowDays("2026-09-03", "2026-12-02")).toBe(90)
+  })
+
+  it("rejects a renew-by date that is not after signing", () => {
+    expect(() => renewalWindowDays("2026-09-03", "2026-09-03")).toThrow(
+      "is not after signing date"
+    )
   })
 })

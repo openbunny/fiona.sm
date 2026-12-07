@@ -136,7 +136,7 @@ describe("barSpecFor / with an empty post list", () => {
     vi.resetModules()
     vi.doMock("@/lib/blog/posts", () => ({
       posts: [],
-      postsByNewest: () => [],
+      postsLatestFirst: () => [],
     }))
 
     const { barSpecFor: barSpecForEmptyBlog } =
@@ -153,7 +153,7 @@ describe("barSpecFor / with an empty post list", () => {
     vi.resetModules()
     vi.doMock("@/lib/blog/posts", () => ({
       posts: [],
-      postsByNewest: () => [],
+      postsLatestFirst: () => [],
     }))
 
     const { barSpecFor: barSpecForEmptyBlog } =

@@ -70,7 +70,7 @@ const readmeSource = `# fiona.sm
 The last line of the statement names a Monero block and its hash:
 
 \`\`\`text
-Proof of date: Monero block 3700000
+proof of date: monero block 3700000
 2852fc32d11b2811025102bb435a0f655fa92769f103d8c40ca5bd214f48b893
 \`\`\`
 
@@ -540,7 +540,7 @@ describe("renewCanary", () => {
     expect(read(root, "README.md")).toContain("[![renew by ")
     expect(read(root, "README.md")).not.toContain("1 April 1999")
     expect(read(root, "README.md")).toContain(
-      `Proof of date: Monero block ${renewedHeight}`
+      `proof of date: monero block ${renewedHeight}`
     )
     expect(read(root, "README.md")).toContain(blockHash)
     expect(read(root, "README.md")).toContain(`"height":${renewedHeight}`)
@@ -1099,6 +1099,25 @@ describe("renewCanary", () => {
     expect(message).toContain("Renewal failed while replacing")
     expect(message).toContain("signature.txt")
     expect(message).not.toContain("refusing to overwrite archived history")
+  })
+
+  it("refuses before the block fetch and the card query on the published statement's own utc day", async () => {
+    freezeAt(`${canary.signedOn}T23:30:00Z`)
+    const root = fixtureRoot()
+    const { deps, signed, cardQueries } = stubDeps(root)
+    const fetchConfirmedBlock = vi.fn(deps.fetchConfirmedBlock)
+
+    const message = await rejectionMessage(
+      renewCanary(live, { ...deps, fetchConfirmedBlock })
+    )
+
+    expect(message).toContain(
+      `public/canary/${canary.signedOn}.asc can archive only one statement`
+    )
+    expect(fetchConfirmedBlock).not.toHaveBeenCalled()
+    expect(cardQueries).toEqual([])
+    expect(signed).toEqual([])
+    expect(read(root, "public/canary.asc")).toBe(outgoingStatement)
   })
 
   it("refuses before the card query when a previous renewal left an original behind", async () => {

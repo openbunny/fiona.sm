@@ -174,7 +174,11 @@ describe("TickerboxCliPage", () => {
     expect(current.getAttribute("aria-current")).toBe("page")
 
     expect(
-      screen.getByRole("link", { name: "blog" }).getAttribute("href")
+      within(
+        screen.getByRole("navigation", { name: "path and directory listing" })
+      )
+        .getByRole("link", { name: "blog" })
+        .getAttribute("href")
     ).toBe("/blog")
 
     const back = screen.getByRole("link", { name: /^up to / })

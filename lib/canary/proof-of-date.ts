@@ -14,13 +14,13 @@ export function proofOfDateCommands(height: number): ReadonlyArray<string> {
   const body = `{"jsonrpc":"2.0","id":"0","method":"get_block_header_by_height","params":{"height":${String(height)}}}`
 
   return [
-    `curl --max-time 20 -s ${node} \\\n  -H 'content-type: application/json' \\\n  -d '${body}'`,
+    `curl --fail --max-time 20 -sS ${node} \\\n  -H 'content-type: application/json' \\\n  -d '${body}'`,
   ]
 }
 
 export function proofOfDateSteps(height: number): ReadonlyArray<CommandStep> {
   return proofOfDateCommands(height).map((command) => ({
     command,
-    comment: `ask a public monero node for the header of block ${height.toLocaleString("en-GB")}.`,
+    comment: `ask a public monero node for the header of block ${height.toLocaleString("en-GB")}. its block_header.hash must equal the hash above, and its block_header.timestamp (unix seconds, utc) must fall at or before the signing time. https://xmrchain.net/block/${String(height)} answers from a second source.`,
   }))
 }

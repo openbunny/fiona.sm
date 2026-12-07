@@ -44,7 +44,8 @@ describe("proofOfDateSteps", () => {
     expect(proofOfDateSteps(3_748_182)).toEqual([
       {
         command: proofOfDateCommands(3_748_182)[0],
-        comment: "ask a public monero node for the header of block 3,748,182.",
+        comment:
+          "ask a public monero node for the header of block 3,748,182. its block_header.hash must equal the hash above, and its block_header.timestamp (unix seconds, utc) must fall at or before the signing time. https://xmrchain.net/block/3748182 answers from a second source.",
       },
     ])
   })

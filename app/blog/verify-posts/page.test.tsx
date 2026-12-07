@@ -1,11 +1,11 @@
 /** @vitest-environment jsdom */
 
-import { screen } from "@testing-library/react"
+import { screen, within } from "@testing-library/react"
 import { renderToReadableStream } from "react-dom/server"
 import { afterEach, describe, expect, it } from "vitest"
 
 import Page, { metadata } from "@/app/blog/verify-posts/page"
-import { postsByNewest } from "@/lib/blog/posts"
+import { postsLatestFirst } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { formatLongDate } from "@/lib/iso-date"
 import { readManifestLookup } from "@/lib/manifest/manifest-lookup"
@@ -23,7 +23,7 @@ import {
 import { siteLastChangedAt } from "@/lib/site/commit-date"
 import { site } from "@/lib/site/site"
 
-const examplePost = postsByNewest()[0]
+const examplePost = postsLatestFirst()[0]
 if (examplePost === undefined) {
   throw new Error("expected at least one published post for this test")
 }
@@ -199,7 +199,11 @@ describe("VerifyPage", () => {
     await renderPage()
 
     expect(
-      screen.getByRole("link", { name: "blog" }).getAttribute("href")
+      within(
+        screen.getByRole("navigation", { name: "path and directory listing" })
+      )
+        .getByRole("link", { name: "blog" })
+        .getAttribute("href")
     ).toBe("/blog")
     expect(
       screen.getByRole("link", { name: /^up to /u }).getAttribute("href")

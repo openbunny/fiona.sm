@@ -27,8 +27,8 @@ vi.mock("@/lib/blog/posts", async () => {
     get posts() {
       return mockPosts.current
     },
-    postsByNewest: (source?: readonly BlogPost[]) =>
-      actual.postsByNewest(source ?? mockPosts.current),
+    postsLatestFirst: (source?: readonly BlogPost[]) =>
+      actual.postsLatestFirst(source ?? mockPosts.current),
     blogPageCount: (source?: readonly BlogPost[]) =>
       actual.blogPageCount(source ?? mockPosts.current),
     blogPostsForPage: (page: number, source?: readonly BlogPost[]) =>
@@ -63,7 +63,7 @@ describe("BlogPage", () => {
     expect(screen.queryByRole("list")).toBeNull()
   })
 
-  it("renders one entry per post, newest first, with a machine-readable date", async () => {
+  it("renders one entry per post, latest first, with a machine-readable date", async () => {
     mockPosts.current = [
       {
         slug: "first",

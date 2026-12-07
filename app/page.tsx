@@ -7,13 +7,11 @@ import { JsonLd } from "@/components/json-ld"
 import { Logo } from "@/components/logo"
 import { MailLink } from "@/components/mail-link"
 import { PageShell } from "@openbunny/react"
-import { PathTrail, pathSegments } from "@/components/path-link"
 import { SiteBar } from "@/components/site-bar"
 import { SiteFooter } from "@/components/site-footer"
 import { canary } from "@/lib/canary/canary"
 import { fingerprintLines, fingerprintSpoken } from "@/lib/canary/fingerprint"
-import { formatLongDate } from "@/lib/iso-date"
-import { postsByNewest } from "@/lib/blog/posts"
+import { renewalWindowDays } from "@/lib/canary/renewal-progress"
 import { loadAnchor } from "@/lib/pqc/anchor"
 import { policyPath } from "@/lib/pqc/policy"
 import { type SigningKey, signingKeys } from "@/lib/pqc/signing-keys"
@@ -25,23 +23,10 @@ export default function Page(): ReactElement {
   const keys = signingKeys(policy)
   const hasPolicy = policy.phase !== "legacy"
   const policyHref = policyPath(policy.epoch)
-  const newestPost = postsByNewest()[0]
 
   return (
     <PageShell>
       <JsonLd data={homeJsonLd()} />
-      {newestPost !== undefined ? (
-        <div className="chip bg-sprout-fill/18.33 mb-4 w-full justify-center gap-x-2">
-          <span>newest post</span>
-          <PathTrail
-            segments={pathSegments(newestPost.href)}
-            linkClassName="link -my-1.5 inline-block py-1.5 no-underline hover:underline"
-          />
-          <span className="text-muted">
-            · {formatLongDate(newestPost.date)}
-          </span>
-        </div>
-      ) : null}
       <SiteBar route="/" />
       <header className="mt-6 flex items-center gap-4 border-b border-line pb-2 sm:gap-6">
         <Logo className="w-32 shrink-0 translate-y-px sm:w-44 md:w-56" />
@@ -109,7 +94,8 @@ export default function Page(): ReactElement {
               {linkLabel("/canary")}
             </Link>{" "}
             <span className="text-muted">
-              — signed statement, renewed every 30 days
+              — signed statement, renewed at least every{" "}
+              {renewalWindowDays(canary.signedOn, canary.renewBy)} days
             </span>
           </Row>
         </dl>
