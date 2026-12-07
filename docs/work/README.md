@@ -12,5 +12,4 @@ three digits, allocated monotonically and never reused.
 - [fiona-002](open/fiona-002-key-transition.md): Verify the signing transition and follow-up article
 - [fiona-006](open/fiona-006-ci-cache.md): Run CI on Blacksmith with a shared Nix cache
 - [fiona-007](open/fiona-007-security-review-fixes.md): Apply the 6 December security review fixes
-- [fiona-009](open/fiona-009-canary-renewal.md): Renew the canary by 26 December 2026 with every-listed custody
 - [fiona-010](open/fiona-010-canary-hardening.md): Harden canary renewal and verify-asc

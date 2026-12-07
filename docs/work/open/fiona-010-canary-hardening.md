@@ -15,8 +15,7 @@ as valid; two can waste a card touch and two loosen `verify-asc`.
 
 ## Dependencies
 
-None. Fixing the first two before [fiona-009](fiona-009-canary-renewal.md)
-reduces that renewal's risk of an aborted touch.
+None.
 
 ## Acceptance
 
