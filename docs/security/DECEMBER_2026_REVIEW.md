@@ -26,7 +26,7 @@ key offered), and public documentation and advisory hosts.
 
 Prior reviews own their findings: the 6 December review and its dispositions
 stay in [the site security review](SITE_SECURITY_REVIEW.md), and this review
-re-reports none of them. Work is tracked as fiona-011; the two `verify-asc`
+re-reports none of them. Work was tracked as fiona-011 (closed on landing); the two `verify-asc`
 findings fixed here were recorded by fiona-010.
 
 ## Architecture confirmed
@@ -71,7 +71,7 @@ of this review's changes, all uncommitted in this workspace.
 | DEC26-010 | info     | One verifier's operational crash (nonzero exit) is classified `invalid`, surfacing as `IMPLEMENTATION_DISAGREEMENT` rather than `VERIFIER_UNAVAILABLE`. Fail-closed either way; the label misnames the cause.                                                                                                                                             | Pinned by a test that names the behavior. A relabel is possible later without weakening anything.                                                                                                                                                                 |
 | DEC26-011 | info     | Dual verification cannot cover defects in the shared surface: the `sop` frontend both binaries present, one `Cargo.lock`, one rustc, and errors mirrored from the specification.                                                                                                                                                                          | Recorded as a threat-model row. A third implementation is not recommended: none exists that is independently maintained and compatible enough to reduce correlated risk rather than add surface.                                                                  |
 | DEC26-012 | —        | No machine-readable security status existed: no stable JSON with the statement hash, deadline, policy epoch and digest, fingerprints, artifact paths and caveats.                                                                                                                                                                                         | Added `/canary/status.json`: build-generated from committed state only, byte-stable per commit, carrying `verification: null`, no clock and no expired flag, with caveats naming the first-visit and currency limitations. Headers and tests added.               |
-| DEC26-013 | —        | A first-time visitor cannot detect an older but correctly signed site; `externalWitness` is deliberately `null`.                                                                                                                                                                                                                                          | Open; design recommendation below. Integration is an owner decision with external dependencies.                                                                                                                                                                   |
+| DEC26-013 | —        | A first-time visitor cannot detect an older but correctly signed site; `externalWitness` is deliberately `null`.                                                                                                                                                                                                                                          | Accepted (owner, 2026-12-08): the renewal cadence bounds the rollback window to one renewal interval for a reader who checks the renew-by date, and an external witness is not worth the dependency in the renewal path. Reopen if the calculus changes.          |
 | DEC26-014 | info     | Inside the runner, ssh reads the user's `~/.ssh/config` (HOME stays allowlisted), so user options apply to pinned-client connections.                                                                                                                                                                                                                     | Recorded only. The runner is an isolation tool, not a sandbox; the owner's own ssh options applying to the owner's connections is accepted.                                                                                                                       |
 | DEC26-015 | low      | The final gate run surfaced three fresh `serde_json` advisories against 1.0.154 in the verifier tools' lockfile (RUSTSEC-2026-0649, RUSTSEC-2026-0650, RUSTSEC-2026-0659; all fixed by 1.0.157). `serde_json` renders the SOP tools' JSON output, not signature verification itself.                                                                      | Fixed: pin moved to 1.0.157 in `tools/pqc-openpgp/Cargo.toml` and `Cargo.lock` (one-package delta). The interop matrix and the dual-verifier integration project pass on the rebuilt verifiers; see the gate note below on the reader fixtures.                   |
 
@@ -194,7 +194,7 @@ specific to this review's subjects:
 - First-visit rollback (DEC26-013) stands until a witness is integrated.
 - Cloudflare dashboard state, GitHub repository settings and the Blacksmith
   cache scoping are owner-visible only; the protection proposal's read-only
-  checks still apply (fiona-007).
+  checks remain the way to re-audit them.
 - The TLS measurement is one day's observation from one network; nothing
   monitors continuing hybrid negotiation.
 - PQ signing-key custody properties (file-based keys on an encrypted volume)
@@ -216,13 +216,19 @@ Each needs the owner; none was performed.
    digest are preserved in the workspace evidence directory; regenerate and
    re-review after any edit to the draft. Until signing, the deploy build
    fails by design (AGENTS.md §7).
-3. DEC26-013, decided 2026-12-08: design first. fiona-012 carries the
-   OpenTimestamps-primary design; implementation waits for the owner's
-   review of the external dependency.
+3. DEC26-013, decided 2026-12-08 (superseding the design-first decision of
+   the same day): accepted risk. The renewal cadence bounds the rollback
+   window to one renewal interval; no witness is integrated and fiona-012
+   was closed. The recommendation below stays as the design of record if
+   the decision is ever revisited.
 4. Decided 2026-12-08: the Sequoia verifier floor was raised to 2.6.0
    (`lib/pqc/checker.ts`, AGENTS.md §11, the unsigned security documents).
 5. Decided 2026-12-08: the shared checkout's `core.sshCommand` stays for
    interactive use; the runner's `GIT_SSH_COMMAND` pin makes agent work
    immune to it.
-6. The previously recorded owner items stand: GitHub protection settings and
-   the hosted CI run (fiona-007), the Blacksmith cache setting (fiona-006).
+6. Resolved 2026-12-08: the owner applied the protection ruleset and the
+   production branch policy, hosted CI passes end to end, the Blacksmith
+   cache setting is enabled, and the resume repository's publication flow
+   now opens a pull request under the Actions bot identity (fiona-006 and
+   fiona-007 closed). The first live publication pull request arrives with
+   the next CV release.
