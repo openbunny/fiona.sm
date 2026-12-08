@@ -85,6 +85,7 @@ describe("PostArticle reading guide", () => {
       const guide = document.querySelector('nav[aria-label="contents"]')
       if (
         [
+          "beyond-post-quantum-signatures",
           "post-quantum-migration",
           "what-a-key-transition-preserves",
           "post-quantum-ssh",

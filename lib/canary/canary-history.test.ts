@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
@@ -8,6 +8,7 @@ import {
   listCanaryArchives,
   type CanaryArchive,
   statementRenewBy,
+  unexpectedCanaryEntries,
 } from "@/lib/canary/canary-history"
 import { buildCanaryPlaintext } from "@/lib/renew/canary-text"
 import { isRelativeAssetPath } from "@/lib/site/site"
@@ -127,6 +128,51 @@ describe("listCanaryArchives", () => {
         `${archive.signedOn}.asc has no paired ${archiveKeyName(archive.signedOn)}`
       ).toBeDefined()
     }
+  })
+})
+
+describe("unexpectedCanaryEntries", () => {
+  it("accepts dated statements, each with or without its key archive", () => {
+    const dir = fixtureDir()
+    writeFileSync(join(dir, "2026-01-02.asc"), "older")
+    writeFileSync(join(dir, "2026-08-25.asc"), "newer")
+    writeFileSync(join(dir, archiveKeyName("2026-08-25")), "key")
+
+    expect(unexpectedCanaryEntries(dir)).toEqual([])
+  })
+
+  it("reports an entry that is neither a statement nor a key archive", () => {
+    const dir = fixtureDir()
+    writeFileSync(join(dir, "2026-01-02.asc"), "statement")
+    writeFileSync(join(dir, "notes.txt"), "stray")
+    writeFileSync(join(dir, "latest.asc"), "not a date")
+
+    expect(unexpectedCanaryEntries(dir)).toEqual([
+      "latest.asc is neither a dated statement nor its key archive",
+      "notes.txt is neither a dated statement nor its key archive",
+    ])
+  })
+
+  it("reports a key archive with no statement beside it", () => {
+    const dir = fixtureDir()
+    writeFileSync(join(dir, archiveKeyName("2026-01-02")), "key")
+
+    expect(unexpectedCanaryEntries(dir)).toEqual([
+      "2026-01-02.key.asc has no statement 2026-01-02.asc beside it",
+    ])
+  })
+
+  it("reports an entry that is not a regular file", () => {
+    const dir = fixtureDir()
+    mkdirSync(join(dir, "2026-01-02.asc"))
+
+    expect(unexpectedCanaryEntries(dir)).toEqual([
+      "2026-01-02.asc is not a regular file",
+    ])
+  })
+
+  it("returns nothing for a missing directory", () => {
+    expect(unexpectedCanaryEntries(join(fixtureDir(), "absent"))).toEqual([])
   })
 })
 

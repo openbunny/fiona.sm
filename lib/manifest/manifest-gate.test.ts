@@ -196,6 +196,33 @@ describe("evaluateManifestGate", () => {
     }
   })
 
+  it("reports signatureInvalid when the manifest carries a second key fingerprint line", async () => {
+    const text = buildManifestText({
+      fingerprint,
+      entries: [{ slug: "alpha", sha256: alphaHash }],
+    })
+    const duplicated = text.replace(/^(key fingerprint: .*)$/mu, "$1\n$1")
+    expect(duplicated).not.toBe(text)
+    await writeFile(manifestPath, await clearsign(duplicated), {
+      encoding: "utf8",
+    })
+
+    const state = await evaluateManifestGate({
+      manifestPath,
+      publicKeyArmor: signerPublicKey,
+      expectedFingerprint: fingerprint,
+      buildOutputDir: dir,
+      articleTextDir,
+      publishedSlugs: ["alpha"],
+    })
+
+    expect(state).toEqual({
+      kind: "signatureInvalid",
+      detail:
+        'Manifest carries 2 "key fingerprint:" lines, expected exactly one',
+    })
+  })
+
   it("reports noPublishedPosts, not a vacuous pass, when the published post set is empty", async () => {
     await writeFile(manifestPath, await signedManifest([]), {
       encoding: "utf8",

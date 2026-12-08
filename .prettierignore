@@ -15,3 +15,6 @@ out/
 # copies under public/crypto/ are the same bytes.
 lib/pqc/anchor/
 public/crypto/
+
+# Conductor workspace collaboration directory; never part of the site.
+.context/

@@ -49,6 +49,45 @@ export function listCanaryArchives(
   return archives
 }
 
+export function unexpectedCanaryEntries(
+  directory = defaultDirectory
+): string[] {
+  if (!existsSync(directory)) {
+    return []
+  }
+
+  const entries = readdirSync(directory, { withFileTypes: true })
+  const names = new Set(entries.map((entry) => entry.name))
+  const unexpected: string[] = []
+
+  for (const entry of [...entries].sort((left, right) =>
+    left.name.localeCompare(right.name)
+  )) {
+    if (!entry.isFile()) {
+      unexpected.push(`${entry.name} is not a regular file`)
+      continue
+    }
+
+    const keyDate = archiveKeyPattern.exec(entry.name)?.[1]
+    if (keyDate !== undefined) {
+      if (!names.has(`${keyDate}.asc`)) {
+        unexpected.push(
+          `${entry.name} has no statement ${keyDate}.asc beside it`
+        )
+      }
+      continue
+    }
+
+    if (!archiveName.test(entry.name)) {
+      unexpected.push(
+        `${entry.name} is neither a dated statement nor its key archive`
+      )
+    }
+  }
+
+  return unexpected
+}
+
 function assertCalendarDate(
   isoDate: string,
   name: string,

@@ -249,6 +249,7 @@ describe("cross-origin reads of public files", () => {
     "/img/:name",
     "/.well-known/openpgpkey/hu/:hash",
     "/.well-known/openpgpkey/policy",
+    "/canary/status.json",
     "/canary/:date.asc",
     "/feed.xml",
     "/llms.txt",

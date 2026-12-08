@@ -67,3 +67,6 @@ next-env.d.ts
 
 # Held while `canary renew` or `manifest sign` runs
 /.signing.lock
+
+# Conductor workspace collaboration directory; never part of the site.
+.context/

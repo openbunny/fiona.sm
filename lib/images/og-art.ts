@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import {
+  BEYOND_POST_QUANTUM_SIGNATURES_PLATE,
   BLOG_PLATE,
   CANARY_PLATE,
   HOMEBREW_TAP_PLATE,
@@ -33,6 +34,9 @@ export const ogArtFiles = {
   wormsWmd: publicFile(WORMS_WMD_PLATE.staticSrc),
   postQuantumMigration: publicFile(POST_QUANTUM_MIGRATION_PLATE.staticSrc),
   postQuantumSsh: publicFile(POST_QUANTUM_SSH_PLATE.staticSrc),
+  beyondPostQuantumSignatures: publicFile(
+    BEYOND_POST_QUANTUM_SIGNATURES_PLATE.staticSrc
+  ),
 } as const
 
 export type OgArt = {

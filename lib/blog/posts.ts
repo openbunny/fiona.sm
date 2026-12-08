@@ -1,4 +1,5 @@
 import {
+  BEYOND_POST_QUANTUM_SIGNATURES_PLATE,
   HOMEBREW_TAP_PLATE,
   OPENBUNNY_BULK_RELEASE_PLATE,
   type PlateAsset,
@@ -31,6 +32,35 @@ export type BlogPost = {
 }
 
 export const posts: readonly BlogPost[] = [
+  {
+    slug: "beyond-post-quantum-signatures",
+    title: "beyond post-quantum signatures",
+    description:
+      "what the december 2026 cryptography statements do and do not establish, a first measurement of this site's tls key exchange, what dual verification covers, and why a valid signature is not a current one.",
+    date: "2026-12-08",
+    href: "/blog/beyond-post-quantum-signatures",
+    artwork: BEYOND_POST_QUANTUM_SIGNATURES_PLATE,
+    relations: [
+      {
+        role: "follows",
+        slug: "post-quantum-ssh",
+        sha256:
+          "531984fa9bb7972a8197926b5e8e7e6fe4e8c60d502018a82f1118d55638ef67",
+      },
+      {
+        role: "cites",
+        slug: "post-quantum-migration",
+        sha256:
+          "ce4839cb66961da1c0f4756340b40500ea2d27e9d04359fc06557923d4535cda",
+      },
+      {
+        role: "cites",
+        slug: "what-a-key-transition-preserves",
+        sha256:
+          "adf6f53b31dca26212827625096c6f461fe6ee46a6a2136210c2a4796294d707",
+      },
+    ],
+  },
   {
     slug: "post-quantum-ssh",
     title: "post-quantum ssh, and three corrections",

@@ -41,10 +41,10 @@ policy.
 
 | Crate             | Version | Purpose                                                              | Note                                                                    |
 | ----------------- | ------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `sequoia-openpgp` | 2.5.1   | Key generation, packet handling                                      | `crypto-openssl`, `compression`; bindgen needs libclang (`bindgenHook`) |
+| `sequoia-openpgp` | 2.6.0   | Key generation, packet handling                                      | `crypto-openssl`, `compression`; bindgen needs libclang (`bindgenHook`) |
 | `clap`            | 4.6.10  | Argument parsing                                                     | Replaced a hand-written parser                                          |
 | `anyhow`          | 1.0.105 | Errors                                                               | Raised from 1.0.100 for RUSTSEC-2026-0190                               |
-| `serde_json`      | 1.0.145 | JSON output                                                          |                                                                         |
+| `serde_json`      | 1.0.157 | JSON output                                                          |                                                                         |
 | `sop`             | 0.8.2   | The SOP interface and command line of `rsopv` and `sqop`             | MIT OR Apache-2.0; feature `cli`                                        |
 | `rpgpie-sop`      | 0.12.0  | rPGP behind `sop`, feature `pqc`: `rsopv` and the interop suite      | MIT OR Apache-2.0                                                       |
 | `sequoia-sop`     | 0.38.0  | Sequoia behind `sop`, feature `crypto-openssl`: `sqop` and the suite | GPL-2.0-or-later                                                        |

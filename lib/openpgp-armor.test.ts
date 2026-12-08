@@ -264,6 +264,33 @@ describe("primaryUserIdFromPublicKey", () => {
   })
 })
 
+describe("verifyClearsigned hash floor", () => {
+  const hashSignerKey = readFileSync(
+    join(root, "test/fixtures/clearsigned-hash-signer.asc"),
+    "utf8"
+  )
+
+  it("rejects a clearsigned statement hashed with sha-1", async () => {
+    const sha1Signed = readFileSync(
+      join(root, "test/fixtures/clearsigned-sha1.asc"),
+      "utf8"
+    )
+    await expect(verifyClearsigned(sha1Signed, hashSignerKey)).rejects.toThrow(
+      /hash algorithm/i
+    )
+  })
+
+  it("accepts the same signer's sha-256 statement, isolating the hash", async () => {
+    const sha256Signed = readFileSync(
+      join(root, "test/fixtures/clearsigned-sha256.asc"),
+      "utf8"
+    )
+    await expect(
+      verifyClearsigned(sha256Signed, hashSignerKey)
+    ).resolves.toContain("statement signed for the hash floor test")
+  })
+})
+
 describe("verifyClearsigned", () => {
   it("accepts the fixture statement against its signing key", async () => {
     await expect(

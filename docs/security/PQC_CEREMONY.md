@@ -355,7 +355,10 @@ it to one file.
 The statement signed at 2026-12-04T13:59:12Z predates epoch 1, issued at
 16:20:00Z, which named the two post-quantum keys. Its clause 1 covers "the
 private key matching the fingerprint published on this page", in the
-singular, while `/canary` lists three signing keys. The page states which
+singular, while `/canary` lists three signing keys. The 2026-12-07 renewal
+chose `every-listed` custody, so the current statement asserts sole control
+of every listed key; the singular wording survives only in the archived
+2026-12-04 statement. The page states which
 key made the embedded clearsignature, which keys made the detached signatures
 and which bytes each covers. It reads clauses 1 and 2 from the verified
 statement and never treats the unnamed wording as a custody statement about

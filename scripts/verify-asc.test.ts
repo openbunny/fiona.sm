@@ -358,7 +358,144 @@ describe("prior fingerprints", () => {
   })
 })
 
+async function headStatementWith(
+  dir: string,
+  mutate: (text: string) => string
+): Promise<void> {
+  const pair = await generateKey({
+    type: "ecc",
+    curve: "ed25519Legacy",
+    userIDs: [{ name: canary.name, email: canary.email }],
+    format: "object",
+    date: new Date("2026-01-01T00:00:00Z"),
+  })
+  writeFileSync(join(dir, "public/fiona.asc"), await keyArmor(pair.publicKey))
+  const text = mutate(
+    buildCanaryPlaintext({
+      name: canary.name,
+      email: canary.email,
+      signedAt: canary.signedAt,
+      renewBy: canary.renewBy,
+      moneroBlockHeight: canary.moneroBlockHeight,
+      moneroBlockHash: canary.moneroBlockHash,
+      ...(canary.previousStatementHash === undefined
+        ? {}
+        : { previousStatementHash: canary.previousStatementHash }),
+    })
+  )
+  writeFileSync(
+    join(dir, "public/canary.asc"),
+    await clearsigned(text, pair.privateKey, new Date(canary.signedAt))
+  )
+  const fingerprint = pair.publicKey.getFingerprint().toUpperCase()
+  writeFileSync(
+    join(dir, "fixture-canary.ts"),
+    [
+      `import { canary } from ${JSON.stringify(join(root, "lib/canary/canary.ts"))}`,
+      `Object.assign(canary, ${JSON.stringify({ fingerprint })})`,
+    ].join("\n")
+  )
+}
+
 describe("verify-asc", () => {
+  it(
+    "fails on a file in public/canary that is neither a statement nor a key archive",
+    async () => {
+      const dir = withPublishedHistory(fixtureRoot())
+      writeFileSync(join(dir, "public/canary/notes.txt"), "stray\n")
+
+      const result = await runVerify(dir)
+
+      expect(result.exitCode).not.toBe(0)
+      expect(result.stderr).toContain(
+        "public/canary/notes.txt is neither a dated statement nor its key archive"
+      )
+    },
+    timeout
+  )
+
+  it(
+    "fails on a key archive in public/canary with no statement beside it",
+    async () => {
+      const dir = withPublishedHistory(fixtureRoot())
+      writeFileSync(
+        join(dir, "public/canary", archiveKeyName("2020-01-01")),
+        canary.publicKey
+      )
+
+      const result = await runVerify(dir)
+
+      expect(result.exitCode).not.toBe(0)
+      expect(result.stderr).toContain(
+        "public/canary/2020-01-01.key.asc has no statement 2020-01-01.asc beside it"
+      )
+    },
+    timeout
+  )
+
+  it(
+    "rejects a statement naming a second as-of time",
+    async () => {
+      const dir = fixtureRoot()
+      await headStatementWith(dir, (text) =>
+        text.replace(
+          "proof of date:",
+          "as of 1 january 2030 00:00 utc:\n\nproof of date:"
+        )
+      )
+
+      const result = await runVerify(dir)
+
+      expect(result.exitCode).not.toBe(0)
+      expect(result.stderr).toContain(
+        'public/canary.asc carries 2 "as of" lines, expected exactly one'
+      )
+    },
+    timeout
+  )
+
+  it(
+    "rejects a statement naming a second renew-by date",
+    async () => {
+      const dir = fixtureRoot()
+      await headStatementWith(dir, (text) =>
+        text.replace(
+          "proof of date:",
+          "if this page is not renewed with a freshly signed statement by 1 january 2030, nothing changes.\n\nproof of date:"
+        )
+      )
+
+      const result = await runVerify(dir)
+
+      expect(result.exitCode).not.toBe(0)
+      expect(result.stderr).toContain(
+        "public/canary.asc: Statement names a renew-by date 2 times, expected exactly once"
+      )
+    },
+    timeout
+  )
+
+  it(
+    "rejects a statement whose renew-by date is not canary.renewBy",
+    async () => {
+      const dir = fixtureRoot()
+      await headStatementWith(dir, (text) =>
+        text.replace(
+          `by ${formatLongDate(canary.renewBy)},`,
+          "by 1 january 2030,"
+        )
+      )
+
+      const result = await runVerify(dir)
+
+      expect(result.exitCode).not.toBe(0)
+      expect(result.stderr).toContain(
+        `public/canary.asc commits to renewal by 2030-01-01, but lib/canary/canary.ts declares renewBy ${canary.renewBy}`
+      )
+    },
+    timeout
+  )
+
   it(
     "rejects a statement whose verified signature time differs from signedAt",
     async () => {

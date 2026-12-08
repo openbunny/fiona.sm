@@ -79,6 +79,11 @@ export const ogCards = {
     title: postTitle("what-a-key-transition-preserves"),
     alt: `a black and white halftone close-up of an eye, captioned "${postTitle("what-a-key-transition-preserves")}".`,
   },
+  "beyond-post-quantum-signatures": {
+    artwork: ogArtFiles.beyondPostQuantumSignatures,
+    title: postTitle("beyond-post-quantum-signatures"),
+    alt: `a pixel-art house on stilts over still water at dusk, a huge orange sun setting behind it, captioned "${postTitle("beyond-post-quantum-signatures")}".`,
+  },
   "post-quantum-ssh": {
     artwork: ogArtFiles.postQuantumSsh,
     title: postTitle("post-quantum-ssh"),

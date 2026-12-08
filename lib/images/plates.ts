@@ -136,3 +136,12 @@ export const TRANSITION_PLATE: PlateAsset = {
   width: 600,
   height: 338,
 }
+
+export const BEYOND_POST_QUANTUM_SIGNATURES_PLATE: PlateAsset = {
+  animatedSrc:
+    "/img/33f9289319b5bc1827335d761f135feff82db2b519b81fd3dd40f4641bbae5a3c3f064ec273fd12a23c448898246aba330c82048b6508e56100506d23c81580e.webp",
+  staticSrc:
+    "/img/dd3d911e688354dc56243f5050346cd27ab0c0d6233bb2bfe9b9e42cd206b0b4d523b1d3072817e2669e9ab735221f7e6e93612c96d401cd58ede87a0a437be1.png",
+  width: 500,
+  height: 375,
+}

@@ -36,7 +36,7 @@ type BackendRequirement = {
 
 const verifierFloors = {
   rpgp: [0, 21, 1],
-  sequoia: [2, 5, 1],
+  sequoia: [2, 6, 0],
   openssl: [3, 5, 0],
 } as const satisfies Record<string, Version>
 

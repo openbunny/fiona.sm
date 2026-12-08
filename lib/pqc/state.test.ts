@@ -259,4 +259,43 @@ describe("verifier state", () => {
       expect(await readFile(path, "utf8")).toBe(before)
     }
   )
+
+  // nosemgrep: ts-comment-not-kept -- trust-policy audit D4: evaluate's checkFreshness rejects all three shapes below, regression() only the first; accepting the rest is safe
+  // because commit only receives a nextState a fully successful evaluate produced. Pinned, with checkFreshness's side in tests/unit/pqc-scenarios.test.ts, so the two checks cannot drift apart silently.
+  it.each([
+    [
+      "refuses",
+      "a signature time behind the remembered one",
+      {
+        sha256: "d".repeat(64),
+        signedAt: { classical: "2026-12-03T10:00:00Z" },
+      },
+    ],
+    [
+      "saves",
+      "a record without the remembered role time",
+      { sha256: "b".repeat(64), signedAt: {} },
+    ],
+    [
+      "saves",
+      "different bytes at the remembered signature time",
+      {
+        sha256: "d".repeat(64),
+        signedAt: { classical: "2026-12-04T10:00:00Z" },
+      },
+    ],
+  ] as const)(
+    "%s %s, which evaluate's checkFreshness rejects",
+    async (verdict, _label, artifact) => {
+      const path = join(await scratch(), "state.json")
+      await save(path, state)
+      const next = { ...state, artifacts: { "/canary.asc": artifact } }
+      if (verdict === "saves") {
+        await save(path, next)
+        expect(JSON.parse(await readFile(path, "utf8"))).toEqual(next)
+      } else {
+        await expect(save(path, next)).rejects.toThrow(/is behind/u)
+      }
+    }
+  )
 })

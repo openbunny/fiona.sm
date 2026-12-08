@@ -35,6 +35,7 @@ const pictures: Readonly<Record<OgCardKey, RegExp>> = {
   "post-quantum-migration": /handheld game console/,
   "what-a-key-transition-preserves": /halftone close-up of an eye/,
   "post-quantum-ssh": /detective in a hat and tie shining a torch/,
+  "beyond-post-quantum-signatures": /house on stilts over still water/,
 }
 
 describe("share cards", () => {

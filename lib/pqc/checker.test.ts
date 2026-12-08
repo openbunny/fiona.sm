@@ -30,7 +30,7 @@ async function tool(name: string, script: string) {
 }
 
 const rsopvVersion = String.raw`printf "rpgpie 0.12.1\nrpgp 0.21.1\n- bzip2: no\n- pqc: yes\n"`
-const sqopVersion = String.raw`printf "sequoia-sop 0.38.0\nOpenSSL 3.5.9\nSequoia 2.5.1\n"`
+const sqopVersion = String.raw`printf "sequoia-sop 0.38.0\nOpenSSL 3.5.9\nSequoia 2.6.0\n"`
 
 function sop(version: string, verify: string) {
   return `if [ "$1" = version ]; then ${version}; else ${verify}; fi`
@@ -88,11 +88,11 @@ beforeAll(async () => {
   )
   await tool(
     "nettle-sqop",
-    sop(String.raw`printf "Nettle 3.10\nSequoia 2.5.1\n"`, binary)
+    sop(String.raw`printf "Nettle 3.10\nSequoia 2.6.0\n"`, binary)
   )
   await tool(
     "old-sqop",
-    sop(String.raw`printf "OpenSSL 3.5.9\nSequoia 2.4.0\n"`, binary)
+    sop(String.raw`printf "OpenSSL 3.5.9\nSequoia 2.5.1\n"`, binary)
   )
   await tool(
     "old-rsopv",
@@ -122,6 +122,10 @@ beforeAll(async () => {
       sqopVersion,
       `echo "yesterday ${signingFingerprint} ${primaryFingerprint} mode:binary"`
     )
+  )
+  await tool(
+    "crash-rsopv",
+    sop(rsopvVersion, 'echo "thread panicked" >&2; echo garbage; exit 101')
   )
   await tool("reject-rsopv", sop(rsopvVersion, "exit 3"))
   await tool("reject-sqop", sop(sqopVersion, "exit 3"))
@@ -188,6 +192,16 @@ describe("combineToolResults", () => {
       ]).kind
     ).toBe("unavailable")
   })
+
+  it("reports an unavailable verifier even when the other one rejects, in either order", () => {
+    const unavailable = {
+      kind: "unavailable",
+      detail: "sqop did not run",
+    } as const
+    const invalid = { kind: "invalid", detail: "rsopv exited 3" } as const
+    expect(combineToolResults([unavailable, invalid])).toEqual(unavailable)
+    expect(combineToolResults([invalid, unavailable])).toEqual(unavailable)
+  })
 })
 
 describe("unmetBackend", () => {
@@ -236,6 +250,13 @@ describe("sopChecker", () => {
     )
   })
 
+  it("classifies one tool's operational crash as a rejection, so the pair reads as disagreement", async () => {
+    expect(await verify("crash-rsopv", "good-sqop")).toMatchObject({
+      kind: "disagreement",
+      detail: expect.stringMatching(/exited 101/u),
+    })
+  })
+
   it("reports one rejection as disagreement and two as invalid", async () => {
     expect((await verify("reject-rsopv", "good-sqop")).kind).toBe(
       "disagreement"
@@ -263,7 +284,7 @@ describe("sopChecker", () => {
     for (const [rsopv, sqop, reason] of [
       ["absent", "good-sqop", /not installed/u],
       ["good-rsopv", "nettle-sqop", /OpenSSL 3\.5/u],
-      ["good-rsopv", "old-sqop", /Sequoia 2\.5\.1/u],
+      ["good-rsopv", "old-sqop", /Sequoia 2\.6\.0/u],
       ["old-rsopv", "good-sqop", /rPGP 0\.21\.1/u],
       ["classic-rsopv", "good-sqop", /pqc feature/u],
       ["node_modules/.bin/good-rsopv", "good-sqop", /inside node_modules/u],

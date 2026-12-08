@@ -375,20 +375,24 @@
                 }
                 export PLAYWRIGHT_BROWSERS_PATH=${browserFor pkgs}
                 export GIT_SSH=${pkgs.openssh}/bin/ssh
+                # GIT_SSH_COMMAND outranks every core.sshCommand, which any
+                # checkout config can set and which itself outranks GIT_SSH,
+                # so GIT_SSH alone does not pin git's ssh client.
+                export GIT_SSH_COMMAND=${pkgs.openssh}/bin/ssh
               ''
             else if mode == "browser" then
               ''
                 export FIONA_GNUPG=1
                 export PLAYWRIGHT_BROWSERS_PATH=${browserFor pkgs}
-                unset FIONA_PINENTRY FIONA_CARGO_VENDOR GIT_SSH
+                unset FIONA_PINENTRY FIONA_CARGO_VENDOR GIT_SSH GIT_SSH_COMMAND
               ''
             else if callsGnupg then
               ''
                 export FIONA_GNUPG=1
-                unset FIONA_PINENTRY FIONA_CARGO_VENDOR PLAYWRIGHT_BROWSERS_PATH GIT_SSH
+                unset FIONA_PINENTRY FIONA_CARGO_VENDOR PLAYWRIGHT_BROWSERS_PATH GIT_SSH GIT_SSH_COMMAND
               ''
             else
-              "unset FIONA_GNUPG FIONA_PINENTRY FIONA_CARGO_VENDOR PLAYWRIGHT_BROWSERS_PATH GIT_SSH";
+              "unset FIONA_GNUPG FIONA_PINENTRY FIONA_CARGO_VENDOR PLAYWRIGHT_BROWSERS_PATH GIT_SSH GIT_SSH_COMMAND";
         in
         pkgs.writeTextFile {
           name = "fiona-run";

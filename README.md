@@ -183,8 +183,9 @@ requires each pinned post-quantum signature to verify with both `rsopv` (rPGP)
 and `sqop` (Sequoia on OpenSSL). Each `canary renew` and `manifest sign` is
 followed, in the Nix shell with the key volume attached, by `just pqc-resign`,
 which re-signs the changed files with both post-quantum keys. The policy
-digest is also published outside the site, in the signature of mail from
-`mail@fiona.sm`.
+digest is also distributed outside the site, in the signature of mail from
+`mail@fiona.sm`; distribution is not authentication, so check the digest over
+a channel whose binding to the owner you already trust.
 [docs/security/](docs/security/MIGRATION_READINESS_MATRIX.md) holds the
 readiness matrix, threat model, ceremony and evidence records.
 

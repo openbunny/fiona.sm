@@ -676,6 +676,113 @@ describe("after activation", () => {
     expect(codes(evaluation)).toEqual(["NOT_YET_VALID"])
     expect(evaluation.nextState).toBeUndefined()
   })
+
+  it("accepts a version 1 successor authorized at a time outside the version 2 window", async () => {
+    // nosemgrep: ts-comment-not-kept -- pins defect D1 of the 2026-12 trust-policy audit rather than fixing it: advance's policy-signature time window covers only version 2
+    // policies, so a version 1 successor accepts an authorization created after both policies' validity and the local clock. A future version 2 epoch closes this; this createdAt must then fail NOT_YET_VALID.
+    const { files, one } = await epochOne()
+    const two = nextPolicy(one, {})
+    files.set(policyPath(2), two)
+    for (const signer of [classical, composite, hashBased]) {
+      files.set(
+        policySignaturePath(2, signer),
+        sign(signer, two, "2027-07-01T00:00:00Z")
+      )
+    }
+    const evaluation = await run(files)
+    expect(codes(evaluation)).toEqual([])
+    expect(evaluation.status).toBe("authenticated")
+    expect(evaluation.epoch).toBe(2)
+  })
+
+  it("fails closed when state behind the anchor remembers a withdrawn epoch", async () => {
+    const { files, one } = await epochOne()
+    files.set(policyPath(0), anchor.bytes)
+    const state: VerifierState = {
+      version: 1,
+      epoch: 0,
+      policySha256: anchor.sha256,
+      artifacts: {},
+    }
+    const fromRoot = () =>
+      evaluate({
+        anchor: one,
+        reader: site(files),
+        checker: checker(),
+        now,
+        state,
+      })
+    expect(codes(await fromRoot())).toEqual([])
+    files.delete(policyPath(0))
+    const evaluation = await fromRoot()
+    expect(evaluation.status).toBe("failed")
+    expect(codes(evaluation)).toEqual(["POLICY_ROLLBACK"])
+    expect(evaluation.nextState).toBeUndefined()
+  })
+})
+
+describe("verification limits", () => {
+  it("throws when remembered state sits more than 16 epochs past the anchor", async () => {
+    const { files, plan } = await activatedSite()
+    const far = policyBytes({
+      ...plan.policy.policy,
+      epoch: 18,
+      predecessor: { epoch: 17, sha256: "f".repeat(64) },
+    })
+    files.set(policyPath(18), far)
+    const state: VerifierState = {
+      version: 1,
+      epoch: 18,
+      policySha256: sha256Hex(far),
+      artifacts: {},
+    }
+    await expect(run(files, { state })).rejects.toThrow(
+      /policy hop limit exceeded/u
+    )
+  })
+
+  it("throws when the published chain outgrows the hop limit", async () => {
+    const { files, plan } = await activatedSite()
+    let cursor = plan.policy
+    for (let epoch = 2; epoch <= 17; epoch += 1) {
+      const bytes = nextPolicy(cursor, {})
+      publishSigned(files, bytes, epoch, [classical, composite, hashBased])
+      cursor = parsePolicy(bytes)
+    }
+    await expect(run(files)).rejects.toThrow(/policy hop limit exceeded/u)
+  })
+
+  it("throws when verification exceeds its read budget", async () => {
+    const { files, plan } = await activatedSite()
+    const paths = Array.from({ length: 100 }, (_, i) => `/notes/${i}.asc`)
+    const two = nextPolicy(plan.policy, {
+      artifacts: [
+        ...plan.policy.policy.artifacts,
+        ...paths.map((path) => ({
+          path,
+          signers: ["classical", "composite", "hash-based"] as IdentityRole[],
+          signatures: {
+            composite: artifactSignaturePath(path, composite),
+            "hash-based": artifactSignaturePath(path, hashBased),
+          },
+        })),
+      ],
+    })
+    publishSigned(files, two, 2, [classical, composite, hashBased])
+    for (const path of paths) {
+      const bytes = clearsigned(classical, canaryBody, "2026-12-04T10:00:00Z")
+      files.set(path, bytes)
+      files.set(artifactSignaturePath(path, composite), sign(composite, bytes))
+      files.set(artifactSignaturePath(path, hashBased), sign(hashBased, bytes))
+    }
+    await expect(run(files)).rejects.toThrow(/request or time limit exceeded/u)
+  })
+
+  it("throws when verification exceeds its byte budget", async () => {
+    const { files } = await activatedSite()
+    files.set(policyPath(2), new Uint8Array(16 * 1024 * 1024 + 1))
+    await expect(run(files)).rejects.toThrow(/byte limit exceeded/u)
+  })
 })
 
 describe("build gate", () => {

@@ -163,6 +163,15 @@ export async function evaluateManifestGate(
     return { kind: "signatureInvalid", detail: errorMessage(error) }
   }
 
+  const fingerprintLines =
+    cleartext.match(/^key fingerprint: .*$/gmu)?.length ?? 0
+  if (fingerprintLines !== 1) {
+    return {
+      kind: "signatureInvalid",
+      detail: `Manifest carries ${fingerprintLines} "key fingerprint:" lines, expected exactly one`,
+    }
+  }
+
   const manifestFingerprint = parseManifestFingerprint(cleartext)
   if (manifestFingerprint !== options.expectedFingerprint) {
     return {

@@ -83,6 +83,19 @@ function codes(evaluation: Evaluation) {
     .map((f) => f.code)
 }
 
+function unarmor(armored: string): Buffer {
+  const base64 = armored
+    .split("\n")
+    .filter(
+      (line) =>
+        line.length > 0 &&
+        !line.startsWith("-----") &&
+        !line.startsWith("=") &&
+        !line.includes(": ")
+    )
+  return Buffer.from(base64.join(""), "base64")
+}
+
 beforeAll(async () => {
   work = await mkdtemp(join(tmpdir(), "pqc-integration-"))
   site = join(work, "site")
@@ -758,6 +771,61 @@ describe("RFC 9980 activation with two independent implementations", () => {
     })
     expect(published.status).toBe("authenticated")
     expect(certificatePath("x", "y")).toBe("/crypto/keys/x/y.asc")
+  }, 300_000)
+
+  it("rejects a composite signature with a byte flipped at an early and at a late packet-body offset (component regions approximated, not parsed)", async () => {
+    const path = join(site, signaturePaths.composite)
+    const saved = await readFile(path)
+    const packet = unarmor(new TextDecoder().decode(saved))
+    // nosemgrep: ts-comment-not-kept -- the offsets look arbitrary without the sizes: algorithm 31 carries 4627 ML-DSA-87 and 114 Ed448 octets, so 600 from
+    // the end lands in ML-DSA-87 in either component order and 20 in the trailing component; per-component targeting needs interop.rs's packet parser.
+    expect(packet.length).toBeGreaterThan(4627 + 114)
+    try {
+      await writeFile(path, packet)
+      const intact = await evaluate({
+        anchor,
+        reader: localSite(site),
+        checker: sopChecker(),
+        now,
+      })
+      expect(intact.status).toBe("authenticated")
+      for (const fromEnd of [600, 20]) {
+        const corrupted = Buffer.from(packet)
+        const offset = packet.length - fromEnd
+        corrupted[offset] = (packet[offset] ?? 0) ^ 0x01
+        await writeFile(path, corrupted)
+        const evaluation = await evaluate({
+          anchor,
+          reader: localSite(site),
+          checker: sopChecker(),
+          now,
+        })
+        expect(codes(evaluation)).toEqual(["INVALID_SIGNATURE"])
+        expect(evaluation.status).toBe("failed")
+      }
+    } finally {
+      await writeFile(path, saved)
+    }
+  }, 300_000)
+
+  it("accepts a composite .sig sidecar with garbage bytes appended after the signature packet", async () => {
+    // nosemgrep: ts-comment-not-kept -- pins observed upstream tolerance, not a guarantee: the sidecar is not content-addressed and only verify-release
+    // compares exact bytes, so if either verifier starts rejecting trailing bytes this test flags the trust-boundary shift rather than letting it pass silently.
+    const path = join(site, signaturePaths.composite)
+    const saved = await readFile(path)
+    try {
+      await writeFile(path, Buffer.concat([saved, Buffer.from("XX")]))
+      const evaluation = await evaluate({
+        anchor,
+        reader: localSite(site),
+        checker: sopChecker(),
+        now,
+      })
+      expect(codes(evaluation)).toEqual([])
+      expect(evaluation.status).toBe("authenticated")
+    } finally {
+      await writeFile(path, saved)
+    }
   }, 300_000)
 })
 

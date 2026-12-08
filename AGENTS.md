@@ -600,7 +600,7 @@ post-quantum signature to verify as a binary signature with both `rsopv`
 (rPGP) and `sqop` (Sequoia on OpenSSL), and every classical signature to
 verify with OpenPGP.js. Both verifiers are built from
 `tools/pqc-openpgp/Cargo.lock`, and the checker refuses a build below
-rPGP 0.21.1, Sequoia 2.5.1 or OpenSSL 3.5. Do not weaken either condition, and
+rPGP 0.21.1, Sequoia 2.6.0 or OpenSSL 3.5. Do not weaken either condition, and
 do not treat a missing or outdated verifier as a pass; the gate returns
 `VERIFIER_UNAVAILABLE` for exactly that case.
 
@@ -626,6 +626,22 @@ the TypeScript real-signature project and the GnuPG recovery fixtures through
 `just pqc-fixtures`.
 
 <!-- BEGIN:nextjs-agent-upgrade -->
+
+## 12. Blog articles
+
+Owner's standing instructions for every post, 8 December 2026:
+
+- Write for cryptographers, mathematicians and software engineers. Assume
+  the reader knows the field's basics; explain a concept only when the
+  post's point depends on a distinction the reader may not draw unaided.
+- Every sentence carries a fact, a measurement, a quotation or a
+  distinction. Cut framing, throat-clearing, restatement and decoration;
+  a section needs no summary of itself.
+- Compression never degrades grammar. Idiomatic full sentences, not
+  telegraphic fragments — if a cut makes the prose read like notes, the
+  cut went too far.
+- Do not re-explain what an earlier post established. Cite it and move
+  on; a prior post's content appears here as a citation, not a summary.
 
 ## Next.js upgrade reminders
 

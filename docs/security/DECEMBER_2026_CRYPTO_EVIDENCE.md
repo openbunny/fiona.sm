@@ -183,7 +183,10 @@ Reference date: 2026-12-03. The coding agent fetched every source below on 2026-
 - The "classical, slightly subexponential-time attacks on structured lattices using OpenAI's refutation of the Exponential Time Hypothesis" that CIRG mentions: no primary source was retrieved.
 - Cloudflare "end-2027": source 3 states only "2027"; any month or quarter is unverified.
 - NCSC and ASD positions (not retrieved).
-- Live fiona.sm TLS key-exchange negotiation (not tested).
+- Live fiona.sm TLS key-exchange negotiation: measured 2026-12-08 by the
+  December review (`X25519MLKEM768` negotiated by default offers from
+  OpenSSL 3.5.9 and curl 8.23.0; classical-only offers also complete);
+  continuing coverage is unmeasured.
 - Hardware-token support for ML-DSA or SLH-DSA OpenPGP signing (no source).
 - Audit status of the rPGP and Sequoia RFC 9980 implementations (no source).
 

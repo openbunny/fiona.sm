@@ -4,7 +4,11 @@ import { readFile } from "node:fs/promises"
 import { basename, join } from "node:path"
 
 import { canary } from "@/lib/canary/canary"
-import { listCanaryArchives } from "@/lib/canary/canary-history"
+import {
+  listCanaryArchives,
+  statementRenewBy,
+  unexpectedCanaryEntries,
+} from "@/lib/canary/canary-history"
 import {
   RENEWAL_WARNING_LEAD_DAYS,
   releaseAdmits,
@@ -53,6 +57,44 @@ function assertAsserts(
 ): void {
   if (!cleartext.includes(phrase)) {
     fail(`${source} does not assert: ${phrase}`)
+  }
+}
+
+const asOfLinePattern = /^as of .*$/gm
+
+function assertAsOfOnce(
+  cleartext: string,
+  expected: string,
+  source: string
+): void {
+  const lines = [...cleartext.matchAll(asOfLinePattern)].map(
+    (match) => match[0]
+  )
+  if (lines.length !== 1) {
+    fail(
+      `${source} carries ${lines.length} "as of" lines, expected exactly one: the signed statement is ambiguous about its own time`
+    )
+    return
+  }
+
+  if (lines[0] !== expected) {
+    fail(`${source} signs "${lines[0] ?? ""}", expected "${expected}"`)
+  }
+}
+
+function assertRenewByOnce(cleartext: string, source: string): void {
+  let renewBy: string
+  try {
+    renewBy = statementRenewBy(cleartext)
+  } catch (cause) {
+    fail(`${source}: ${messageOf(cause)}`)
+    return
+  }
+
+  if (renewBy !== canary.renewBy) {
+    fail(
+      `${source} commits to renewal by ${renewBy}, but lib/canary/canary.ts declares renewBy ${canary.renewBy}: the signed statement and the constant disagree about the renewal deadline, and one of them is wrong`
+    )
   }
 }
 
@@ -334,16 +376,12 @@ if (statement !== undefined && verifyingKey !== undefined) {
       `i am ${canary.name} <${canary.email}>.`,
       "public/canary.asc"
     )
-    assertAsserts(
+    assertAsOfOnce(
       cleartext,
       `as of ${formatLongDateTime(canary.signedAt)}:`,
       "public/canary.asc"
     )
-    assertAsserts(
-      cleartext,
-      `by ${formatLongDate(canary.renewBy)},`,
-      "public/canary.asc"
-    )
+    assertRenewByOnce(cleartext, "public/canary.asc")
     assertAsserts(
       cleartext,
       [
@@ -499,6 +537,14 @@ for (const archive of archives) {
 }
 
 walkChain(chain)
+
+try {
+  for (const entry of unexpectedCanaryEntries()) {
+    fail(`public/canary/${entry}`)
+  }
+} catch (cause) {
+  fail(`public/canary could not be read: ${messageOf(cause)}`)
+}
 
 if (!releaseAdmits(canary.renewBy)) {
   fail(

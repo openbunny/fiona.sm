@@ -19,10 +19,18 @@ const armorLineLength = 64
 const crc24Init = 0xb704ce
 const crc24Polynomial = 0x1864cfb
 
+// nosemgrep: ts-comment-not-kept -- the reject sets restate OpenPGP.js's defaults deliberately: without this, deleting them as no-ops would hand the
+// SHA-1 floor back to the library, and lib/openpgp-armor.test.ts pins it as this file's own contract against an upstream default loosening.
 const parserLimits = {
   maxDecompressedMessageSize: 4 * 1024 * 1024,
   ignoreMalformedPackets: false,
   ignoreUnsupportedPackets: false,
+  rejectHashAlgorithms: new Set([enums.hash.md5, enums.hash.ripemd]),
+  rejectMessageHashAlgorithms: new Set([
+    enums.hash.md5,
+    enums.hash.ripemd,
+    enums.hash.sha1,
+  ]),
 }
 
 function checkReadableText(input: string): void {
