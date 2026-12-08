@@ -627,9 +627,18 @@ the TypeScript real-signature project and the GnuPG recovery fixtures through
 
 <!-- BEGIN:nextjs-agent-upgrade -->
 
-## 12. Blog articles
+## 12. Articles and other prose
 
-Owner's standing instructions for every post, 8 December 2026:
+Owner's standing instructions, 8 December 2026, for every post and for
+every other piece of prose written on this project's behalf — social
+drafts (LinkedIn included), announcements and documentation alike:
+
+- An academic tone everywhere. Measured, precise, free of marketing
+  register: no hype, no rhetorical hooks, no manufactured urgency. A
+  claim appears with its evidence or its source and is not amplified
+  beyond what that evidence carries. This applies with full force to
+  promotional contexts; a LinkedIn draft is written like an abstract,
+  not an advertisement.
 
 - Write for cryptographers, mathematicians and software engineers. Assume
   the reader knows the field's basics; explain a concept only when the
