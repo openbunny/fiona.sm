@@ -31,7 +31,7 @@ export type BlogPost = {
   readonly relations?: readonly ArticleRelation[]
 }
 
-export const posts: readonly BlogPost[] = [
+const published = [
   {
     slug: "beyond-post-quantum-signatures",
     title: "beyond post-quantum signatures",
@@ -145,7 +145,13 @@ export const posts: readonly BlogPost[] = [
     href: "/blog/tickerbox-cli",
     artwork: TICKERBOX_CLI_PLATE,
   },
-]
+] as const satisfies readonly BlogPost[]
+
+export type PostSlug = (typeof published)[number]["slug"]
+
+export type PublishedPost = BlogPost & { readonly slug: PostSlug }
+
+export const posts: readonly PublishedPost[] = published
 
 export function postsLatestFirst(
   source: readonly BlogPost[] = posts
@@ -199,6 +205,9 @@ export function postBySlug(
 ): BlogPost | undefined {
   return source.find((post) => post.slug === slug)
 }
+
+export const blogDescription =
+  "fiona's notes on platform engineering, openpgp, post-quantum signatures and macos tooling, latest first."
 
 export const BLOG_POSTS_PER_PAGE = 15
 

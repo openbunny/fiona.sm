@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { statementRenewBy } from "@/lib/canary/canary-history"
+import { errorMessage } from "@/lib/error-message"
 import { parseIsoDate, parseLongDate } from "@/lib/iso-date"
 import {
   parseManifestEntries,
@@ -144,7 +145,7 @@ export function subjectProblem(
     check(cleartext, identity)
     return undefined
   } catch (error) {
-    return error instanceof Error ? error.message : String(error)
+    return errorMessage(error)
   }
 }
 

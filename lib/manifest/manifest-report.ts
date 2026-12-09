@@ -19,15 +19,15 @@ export const manifestExitCode = {
 
 function driftMessage(entry: PostDrift): string | undefined {
   if (entry.state === "differing") {
-    return `Post "${entry.slug}" has built hash ${entry.builtHash ?? ""}; the manifest records ${entry.manifestHash ?? ""}. The deployed article text does not match the signed manifest: regenerate with \`bun run manifest generate\` and have the owner re-sign if the change was deliberate, or treat the deployment as suspect if it was not.`
+    return `Post "${entry.slug}" has built hash ${entry.builtHash ?? ""}; the manifest records ${entry.manifestHash ?? ""}. The deployed article text does not match the signed manifest: regenerate with \`bun run manifest generate\` and have the owner re-sign with \`bun run manifest sign\` if the change was deliberate, or treat the deployment as suspect if it was not.`
   }
 
   if (entry.state === "missingFromManifest") {
-    return `Post "${entry.slug}" is published but has no entry in the manifest. Run \`bun run manifest generate\` and have the owner re-sign.`
+    return `Post "${entry.slug}" is published but has no entry in the manifest. Run \`bun run manifest generate\` and have the owner re-sign with \`bun run manifest sign\`.`
   }
 
   if (entry.state === "orphanInManifest") {
-    return `The manifest attests to "${entry.slug}", which lib/blog/posts.ts no longer publishes. Run \`bun run manifest generate\` and have the owner re-sign to drop it.`
+    return `The manifest attests to "${entry.slug}", which lib/blog/posts.ts no longer publishes. Run \`bun run manifest generate\` and have the owner re-sign with \`bun run manifest sign\` to drop it.`
   }
 
   return undefined
@@ -35,11 +35,11 @@ function driftMessage(entry: PostDrift): string | undefined {
 
 function articleTextMessage(entry: PostDrift): string | undefined {
   if (entry.articleText === "missing") {
-    return `public/posts/${entry.slug}.txt is missing. Run \`bun run manifest generate\` to write it, then have the owner re-sign if the manifest changed.`
+    return `public/posts/${entry.slug}.txt is missing. Run \`bun run manifest generate\` to write it, then have the owner re-sign with \`bun run manifest sign\` if the manifest changed.`
   }
 
   if (entry.articleText === "stale") {
-    return `public/posts/${entry.slug}.txt does not match "${entry.slug}"'s freshly built article text, or its sha-256 no longer equals the manifest's entry for it. Regenerate with \`bun run manifest generate\` and have the owner re-sign if the change was deliberate, or treat the published file as tampered if it was not.`
+    return `public/posts/${entry.slug}.txt does not match "${entry.slug}"'s freshly built article text, or its sha-256 no longer equals the manifest's entry for it. Regenerate with \`bun run manifest generate\` and have the owner re-sign with \`bun run manifest sign\` if the change was deliberate, or treat the published file as tampered if it was not.`
   }
 
   return undefined
@@ -56,25 +56,25 @@ function archiveMessage(entry: PostDrift): string | undefined {
 export function manifestStateMessages(state: ManifestGateState): string[] {
   if (state.kind === "manifestMissing") {
     return [
-      "public/posts.asc is missing. Generate it with `bun run manifest generate`, then have the owner clearsign it: see docs/post-manifest.md.",
+      "public/posts.asc is missing. Run `bun run manifest generate` to write the article texts, review the manifest with `bun run manifest sign --dry-run`, then have the owner sign it with `bun run manifest sign`: see docs/post-manifest.md.",
     ]
   }
 
   if (state.kind === "manifestUnsigned") {
     return [
-      "public/posts.asc exists but is not a clearsigned PGP message. Sign it with the command docs/post-manifest.md prints, or regenerate it with `bun run manifest generate` if it was left unsigned by mistake.",
+      "public/posts.asc exists but is not a clearsigned PGP message. Review the manifest with `bun run manifest sign --dry-run`, then have the owner sign it with `bun run manifest sign`, which regenerates and clearsigns it in one step: see docs/post-manifest.md.",
     ]
   }
 
   if (state.kind === "signatureInvalid") {
     return [
-      `public/posts.asc does not verify against public/fiona.asc: ${state.detail}. Re-sign the manifest with the owner's key, regenerating first with \`bun run manifest generate\` if the content has changed.`,
+      `public/posts.asc does not verify against public/fiona.asc: ${state.detail}. Have the owner re-sign it with \`bun run manifest sign\`, after \`bun run manifest generate\` if the content has changed.`,
     ]
   }
 
   if (state.kind === "noPublishedPosts") {
     return [
-      "lib/blog/posts.ts publishes no posts, so there is nothing for the manifest to attest. This is treated as a failure, not a vacuous pass: publish at least one post, or the manifest and its per-post checks verify nothing.",
+      "lib/blog/posts.ts publishes no posts, so there is nothing for the manifest to attest. Publish at least one post.",
     ]
   }
 

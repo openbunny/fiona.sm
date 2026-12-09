@@ -1,7 +1,7 @@
 import { posts } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 
-type PathSegment = {
+export type PathSegment = {
   readonly label: string
   readonly href: string | null
 }
@@ -24,18 +24,15 @@ export function linkLabel(route: string): string {
   return route === "/" ? ROOT_LABEL : route
 }
 
-const FILE_LABELS_BY_UNRESOLVABLE_HREF: ReadonlyMap<string, string> = new Map([
-  ["/.well-known/security.txt", "/.well-known/security.txt"],
-])
+const securityTxtHref = "/.well-known/security.txt"
 
 export function entryLabel(entry: BarEntry): string {
   if (entry.kind === "dir") {
     return linkLabel(entry.href)
   }
-  return (
-    FILE_LABELS_BY_UNRESOLVABLE_HREF.get(entry.href) ??
-    linkLabel(`/${entry.name}`)
-  )
+  return entry.href === securityTxtHref
+    ? securityTxtHref
+    : linkLabel(`/${entry.name}`)
 }
 
 function routeParts(route: string): readonly string[] {
@@ -94,17 +91,7 @@ function parentHrefFor(route: string): string | null {
   return parentParts.length === 0 ? "/" : `/${parentParts.join("/")}`
 }
 
-const ROUTES_WITH_ENTRY_LISTINGS: ReadonlySet<string> = new Set([
-  "/",
-  "/blog",
-  "/canary",
-])
-
 function entriesFor(route: string): readonly BarEntry[] {
-  if (!ROUTES_WITH_ENTRY_LISTINGS.has(route)) {
-    return []
-  }
-
   switch (route) {
     case "/": {
       const rootEntries: BarEntry[] = []
@@ -125,7 +112,7 @@ function entriesFor(route: string): readonly BarEntry[] {
         { name: "fiona.asc", href: canary.publicKeyHref, kind: "file" },
         {
           name: "security.txt",
-          href: "/.well-known/security.txt",
+          href: securityTxtHref,
           kind: "file",
         },
         { name: "llms.txt", href: "/llms.txt", kind: "file" },

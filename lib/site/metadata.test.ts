@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest"
 
 import { canary } from "@/lib/canary/canary"
 import { securityHeaders } from "@/lib/site/security-headers"
-import { metadata, routeSocialMetadata } from "@/lib/site/metadata"
+import {
+  metadata,
+  routeMetadata,
+  routeSocialMetadata,
+} from "@/lib/site/metadata"
 import { site } from "@/lib/site/site"
 
 describe("metadata robots", () => {
@@ -181,22 +185,68 @@ describe("routeSocialMetadata", () => {
     expect(result.twitter).toMatchObject({ card: "summary_large_image" })
   })
 
-  it("keeps the small card on a website route unless it declares a share image", () => {
-    const plain = routeSocialMetadata({
-      title: "privacy",
-      description: "a page.",
-      path: "/privacy",
-      type: "website",
-    })
+  it("gives a website route the large card unless it declares the small one", () => {
     const carded = routeSocialMetadata({
       title: "canary",
       description: "a page.",
       path: "/canary",
       type: "website",
-      twitterCard: "summary_large_image",
+    })
+    const plain = routeSocialMetadata({
+      title: "not found",
+      description: "a page.",
+      path: "/",
+      type: "website",
+      twitterCard: "summary",
     })
 
-    expect(plain.twitter).toMatchObject({ card: "summary" })
     expect(carded.twitter).toMatchObject({ card: "summary_large_image" })
+    expect(plain.twitter).toMatchObject({ card: "summary" })
+  })
+})
+
+describe("routeMetadata", () => {
+  it("names the path once as canonical and open graph url, with the large card", () => {
+    expect(
+      routeMetadata({
+        title: "privacy",
+        description: "a page.",
+        path: "/privacy",
+      })
+    ).toEqual({
+      title: "privacy",
+      description: "a page.",
+      alternates: { canonical: "/privacy" },
+      openGraph: {
+        type: "website",
+        locale: site.locale,
+        url: `${site.url}/privacy`,
+        siteName: site.name,
+        title: "privacy",
+        description: "a page.",
+      },
+      twitter: {
+        card: "summary_large_image",
+        title: "privacy",
+        description: "a page.",
+      },
+    })
+  })
+
+  it("keeps an absolute document title apart from the social title, and adds alternate types", () => {
+    const result = routeMetadata({
+      title: "blog",
+      absoluteTitle: "fiona's blog",
+      description: "a page.",
+      path: "/blog",
+      alternateTypes: { "text/plain": "/posts.asc" },
+    })
+
+    expect(result.title).toEqual({ absolute: "fiona's blog" })
+    expect(result.openGraph?.title).toBe("blog")
+    expect(result.alternates).toEqual({
+      canonical: "/blog",
+      types: { "text/plain": "/posts.asc" },
+    })
   })
 })

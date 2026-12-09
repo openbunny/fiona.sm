@@ -8,7 +8,7 @@ if [[ "${1:-}" == --ci-* ]]; then
     --ci-deploy) credential=CLOUDFLARE_API_TOKEN ;;
     --ci-admit) credential=GH_TOKEN ;;
     --ci-pin-review) credential=GITHUB_TOKEN ;;
-    *) echo "Unknown CI command profile." >&2; exit 2 ;;
+    *) echo "Unknown CI command profile $1." >&2; exit 2 ;;
   esac
   [[ "${GITHUB_ACTIONS:-}" == true ]] || { echo "CI credentials require a workflow run." >&2; exit 2; }
   shift

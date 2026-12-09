@@ -8,7 +8,7 @@ function packageBrowserslist(): unknown {
     throw new Error("missing browserslist")
   }
 
-  return raw["browserslist"]
+  return raw.browserslist
 }
 
 describe("browserslist", () => {

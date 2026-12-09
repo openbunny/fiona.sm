@@ -63,7 +63,7 @@ test("sets security headers", async ({ request }) => {
   ])
   const page = await response.text()
   const meta =
-    /^<!DOCTYPE html><html[^>]*><head><meta charSet="utf-8"\/><meta http-equiv="Content-Security-Policy" content="([^"]*)">/u.exec(
+    /^<!DOCTYPE html><html[^>]*><head><meta charSet="utf-8"\/><meta http-equiv="Content-Security-Policy" content="([^"]*)"\/>/u.exec(
       page
     )?.[1] ?? ""
   const narrowed = meta.split(" ")
@@ -508,6 +508,10 @@ test("opens the CV as a browser-rendered HTML page", async ({
   expect(source.status()).toBe(200)
   expect(source.headers()["content-type"]).toContain("application/pdf")
   expect(source.headers()["content-disposition"]).toContain("inline")
+
+  const signature = await request.get("/cv.pdf.asc")
+  expect(signature.status()).toBe(200)
+  expect(signature.headers()["content-type"]).toBe("application/pgp-signature")
 
   await page.goto("/cv")
   await expect(page.getByRole("heading", { name: "fiona" })).toBeVisible()

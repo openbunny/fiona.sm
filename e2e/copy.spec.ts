@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test"
 import type { Locator, Page } from "@playwright/test"
 
-import { verifiedClearsigned } from "@/lib/openpgp-armor"
+import { verifyClearsignedBlock } from "@/lib/openpgp-armor"
 import { canary } from "@/lib/canary/canary"
 import { proofOfDateCommands } from "@/lib/canary/proof-of-date"
 
@@ -55,7 +55,7 @@ test("copies the signed statement", async ({ page, context }) => {
   await expect(statementStatus(page)).toHaveText("")
   await expect(button).toHaveText("copy")
   const clip = await page.evaluate(() => navigator.clipboard.readText())
-  const { cleartext } = await verifiedClearsigned(
+  const { cleartext } = await verifyClearsignedBlock(
     canary.signedStatement,
     canary.publicKey
   )

@@ -1,11 +1,11 @@
 import { lstat } from "node:fs/promises"
 import { join } from "node:path"
 
-import type { Checker, Evaluation, Finding } from "@/lib/pqc/evaluate"
-import { evaluate } from "@/lib/pqc/evaluate"
+import { type Evaluation, evaluate } from "@/lib/pqc/evaluate"
 import type { ParsedPolicy } from "@/lib/pqc/policy"
 import { policyPath } from "@/lib/pqc/policy"
 import { localSite } from "@/lib/pqc/site"
+import type { Checker, Finding } from "@/lib/pqc/verifier-types"
 
 export type GateResult = {
   readonly ok: boolean

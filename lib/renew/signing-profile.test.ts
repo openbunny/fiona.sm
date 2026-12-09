@@ -15,7 +15,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { loadAnchor } from "@/lib/pqc/anchor"
 import * as checker from "@/lib/pqc/checker"
 import * as rotation from "@/lib/pqc/classical-rotation"
-import type { CertificateFacts } from "@/lib/pqc/evaluate"
 import {
   certificatePath,
   parsePolicy,
@@ -23,7 +22,12 @@ import {
   sha256Hex,
   type TrustPolicy,
 } from "@/lib/pqc/policy"
-import { loadSigningContext } from "./signing-profile"
+import type { CertificateFacts } from "@/lib/pqc/verifier-types"
+import {
+  assertSignedBySelection,
+  hasSigningSelection,
+  loadSigningContext,
+} from "./signing-profile"
 
 const primary = "a".repeat(40)
 const signer = "b".repeat(40)
@@ -91,6 +95,22 @@ const facts: CertificateFacts = {
   })),
 }
 
+const activeFacts: CertificateFacts = {
+  fingerprint: old.fingerprint,
+  version: 4,
+  uidBindingHashes: [10],
+  keys: [old.fingerprint, "d".repeat(40)].map((fingerprint) => ({
+    fingerprint,
+    primary: fingerprint === old.fingerprint,
+    signing: true,
+    certification: fingerprint === old.fingerprint,
+    encryption: false,
+    algorithmId: 22,
+    bindingHash: 10,
+    backSignatureHashes: fingerprint === old.fingerprint ? [] : [10],
+  })),
+}
+
 let parent: string
 let source: string
 let candidate: string
@@ -128,6 +148,9 @@ beforeEach(() => {
       join(root, "lib/pqc/anchor/pin.json"),
       JSON.stringify({ epoch: 1, sha256: predecessor.sha256 })
     )
+    const active = join(root, "public", old.certificate)
+    mkdirSync(dirname(active), { recursive: true })
+    cpSync(join("public", old.certificate), active)
   }
   const certificate = join(candidate, "public", path)
   mkdirSync(dirname(certificate), { recursive: true })
@@ -141,6 +164,7 @@ afterEach(() => {
 
 describe("the signing context", () => {
   it("uses the active primary and accepts its full fingerprint in lowercase", async () => {
+    inspect(activeFacts)
     const pinned = await loadSigningContext(source, {
       signingSubkey: old.fingerprint,
     })
@@ -153,6 +177,42 @@ describe("the signing context", () => {
     await expect(
       loadSigningContext(source, { signingSubkey: signer })
     ).rejects.toThrow("primary signing key")
+  })
+
+  it.each([
+    ["user id binding", { uidBindingHashes: [10, 8] }],
+    [
+      "subkey binding",
+      {
+        keys: activeFacts.keys.map((key) =>
+          key.primary ? key : { ...key, bindingHash: 9 }
+        ),
+      },
+    ],
+    [
+      "cross-certification",
+      {
+        keys: activeFacts.keys.map((key) =>
+          key.primary ? key : { ...key, backSignatureHashes: [9] }
+        ),
+      },
+    ],
+  ] as const)(
+    "refuses an active certificate without a profile whose %s is not SHA-512",
+    async (_binding, change) => {
+      inspect({ ...activeFacts, ...change })
+      await expect(loadSigningContext(source, {})).rejects.toThrow(
+        /requires SHA-512/u
+      )
+    }
+  )
+
+  it("refuses an active certificate without a profile that differs from its pin", async () => {
+    inspect(activeFacts)
+    writeFileSync(join(source, "public", old.certificate), "changed")
+    await expect(loadSigningContext(source, {})).rejects.toThrow(
+      "differs from its pin"
+    )
   })
 
   it.each(["candidateRoot", "candidatePolicy", "candidateSha256"] as const)(
@@ -352,5 +412,47 @@ describe("the signing context", () => {
         classicalCertificate: new Uint8Array(Buffer.from(armor)),
       })
     )
+  })
+})
+
+describe("hasSigningSelection", () => {
+  it("is false when no selection option is given", () => {
+    expect(hasSigningSelection({})).toBe(false)
+  })
+
+  it.each([
+    { candidateRoot: "/candidate" },
+    { candidatePolicy: "policy.json" },
+    { candidateSha256: hash },
+    { signingSubkey: signer },
+  ])("is true for %j alone", (options) => {
+    expect(hasSigningSelection(options)).toBe(true)
+  })
+})
+
+describe("assertSignedBySelection", () => {
+  const verified = {
+    primaryFingerprint: primary,
+    signerFingerprint: signer,
+    hashAlgorithm: 10,
+  }
+  const expected = {
+    primary: primary.toUpperCase(),
+    signer: signer.toUpperCase(),
+  }
+
+  it("accepts the selected primary and signer over sha-512 in either case", () => {
+    expect(() => assertSignedBySelection(verified, expected)).not.toThrow()
+  })
+
+  it.each([
+    ["another primary", { primaryFingerprint: "c".repeat(40) }],
+    ["another signer", { signerFingerprint: primary }],
+    ["sha-256", { hashAlgorithm: 8 }],
+    ["sha-384", { hashAlgorithm: 9 }],
+  ])("rejects %s", (_label, change) => {
+    expect(() =>
+      assertSignedBySelection({ ...verified, ...change }, expected)
+    ).toThrow("verified signer or digest differs from the selected signing key")
   })
 })

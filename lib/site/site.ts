@@ -3,7 +3,6 @@ import { feedPath } from "@/lib/site/site-constants"
 
 export const site = {
   name: canary.displayName,
-  title: canary.displayName,
   homeTitle: "fiona's website",
   possessive: `${canary.displayName}'s`,
   description:

@@ -60,9 +60,10 @@ git init -q "$work/repository"
 cd "$work/repository"
 signed=$(commit owner)
 unsigned=$(commit none)
+after_empty=$(commit owner)
+git branch passing "$after_empty"
 commit none public/cv.pdf >/dev/null
 after_cv=$(commit owner)
-git branch passing "$after_cv"
 commit none README.md >/dev/null
 after_other=$(commit owner)
 past_previous=$(commit owner)
@@ -97,7 +98,8 @@ expect 1 "another key's certificate" "$work/stranger.asc" "$subkey" "$signed"
 expect 1 "an unsigned commit" "$work/owner.asc" "$subkey" "$unsigned"
 expect 1 "a missing certificate" "$work/absent.asc" "$subkey" "$signed"
 expect 2 "a short fingerprint" "$work/owner.asc" "${subkey:24}" "$signed"
-expect 0 "an unsigned empty and an unsigned cv-only commit behind the head" "$work/owner.asc" "$subkey" "$after_cv"
+expect 0 "an unsigned empty commit behind the head" "$work/owner.asc" "$subkey" "$after_empty"
+expect 1 "an unsigned commit changing only public/cv.pdf behind the head" "$work/owner.asc" "$subkey" "$after_cv"
 expect 1 "an unsigned commit outside public/cv.pdf behind the head" "$work/owner.asc" "$subkey" "$after_other"
 expect 0 "an unsigned commit behind the previous owner-signed commit" "$work/owner.asc" "$subkey" "$past_previous"
 expect 1 "an unsigned commit changing public/cv.pdf and another file" "$work/owner.asc" "$subkey" "$after_mixed"
@@ -105,6 +107,6 @@ expect 1 "another key's commit outside public/cv.pdf" "$work/owner.asc" "$subkey
 expect 1 "an unsigned commit turning public/cv.pdf into a symlink" "$work/owner.asc" "$subkey" "$after_symlink"
 expect 1 "an unsigned root commit" "$work/owner.asc" "$subkey" "$after_unsigned_root"
 cd "$work/shallow"
-expect 1 "a shallow clone" "$work/owner.asc" "$subkey" "$after_cv"
+expect 1 "a shallow clone" "$work/owner.asc" "$subkey" "$after_empty"
 if ((failures > 0)); then exit 1; fi
-echo "owner-signed head: 15 cases passed"
+echo "owner-signed head: 16 cases passed"

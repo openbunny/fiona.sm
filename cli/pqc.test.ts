@@ -14,6 +14,8 @@ import type * as SiteModule from "@/lib/pqc/site"
 import type { Evaluation } from "@/lib/pqc/evaluate"
 import type { GateResult } from "@/lib/pqc/gate"
 
+const containing = (text: string): unknown => expect.stringContaining(text)
+
 const actualFs = await vi.importActual<typeof FsModule>("node:fs")
 const anchorBytes = actualFs.readFileSync("lib/pqc/anchor/0.json")
 
@@ -25,7 +27,7 @@ const stubs = vi.hoisted(() => ({
   release: vi.fn(),
   replaceState: vi.fn(),
   planClassicalRotation: vi.fn(),
-  rm: vi.fn(),
+  rm: vi.fn<(path: string, options: object) => Promise<void>>(),
   planActivation: vi.fn(),
   writeStaging: vi.fn(),
   signingCommands: vi.fn<() => string[]>(),
@@ -61,7 +63,7 @@ vi.mock("@/lib/pqc/anchor", async (original) => {
 vi.mock("@/lib/pqc/site", async (original) => ({
   ...(await original<typeof SiteModule>()),
   localSite: () => ({ read: stubs.siteRead }),
-  readRegularFile: async (path: string) => stubs.readFileSync(path),
+  readRegularFile: (path: string) => Promise.resolve(stubs.readFileSync(path)),
 }))
 vi.mock("@/lib/pqc/evaluate", () => ({ evaluate: stubs.evaluate }))
 vi.mock("@/lib/pqc/state", () => ({
@@ -85,7 +87,7 @@ vi.mock("@/lib/pqc/ceremony", () => ({
   freezeInputs: stubs.freezeInputs,
   freezePin: stubs.freezePin,
   checkedPin: stubs.checkedPin,
-  overlaySite: () => ({ read: async () => undefined }),
+  overlaySite: () => ({ read: () => Promise.resolve(undefined) }),
 }))
 vi.mock("node:fs/promises", () => ({
   rm: stubs.rm,
@@ -196,6 +198,11 @@ describe("pqc status", () => {
       phase: "dual",
       activated: true,
       policySha256: activated.sha256,
+      identities: [
+        { role: "classical", algorithm: "eddsalegacy (ed25519)" },
+        { role: "composite", algorithm: "ml-dsa-87+ed448" },
+        { role: "hash-based", algorithm: "slh-dsa-shake-256s" },
+      ],
     })
     stubs.siteRead.mockResolvedValue(new Uint8Array([1]))
     stubs.inspectCertificate.mockResolvedValue({
@@ -237,7 +244,7 @@ describe("pqc gate", () => {
       1,
     ],
   ] as const)("exits by the gate result %#", async (result, code) => {
-    stubs.runGate.mockResolvedValue(result as unknown as GateResult)
+    stubs.runGate.mockResolvedValue(result)
     expect((await runCli(["gate", "--site", "out"])).exitCode).toBe(code)
   })
 
@@ -368,7 +375,7 @@ describe("pqc verify", () => {
       "--json",
     ])
     expect(run.exitCode).toBe(0)
-    expect(JSON.parse(run.stdout).status).toBe("authenticated")
+    expect(JSON.parse(run.stdout)).toHaveProperty("status", "authenticated")
   })
 })
 
@@ -376,7 +383,7 @@ describe("pqc inspect-policy", () => {
   it("prints the policy and its digest", async () => {
     const run = await runCli(["inspect-policy", "/fixture/anchor.json"])
     expect(run.exitCode).toBe(0)
-    expect(JSON.parse(run.stdout).policy.epoch).toBe(0)
+    expect(JSON.parse(run.stdout)).toHaveProperty("policy.epoch", 0)
   })
 })
 
@@ -428,6 +435,7 @@ describe("pqc ceremony", () => {
       {
         incoming: { composite: "/k/c", "hash-based": "/k/h" },
         outgoing: { composite: "/k/old-c", "hash-based": undefined },
+        classicalSubkeys: { incoming: undefined, outgoing: undefined },
       },
       "/tmp/s.work",
       frozenInputs,
@@ -436,7 +444,9 @@ describe("pqc ceremony", () => {
     )
     expect(stubs.checkedPin).toHaveBeenCalledWith(
       anchorDir,
-      expect.objectContaining({ sha256: expect.any(String) })
+      expect.objectContaining<{ sha256: unknown }>({
+        sha256: expect.any(String),
+      })
     )
     expect(stubs.freezePin).toHaveBeenCalledWith("/tmp/s.work", checkedPinValue)
     expect(stubs.checkedPin.mock.invocationCallOrder[0]).toBeLessThan(
@@ -536,7 +546,8 @@ describe("pqc resign", () => {
       ["/canary.asc"],
       expect.anything(),
       new Uint8Array(certificate),
-      expect.anything()
+      expect.anything(),
+      classical?.classicalProfile
     )
     expect(stubs.freezeInputs).toHaveBeenCalledWith("/tmp/work", verifiedInputs)
     expect(stubs.resignCommands).toHaveBeenCalledWith(
@@ -687,7 +698,7 @@ describe("monitoring evidence at the CLI", () => {
     const before = await runCli([...args, "--state", history])
     expect(JSON.parse(before.stdout)).toMatchObject({
       stage: "state-read",
-      reason: expect.stringContaining("--migrate-state"),
+      reason: containing("--migrate-state"),
     })
     expect(stubs.commit).not.toHaveBeenCalled()
     const migrated = {
@@ -762,7 +773,7 @@ describe("monitoring evidence at the CLI", () => {
       sha256.toUpperCase(),
     ])
     expect(run.exitCode).toBe(0)
-    expect(JSON.parse(run.stdout).anchor).toEqual({
+    expect(JSON.parse(run.stdout)).toHaveProperty("anchor", {
       source: "supplied-file",
       expectedDigest: sha256,
       actualDigest: sha256,
@@ -927,8 +938,7 @@ describe("reviewed successor at the CLI", () => {
     )
     expect(stubs.signingCommands.mock.calls[0]).toContainEqual(
       expect.objectContaining({
-        incoming: expect.objectContaining({ classical: daily }),
-        outgoing: expect.objectContaining({ classical: previous.fingerprint }),
+        classicalSubkeys: { incoming: daily, outgoing: previous.fingerprint },
       })
     )
   })

@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest"
 
 const files = vi.hoisted(() => ({
   names: ["index.html", "blog/post.html", "_next/static/app.js"],
-  write: vi.fn(),
+  write: vi.fn<(path: string, html: string) => void>(),
 }))
 
 vi.mock("node:fs", () => ({
@@ -25,7 +25,7 @@ it("gives every exported page its own CSP meta element and skips other files", a
     "out/index.html",
     "out/blog/post.html",
   ])
-  for (const [, html] of files.write.mock.calls as [string, string][]) {
+  for (const [, html] of files.write.mock.calls) {
     expect(html).toMatch(
       /^<html><head><meta charSet="utf-8"\/><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-/u
     )

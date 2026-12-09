@@ -1,8 +1,8 @@
 import { setTimeout as delay } from "node:timers/promises"
 
-import type { Checker, SiteReader } from "@/lib/pqc/evaluate"
 import { evaluate } from "@/lib/pqc/evaluate"
 import type { ParsedPolicy } from "@/lib/pqc/policy"
+import type { Checker, SiteReader } from "@/lib/pqc/verifier-types"
 
 class ReleasePending extends Error {}
 

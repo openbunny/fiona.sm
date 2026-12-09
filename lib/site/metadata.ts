@@ -74,12 +74,34 @@ export function routeSocialMetadata(
           }
         : { ...shared, type: "website" },
     twitter: {
-      card:
-        route.twitterCard ??
-        (route.type === "article" ? "summary_large_image" : "summary"),
+      card: route.twitterCard ?? "summary_large_image",
       title,
       description,
     },
+  }
+}
+
+export function routeMetadata({
+  title,
+  description,
+  path,
+  absoluteTitle,
+  alternateTypes,
+}: {
+  readonly title: string
+  readonly description: string
+  readonly path: string
+  readonly absoluteTitle?: string
+  readonly alternateTypes?: Readonly<Record<string, string>>
+}): Metadata {
+  return {
+    title: absoluteTitle === undefined ? title : { absolute: absoluteTitle },
+    description,
+    alternates:
+      alternateTypes === undefined
+        ? { canonical: path }
+        : { canonical: path, types: { ...alternateTypes } },
+    ...routeSocialMetadata({ title, description, path, type: "website" }),
   }
 }
 

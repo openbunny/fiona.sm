@@ -59,7 +59,6 @@ secrets*.json
 # Emitted by `next build`.
 next-env.d.ts
 
-# cargo output for tools/pqc-openpgp
 /tools/pqc-openpgp/target/
 
 # Private working copies of `bun run pqc resign` (removed when signing succeeds)
@@ -70,3 +69,5 @@ next-env.d.ts
 
 # Conductor workspace collaboration directory; never part of the site.
 .context/
+
+/creds.json

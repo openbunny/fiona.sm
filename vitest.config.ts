@@ -1,11 +1,6 @@
 import path from "node:path"
 import { defineConfig } from "vitest/config"
 
-const alias = {
-  "@": path.resolve(import.meta.dirname),
-}
-
-const setupFiles = ["./test/node-realm-globals.ts", "./test/setup.ts"]
 const buildOutputTests = "tests/unit/*.build-output.test.ts"
 const integrationTests = [
   "lib/pqc/*.integration.test.ts",
@@ -15,33 +10,34 @@ const integrationTests = [
 const commonExclude = [
   "**/node_modules/**",
   "**/.git/**",
-  "**/*.config.{ts,mts,mjs,js}", // nosemgrep
-  "vitest.setup.ts",
+  "**/*.config.{ts,mts,mjs,js}",
   ".next/**",
   "out/**",
   ".wrangler/**",
   "coverage/**",
   "next-env.d.ts",
-  "**/*.d.ts", // nosemgrep
+  "**/*.d.ts",
   "e2e/**",
   ".claude/worktrees/**",
 ]
 
 export default defineConfig({
-  resolve: { alias },
+  resolve: { alias: { "@": path.resolve(import.meta.dirname) } },
   test: {
+    environment: "node",
     globals: false,
     restoreMocks: true,
+    setupFiles: ["./test/node-realm-globals.ts", "./test/setup.ts"],
     coverage: {
       provider: "v8",
       reportsDirectory: "coverage",
       reporter: ["text", "html", "lcov"],
       include: [
-        "app/**/*.{ts,tsx}", // nosemgrep
-        "cli/**/*.ts", // nosemgrep
-        "components/**/*.{ts,tsx}", // nosemgrep
-        "lib/**/*.{ts,tsx}", // nosemgrep
-        "scripts/**/*.ts", // nosemgrep
+        "app/**/*.{ts,tsx}",
+        "cli/**/*.ts",
+        "components/**/*.{ts,tsx}",
+        "lib/**/*.{ts,tsx}",
+        "scripts/**/*.ts",
       ],
       exclude: [
         ...commonExclude,
@@ -61,41 +57,29 @@ export default defineConfig({
     },
     projects: [
       {
-        resolve: { alias },
+        extends: true,
         test: {
           name: "unit",
-          environment: "node",
-          globals: false,
-          include: ["**/*.{test,spec}.{ts,tsx}"], // nosemgrep
+          include: ["**/*.{test,spec}.{ts,tsx}"],
           exclude: [...commonExclude, buildOutputTests, ...integrationTests],
-          restoreMocks: true,
-          setupFiles,
         },
       },
       {
-        resolve: { alias },
+        extends: true,
         test: {
           name: "build-output",
-          environment: "node",
-          globals: false,
           include: [buildOutputTests],
           exclude: commonExclude,
-          restoreMocks: true,
-          setupFiles,
         },
       },
       ...(process.env["PQC_INTEGRATION"] === "1"
         ? [
             {
-              resolve: { alias },
+              extends: true,
               test: {
                 name: "pqc-integration",
-                environment: "node" as const,
-                globals: false,
                 include: integrationTests,
                 exclude: commonExclude,
-                restoreMocks: true,
-                setupFiles,
                 testTimeout: 300_000,
               },
             },

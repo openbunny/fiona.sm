@@ -2,7 +2,7 @@ import type { CommandStep } from "@openbunny/react"
 
 import { httpsOriginBase } from "@/lib/canary/verify-commands"
 import type { IdentityRole, TrustPolicy } from "@/lib/pqc/policy"
-import { algorithmNames } from "@/lib/pqc/policy"
+import { algorithmLabel } from "@/lib/pqc/policy"
 
 export type PostQuantumSigner = {
   readonly role: Exclude<IdentityRole, "classical">
@@ -39,10 +39,7 @@ export function postQuantumSigners(
     return [
       {
         role,
-        algorithm: (
-          algorithmNames[identity.algorithm] ??
-          `algorithm ${identity.algorithm}`
-        ).toLowerCase(),
+        algorithm: algorithmLabel(identity.algorithm),
         fingerprint: identity.fingerprint,
         certificate: identity.certificate,
         certificateSha256: identity.certificateSha256,

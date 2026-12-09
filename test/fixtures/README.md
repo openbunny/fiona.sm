@@ -33,4 +33,5 @@ gpg --batch --export --armor weak@example.invalid > clearsigned-hash-signer.asc
 ```
 
 The SHA-256 file proves the signer key itself is accepted, isolating the
-hash as the one rejected variable.
+hash as the one rejected variable. The same public key is the RSA sample for
+`algorithmFromPublicKey`, which saves the unit suite an RSA key generation.

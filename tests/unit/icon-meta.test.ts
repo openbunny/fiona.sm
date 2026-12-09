@@ -6,7 +6,6 @@ import manifest from "@/app/manifest"
 import { icoPath, ink } from "@/lib/images/icon-files"
 import { iconUrls } from "@/lib/images/icon-urls"
 import { metadata } from "@/lib/site/metadata"
-import { canary } from "@/lib/canary/canary"
 import { site } from "@/lib/site/site"
 
 function filePathFor(url: string): string {
@@ -57,7 +56,6 @@ describe("metadata title", () => {
 
     expect(title.default).toBe(site.homeTitle)
     expect(title.template).toBe(`%s · ${site.name}`)
-    expect(site.title).toBe(canary.displayName)
   })
 })
 

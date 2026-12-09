@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from "react"
 import {
   type IdentityRole,
   type TrustPolicy,
-  algorithmNames,
+  algorithmLabel,
   artifactSignaturePath,
 } from "@/lib/pqc/policy"
 
@@ -191,10 +191,7 @@ function signatureRows(policy: TrustPolicy): readonly Row[] {
         )
       }
     }
-    const name = (
-      algorithmNames[identity.algorithm] ??
-      `algorithm ${String(identity.algorithm)}`
-    ).toLowerCase()
+    const name = algorithmLabel(identity.algorithm)
     return {
       role,
       algorithm: identity.algorithm,

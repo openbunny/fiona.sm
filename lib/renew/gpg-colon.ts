@@ -45,7 +45,7 @@ export function cardSerialForKey(listing: string, key: string): string {
     }
 
     const fingerprint = parts[9]
-    if (!fingerprint || fingerprint.toUpperCase() !== wanted) {
+    if (fingerprint?.toUpperCase() !== wanted) {
       secret = undefined
       continue
     }

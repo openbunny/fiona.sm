@@ -17,8 +17,13 @@ import {
   type ClearsignedOutcome,
   type SignatureOutcome,
   VerifierUnavailableError,
-} from "@/lib/pqc/evaluate"
+} from "@/lib/pqc/verifier-types"
 import type { IdentityRole } from "@/lib/pqc/policy"
+import {
+  type Version,
+  formatVersion,
+  verifierFloors,
+} from "@/lib/pqc/verifier-floors"
 
 export type SopTool = {
   readonly name: string
@@ -26,22 +31,10 @@ export type SopTool = {
   readonly backend: readonly BackendRequirement[]
 }
 
-type Version = readonly [number, number, number]
-
 type BackendRequirement = {
   readonly line: RegExp
   readonly minimum?: Version
   readonly reason: string
-}
-
-const verifierFloors = {
-  rpgp: [0, 21, 1],
-  sequoia: [2, 6, 0],
-  openssl: [3, 5, 0],
-} as const satisfies Record<string, Version>
-
-function formatVersion(version: Version): string {
-  return version.join(".")
 }
 
 const defaultSopTools: readonly SopTool[] = [
@@ -64,8 +57,7 @@ const defaultSopTools: readonly SopTool[] = [
       {
         line: /^OpenSSL (\d+)\.(\d+)\.(\d+)/mu,
         minimum: verifierFloors.openssl,
-        reason:
-          "the OpenSSL 3.5 backend, so it is independent of rPGP's RustCrypto primitives",
+        reason: `the OpenSSL ${formatVersion(verifierFloors.openssl)} or later backend, so it is independent of rPGP's RustCrypto primitives`,
       },
       {
         line: /^Sequoia (\d+)\.(\d+)\.(\d+)$/mu,
@@ -265,7 +257,7 @@ export function combineToolResults(
       detail: "two independent verifier results are required",
     }
   const unavailable = results.find((r) => r.kind === "unavailable")
-  if (unavailable && unavailable.kind === "unavailable") return unavailable
+  if (unavailable?.kind === "unavailable") return unavailable
   const valid = results.filter((r) => r.kind === "valid")
   if (valid.length === results.length) {
     const sets = valid.map(

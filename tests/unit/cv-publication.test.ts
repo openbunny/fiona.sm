@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
+import { cvSignatureFailures } from "@/lib/canary/asc-gate"
 import { pdfActiveContent } from "@/lib/publish/pdf-active-content"
 
 const redirects = readFileSync("public/_redirects", "utf8").trim().split("\n")
@@ -22,8 +23,8 @@ describe("cv publication", () => {
     }
 
     const files = paths("public")
-    expect(files.filter((file) => /\.typ$/u.test(file))).toEqual([])
-    expect(files.filter((file) => /\.pdf$/u.test(file))).toEqual([
+    expect(files.filter((file) => file.endsWith(".typ"))).toEqual([])
+    expect(files.filter((file) => file.endsWith(".pdf"))).toEqual([
       "public/cv.pdf",
     ])
   })
@@ -36,5 +37,9 @@ describe("cv publication", () => {
 
   it("publishes a PDF with no active content", () => {
     expect(pdfActiveContent(readFileSync("public/cv.pdf"))).toEqual([])
+  })
+
+  it("publishes a detached signature over the PDF that verify-asc accepts", async () => {
+    expect(await cvSignatureFailures(process.cwd())).toEqual([])
   })
 })

@@ -6,7 +6,6 @@ import { execa } from "execa"
 import {
   createMessage,
   createCleartextMessage,
-  enums,
   readPrivateKey,
   sign,
 } from "openpgp"
@@ -23,6 +22,7 @@ import {
 } from "@/lib/pqc/ceremony"
 import { wkdKeyHref } from "@/lib/publish/wkd"
 import { planClassicalRotation } from "@/lib/pqc/classical-rotation"
+import { classicalSignatureHash } from "@/lib/pqc/classical-profile"
 import { sopChecker } from "@/lib/pqc/checker"
 import { type Evaluation, evaluate } from "@/lib/pqc/evaluate"
 import {
@@ -60,6 +60,12 @@ async function run(
     timeout: 120_000,
   })
   return result.stdout
+}
+
+function armored(signature: unknown): string {
+  if (typeof signature !== "string")
+    throw new Error("OpenPGP.js returned a non-armored detached signature")
+  return signature
 }
 
 async function put(root: string, path: string, bytes: Uint8Array | string) {
@@ -462,8 +468,7 @@ describe("RFC 9980 activation with two independent implementations", () => {
       const mail = proposal.policy.policy.correspondence
       if (!mail)
         throw new Error("the rotation lacks a correspondence certificate")
-      const digest = curve === "p521" ? enums.hash.sha512 : enums.hash.sha384
-      const config = { preferredHashAlgorithm: digest }
+      const config = { preferredHashAlgorithm: classicalSignatureHash }
       await put(replacement, "/fiona.asc", classicalCertificate)
       for (const artifact of previous.policy.artifacts) {
         let cleartext = await verifyClearsigned(
@@ -506,13 +511,15 @@ describe("RFC 9980 activation with two independent implementations", () => {
         const source = await readFile(join(stage, step.input))
         const signed =
           step.signer.fingerprint === facts.fingerprint
-            ? await sign({
-                message: await createMessage({ binary: source }),
-                signingKeys: privateKey,
-                signingKeyIDs: signer(0),
-                config,
-                detached: true,
-              })
+            ? armored(
+                await sign({
+                  message: await createMessage({ binary: source }),
+                  signingKeys: privateKey,
+                  signingKeyIDs: signer(0),
+                  config,
+                  detached: true,
+                })
+              )
             : await run("sqop", ["sign", fixtureKey(step.signer.role)], source)
         await put(stage, step.output, signed)
       }

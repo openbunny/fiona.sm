@@ -2,7 +2,7 @@ import { existsSync } from "node:fs"
 
 import type { Metadata } from "next"
 
-import { describe, expect, it } from "vitest"
+import { describe, expect, expectTypeOf, it } from "vitest"
 
 import { posts } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
@@ -10,18 +10,19 @@ import { formatLongDate } from "@/lib/iso-date"
 import { contentHash } from "@/lib/images/content-name"
 import {
   isOgCardKey,
+  type OgCardKey,
   ogCardImageMetadata,
   ogCardResponse,
   ogCardImage,
+  ogCardRoute,
   ogCards,
-  type OgCardKey,
   renderOgCard,
 } from "@/lib/images/og-cards"
 import { site } from "@/lib/site/site"
 
 const keys = Object.keys(ogCards).filter(isOgCardKey)
 
-const pictures: Readonly<Record<OgCardKey, RegExp>> = {
+const pictures: Readonly<Record<string, RegExp>> = {
   home: /rabbit/,
   blog: /cat/,
   canary: /cat/,
@@ -54,15 +55,55 @@ describe("share cards", () => {
   })
 
   it.each(keys)("draws %s from artwork the site publishes", (key) => {
-    expect(existsSync(ogCards[key].artwork)).toBe(true)
+    expect(existsSync(ogCards[key]?.artwork ?? "")).toBe(true)
+  })
+
+  it.each(posts)(
+    "captions $slug's card with the post's own title, drawn from its own plate",
+    (post) => {
+      expect(ogCards[post.slug]?.title).toBe(post.title)
+      expect(ogCards[post.slug]?.artwork).toMatch(
+        post.artwork === undefined
+          ? ogCards.blog.artwork
+          : post.artwork.staticSrc.slice(1)
+      )
+    }
+  )
+
+  it("draws every post that declares artwork from a picture no other card uses", () => {
+    const postArt = posts
+      .filter((post) => post.artwork !== undefined)
+      .map((post) => ogCards[post.slug]?.artwork)
+    const pageArt = new Set(
+      ["home", "blog", "canary", "cv", "privacy", "verify-posts"].map(
+        (key) => ogCards[key]?.artwork
+      )
+    )
+
+    expect(new Set(postArt).size).toBe(postArt.length)
+    expect(postArt.filter((art) => pageArt.has(art))).toEqual([])
+  })
+
+  it("refuses a key that names neither a page nor a published post", () => {
+    expect(isOgCardKey("no-such-post")).toBe(false)
+    expectTypeOf<"no-such-post">().not.toExtend<OgCardKey>()
+  })
+
+  it("routes a card's metadata and image to the same rendered png", async () => {
+    const route = ogCardRoute("privacy")
+    const [metadata] = await route.generateImageMetadata()
+    const bytes = new Uint8Array(await (await route.image()).arrayBuffer())
+
+    expect(metadata?.id).toBe(contentHash(bytes))
   })
 
   it.each(keys)(
     "names in the %s alt the caption the card draws, beside the picture",
     (key) => {
-      const { alt, title } = ogCards[key]
+      const { alt, title } = ogCards[key] ?? { alt: "", title: "" }
       expect(alt).toContain(`"${title}"`)
-      expect(alt).toMatch(pictures[key])
+      expect(pictures).toHaveProperty([key])
+      expect(alt).toMatch(pictures[key] ?? /^$/u)
       expect(alt).toBe(alt.toLowerCase())
     }
   )
@@ -119,7 +160,7 @@ describe("share cards", () => {
       expect([...bytes.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47])
       expect(metadata).toEqual({
         id: contentHash(bytes),
-        alt: ogCards[key].alt,
+        alt: ogCards[key]?.alt,
         size: { width: 1200, height: 630 },
         contentType: "image/png",
       })

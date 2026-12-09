@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 
 import { describe, expect, it } from "vitest"
 
@@ -29,6 +29,19 @@ describe("share card routes", () => {
       ])
     )
   })
+
+  it.each(routes)(
+    "declares generateImageMetadata in app/%s as its last named export, the one Next's export scan keeps",
+    (route) => {
+      const named = [
+        ...readFileSync(`app/${route}`, "utf8").matchAll(
+          /^export (?:const|function|async function) (\w+)/gmu
+        ),
+      ].map(([, name]) => name)
+
+      expect(named.at(-1)).toBe("generateImageMetadata")
+    }
+  )
 
   it.each(routes)(
     "serves app/%s under the sha-512 of the png it responds with",

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import {
+  type Message,
   createCleartextMessage,
   createMessage,
   generateKey,
@@ -17,10 +18,26 @@ import {
   sopTools,
   unmetBackend,
 } from "@/lib/pqc/checker"
-import { VerifierUnavailableError } from "@/lib/pqc/evaluate"
+import { VerifierUnavailableError } from "@/lib/pqc/verifier-types"
 
 const encoder = new TextEncoder()
 let bin: string
+let testKey: { privateKey: string; publicKey: string }
+
+const matching = (pattern: RegExp): unknown => expect.stringMatching(pattern)
+
+async function detachedSignature(
+  message: Message<Uint8Array> | Message<string>
+): Promise<Uint8Array> {
+  const signature: unknown = await sign({
+    message,
+    signingKeys: await readPrivateKey({ armoredKey: testKey.privateKey }),
+    detached: true,
+  })
+  if (typeof signature !== "string")
+    throw new Error("OpenPGP.js returned a non-armored detached signature")
+  return encoder.encode(signature)
+}
 
 async function tool(name: string, script: string) {
   const path = join(bin, name)
@@ -29,7 +46,7 @@ async function tool(name: string, script: string) {
   return path
 }
 
-const rsopvVersion = String.raw`printf "rpgpie 0.12.1\nrpgp 0.21.1\n- bzip2: no\n- pqc: yes\n"`
+const rsopvVersion = String.raw`printf "rpgpie 0.13.0\nrpgp 0.22.0\n- bzip2: no\n- pqc: yes\n"`
 const sqopVersion = String.raw`printf "sequoia-sop 0.38.0\nOpenSSL 3.5.9\nSequoia 2.6.0\n"`
 
 function sop(version: string, verify: string) {
@@ -41,6 +58,11 @@ const primaryFingerprint = "b".repeat(64)
 const otherFingerprint = "c".repeat(64)
 
 beforeAll(async () => {
+  testKey = await generateKey({
+    type: "curve25519",
+    userIDs: [{ name: "TEST-ONLY" }],
+    format: "armored",
+  })
   bin = await mkdtemp(join(tmpdir(), "pqc-checker-"))
   const binary = `echo "2026-12-04T00:00:00Z ${signingFingerprint.toUpperCase()} ${primaryFingerprint.toUpperCase()} mode:binary"`
   await tool("good-rsopv", sop(rsopvVersion, binary))
@@ -96,11 +118,11 @@ beforeAll(async () => {
   )
   await tool(
     "old-rsopv",
-    sop(String.raw`printf "rpgp 0.21.0\n- pqc: yes\n"`, binary)
+    sop(String.raw`printf "rpgp 0.21.1\n- pqc: yes\n"`, binary)
   )
   await tool(
     "classic-rsopv",
-    sop(String.raw`printf "rpgp 0.21.1\n- pqc: no\n"`, binary)
+    sop(String.raw`printf "rpgp 0.22.0\n- pqc: no\n"`, binary)
   )
   await tool(
     "double-rsopv",
@@ -211,7 +233,7 @@ describe("unmetBackend", () => {
       undefined
     )
     expect(rsopv && unmetBackend(rsopv, "rpgp 0.9.9\n- pqc: yes")).toMatch(
-      /0\.21\.1/u
+      /0\.22\.0/u
     )
     expect(rsopv && unmetBackend(rsopv, "rpgp 1.0.0\n- pqc: yes")).toBe(
       undefined
@@ -239,10 +261,15 @@ describe("sopChecker", () => {
     })
   })
 
-  it("reports disagreement on different signature times or signers", async () => {
-    expect((await verify("good-rsopv", "later-sqop")).kind).toBe("disagreement")
-    expect((await verify("good-rsopv", "other-sqop")).kind).toBe("disagreement")
-  })
+  it.each([
+    ["good-rsopv", "later-sqop"],
+    ["good-rsopv", "other-sqop"],
+  ] as const)(
+    "reports disagreement on different signature times or signers: %s / %s",
+    async (rsopv, sqop) => {
+      expect((await verify(rsopv, sqop)).kind).toBe("disagreement")
+    }
+  )
 
   it("requires the same signing and primary fingerprints in their respective positions", async () => {
     expect((await verify("good-rsopv", "reversed-sqop")).kind).toBe(
@@ -253,48 +280,53 @@ describe("sopChecker", () => {
   it("classifies one tool's operational crash as a rejection, so the pair reads as disagreement", async () => {
     expect(await verify("crash-rsopv", "good-sqop")).toMatchObject({
       kind: "disagreement",
-      detail: expect.stringMatching(/exited 101/u),
+      detail: matching(/exited 101/u),
     })
   })
 
-  it("reports one rejection as disagreement and two as invalid", async () => {
-    expect((await verify("reject-rsopv", "good-sqop")).kind).toBe(
-      "disagreement"
-    )
-    expect((await verify("silent-rsopv", "reject-sqop")).kind).toBe("invalid")
-  })
+  it.each([
+    ["reject-rsopv", "good-sqop", "disagreement"],
+    ["silent-rsopv", "reject-sqop", "invalid"],
+  ] as const)(
+    "reports one rejection as disagreement and two as invalid: %s / %s is %s",
+    async (rsopv, sqop, kind) => {
+      expect((await verify(rsopv, sqop)).kind).toBe(kind)
+    }
+  )
 
   it("rejects text-mode signatures", async () => {
     expect(await verify("text-rsopv", "text-sqop")).toMatchObject({
       kind: "invalid",
-      detail: expect.stringMatching(/mode:text/u),
+      detail: matching(/mode:text/u),
     })
   })
 
-  it("requires one verification with a signature time", async () => {
-    expect((await verify("double-rsopv", "good-sqop")).kind).toBe(
-      "disagreement"
-    )
-    expect((await verify("timeless-rsopv", "timeless-sqop")).kind).toBe(
-      "invalid"
-    )
-  })
+  it.each([
+    ["double-rsopv", "good-sqop", "disagreement"],
+    ["timeless-rsopv", "timeless-sqop", "invalid"],
+  ] as const)(
+    "requires one verification with a signature time: %s / %s is %s",
+    async (rsopv, sqop, kind) => {
+      expect((await verify(rsopv, sqop)).kind).toBe(kind)
+    }
+  )
 
-  it("fails closed on a missing binary or a backend below the floor", async () => {
-    for (const [rsopv, sqop, reason] of [
-      ["absent", "good-sqop", /not installed/u],
-      ["good-rsopv", "nettle-sqop", /OpenSSL 3\.5/u],
-      ["good-rsopv", "old-sqop", /Sequoia 2\.6\.0/u],
-      ["old-rsopv", "good-sqop", /rPGP 0\.21\.1/u],
-      ["classic-rsopv", "good-sqop", /pqc feature/u],
-      ["node_modules/.bin/good-rsopv", "good-sqop", /inside node_modules/u],
-    ] as const) {
+  it.each([
+    ["absent", "good-sqop", /not installed/u],
+    ["good-rsopv", "nettle-sqop", /OpenSSL 3\.5/u],
+    ["good-rsopv", "old-sqop", /Sequoia 2\.6\.0/u],
+    ["old-rsopv", "good-sqop", /rPGP 0\.22\.0 or later/u],
+    ["classic-rsopv", "good-sqop", /pqc feature/u],
+    ["node_modules/.bin/good-rsopv", "good-sqop", /inside node_modules/u],
+  ] as const)(
+    "fails closed on a missing binary or a backend below the floor: %s / %s",
+    async (rsopv, sqop, reason) => {
       expect(await verify(rsopv, sqop)).toEqual({
         kind: "unavailable",
-        detail: expect.stringMatching(reason),
+        detail: matching(reason),
       })
     }
-  })
+  )
 
   it("parses certificate facts through the inspector", async () => {
     const facts = await sopChecker(
@@ -317,52 +349,42 @@ describe("sopChecker", () => {
   })
 
   it("verifies classical detached signatures with OpenPGP.js", async () => {
-    const { privateKey, publicKey } = await generateKey({
-      type: "curve25519",
-      userIDs: [{ name: "TEST-ONLY" }],
-      format: "armored",
-    })
+    const { publicKey } = testKey
     const data = encoder.encode("policy bytes\n")
-    const signature = await sign({
-      message: await createMessage({ binary: data }),
-      signingKeys: await readPrivateKey({ armoredKey: privateKey }),
-      detached: true,
-    })
+    const signature = await detachedSignature(
+      await createMessage({ binary: data })
+    )
     const checker = sopChecker(tools("good-rsopv", "good-sqop"))
     const valid = await checker.verifyDetached(
       "classical",
       encoder.encode(publicKey),
       data,
-      encoder.encode(signature)
+      signature
     )
     expect(valid).toMatchObject({
       kind: "valid",
-      createdAt: expect.stringMatching(
-        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u
-      ),
+      createdAt: matching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u),
     })
     const tampered = await checker.verifyDetached(
       "classical",
       encoder.encode(publicKey),
       encoder.encode("policy bytes!\n"),
-      encoder.encode(signature)
+      signature
     )
     expect(tampered.kind).toBe("invalid")
-    const textSignature = await sign({
-      message: await createMessage({ text: "policy bytes\n" }),
-      signingKeys: await readPrivateKey({ armoredKey: privateKey }),
-      detached: true,
-    })
+    const textSignature = await detachedSignature(
+      await createMessage({ text: "policy bytes\n" })
+    )
     expect(
       await checker.verifyDetached(
         "classical",
         encoder.encode(publicKey),
         data,
-        encoder.encode(textSignature)
+        textSignature
       )
     ).toMatchObject({
       kind: "invalid",
-      detail: expect.stringMatching(/binary \(type 0x00\)/u),
+      detail: matching(/binary \(type 0x00\)/u),
     })
     const clear = await checker.verifyClearsigned(
       encoder.encode(publicKey),
@@ -400,11 +422,7 @@ describe("sopChecker certificate inspection", () => {
   )
 
   it("keeps a clearsigned statement unverified when the inspector is missing", async () => {
-    const { privateKey, publicKey } = await generateKey({
-      type: "curve25519",
-      userIDs: [{ name: "TEST-ONLY" }],
-      format: "armored",
-    })
+    const { privateKey, publicKey } = testKey
     const statement = await sign({
       message: await createCleartextMessage({ text: "statement\n" }),
       signingKeys: await readPrivateKey({ armoredKey: privateKey }),
@@ -416,7 +434,7 @@ describe("sopChecker certificate inspection", () => {
       )
     expect(await verify("absent")).toMatchObject({
       kind: "unavailable",
-      detail: expect.stringMatching(/not installed/u),
+      detail: matching(/not installed/u),
     })
     expect((await verify("inspect-reject")).kind).toBe("invalid")
   })

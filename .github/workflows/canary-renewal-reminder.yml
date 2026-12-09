@@ -14,7 +14,7 @@ jobs:
   # dispatch on a branch would add a second "check" run to its head.
   renewal:
     name: renewal
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 10
     permissions:
       contents: read

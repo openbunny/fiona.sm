@@ -3,6 +3,7 @@ import type { ReactElement } from "react"
 import { CopyButton } from "@/components/copy-button"
 import type { Citation } from "@/lib/blog/citation"
 import { bibtexCitation, plainCitation } from "@/lib/blog/citation"
+import { proseClass } from "@/components/prose"
 
 function CitationForm({
   label,
@@ -37,7 +38,7 @@ export function CiteBlock({
         cite this post
       </summary>
       <div className="mt-6 flex flex-col gap-3">
-        <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
+        <p className={proseClass}>
           each form carries the sha-256 above and the date the manifest holding
           it was signed. every revision stays published at{" "}
           <code>/posts/{citation.post.slug}/&lt;sha-256&gt;.txt</code>, named by

@@ -1,21 +1,12 @@
-import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { JSDOM } from "jsdom"
 import { describe, expect, it } from "vitest"
 
 import { postModifiedOn, posts, postsLatestFirst } from "@/lib/blog/posts"
+import { readBuildOutput } from "@/tests/support/build-output"
 
 const BUILT_FEED = join(process.cwd(), ".next/server/app/feed.xml.body")
-
-function readBuiltFeed(): string {
-  if (!existsSync(BUILT_FEED)) {
-    throw new Error(
-      `${BUILT_FEED} does not exist. This test asserts against a production build's prerendered output, so it has nothing to check without one: run \`bun run build\` first.`
-    )
-  }
-  return readFileSync(BUILT_FEED, "utf8")
-}
 
 function parse(xml: string): Document {
   return new JSDOM(xml, { contentType: "application/xml" }).window.document
@@ -23,11 +14,11 @@ function parse(xml: string): Document {
 
 describe("the built /feed.xml artifact", () => {
   it("is well-formed xml", () => {
-    expect(() => parse(readBuiltFeed())).not.toThrow()
+    expect(() => parse(readBuildOutput(BUILT_FEED))).not.toThrow()
   })
 
   it("carries exactly one entry per registered post, latest first", () => {
-    const doc = parse(readBuiltFeed())
+    const doc = parse(readBuildOutput(BUILT_FEED))
     const entryIds = Array.from(doc.getElementsByTagName("entry")).map(
       (entry) => entry.getElementsByTagName("id")[0]?.textContent
     )
@@ -40,7 +31,7 @@ describe("the built /feed.xml artifact", () => {
   })
 
   it("carries a feed-level id, title, updated, author, and a self link", () => {
-    const doc = parse(readBuiltFeed())
+    const doc = parse(readBuildOutput(BUILT_FEED))
 
     expect(doc.getElementsByTagName("feed").length).toBe(1)
     expect(doc.getElementsByTagName("id")[0]?.textContent).toBe(
@@ -61,7 +52,7 @@ describe("the built /feed.xml artifact", () => {
   })
 
   it("gives each entry the post's summary, dates, author and plain-text alternate", () => {
-    const doc = parse(readBuiltFeed())
+    const doc = parse(readBuildOutput(BUILT_FEED))
     const entries = Array.from(doc.getElementsByTagName("entry"))
 
     expect(

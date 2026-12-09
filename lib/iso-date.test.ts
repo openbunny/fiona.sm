@@ -8,6 +8,7 @@ import {
   isoDateMidnightUtc,
   nowIsoUtc,
   parseLongDate,
+  toIsoInstant,
 } from "@/lib/iso-date"
 
 afterEach(() => {
@@ -86,6 +87,14 @@ describe("isoDateMidnightUtc", () => {
   it("rejects a string that is not YYYY-MM-DD", () => {
     expect(() => isoDateMidnightUtc("30 september 2026")).toThrow(
       /Invalid ISO date/
+    )
+  })
+})
+
+describe("toIsoInstant", () => {
+  it("drops milliseconds and keeps the utc designator", () => {
+    expect(toIsoInstant(new Date("2024-01-02T03:04:05.987Z"))).toBe(
+      "2024-01-02T03:04:05Z"
     )
   })
 })

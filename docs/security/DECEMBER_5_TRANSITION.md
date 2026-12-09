@@ -43,6 +43,10 @@ v6 for new keys. A 20-byte card fingerprint field cannot store a standard
 profile. Record a specific end-to-end incompatibility if v4 is necessary.
 [RFC 9580 §5.5](https://www.rfc-editor.org/rfc/rfc9580.html#section-5.5)
 
+Status, 9 December 2026: the site accepts only SHA-512 for every classical
+signature and binding, P-384 included
+([AGENTS.md §11](../../AGENTS.md#11-the-post-quantum-trust-policy)).
+
 A disposable v6 mail certificate for algorithm 36 and another for algorithm
 35 each carried a single hybrid recipient key. Sequoia/OpenSSL and
 rPGP/RustCrypto encrypted and decrypted in both directions. Each protected

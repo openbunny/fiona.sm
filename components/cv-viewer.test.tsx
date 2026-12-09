@@ -14,7 +14,7 @@ import { CvPreview, CvViewer } from "@/components/cv-viewer"
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
-  destroy: vi.fn(async () => undefined),
+  destroy: vi.fn(() => Promise.resolve()),
   pageRender: vi.fn(),
   cancel: vi.fn(),
 }))
@@ -33,7 +33,7 @@ const pdfPage = {
 }
 const pdfDocument = {
   numPages: 2,
-  getPage: vi.fn(async () => pdfPage),
+  getPage: vi.fn(() => Promise.resolve(pdfPage)),
 }
 
 beforeEach(() => {
@@ -152,7 +152,8 @@ describe("CV document viewer", () => {
     if (!scroll) throw new Error("Missing CV scroll container")
     scroll.setPointerCapture = vi.fn()
     scroll.hasPointerCapture = vi.fn(() => true)
-    scroll.releasePointerCapture = vi.fn()
+    const release = vi.fn()
+    scroll.releasePointerCapture = release
     scroll.scrollLeft = 70
     scroll.scrollTop = 90
 
@@ -184,7 +185,7 @@ describe("CV document viewer", () => {
     expect(scroll.scrollTop).toBe(130)
     fireEvent.pointerUp(scroll, { pointerId: 4 })
     expect(scroll).toHaveAttribute("data-dragging", "false")
-    expect(scroll.releasePointerCapture).toHaveBeenCalledWith(4)
+    expect(release).toHaveBeenCalledWith(4)
   })
 
   it("saves the unchanged original PDF on click, Ctrl+S and Command+S", () => {

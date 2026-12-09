@@ -14,8 +14,7 @@ import {
   trustAnchorDistribution,
   trustAnchorRequirement,
 } from "@/lib/pqc/summary"
-
-const prose = "font-display text-[0.92rem] leading-[1.7] text-pretty"
+import { proseClass } from "@/components/prose"
 
 export function PostQuantumSection({
   number,
@@ -33,27 +32,27 @@ export function PostQuantumSection({
   return (
     <PageSection id="post-quantum">
       <SectionHeading number={number}>{title}</SectionHeading>
-      <p className={prose}>
+      <p className={proseClass}>
         the full verifier checks the policy chain, the signing identities and
         the validity dates on your machine. its history begins with the first
         successful observation you retain.
       </p>
       <StepGroup id="post-quantum-first" title="before you start">
         <div className="flex flex-col gap-2 border border-line p-4">
-          <p className={`${prose} text-ink-deep`}>
+          <p className={`${proseClass} text-ink-deep`}>
             <strong>
               authenticate the policy sha-256 independently of this site before
               you run anything.
             </strong>
           </p>
-          <p className={prose}>{trustAnchorRequirement}</p>
-          <p className={prose}>{trustAnchorDistribution}</p>
-          <p className={prose}>
+          <p className={proseClass}>{trustAnchorRequirement}</p>
+          <p className={proseClass}>{trustAnchorDistribution}</p>
+          <p className={proseClass}>
             every check below rests on comparing policy.json with that digest.{" "}
             {sameOriginLimit}
           </p>
         </div>
-        <p className={prose}>tools: {postQuantumTools}</p>
+        <p className={proseClass}>tools: {postQuantumTools}</p>
       </StepGroup>
       <StepGroup id="post-quantum-state" title="full verification">
         <StepList prefix={number} start={1} steps={[groups.state]} />
@@ -68,14 +67,14 @@ export function PostQuantumSection({
         id="post-quantum-required"
         title="verify the individual signatures"
       >
-        <p className={prose}>
+        <p className={proseClass}>
           every command here must succeed for every file: sqop and rsopv for
           each post-quantum signature, and gpg for the classical one.
         </p>
         <StepList prefix={number} start={checksStart} steps={groups.checks} />
       </StepGroup>
       <StepGroup title="what a pass shows">
-        <p className={`${prose} text-muted`}>{postQuantumNote}</p>
+        <p className={`${proseClass} text-muted`}>{postQuantumNote}</p>
         <PostQuantumLimitations policy={policy} />
       </StepGroup>
     </PageSection>

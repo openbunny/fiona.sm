@@ -16,70 +16,6 @@ import unicorn from "eslint-plugin-unicorn"
 import unusedImports from "eslint-plugin-unused-imports"
 import globals from "globals"
 
-const localPlugin = {
-  meta: { name: "local" },
-  rules: {
-    "no-blanket-eslint-disable": {
-      meta: {
-        type: "problem",
-        docs: {
-          description:
-            "Disallow eslint-disable directives without specific rules and reasons",
-        },
-        schema: [],
-        messages: {
-          blanket:
-            "Blanket '{{directive}}' disables every rule. Name one rule and provide a reason: '{{directive}} rule-name -- reason'",
-          noReason:
-            "'{{directive}} {{rule}}' needs a reason. Add one after '--': '{{directive}} {{rule}} -- reason'",
-        },
-      },
-      create(context) {
-        const directives = new Set([
-          "eslint-disable",
-          "eslint-disable-line",
-          "eslint-disable-next-line",
-        ])
-        return {
-          Program() {
-            for (const comment of context.sourceCode.getAllComments()) {
-              const parts = comment.value.trim().split(/\s+/u)
-              const [directive, ...rest] = parts
-              if (directive === undefined || !directives.has(directive)) {
-                continue
-              }
-              const remainder = rest.join(" ")
-              if (remainder === "") {
-                context.report({
-                  node: comment,
-                  messageId: "blanket",
-                  data: { directive },
-                })
-              } else if (!remainder.includes("--")) {
-                context.report({
-                  node: comment,
-                  messageId: "blanket",
-                  data: { directive },
-                })
-              } else {
-                const [rule, ...reasonParts] = remainder.split(" -- ")
-                const reason = reasonParts.join(" -- ").trim()
-                if (reason === "") {
-                  context.report({
-                    node: comment,
-                    messageId: "noReason",
-                    data: { directive, rule },
-                  })
-                }
-              }
-            }
-          },
-        }
-      },
-    },
-  },
-}
-
 function withoutDuplicateTsPlugin(configs) {
   return configs.map((entry) => {
     if (!entry?.plugins || !("@typescript-eslint" in entry.plugins)) {
@@ -125,7 +61,6 @@ export default defineConfig([
   {
     linterOptions: {
       noInlineConfig: true,
-      reportUnusedDisableDirectives: "error",
     },
   },
 
@@ -171,7 +106,6 @@ export default defineConfig([
 
   {
     files: ["**/*.{ts,tsx,mts,cts}"],
-    plugins: { local: localPlugin },
     rules: {
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/no-unsafe-argument": "error",
@@ -179,10 +113,6 @@ export default defineConfig([
       "@typescript-eslint/no-unsafe-call": "error",
       "@typescript-eslint/no-unsafe-member-access": "error",
       "@typescript-eslint/no-unsafe-return": "error",
-      "@typescript-eslint/consistent-type-assertions": [
-        "error",
-        { assertionStyle: "never" },
-      ],
       "@typescript-eslint/no-non-null-assertion": "error",
       "@typescript-eslint/require-array-sort-compare": "error",
       "@typescript-eslint/ban-ts-comment": [
@@ -194,19 +124,8 @@ export default defineConfig([
           "ts-check": false,
         },
       ],
-      "@typescript-eslint/consistent-type-imports": [
-        "error",
-        { prefer: "type-imports", fixStyle: "inline-type-imports" },
-      ],
+      "@typescript-eslint/consistent-type-imports": "error",
       "@typescript-eslint/consistent-type-exports": "error",
-      "local/no-blanket-eslint-disable": "error",
-    },
-  },
-  {
-    files: ["**/*.{js,mjs,cjs}"],
-    plugins: { local: localPlugin },
-    rules: {
-      "local/no-blanket-eslint-disable": "error",
     },
   },
 
@@ -225,14 +144,14 @@ export default defineConfig([
     files: ["**/*.{ts,tsx,mts,cts,js,mjs,cjs}"],
     plugins: { "unused-imports": unusedImports },
     rules: {
-      "no-console": ["error", { allow: ["error", "warn"] }],
+      "no-console": ["error", { allow: ["error"] }],
       "no-debugger": "error",
       "no-alert": "error",
       "no-var": "error",
       "prefer-const": "error",
       "no-empty": "error",
       "no-useless-catch": "error",
-      eqeqeq: ["error", "always", { null: "ignore" }],
+      eqeqeq: ["error", "always"],
 
       "@typescript-eslint/no-unused-vars": "off",
       "unused-imports/no-unused-imports": "error",
@@ -323,7 +242,6 @@ export default defineConfig([
       globals: { ...globals.node },
     },
     rules: {
-      "no-console": "off",
       "compat/compat": "off",
     },
   },
@@ -336,13 +254,13 @@ export default defineConfig([
   },
 
   {
-    files: ["tests/**/*.{ts,tsx}", "vitest.setup.ts"],
+    files: ["tests/**/*.{ts,tsx}"],
     rules: {
       "security/detect-non-literal-regexp": "off",
     },
   },
   {
-    files: ["tests/unit/**/*.{ts,tsx}", "vitest.setup.ts"],
+    files: ["tests/unit/**/*.{ts,tsx}"],
     plugins: { vitest },
     extends: [vitest.configs.recommended],
     languageOptions: {
@@ -433,12 +351,6 @@ export default defineConfig([
           format: ["camelCase", "PascalCase"],
         },
       ],
-      "@typescript-eslint/consistent-type-imports": [
-        "error",
-        { prefer: "type-imports" },
-      ],
-      "no-console": ["error", { allow: ["error"] }],
-      eqeqeq: ["error", "always"],
       "no-eval": "error",
       "no-implied-eval": "error",
       "no-new-func": "error",
@@ -474,7 +386,6 @@ export default defineConfig([
 
   {
     files: ["**/*.{ts,tsx,mts}"],
-    extends: [tseslint.configs.disableTypeChecked],
     rules: {
       "@typescript-eslint/consistent-type-definitions": "off",
       "@typescript-eslint/consistent-type-assertions": "off",

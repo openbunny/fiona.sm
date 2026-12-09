@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest"
 import worker from "@/worker/index"
 
 function assets(page: Response) {
-  const fetch = vi.fn(async (request: Request) => {
+  const fetch = vi.fn((request: Request) => {
     expect(new URL(request.url).pathname).toBe("/404")
-    return page.clone()
+    return Promise.resolve(page.clone())
   })
   return { ASSETS: { fetch } }
 }

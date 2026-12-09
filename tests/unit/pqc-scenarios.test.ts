@@ -6,17 +6,7 @@ import { afterEach, describe, expect, it } from "vitest"
 
 import { buildManifestText } from "@/lib/manifest/manifest-text"
 import { planActivation } from "@/lib/pqc/ceremony"
-import type {
-  CertificateFacts,
-  Checker,
-  ClearsignedOutcome,
-  Evaluation,
-  FindingCode,
-  SignatureOutcome,
-  SiteReader,
-  VerifierState,
-} from "@/lib/pqc/evaluate"
-import { VerifierUnavailableError, evaluate } from "@/lib/pqc/evaluate"
+import { type Evaluation, evaluate } from "@/lib/pqc/evaluate"
 import { runGate } from "@/lib/pqc/gate"
 import {
   type IdentityRole,
@@ -30,6 +20,16 @@ import {
   sha256Hex,
 } from "@/lib/pqc/policy"
 import { lockState } from "@/lib/pqc/state"
+import {
+  type CertificateFacts,
+  type Checker,
+  type ClearsignedOutcome,
+  type FindingCode,
+  type SignatureOutcome,
+  type SiteReader,
+  type VerifierState,
+  VerifierUnavailableError,
+} from "@/lib/pqc/verifier-types"
 import { buildCanaryPlaintext } from "@/lib/renew/canary-text"
 
 const encoder = new TextEncoder()
@@ -42,6 +42,8 @@ const rogue = "d".repeat(64)
 const replacement = "e".repeat(64)
 const now = new Date("2026-12-10T00:00:00Z")
 const userId = "fiona <mail@fiona.sm>"
+const sha256Digest = 8
+const sha512Digest = 10
 const canaryBody = buildCanaryPlaintext({
   name: "fiona",
   email: "mail@fiona.sm",
@@ -71,6 +73,7 @@ function certificate(
     fingerprint,
     version,
     userIds: [userId],
+    uidBindingHashes: [sha512Digest],
     keys: [
       {
         fingerprint,
@@ -80,7 +83,11 @@ function certificate(
         encryption: false,
       },
       ...extra,
-    ],
+    ].map((key) => ({
+      bindingHash: sha512Digest,
+      backSignatureHashes: [],
+      ...key,
+    })),
   }
   return encoder.encode(JSON.stringify(facts))
 }
@@ -88,19 +95,31 @@ function certificate(
 function sign(
   signer: string,
   data: Uint8Array,
-  createdAt = "2026-12-05T00:00:00Z"
+  createdAt = "2026-12-05T00:00:00Z",
+  hashAlgorithm = sha512Digest
 ): Uint8Array {
   return encoder.encode(
-    JSON.stringify({ signer, sha256: sha256Hex(data), createdAt })
+    JSON.stringify({
+      signer,
+      sha256: sha256Hex(data),
+      createdAt,
+      hashAlgorithm,
+    })
   )
 }
 
-function clearsigned(signer: string, body: string, createdAt: string) {
+function clearsigned(
+  signer: string,
+  body: string,
+  createdAt: string,
+  hashAlgorithm = sha512Digest
+) {
   return encoder.encode(
     JSON.stringify({
       signer,
       body,
       createdAt,
+      hashAlgorithm,
       sha256: sha256Hex(encoder.encode(body)),
     })
   )
@@ -118,63 +137,76 @@ function checker(options: CheckerOptions = {}): Checker {
   const fingerprints = (bytes: Uint8Array) =>
     facts(bytes).keys.map((key) => key.fingerprint)
   return {
-    async inspectCertificate(_role, bytes) {
-      return facts(bytes)
+    inspectCertificate(_role, bytes) {
+      return Promise.resolve(facts(bytes))
     },
-    async verifyDetached(
-      role,
-      cert,
-      data,
-      signature
-    ): Promise<SignatureOutcome> {
+    verifyDetached(role, cert, data, signature): Promise<SignatureOutcome> {
       if (options.unavailable?.includes(role)) {
-        return { kind: "unavailable", detail: "verifier missing" }
+        return Promise.resolve({
+          kind: "unavailable",
+          detail: "verifier missing",
+        })
       }
       if (options.disagree?.includes(role)) {
-        return { kind: "disagreement", detail: "one implementation rejected" }
+        return Promise.resolve({
+          kind: "disagreement",
+          detail: "one implementation rejected",
+        })
       }
       const parsed = JSON.parse(decoder.decode(signature)) as {
         signer: string
         sha256: string
         createdAt: string
+        hashAlgorithm: number
       }
-      return fingerprints(cert).includes(parsed.signer) &&
-        parsed.sha256 === sha256Hex(data)
-        ? {
-            kind: "valid",
-            signers: options.reportPrimary
-              ? [parsed.signer, facts(cert).fingerprint]
-              : [parsed.signer],
-            createdAt: parsed.createdAt,
-          }
-        : { kind: "invalid", detail: "signature does not verify" }
+      return Promise.resolve(
+        fingerprints(cert).includes(parsed.signer) &&
+          parsed.sha256 === sha256Hex(data)
+          ? {
+              kind: "valid",
+              signers: options.reportPrimary
+                ? [parsed.signer, facts(cert).fingerprint]
+                : [parsed.signer],
+              ...(role === "classical"
+                ? { hashAlgorithm: parsed.hashAlgorithm }
+                : {}),
+              createdAt: parsed.createdAt,
+            }
+          : { kind: "invalid", detail: "signature does not verify" }
+      )
     },
-    async verifyClearsigned(cert, artifact): Promise<ClearsignedOutcome> {
+    verifyClearsigned(cert, artifact): Promise<ClearsignedOutcome> {
       const parsed = JSON.parse(decoder.decode(artifact)) as {
         signer: string
         body: string
         createdAt: string
+        hashAlgorithm: number
         sha256: string
       }
-      return fingerprints(cert).includes(parsed.signer) &&
-        parsed.sha256 === sha256Hex(encoder.encode(parsed.body))
-        ? {
-            kind: "valid",
-            signers: [parsed.signer],
-            createdAt: parsed.createdAt,
-          }
-        : { kind: "invalid", detail: "clearsigned signature does not verify" }
+      return Promise.resolve(
+        fingerprints(cert).includes(parsed.signer) &&
+          parsed.sha256 === sha256Hex(encoder.encode(parsed.body))
+          ? {
+              kind: "valid",
+              signers: [parsed.signer],
+              hashAlgorithm: parsed.hashAlgorithm,
+              createdAt: parsed.createdAt,
+            }
+          : { kind: "invalid", detail: "clearsigned signature does not verify" }
+      )
     },
-    async clearsignedText(artifact) {
-      return (JSON.parse(decoder.decode(artifact)) as { body: string }).body
+    clearsignedText(artifact) {
+      return Promise.resolve(
+        (JSON.parse(decoder.decode(artifact)) as { body: string }).body
+      )
     },
   }
 }
 
 function site(files: Files): SiteReader {
   return {
-    async read(path) {
-      return files.get(path)
+    read(path) {
+      return Promise.resolve(files.get(path))
     },
   }
 }
@@ -232,7 +264,7 @@ function baseSite(): Files {
   ])
 }
 
-async function signPlan(
+function signPlan(
   files: Files,
   steps: Awaited<ReturnType<typeof planActivation>>["steps"]
 ) {
@@ -270,7 +302,7 @@ async function activatedSite(
     now,
   })
   for (const [path, bytes] of plan.files) files.set(path, bytes)
-  await signPlan(files, plan.steps)
+  signPlan(files, plan.steps)
   return { files, plan }
 }
 
@@ -678,8 +710,7 @@ describe("after activation", () => {
   })
 
   it("accepts a version 1 successor authorized at a time outside the version 2 window", async () => {
-    // nosemgrep: ts-comment-not-kept -- pins defect D1 of the 2026-12 trust-policy audit rather than fixing it: advance's policy-signature time window covers only version 2
-    // policies, so a version 1 successor accepts an authorization created after both policies' validity and the local clock. A future version 2 epoch closes this; this createdAt must then fail NOT_YET_VALID.
+    // nosemgrep: ts-comment-not-kept -- pins DEC26-006 (docs/security/DECEMBER_2026_REVIEW.md): advance checks the authorization time window only for a version 2 successor; extending the check to version 1 flips this case to NOT_YET_VALID.
     const { files, one } = await epochOne()
     const two = nextPolicy(one, {})
     files.set(policyPath(2), two)
@@ -1382,9 +1413,10 @@ describe("certificate inspector availability", () => {
     const { files } = await activatedSite()
     const missing: Checker = {
       ...checker(),
-      async inspectCertificate() {
-        throw new VerifierUnavailableError("pqc-openpgp is not installed")
-      },
+      inspectCertificate: () =>
+        Promise.reject(
+          new VerifierUnavailableError("pqc-openpgp is not installed")
+        ),
     }
     const evaluation = await run(files, { checker: missing })
     expect(evaluation.status).toBe("failed")
@@ -1393,4 +1425,115 @@ describe("certificate inspector availability", () => {
     )
     expect(evaluation.nextState).toBeUndefined()
   })
+})
+
+describe("the SHA-512 rule for the version 1 Ed25519 identity", () => {
+  const refusal = (subject: string, detail: string) => ({
+    code: "UNSUPPORTED_ALGORITHM",
+    severity: "error",
+    subject,
+    detail: `${detail} where the policy requires SHA-512 (hash algorithm ${String(sha512Digest)})`,
+  })
+
+  async function siteWithoutProfile() {
+    const site = await activatedSite()
+    const identity = site.plan.policy.policy.identities.find(
+      (candidate) => candidate.role === "classical"
+    )
+    expect(site.plan.policy.policy.version).toBe(1)
+    expect(identity).toMatchObject({ algorithm: 22 })
+    expect(identity?.classicalProfile).toBeUndefined()
+    return site
+  }
+
+  it("authenticates SHA-512 classical signatures beside post-quantum ones that report no digest", async () => {
+    const { files } = await siteWithoutProfile()
+    expect((await run(files)).status).toBe("authenticated")
+  })
+
+  it("refuses a SHA-256 classical signature on an artifact", async () => {
+    const { files } = await siteWithoutProfile()
+    files.set(
+      "/canary.asc",
+      clearsigned(classical, canaryBody, "2026-12-04T10:00:00Z", sha256Digest)
+    )
+    const evaluation = await run(files)
+    expect(evaluation.status).toBe("failed")
+    expect(evaluation.findings).toContainEqual(
+      refusal("/canary.asc", "the classical signature uses hash algorithm 8")
+    )
+  })
+
+  it("refuses a SHA-256 classical signature authorizing the policy", async () => {
+    const { files } = await siteWithoutProfile()
+    const path = policySignaturePath(1, classical)
+    files.set(
+      path,
+      sign(
+        classical,
+        must(files.get(policyPath(1)), "policy"),
+        undefined,
+        sha256Digest
+      )
+    )
+    const evaluation = await run(files)
+    expect(evaluation.status).toBe("failed")
+    expect(evaluation.findings).toContainEqual(
+      refusal(path, "the classical signature uses hash algorithm 8")
+    )
+  })
+
+  type CertificateKey = CertificateFacts["keys"][number]
+  it.each<[string, Partial<CertificateFacts>, Partial<CertificateKey>, string]>(
+    [
+      [
+        "a SHA-256 user id binding",
+        { uidBindingHashes: [sha256Digest] },
+        {},
+        "a user id binding uses hash algorithm 8",
+      ],
+      [
+        "an unreported user id binding digest",
+        { uidBindingHashes: undefined },
+        {},
+        "a user id binding uses hash algorithm undefined",
+      ],
+      [
+        "a SHA-256 key binding",
+        {},
+        { bindingHash: sha256Digest },
+        `the binding of key ${classical} uses hash algorithm 8`,
+      ],
+      [
+        "a SHA-256 cross-certification",
+        {},
+        { backSignatureHashes: [sha256Digest] },
+        `the cross-certification of key ${classical} uses hash algorithm 8`,
+      ],
+    ]
+  )(
+    "refuses a classical certificate with %s",
+    async (_name, factsChange, keyChange, detail) => {
+      const { files, plan } = await siteWithoutProfile()
+      const fake = checker()
+      const weakened: Checker = {
+        ...fake,
+        async inspectCertificate(role, bytes, at) {
+          const facts = await fake.inspectCertificate(role, bytes, at)
+          return role === "classical"
+            ? {
+                ...facts,
+                ...factsChange,
+                keys: facts.keys.map((key) => ({ ...key, ...keyChange })),
+              }
+            : facts
+        },
+      }
+      const evaluation = await run(files, { checker: weakened })
+      expect(evaluation.status).toBe("failed")
+      expect(evaluation.findings).toContainEqual(
+        refusal(certificateOf(plan, classical), detail)
+      )
+    }
+  )
 })

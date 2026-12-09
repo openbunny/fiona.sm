@@ -2,7 +2,7 @@ import { constants } from "node:fs"
 import { lstat, open } from "node:fs/promises"
 import { join, resolve } from "node:path"
 
-import type { SiteReader } from "@/lib/pqc/evaluate"
+import type { SiteReader } from "@/lib/pqc/verifier-types"
 
 export const maxArtifactBytes = 4 * 1024 * 1024
 
@@ -136,13 +136,15 @@ export function remoteSite(origin: string, timeoutMs = 15_000): SiteReader {
         }
         chunks.push(value)
       }
-      const bytes = new Uint8Array(total)
-      let offset = 0
-      for (const chunk of chunks) {
-        bytes.set(chunk, offset)
-        offset += chunk.byteLength
-      }
-      return bytes
+      return new Uint8Array(Buffer.concat(chunks, total))
+    },
+  }
+}
+
+export function overlay(top: SiteReader, bottom: SiteReader): SiteReader {
+  return {
+    async read(path) {
+      return (await top.read(path)) ?? bottom.read(path)
     },
   }
 }

@@ -147,7 +147,7 @@ export function CvViewer(): ReactElement {
 
   function movePan(event: ReactPointerEvent<HTMLDivElement>): void {
     const start = panStart.current
-    if (!start || start.pointerId !== event.pointerId) return
+    if (start?.pointerId !== event.pointerId) return
     event.currentTarget.scrollLeft = start.left - (event.clientX - start.x)
     event.currentTarget.scrollTop = start.top - (event.clientY - start.y)
   }

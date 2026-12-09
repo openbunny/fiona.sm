@@ -5,17 +5,7 @@
 # word absent from its dictionary -- check which gate flags a coined word.
 
 [files]
-extend-exclude = [
-  "bun.lock",
-  "cspell.json",
-  "node_modules/",
-  ".next/",
-  "coverage/",
-  "playwright-report/",
-  "test-results/",
-  "certificates/",
-  "public/posts/",
-]
+extend-exclude = ["bun.lock", "cspell.json", "public/posts/"]
 
 [default]
 # Neither is prose, and neither can be spelled wrong. A base64 literal is a
@@ -30,23 +20,20 @@ extend-ignore-re = [
   "\\b(?:[0-9A-Fa-f]{4}[ \\t]+){4,}[0-9A-Fa-f]{4}\\b",
 ]
 
-# No `locale` is set, so both spelling variants are accepted: the tree is
-# mixed and no house standard says which wins. Set a locale the day the
-# standard is written down, not before.
+# No `locale` is set: the tree mixes British and American spellings, and no
+# house standard picks one.
 
 [default.extend-words]
-# GnuPG's `--with-colons` record types, read by fiona.sm's key-renewal and
-# canary scripts. `fpr` is the fingerprint record (also the openpgp4fpr:
-# URI scheme); `tru` heads the trust-database listing. Not abbreviations chosen here.
+# GnuPG's `--with-colons` fingerprint record, which lib/renew/gpg-colon.ts
+# matches, and the tail of the openpgp4fpr: URI scheme.
 fpr = "fpr"
-tru = "tru"
 
 # The blog quotes its author's prose, which drops apostrophes from
 # contractions (`ive`, `theyre`). Changing it edits a published post that
 # public/posts.asc attests, rather than fixing a typo.
 theyre = "theyre"
 
-# PDF filter and stream-dictionary names (ISO 32000-2 §7.4), which
-# lib/publish/pdf-active-content.ts matches verbatim: FlateDecode, DecodeParms.
+# PDF filter and stream-dictionary names (ISO 32000-2 §7.4), FlateDecode and
+# DecodeParms, quoted verbatim in lib/publish/pdf-active-content*.ts.
 flate = "flate"
 parms = "parms"

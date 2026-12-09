@@ -6,10 +6,12 @@ import { describe, expect, it } from "vitest"
 import {
   type TrustPolicy,
   PolicyFormatError,
+  algorithmLabel,
   certificatePath,
   maxPolicyBytes,
   parsePolicy,
   serializePolicy,
+  succeeds,
 } from "@/lib/pqc/policy"
 
 const encoder = new TextEncoder()
@@ -366,5 +368,32 @@ describe("parsePolicy after review", () => {
     const canonical = encoder.encode(serializePolicy(legacy))
     const withBom = new Uint8Array([0xef, 0xbb, 0xbf, ...canonical])
     expect(() => parsePolicy(withBom)).toThrow(/canonical/u)
+  })
+})
+
+describe("algorithmLabel", () => {
+  it("lowercases the registered name", () => {
+    expect(algorithmLabel(31)).toBe("ml-dsa-87+ed448")
+    expect(algorithmLabel(22)).toBe("eddsalegacy (ed25519)")
+  })
+
+  it("refuses an algorithm it has no name for instead of guessing", () => {
+    expect(() => algorithmLabel(99)).toThrow(/algorithm 99/u)
+  })
+})
+
+describe("succeeds", () => {
+  const read = (epoch: number) =>
+    parsePolicy(readFileSync(join("lib/pqc/anchor", `${epoch}.json`)))
+  const root = read(0)
+  const first = read(1)
+
+  it("accepts the policy that names its predecessor's epoch and digest", () => {
+    expect(succeeds(first, root)).toBe(true)
+  })
+
+  it("refuses the reverse order and a predecessor with other bytes", () => {
+    expect(succeeds(root, first)).toBe(false)
+    expect(succeeds(first, { ...root, sha256: "0".repeat(64) })).toBe(false)
   })
 })

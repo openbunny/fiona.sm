@@ -2,11 +2,11 @@ import type { ReactElement, ReactNode } from "react"
 
 import Link from "next/link"
 
+import { proseClass } from "@/components/prose"
 import { signedTextName } from "@/lib/canary/verify-commands"
 import type { ParsedPolicy } from "@/lib/pqc/policy"
 import { securitySummary } from "@/lib/pqc/summary"
 
-const prose = "font-display text-[0.92rem] leading-[1.6] text-pretty"
 const ecdsa = 19
 
 function Row({
@@ -19,7 +19,7 @@ function Row({
   return (
     <div className="grid grid-cols-1 gap-x-6 gap-y-1 border-b border-line py-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
       <dt className="font-sc text-[0.92rem] text-ink-deep">{term}</dt>
-      <dd className={`${prose} min-w-0`}>{children}</dd>
+      <dd className={`${proseClass} min-w-0`}>{children}</dd>
     </div>
   )
 }
@@ -51,7 +51,7 @@ export function TrustSummary({
   return (
     <>
       <figure className="mt-10 flex flex-col gap-4">
-        <figcaption className={prose}>
+        <figcaption className={proseClass}>
           five separate questions, each answered by a different check.
         </figcaption>
         <dl className="flex flex-col border-t border-line">
@@ -96,7 +96,7 @@ export function TrustSummary({
         </dl>
       </figure>
       <figure className="mt-10 flex flex-col gap-4">
-        <figcaption className={prose}>
+        <figcaption className={proseClass}>
           four separate systems. a control in one does not cover another.
         </figcaption>
         <dl className="flex flex-col border-t border-line">
@@ -123,7 +123,7 @@ export function TrustSummary({
         </dl>
       </figure>
       {classical === undefined || classical.algorithm === ecdsa ? null : (
-        <p className={`${prose} mt-6`} data-deployment="not-deployed">
+        <p className={`${proseClass} mt-6`} data-deployment="not-deployed">
           <strong>assessed, not deployed:</strong> a classical signer on p-521
           with sha-512, and post-quantum mail encryption, have been tried with
           disposable fixture keys only. the policy above still names{" "}

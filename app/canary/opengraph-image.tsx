@@ -1,14 +1,9 @@
-import { ogCardImageMetadata, ogCardResponse } from "@/lib/images/og-cards"
+import { ogCardRoute } from "@/lib/images/og-cards"
+
+const card = ogCardRoute("canary")
 
 export const dynamic = "force-static"
 export const dynamicParams = false
+export const generateImageMetadata = card.generateImageMetadata
 
-export function generateImageMetadata(): ReturnType<
-  typeof ogCardImageMetadata
-> {
-  return ogCardImageMetadata("canary")
-}
-
-export default function Image(): Promise<Response> {
-  return ogCardResponse("canary")
-}
+export default card.image

@@ -1,7 +1,6 @@
 /** @vitest-environment jsdom */
 
 import { screen } from "@testing-library/react"
-import { renderToReadableStream } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { CanaryPage } from "@/components/canary/canary-page"
@@ -13,6 +12,7 @@ import {
   trustAnchorDistribution,
   trustAnchorRequirement,
 } from "@/lib/pqc/summary"
+import { renderHtml } from "@/tests/support/render-html"
 
 const archives = vi.hoisted(() => ({ list: vi.fn(() => [] as unknown[]) }))
 
@@ -28,9 +28,7 @@ afterEach(() => {
 })
 
 async function renderPage(): Promise<void> {
-  const stream = await renderToReadableStream(<CanaryPage />)
-  await stream.allReady
-  document.body.innerHTML = await new Response(stream).text()
+  document.body.innerHTML = await renderHtml(<CanaryPage />)
 }
 
 describe("CanaryPage without a canary history", () => {

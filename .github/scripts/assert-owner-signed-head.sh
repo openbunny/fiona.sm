@@ -47,22 +47,18 @@ if ! owner_signed "$commit"; then
   exit 1
 fi
 
-# Only public/cv.pdf may change without the owner's signature, and only as a
-# regular file: the resume workflow pushes it to main unsigned
-# (docs/deployment.md).
 empty_tree=$(git hash-object -t tree /dev/null)
-cv_only=$'^:[0-7]{6} 100644 [0-9a-f]+ [0-9a-f]+ [AM]\tpublic/cv\\.pdf$'
 ancestors=$(git rev-list --first-parent --skip=1 "$commit")
 refused=0
 for ancestor in $ancestors; do
   if owner_signed "$ancestor"; then break; fi
   parent=$(git rev-parse --verify --quiet "$ancestor^1") || parent=$empty_tree
   changed=$(git diff-tree -r --no-renames --no-abbrev "$parent" "$ancestor")
-  if [[ -n $changed && ! $changed =~ $cv_only ]]; then
-    echo "::error::refusing to publish $commit: $ancestor, since the previous owner-signed commit, is not signed by $expected and changes more than the regular file public/cv.pdf:" >&2
+  if [[ -n $changed ]]; then
+    echo "::error::refusing to publish $commit: $ancestor, since the previous owner-signed commit, is not signed by $expected and changes files:" >&2
     printf '%s\n' "$changed" >&2
     refused=1
   fi
 done
 if ((refused)); then exit 1; fi
-echo "$commit is signed by $expected, and every commit since the previous one it signed is signed or changes only public/cv.pdf"
+echo "$commit is signed by $expected, and every commit since the previous one it signed is signed or changes no file"

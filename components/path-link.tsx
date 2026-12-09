@@ -1,10 +1,7 @@
 import Link from "next/link"
 import type { ReactElement } from "react"
 
-export type PathSegment = {
-  readonly label: string
-  readonly href: string | null
-}
+import type { PathSegment } from "@/lib/site/navigation"
 
 export function splitPath(label: string): {
   readonly prefix: string | null
@@ -42,7 +39,7 @@ export function PathTrail({
         return (
           <span key={segment.label}>
             {index > 0 ? "/" : null}
-            {prefix !== null ? prefix : null}
+            {prefix}
             {segment.href === null ? (
               <span aria-current="page">{name}</span>
             ) : (

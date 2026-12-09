@@ -1,7 +1,6 @@
 /** @vitest-environment jsdom */
 
 import { cleanup, screen, within } from "@testing-library/react"
-import { renderToReadableStream } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { BLOG_POSTS_PER_PAGE } from "@/lib/blog/posts"
@@ -12,6 +11,8 @@ import BlogPageByNumber, {
   generateMetadata,
   generateStaticParams,
 } from "./page"
+import { BLOG_PLATE } from "@/lib/images/plates"
+import { renderHtml } from "@/tests/support/render-html"
 
 const NOT_FOUND_DIGEST = "NEXT_HTTP_ERROR_FALLBACK;404"
 
@@ -53,9 +54,7 @@ async function renderPage(page: string): Promise<void> {
   const element = await BlogPageByNumber({
     params: Promise.resolve({ page }),
   })
-  const stream = await renderToReadableStream(element)
-  await stream.allReady
-  document.body.innerHTML = await new Response(stream).text()
+  document.body.innerHTML = await renderHtml(element)
 }
 
 describe("BlogPageByNumber with two pages", () => {
@@ -65,9 +64,7 @@ describe("BlogPageByNumber with two pages", () => {
 
     expect(screen.queryByRole("img")).toBeNull()
     expect(
-      document.querySelector(
-        'img[src="/img/b61842fbffc49046f48357cbff20ecf3cdabcb6a2b29aa0c24e05287cc5369436d39ff32fd3f1bde373f6375ec9e19a76305eb736fb876d90ec7c777df333d6f.webp"]'
-      )
+      document.querySelector(`img[src="${BLOG_PLATE.animatedSrc}"]`)
     ).not.toBeNull()
   })
 
@@ -158,16 +155,16 @@ describe("BlogPageByNumber given an out-of-range page", () => {
 })
 
 describe("generateStaticParams", () => {
-  it("generates the page-one redirect target when the whole list fits", async () => {
+  it("generates the page-one redirect target when the whole list fits", () => {
     mockPosts.current = makePosts(BLOG_POSTS_PER_PAGE)
 
-    expect(await generateStaticParams()).toEqual([{ page: "1" }])
+    expect(generateStaticParams()).toEqual([{ page: "1" }])
   })
 
-  it("generates every page, including the page-one redirect target", async () => {
+  it("generates every page, including the page-one redirect target", () => {
     mockPosts.current = makePosts(BLOG_POSTS_PER_PAGE * 2 + 1)
 
-    expect(await generateStaticParams()).toEqual([
+    expect(generateStaticParams()).toEqual([
       { page: "1" },
       { page: "2" },
       { page: "3" },

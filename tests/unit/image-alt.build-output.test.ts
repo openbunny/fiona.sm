@@ -3,6 +3,8 @@ import { join } from "node:path"
 
 import { describe, expect, it } from "vitest"
 
+import { requireBuildOutput } from "@/tests/support/build-output"
+
 const builtApp = ".next/server/app"
 
 function builtPages(directory: string): string[] {
@@ -18,21 +20,11 @@ function builtPages(directory: string): string[] {
   })
 }
 
-function pages(): string[] {
-  try {
-    return builtPages(builtApp)
-  } catch {
-    throw new Error(
-      `${builtApp} has no built pages. This test reads the rendered html, so it has nothing to check without a production build: run \`bun run build\` first. In \`bun run check\` and in CI a build always precedes it, so a missing directory is a real failure rather than a reason to skip.`
-    )
-  }
-}
-
 const imageTag = /<img\b[^>]*>/g
 const altAttribute = /\salt=(?:"[^"]*"|'[^']*')/
 
 describe("every rendered image states an alt", () => {
-  const found = pages().map((page) => ({
+  const found = builtPages(requireBuildOutput(builtApp)).map((page) => ({
     page,
     images: readFileSync(page, "utf8").match(imageTag) ?? [],
   }))

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { anchorDir, checkoutRoot, loadRoot } from "@/lib/pqc/anchor"
-import { type ParsedPolicy, parsePolicy } from "@/lib/pqc/policy"
+import { type ParsedPolicy, parsePolicy, succeeds } from "@/lib/pqc/policy"
 
 const publishedPolicyDir = join(checkoutRoot, "public", "crypto", "policy")
 
@@ -23,12 +23,10 @@ export function readPolicyChain(
   for (let epoch = 1; epoch <= through; epoch += 1) {
     const previous = chain[epoch - 1]
     const next = readEpoch(epoch, anchor, published)
-    const predecessor = next.policy.predecessor
     if (
       previous === undefined ||
       next.policy.epoch !== epoch ||
-      predecessor?.epoch !== epoch - 1 ||
-      predecessor.sha256 !== previous.sha256
+      !succeeds(next, previous)
     ) {
       throw new Error(
         `policy epoch ${String(epoch)} does not name epoch ${String(epoch - 1)}'s sha-256 as its predecessor`

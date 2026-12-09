@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process"
 
 import { executablePath } from "@/lib/executable-path"
+import { toIsoInstant } from "@/lib/iso-date"
 import { deployedCommitSha } from "@/lib/site/commit-hash"
 
 function committerDateIso(sha: string): string | undefined {
@@ -12,9 +13,7 @@ function committerDateIso(sha: string): string | undefined {
     ).trim()
 
     const date = new Date(output)
-    return Number.isNaN(date.getTime())
-      ? undefined
-      : `${date.toISOString().slice(0, 19)}Z`
+    return Number.isNaN(date.getTime()) ? undefined : toIsoInstant(date)
   } catch {
     return undefined
   }
@@ -30,7 +29,7 @@ export function siteLastChangedAt(): string {
         "COMMIT_DATE is invalid. Set it to the timestamp `git log -1 --format=%cI HEAD` prints."
       )
     }
-    return `${parsed.toISOString().slice(0, 19)}Z`
+    return toIsoInstant(parsed)
   }
 
   const date = committerDateIso(sha)

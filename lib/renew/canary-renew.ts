@@ -1,5 +1,4 @@
 import { existsSync, lstatSync } from "node:fs"
-import { createHash } from "node:crypto"
 import {
   mkdir,
   mkdtemp,
@@ -12,16 +11,16 @@ import { basename, dirname, join } from "node:path"
 
 import { createInterface } from "node:readline/promises"
 
-import { format, resolveConfig } from "prettier"
-
 import { canary } from "@/lib/canary/canary"
 import { archiveKeyName, listCanaryArchives } from "@/lib/canary/canary-history"
 import {
-  assertValidPriorFingerprints,
-  patchCanarySource,
-  priorFingerprintsFromCanarySource,
-} from "@/lib/renew/canary-module"
+  type CanaryState,
+  canaryStatePath,
+  parseCanaryStateText,
+  serializeCanaryState,
+} from "@/lib/canary/canary-state"
 import type { Custody, KeyScope } from "@/lib/canary/statement-scope"
+import { errorMessage } from "@/lib/error-message"
 import { buildCanaryPlaintext, policyKeyScope } from "@/lib/renew/canary-text"
 import {
   cardSigningKey,
@@ -49,9 +48,9 @@ import {
 } from "@/lib/publish/security-policy"
 import {
   type SigningOptions,
+  assertSignedBySelection,
   loadSigningContext,
 } from "@/lib/renew/signing-profile"
-import { asClearsignedBody } from "@/lib/manifest/manifest-sign"
 import { localSite } from "@/lib/pqc/site"
 import { sha256Hex } from "@/lib/pqc/policy"
 import { loadAnchor } from "@/lib/pqc/anchor"
@@ -60,11 +59,11 @@ import { buildSecurityTxt } from "@/lib/publish/security-txt"
 import { confirmationDepth, fetchConfirmedBlock } from "@/lib/renew/monero"
 import {
   algorithmFromPublicKey,
+  asClearsignedBody,
   binaryFromPublicKey,
   canonicalArmor,
   fingerprintFromPublicKey,
   primaryUserIdFromPublicKey,
-  verifiedClearsigned,
   verifyClearsignedBlock,
 } from "@/lib/openpgp-armor"
 import { buildRenewByBadge, patchReadmeBadge } from "@/lib/publish/readme-badge"
@@ -91,13 +90,12 @@ export type RenewDeps = {
   readonly cardSigningKey: typeof cardSigningKey
   readonly exportPublicKey: typeof exportPublicKey
   readonly clearsignWithCard: typeof clearsignWithCard
-  readonly verifyClearsigned: typeof verifiedClearsigned
+  readonly verifyClearsignedBlock: typeof verifyClearsignedBlock
   readonly canonicalArmor: typeof canonicalArmor
   readonly fingerprintFromPublicKey: typeof fingerprintFromPublicKey
   readonly algorithmFromPublicKey: typeof algorithmFromPublicKey
   readonly binaryFromPublicKey: typeof binaryFromPublicKey
   readonly primaryUserIdFromPublicKey: typeof primaryUserIdFromPublicKey
-  readonly formatCanaryModule: (source: string, path: string) => Promise<string>
   readonly loadedCanarySignedAt: string
 }
 
@@ -118,7 +116,7 @@ type OutputPaths = {
   readonly signatureText: string
   readonly signatureHtml: string
   readonly readme: string
-  readonly canaryModule: string
+  readonly canaryState: string
 }
 
 const signingLatencyBudgetSeconds = 20
@@ -140,16 +138,8 @@ function outputPaths(root: string): OutputPaths {
     signatureText: join(root, emailSignatureTextPath),
     signatureHtml: join(root, emailSignatureHtmlPath),
     readme: join(root, "README.md"),
-    canaryModule: join(root, "lib/canary/canary.ts"),
+    canaryState: join(root, canaryStatePath),
   }
-}
-
-function errorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message
-  }
-
-  return typeof error === "string" ? error : "unknown error"
 }
 
 async function sleepMilliseconds(milliseconds: number): Promise<void> {
@@ -180,13 +170,6 @@ async function waitOutLateMinute(deps: RenewDeps): Promise<void> {
   await deps.sleep(remainingMilliseconds)
 }
 
-export async function formatCanaryModuleWithPrettier(
-  source: string,
-  path: string
-): Promise<string> {
-  return format(source, { ...(await resolveConfig(path)), filepath: path })
-}
-
 const productionDeps: RenewDeps = {
   root: process.cwd(),
   sleep: sleepMilliseconds,
@@ -194,13 +177,12 @@ const productionDeps: RenewDeps = {
   cardSigningKey,
   exportPublicKey,
   clearsignWithCard,
-  verifyClearsigned: verifiedClearsigned,
+  verifyClearsignedBlock,
   canonicalArmor,
   fingerprintFromPublicKey,
   algorithmFromPublicKey,
   binaryFromPublicKey,
   primaryUserIdFromPublicKey,
-  formatCanaryModule: formatCanaryModuleWithPrettier,
   loadedCanarySignedAt: canary.signedAt,
 }
 
@@ -251,13 +233,11 @@ async function renewUnderLock(
       `The published statement is dated ${canary.signedOn}, today in UTC, and public/canary/${canary.signedOn}.asc can archive only one statement, so a second renewal today would block every later one. Renew after 00:00 UTC. Nothing has been signed.`
     )
   }
-  const outgoingStatement = existsSync(paths.statement)
-    ? await readFile(paths.statement, "utf8")
-    : undefined
+  const outgoingStatement = await readOptionalFile(paths.statement)
   const previousStatementHash =
     outgoingStatement === undefined
       ? undefined
-      : createHash("sha256").update(outgoingStatement, "utf8").digest("hex")
+      : sha256Hex(Buffer.from(outgoingStatement, "utf8"))
 
   const keyScope =
     options.custody === undefined
@@ -287,14 +267,10 @@ async function renewUnderLock(
   const archive = await planArchive(paths)
   await assertArchivable(archive)
 
-  const canaryModuleSource = await readFile(paths.canaryModule, "utf8")
-  assertLoadedCanaryIsCurrent(canaryModuleSource, deps.loadedCanarySignedAt)
-  const existingPriorFingerprints = priorFingerprintsFromCanarySource(
-    canaryModuleSource,
-    canary.fingerprint
-  )
+  const stateSource = await readFile(paths.canaryState, "utf8")
+  const loadedState = parseCanaryStateText(stateSource)
+  assertLoadedCanaryIsCurrent(loadedState, deps.loadedCanarySignedAt)
 
-  log?.info("Reading the signing key from the YubiKey\u2026")
   const key = await deps.cardSigningKey(log)
   log?.info("Exporting the public key\u2026")
   const cardCertificate = await deps.exportPublicKey(key)
@@ -342,29 +318,47 @@ async function renewUnderLock(
   await assertKeyIdentity(publicKey, deps)
   const priorFingerprints =
     fingerprint === canary.fingerprint
-      ? existingPriorFingerprints
-      : [...existingPriorFingerprints, canary.fingerprint]
-  assertValidPriorFingerprints(priorFingerprints, fingerprint)
+      ? loadedState.priorFingerprints
+      : [...loadedState.priorFingerprints, canary.fingerprint]
 
   log?.info("Rehearsing outputs against provisional values\u2026")
-  const rehearsed = await rehearseOutputs(
-    {
-      paths,
-      mailArmor,
-      publicKey,
-      fingerprint,
-      priorFingerprints,
-      canaryModuleSource,
-      days: options.days,
-      moneroBlockHeight: block.height,
-      moneroBlockHash: block.hash.toLowerCase(),
-      ...(previousStatementHash === undefined ? {} : { previousStatementHash }),
+  const outputsFor = (
+    inputs: RehearsedInputs,
+    signedAt: string,
+    renewBy: string
+  ): RenderedOutputs =>
+    renderOutputs({
+      readmeSource: inputs.readmeSource,
+      state: {
+        fingerprint,
+        priorFingerprints,
+        algorithm: inputs.algorithm,
+        signedAt,
+        renewBy,
+        ...(previousStatementHash === undefined
+          ? {}
+          : { previousStatementHash }),
+        moneroBlockHeight: block.height,
+        moneroBlockHash: block.hash,
+      },
       mailFingerprint,
       mailHref,
       signaturePolicy: emailPolicy,
-    },
-    deps
-  )
+    })
+  const rehearsed = await beforeFirstTouch(async () => {
+    const inputs: RehearsedInputs = {
+      algorithm: await deps.algorithmFromPublicKey(publicKey),
+      wkdKey: await deps.binaryFromPublicKey(mailArmor),
+      readmeSource: await readFile(paths.readme, "utf8"),
+    }
+    const provisionalSignedAt = nowIsoUtc()
+    outputsFor(
+      inputs,
+      provisionalSignedAt,
+      addIsoDays(provisionalSignedAt.slice(0, 10), options.days)
+    )
+    return inputs
+  })
 
   await waitOutLateMinute(deps)
 
@@ -414,21 +408,8 @@ Enter the reviewed SHA-256 to request this signature: `
     }
     const wrapper = await deps.clearsignWithCard(text, key, label, log)
     await assertPublishableArmor(wrapper, label, "Nothing was written.", deps)
-    const verified = context.certificate
-      ? await verifyClearsignedBlock(wrapper, publicKey)
-      : await deps.verifyClearsigned(wrapper, publicKey)
-    if (
-      context.certificate &&
-      (!("signerFingerprint" in verified) ||
-        verified.signerFingerprint !== key.toLowerCase() ||
-        !("primaryFingerprint" in verified) ||
-        verified.primaryFingerprint !== context.primary.toLowerCase() ||
-        !("hashAlgorithm" in verified) ||
-        verified.hashAlgorithm !== 10)
-    )
-      throw new Error(
-        "verified signer or digest differs from the selected profile"
-      )
+    const verified = await deps.verifyClearsignedBlock(wrapper, publicKey)
+    assertSignedBySelection(verified, { primary: fingerprint, signer: key })
     if (asClearsignedBody(verified.cleartext) !== asClearsignedBody(text))
       throw new Error("signed text differs from the reviewed input")
     if (prefix) {
@@ -463,46 +444,31 @@ Enter the reviewed SHA-256 to request this signature: `
     )
   }
 
-  const recordedSignedOn = recordedSignedAt.slice(0, 10)
+  const outputs = outputsFor(rehearsed, recordedSignedAt, statement.renewBy)
 
   log?.info("Clearsigning security.txt\u2026")
-  const securityFields = buildSecurityTxt({
-    email: canary.email,
-    fingerprint: mailFingerprint,
-    siteOrigin: canary.siteOrigin,
-    publicKeyHref: mailHref,
-    expires: statement.renewBy,
-    policyUrl: `${canary.siteOrigin}${securityPolicyHref}`,
-  })
   const { wrapper: securityTxt } = await signAndVerify(
-    securityFields,
+    outputs.securityTxt,
     "public/.well-known/security.txt"
   )
 
-  await assertUnchangedSinceRead(paths, outgoingStatement, canaryModuleSource)
+  await assertUnchangedSinceRead(paths, outgoingStatement, stateSource)
 
   log?.info("Writing all output files\u2026")
-  await writeCanaryFiles({
-    signaturePolicy: emailPolicy,
-    mailHref,
-    mailFingerprint,
-    formatCanaryModule: deps.formatCanaryModule,
-    canaryModuleSource,
-    paths,
-    rehearsed,
-    publicKey,
-    signedStatement,
-    securityTxt,
-    fingerprint,
-    priorFingerprints,
-    signedOn: recordedSignedOn,
-    signedAt: recordedSignedAt,
-    renewBy: statement.renewBy,
-    moneroBlockHeight: block.height,
-    moneroBlockHash: block.hash.toLowerCase(),
-    ...(previousStatementHash === undefined ? {} : { previousStatementHash }),
-    archive,
-  })
+  await assertArchivable(archive)
+  await commitWrites([
+    ...archive,
+    { path: paths.publicKey, data: publicKey },
+    { path: paths.statement, data: signedStatement },
+    { path: paths.securityTxt, data: securityTxt },
+    { path: paths.securityPolicy, data: outputs.securityPolicy },
+    { path: paths.wkdKey, data: rehearsed.wkdKey },
+    { path: paths.wkdPolicy, data: outputs.wkdPolicy },
+    { path: paths.signatureText, data: outputs.signatureText },
+    { path: paths.signatureHtml, data: outputs.signatureHtml },
+    { path: paths.readme, data: outputs.readme },
+    { path: paths.canaryState, data: outputs.canaryState },
+  ])
 
   const archiveLine =
     archive.length === 0
@@ -519,15 +485,22 @@ Enter the reviewed SHA-256 to request this signature: `
     `Wrote ${emailSignatureTextPath}`,
     `Wrote ${emailSignatureHtmlPath}`,
     archiveLine,
-    "Updated lib/canary/canary.ts",
+    `Updated ${canaryStatePath}`,
     "Updated README.md (renew-by badge and proof-of-date example)",
     `Fingerprint ${fingerprint}`,
     fingerprint === canary.fingerprint
       ? "Key unchanged"
       : `Key rotated from ${canary.fingerprint}`,
     `signedAt ${recordedSignedAt} renewBy ${statement.renewBy}`,
-    `Monero ${block.height} ${block.hash.toLowerCase()}`,
-    "Run: bun run lint && bun run typecheck && bun run test && bun run test:e2e",
+    `Monero ${block.height} ${block.hash}`,
+    ...[
+      ...(context.pinned.policy.phase === "legacy"
+        ? []
+        : [
+            "run the justfile recipe pqc-resign; the active post-quantum policy needs every changed artifact re-signed",
+          ]),
+      "run the justfile recipes quality and bun-e2e",
+    ].map((step, index) => `${index === 0 ? "Next" : "Then"}: ${step}`),
     "",
   ].join("\n")
 }
@@ -556,104 +529,85 @@ function buildStatement(
       signedAt,
       renewBy,
       moneroBlockHeight: block.height,
-      moneroBlockHash: block.hash.toLowerCase(),
+      moneroBlockHash: block.hash,
       ...(previousStatementHash === undefined ? {} : { previousStatementHash }),
       ...(keyScope === undefined ? {} : { keyScope }),
     }),
   }
 }
 
-type RehearsedOutputs = {
+type RehearsedInputs = {
   readonly algorithm: string
   readonly wkdKey: Uint8Array
   readonly readmeSource: string
 }
 
-async function rehearseOutputs(
-  input: {
-    readonly paths: OutputPaths
-    readonly mailArmor: string
-    readonly publicKey: string
-    readonly fingerprint: string
-    readonly priorFingerprints: readonly string[]
-    readonly canaryModuleSource: string
-    readonly days: number
-    readonly moneroBlockHeight: number
-    readonly moneroBlockHash: string
-    readonly previousStatementHash?: string
-    readonly mailFingerprint: string
-    readonly mailHref: string
-    readonly signaturePolicy: ReturnType<typeof signaturePolicy>
-  },
-  deps: RenewDeps
-): Promise<RehearsedOutputs> {
-  try {
-    const algorithm = await deps.algorithmFromPublicKey(input.publicKey)
-    const wkdKey = await deps.binaryFromPublicKey(input.mailArmor)
-    const readmeSource = await readFile(input.paths.readme, {
-      encoding: "utf8",
-    })
+type RenderedOutputs = {
+  readonly readme: string
+  readonly canaryState: string
+  readonly securityTxt: string
+  readonly securityPolicy: string
+  readonly wkdPolicy: string
+  readonly signatureText: string
+  readonly signatureHtml: string
+}
 
-    const signedAt = nowIsoUtc()
-    const signedOn = signedAt.slice(0, 10)
-    const renewBy = addIsoDays(signedOn, input.days)
+function renderOutputs(input: {
+  readonly readmeSource: string
+  readonly state: CanaryState
+  readonly mailFingerprint: string
+  readonly mailHref: string
+  readonly signaturePolicy: SignaturePolicy | undefined
+}): RenderedOutputs {
+  const { state } = input
+  const signature = {
+    mailFingerprint: input.mailFingerprint,
+    signingFingerprint: state.fingerprint,
+    siteOrigin: canary.siteOrigin,
+    policy: input.signaturePolicy,
+  }
 
-    patchReadmeBadge(
-      readmeSource,
-      buildRenewByBadge({
-        renewBy,
-        siteOrigin: canary.siteOrigin,
-        statementHref: canary.statementHref,
-      })
-    )
-    patchReadmeProofDate(
-      readmeSource,
+  return {
+    readme: patchReadmeProofDate(
+      patchReadmeBadge(
+        input.readmeSource,
+        buildRenewByBadge({
+          renewBy: state.renewBy,
+          siteOrigin: canary.siteOrigin,
+          statementHref: canary.statementHref,
+        })
+      ),
       buildReadmeProofDate({
-        moneroBlockHeight: input.moneroBlockHeight,
-        moneroBlockHash: input.moneroBlockHash,
+        moneroBlockHeight: state.moneroBlockHeight,
+        moneroBlockHash: state.moneroBlockHash,
       })
-    )
-    await deps.formatCanaryModule(
-      patchCanarySource(input.canaryModuleSource, {
-        fingerprint: input.fingerprint,
-        priorFingerprints: input.priorFingerprints,
-        algorithm,
-        signedOn,
-        signedAt,
-        renewBy,
-        moneroBlockHeight: input.moneroBlockHeight,
-        moneroBlockHash: input.moneroBlockHash,
-        previousStatementHash: input.previousStatementHash ?? null,
-      }),
-      input.paths.canaryModule
-    )
-    buildSecurityTxt({
+    ),
+    canaryState: serializeCanaryState(state),
+    securityTxt: buildSecurityTxt({
       email: canary.email,
       fingerprint: input.mailFingerprint,
       siteOrigin: canary.siteOrigin,
       publicKeyHref: input.mailHref,
-      expires: renewBy,
+      expires: state.renewBy,
       policyUrl: `${canary.siteOrigin}${securityPolicyHref}`,
-    })
-    buildSecurityPolicy({
+    }),
+    securityPolicy: buildSecurityPolicy({
       name: canary.name,
       email: canary.email,
       fingerprint: input.mailFingerprint,
       siteOrigin: canary.siteOrigin,
       publicKeyHref: input.mailHref,
       statementHref: canary.statementHref,
-    })
-    buildWkdPolicy(canary.email)
-    const signature = {
-      mailFingerprint: input.mailFingerprint,
-      signingFingerprint: input.fingerprint,
-      siteOrigin: canary.siteOrigin,
-      policy: input.signaturePolicy,
-    }
-    buildEmailSignatureText(signature)
-    buildEmailSignatureHtml(signature)
+    }),
+    wkdPolicy: buildWkdPolicy(canary.email),
+    signatureText: buildEmailSignatureText(signature),
+    signatureHtml: buildEmailSignatureHtml(signature),
+  }
+}
 
-    return { algorithm, wkdKey, readmeSource }
+async function beforeFirstTouch<T>(rehearse: () => Promise<T>): Promise<T> {
+  try {
+    return await rehearse()
   } catch (error) {
     throw new Error(
       [
@@ -686,11 +640,14 @@ function assertMoneroAdvance(height: number, checkedAt: string): void {
   }
 }
 
-function assertLoadedCanaryIsCurrent(source: string, signedAt: string): void {
-  if (source.includes(`signedAt: "${signedAt}"`)) return
+function assertLoadedCanaryIsCurrent(
+  stored: CanaryState,
+  loadedSignedAt: string
+): void {
+  if (stored.signedAt === loadedSignedAt) return
   throw new Error(
     [
-      "lib/canary/canary.ts changed after this renewal loaded it; another renewal probably finished meanwhile.",
+      `${canaryStatePath} changed after this renewal loaded it: signedAt is ${stored.signedAt}, not ${loadedSignedAt}.`,
       "  Re-run renew so it starts from the current statement. The card was not asked to sign anything.",
     ].join("\n")
   )
@@ -699,16 +656,16 @@ function assertLoadedCanaryIsCurrent(source: string, signedAt: string): void {
 async function assertUnchangedSinceRead(
   paths: OutputPaths,
   statement: string | undefined,
-  canaryModuleSource: string
+  stateSource: string
 ): Promise<void> {
-  const current = existsSync(paths.statement)
-    ? await readFile(paths.statement, "utf8")
-    : undefined
-  const moduleSource = await readFile(paths.canaryModule, "utf8")
-  if (current === statement && moduleSource === canaryModuleSource) return
+  if (
+    (await readOptionalFile(paths.statement)) === statement &&
+    (await readFile(paths.canaryState, "utf8")) === stateSource
+  )
+    return
   throw new Error(
     [
-      "public/canary.asc or lib/canary/canary.ts changed while this renewal was signing.",
+      `public/canary.asc or ${canaryStatePath} changed while this renewal was signing.`,
       "  Nothing was written; the new signatures chain to a statement that is no longer current.",
       "  Re-run renew.",
     ].join("\n")
@@ -749,7 +706,7 @@ async function assertKeyIdentity(
   publicKey: string,
   deps: RenewDeps
 ): Promise<void> {
-  const expected = `${canary.name} <${canary.email}>`
+  const expected = canary.userId
   const primaryUserId = await deps.primaryUserIdFromPublicKey(publicKey)
   if (primaryUserId === expected) {
     return
@@ -874,10 +831,10 @@ async function assertArchivable(
       throw new Error(
         [
           `public/canary/${name} already holds different content; refusing to overwrite archived history.`,
-          `  It differs from the file this run would archive there, and lib/canary/canary.ts still`,
+          `  It differs from the file this run would archive there, and ${canaryStatePath} still`,
           `  names ${canary.signedOn} as the published statement.`,
           "  Either the archived file was edited, or a renewal replaced public/canary.asc",
-          "  without lib/canary/canary.ts following it.",
+          `  without ${canaryStatePath} following it.`,
           `  Compare the two, put the ${canary.signedOn} pair back under public/canary/,`,
           "  then re-run renew.",
         ].join("\n")
@@ -886,13 +843,7 @@ async function assertArchivable(
   }
 }
 
-async function discardStaged(paths: readonly string[]): Promise<void> {
-  for (const path of paths) {
-    await rm(path, { force: true })
-  }
-}
-
-async function discardBackups(paths: readonly string[]): Promise<void> {
+async function removeAll(paths: readonly string[]): Promise<void> {
   for (const path of paths) {
     await rm(path, { force: true })
   }
@@ -974,7 +925,7 @@ async function abortCommit(
   cause: unknown
 ): Promise<Error> {
   const stranded = await rollbackDisplaced(displaced)
-  await discardStaged(staged)
+  await removeAll(staged)
   return failedCommitError(failedPath, displaced, stranded, cause)
 }
 
@@ -993,7 +944,7 @@ async function commitWrites(writes: readonly PendingWrite[]): Promise<void> {
       staged.push(stagedPath)
     }
   } catch (error) {
-    await discardStaged(staged)
+    await removeAll(staged)
     throw error
   }
 
@@ -1001,7 +952,7 @@ async function commitWrites(writes: readonly PendingWrite[]): Promise<void> {
     .map((write) => `${write.path}${backupSuffix}`)
     .filter((path) => lstatSync(path, { throwIfNoEntry: false }) !== undefined)
   if (occupied.length > 0) {
-    await discardStaged(staged)
+    await removeAll(staged)
     throw new Error(
       [
         `A ${backupSuffix} copy appeared beside an output during this renewal:`,
@@ -1041,101 +992,9 @@ async function commitWrites(writes: readonly PendingWrite[]): Promise<void> {
     }
   }
 
-  await discardBackups(
+  await removeAll(
     displaced
       .map((entry) => entry.backupPath)
       .filter((path) => path !== undefined)
   )
-}
-
-async function writeCanaryFiles(fields: {
-  readonly mailHref: string
-  readonly mailFingerprint: string
-  readonly signaturePolicy: SignaturePolicy | undefined
-  readonly formatCanaryModule: RenewDeps["formatCanaryModule"]
-  readonly canaryModuleSource: string
-  readonly paths: OutputPaths
-  readonly rehearsed: RehearsedOutputs
-  readonly publicKey: string
-  readonly signedStatement: string
-  readonly securityTxt: string
-  readonly fingerprint: string
-  readonly priorFingerprints: readonly string[]
-  readonly signedOn: string
-  readonly signedAt: string
-  readonly renewBy: string
-  readonly moneroBlockHeight: number
-  readonly moneroBlockHash: string
-  readonly previousStatementHash?: string
-  readonly archive: readonly PendingWrite[]
-}): Promise<void> {
-  const paths = fields.paths
-  const algorithm = fields.rehearsed.algorithm
-
-  await assertArchivable(fields.archive)
-
-  const readme = patchReadmeProofDate(
-    patchReadmeBadge(
-      fields.rehearsed.readmeSource,
-      buildRenewByBadge({
-        renewBy: fields.renewBy,
-        siteOrigin: canary.siteOrigin,
-        statementHref: canary.statementHref,
-      })
-    ),
-    buildReadmeProofDate({
-      moneroBlockHeight: fields.moneroBlockHeight,
-      moneroBlockHash: fields.moneroBlockHash,
-    })
-  )
-
-  const source = patchCanarySource(fields.canaryModuleSource, {
-    fingerprint: fields.fingerprint,
-    priorFingerprints: fields.priorFingerprints,
-    algorithm,
-    signedOn: fields.signedOn,
-    signedAt: fields.signedAt,
-    renewBy: fields.renewBy,
-    moneroBlockHeight: fields.moneroBlockHeight,
-    moneroBlockHash: fields.moneroBlockHash,
-    previousStatementHash: fields.previousStatementHash ?? null,
-  })
-  const formatted = await fields.formatCanaryModule(source, paths.canaryModule)
-
-  const signature = {
-    mailFingerprint: fields.mailFingerprint,
-    signingFingerprint: fields.fingerprint,
-    siteOrigin: canary.siteOrigin,
-    policy: fields.signaturePolicy,
-  }
-
-  await commitWrites([
-    ...fields.archive,
-    { path: paths.publicKey, data: fields.publicKey },
-    { path: paths.statement, data: fields.signedStatement },
-    { path: paths.securityTxt, data: fields.securityTxt },
-    {
-      path: paths.securityPolicy,
-      data: buildSecurityPolicy({
-        name: canary.name,
-        email: canary.email,
-        fingerprint: fields.mailFingerprint,
-        siteOrigin: canary.siteOrigin,
-        publicKeyHref: fields.mailHref,
-        statementHref: canary.statementHref,
-      }),
-    },
-    { path: paths.wkdKey, data: fields.rehearsed.wkdKey },
-    { path: paths.wkdPolicy, data: buildWkdPolicy(canary.email) },
-    {
-      path: paths.signatureText,
-      data: buildEmailSignatureText(signature),
-    },
-    {
-      path: paths.signatureHtml,
-      data: buildEmailSignatureHtml(signature),
-    },
-    { path: paths.readme, data: readme },
-    { path: paths.canaryModule, data: formatted },
-  ])
 }

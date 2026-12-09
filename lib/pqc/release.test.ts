@@ -11,7 +11,7 @@ vi.mock("node:timers/promises", { spy: true })
 
 const path = "/crypto/policy/1.json"
 const bytes = new TextEncoder().encode("frozen bytes")
-const expected = { read: async () => bytes }
+const expected = { read: () => Promise.resolve(bytes) }
 
 function ok(content: Uint8Array = bytes, type = "application/json") {
   return new Response(Buffer.from(content), {
@@ -21,7 +21,9 @@ function ok(content: Uint8Array = bytes, type = "application/json") {
 
 describe("published release reads", () => {
   it("restarts the comparison after propagation, checking both representations", async () => {
-    const request = vi.fn(async (_path: string, _accept: string) => ok())
+    const request = vi.fn((_path: string, _accept: string) =>
+      Promise.resolve(ok())
+    )
     request.mockResolvedValueOnce(new Response(null, { status: 404 }))
     const wait = vi.fn(async () => {})
     const pending = vi.fn(() => true)
@@ -44,7 +46,7 @@ describe("published release reads", () => {
     const stderr = vi
       .spyOn(process.stderr, "write")
       .mockImplementation(() => true)
-    const request = vi.fn(async () => ok())
+    const request = vi.fn(() => Promise.resolve(ok()))
     request.mockResolvedValueOnce(new Response(null, { status: 503 }))
     expect(
       await awaitRelease(() => releaseReader(expected, request).read(path))
@@ -54,8 +56,10 @@ describe("published release reads", () => {
   })
 
   it("rejects a mixed deployment or transformed markdown representation", async () => {
-    const request = vi.fn(async (_path: string, accept: string) =>
-      ok(accept === "text/markdown" ? Uint8Array.of(42) : bytes)
+    const request = vi.fn((_path: string, accept: string) =>
+      Promise.resolve(
+        ok(accept === "text/markdown" ? Uint8Array.of(42) : bytes)
+      )
     )
     const wait = vi.fn(async () => {})
     await expect(
@@ -82,27 +86,27 @@ describe("published release reads", () => {
     [() => ok(bytes.subarray(0, 3)), "truncated"],
   ] as const)("identifies a failed transfer", async (response, reason) => {
     await expect(
-      releaseReader(expected, async () => response()).read(path)
+      releaseReader(expected, () => Promise.resolve(response())).read(path)
     ).rejects.toThrow(reason)
   })
 
   it("accepts the binary WKD key in both representations", async () => {
-    const reader = releaseReader(expected, async () =>
-      ok(bytes, "application/octet-stream")
+    const reader = releaseReader(expected, () =>
+      Promise.resolve(ok(bytes, "application/octet-stream"))
     )
     expect(await reader.read("/.well-known/openpgpkey/hu/key")).toEqual(bytes)
   })
 
   it("refuses immutable caching on a sidecar reused across renewals", async () => {
-    const reader = releaseReader(
-      expected,
-      async () =>
+    const reader = releaseReader(expected, () =>
+      Promise.resolve(
         new Response(bytes, {
           headers: {
             "content-type": "application/pgp-signature",
             "cache-control": "public, max-age=31536000, immutable",
           },
         })
+      )
     )
     await expect(
       reader.read("/crypto/signatures/canary.asc.key.sig")
@@ -110,9 +114,11 @@ describe("published release reads", () => {
   })
 
   it("requires the next epoch to be absent in both representations", async () => {
-    const absent = { read: async () => undefined }
-    const reader = releaseReader(absent, async (_path, accept) =>
-      accept === "*/*" ? new Response(null, { status: 404 }) : ok()
+    const absent = { read: () => Promise.resolve(undefined) }
+    const reader = releaseReader(absent, (_path, accept) =>
+      Promise.resolve(
+        accept === "*/*" ? new Response(null, { status: 404 }) : ok()
+      )
     )
     await expect(reader.read(path)).rejects.toThrow(
       "unexpected published epoch"
@@ -128,7 +134,7 @@ describe("release limits and representation headers", () => {
   ])(
     "caches a successful comparison of %s under both Accept headers",
     async (file, type) => {
-      const request = vi.fn(async () => ok(bytes, type))
+      const request = vi.fn(() => Promise.resolve(ok(bytes, type)))
       const reader = releaseReader(expected, request)
       expect(await reader.read(file)).toEqual(bytes)
       expect(await reader.read(file)).toEqual(bytes)
@@ -144,10 +150,10 @@ describe("release limits and representation headers", () => {
     ["max-age=0, must-revalidate, stale-while-revalidate=10", false],
     ["public, max-age=0, must-revalidate", true],
   ] as const)("checks sidecar cache policy %s", async (cache, accepted) => {
-    const reader = releaseReader(expected, async () => {
+    const reader = releaseReader(expected, () => {
       const response = ok(bytes, "application/pgp-signature")
       if (cache !== undefined) response.headers.set("cache-control", cache)
-      return response
+      return Promise.resolve(response)
     })
     const read = reader.read("/crypto/signatures/artifact.sig")
     if (accepted) expect(await read).toEqual(bytes)
@@ -155,17 +161,24 @@ describe("release limits and representation headers", () => {
   })
 
   it("distinguishes an empty response from an absent path", async () => {
-    const reader = releaseReader(
-      expected,
-      async () =>
-        new Response(null, { headers: { "content-type": "application/json" } })
+    const reader = releaseReader(expected, () =>
+      Promise.resolve(
+        new Response(null, {
+          headers: { "content-type": "application/json" },
+        })
+      )
     )
     await expect(reader.read(path)).rejects.toThrow("empty response")
   })
 
   it("stops before requesting a path beyond the path budget", async () => {
-    const request = vi.fn(async () => new Response(null, { status: 404 }))
-    const reader = releaseReader({ read: async () => undefined }, request)
+    const request = vi.fn(() =>
+      Promise.resolve(new Response(null, { status: 404 }))
+    )
+    const reader = releaseReader(
+      { read: () => Promise.resolve(undefined) },
+      request
+    )
     for (let i = 0; i < 256; i++) await reader.read(`/crypto/policy/${i}.json`)
     await expect(reader.read("/crypto/policy/256.json")).rejects.toThrow(
       "budget"
@@ -174,9 +187,9 @@ describe("release limits and representation headers", () => {
   })
 
   it("rejects expected bytes over the budget before a network read", async () => {
-    const request = vi.fn(async () => ok())
+    const request = vi.fn(() => Promise.resolve(ok()))
     const reader = releaseReader(
-      { read: async () => new Uint8Array(32 * 1024 * 1024 + 1) },
+      { read: () => Promise.resolve(new Uint8Array(32 * 1024 * 1024 + 1)) },
       request
     )
     await expect(reader.read(path)).rejects.toThrow("budget")
@@ -193,7 +206,7 @@ describe("release acceptance", () => {
     pin,
     now: new Date(),
     checker: sopChecker(),
-    request: async () => ok(bytes, "application/pgp-keys"),
+    request: () => Promise.resolve(ok(bytes, "application/pgp-keys")),
   }
   const authenticated: policy.Evaluation = {
     status: "authenticated",
@@ -213,8 +226,8 @@ describe("release acceptance", () => {
     await expect(
       verifyRelease({
         ...input,
-        expected: { read: async () => undefined },
-        request: async () => new Response(null, { status: 404 }),
+        expected: { read: () => Promise.resolve(undefined) },
+        request: () => Promise.resolve(new Response(null, { status: 404 })),
       })
     ).rejects.toThrow("missing release certificate")
     expect(evaluate).not.toHaveBeenCalled()

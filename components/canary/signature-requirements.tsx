@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from "react"
 
 import type { IdentityRole, ParsedPolicy } from "@/lib/pqc/policy"
 import { type SignatureForm, securitySummary } from "@/lib/pqc/summary"
+import { proseClass } from "@/components/prose"
 
 type Requirement = {
   readonly role: IdentityRole
@@ -15,7 +16,6 @@ type Requirement = {
   readonly verifiers: ReadonlyArray<string>
 }
 
-const prose = "font-display text-[0.92rem] leading-[1.6] text-pretty"
 const linkClass = "link inline-flex min-h-6 items-center"
 
 function form(signature: SignatureForm, algorithm: string): string {
@@ -68,7 +68,7 @@ function Covers({
 }): ReactElement {
   if (requirement.signature === "clearsignature") {
     return (
-      <p className={prose}>
+      <p className={proseClass}>
         it covers the statement text between the armor headers and{" "}
         <code>-----BEGIN PGP SIGNATURE-----</code>, after the canonicalisation
         of{" "}
@@ -84,7 +84,7 @@ function Covers({
     )
   }
   return (
-    <p className={prose}>
+    <p className={proseClass}>
       it covers every byte of <code>{file}</code> as published, from{" "}
       <code>-----BEGIN PGP SIGNED MESSAGE-----</code> to{" "}
       <code>-----END PGP SIGNATURE-----</code>, the classical signature
@@ -128,7 +128,7 @@ export function SignatureRequirements({
 
   return (
     <figure className="mt-10 flex flex-col gap-4">
-      <figcaption className="font-display text-[0.92rem] leading-[1.7] text-pretty">
+      <figcaption className={proseClass}>
         under the {policy.policy.phase} policy, epoch{" "}
         {String(policy.policy.epoch)}, <code>{file}</code> needs{" "}
         <strong>{String(requirements.length)} signatures</strong>, checked in{" "}
@@ -154,7 +154,7 @@ export function SignatureRequirements({
                 <span className="sr-only">fingerprint </span>
                 {requirement.fingerprint}
               </p>
-              <p className={prose}>
+              <p className={proseClass}>
                 {requirement.form}. checked with{" "}
                 <Verifiers names={requirement.verifiers} />.
               </p>
@@ -169,7 +169,7 @@ export function SignatureRequirements({
           </div>
         ))}
       </dl>
-      <p className={`${prose} text-muted`}>
+      <p className={`${proseClass} text-muted`}>
         these are not independent checks. the post-quantum signatures cover the
         whole published file, classical signature included, and every one of
         them rests on this site&apos;s origin until you compare the policy

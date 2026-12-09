@@ -3,14 +3,16 @@
   "description": [
     "This file stays at the repository root; Renovate ignores nested copies without error.",
     "Match paths are repository-root-relative and move with their targets; a stale path selects nothing without failing.",
-    "A release is proposed 7 days after publication; a vulnerability fix is proposed at once. Nothing automerges: main admits only the owner's signed commits, so the owner lands every update (docs/deployment.md).",
-    "The shared preset is pinned to the openbunny/.github commit dco.yml calls (v0.3.0); Renovate fetches a preset at the ref after '#', and a commit cannot move. What it already sets is not repeated here: dependencyDashboard, timezone, schedule, the three concurrency limits, rangeStrategy, and github-actions digest pinning. Only what differs from it or adds to it appears below."
+    "A release is proposed 2 days after publication; a vulnerability fix is proposed at once. Nothing automerges: main admits only the owner's signed commits, so the owner lands every update (docs/deployment.md).",
+    "The shared preset is pinned to the openbunny/.github commit dco.yml calls (v0.4.0); Renovate fetches a preset at the ref after '#', and a commit cannot move. What it already sets is not repeated here: dependencyDashboard, timezone, the three concurrency limits, rangeStrategy, and github-actions digest pinning. Only what differs from it or adds to it appears below.",
+    "schedule replaces the preset's \"before 6am\" so every run of the 8-hourly workflow (.github/workflows/renovate.yml) may act; lockFileMaintenance keeps its own monthly window."
   ],
   "extends": [
-    "github>openbunny/.github#2050692900f7dcd883e416ebee37a1b97b119203"
+    "github>openbunny/.github#3c9b0fe1e1ca315f622e3083f8019a6b15f0617a"
   ],
   "labels": ["dependencies"],
-  "minimumReleaseAge": "7 days",
+  "schedule": ["at any time"],
+  "minimumReleaseAge": "2 days",
   "internalChecksFilter": "strict",
   "platformCommit": "enabled",
   "ignorePaths": ["**/node_modules/**", "**/bower_components/**"],
@@ -30,21 +32,6 @@
       "description": "Overrides every automerge the shared preset sets, github-actions digest updates included.",
       "matchPackageNames": ["*"],
       "automerge": false
-    },
-    {
-      "description": [
-        "HOLDBACK: the ubuntu runner label stays on 24.04.",
-        "ubuntu-26.04 is generally available, but actionlint recognises it in no release, not",
-        "1.7.12 and not on its main branch, and reports it as unknown for every job that names",
-        "it. workflow-policy.yml runs `just actions-check`, which runs actionlint, so the move",
-        "is red with no upgrade available. Listing the label under self-hosted-runner.labels in",
-        "an actionlint.yaml would silence that only by calling a GitHub-hosted runner",
-        "self-hosted. ubuntu-24.04 is still fully supported. Same hold as openbunny/theme.",
-        "Closes when: actionlint ships a release that recognises ubuntu-26.04."
-      ],
-      "matchDatasources": ["github-runners"],
-      "matchPackageNames": ["ubuntu"],
-      "allowedVersions": "<26"
     },
     {
       "description": [
@@ -68,15 +55,5 @@
   ],
   "nix": {
     "enabled": true
-  },
-  "customManagers": [
-    {
-      "customType": "regex",
-      "description": "The minimatch@>=7 override in package.json: the bun manager skips a selector key as invalid-name, so the security pin would never move.",
-      "managerFilePatterns": ["/^package\\.json$/"],
-      "matchStrings": ["\"minimatch@>=7\": \"(?<currentValue>[^\"]+)\""],
-      "datasourceTemplate": "npm",
-      "depNameTemplate": "minimatch"
-    }
-  ]
+  }
 }

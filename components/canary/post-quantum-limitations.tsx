@@ -1,6 +1,7 @@
 import type { ReactElement } from "react"
 
 import type { TrustPolicy } from "@/lib/pqc/policy"
+import { proseClass } from "@/components/prose"
 
 export function postQuantumLimitations(
   policy: TrustPolicy
@@ -23,7 +24,9 @@ export function PostQuantumLimitations({
   readonly policy: TrustPolicy
 }): ReactElement {
   return (
-    <ul className="flex list-disc flex-col gap-2 pl-5 font-display text-[0.92rem] leading-[1.7] text-pretty marker:text-muted">
+    <ul
+      className={`flex list-disc flex-col gap-2 pl-5 ${proseClass} marker:text-muted`}
+    >
       {postQuantumLimitations(policy).map((item) => (
         <li key={item}>{item}</li>
       ))}

@@ -3,6 +3,7 @@ import type { ReactElement } from "react"
 import { blockHashPrefix } from "@/lib/canary/block-hash"
 import { formatBlockHeight } from "@/lib/canary/proof-of-date"
 import { formatLongDateTime } from "@/lib/iso-date"
+import { proseClass } from "@/components/prose"
 
 const VIEW_WIDTH = 360
 
@@ -112,7 +113,7 @@ export function ProofOfDateChain({
           <time dateTime={signedAt}>{formatLongDateTime(signedAt)}</time>
         </dd>
       </dl>
-      <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
+      <p className={proseClass}>
         the statement quotes the hash of block {height}. a hash does not exist
         before its block is mined. the statement was signed after that block
         existed.

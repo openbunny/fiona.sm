@@ -6,14 +6,14 @@
   outputs =
     { nixpkgs, ... }:
     let
+      inherit (nixpkgs) lib;
       systems = [
         "aarch64-darwin"
         "x86_64-linux"
       ];
-      forEachSystem = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+      forEachSystem = f: lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
 
       bunVersion = (builtins.fromJSON (builtins.readFile ./package.json)).engines.bun;
-      # Release archives for an engines.bun that nixpkgs has not packaged yet.
       bunReleases."1.4.5" = {
         aarch64-darwin = {
           asset = "bun-darwin-aarch64";
@@ -47,29 +47,31 @@
             };
           });
 
-      gateTools = pkgs: [
+      bunTools = pkgs: [
         (bunFor pkgs)
         pkgs.nodejs
+      ];
+
+      sourceGateTools = pkgs: [
         pkgs.just
         pkgs.typos
         pkgs.renovate
         pkgs.semgrep
         pkgs.osv-scanner
         pkgs.gitleaks
-        pkgs.lychee
+        pkgs.editorconfig-checker
+        pkgs.dnscontrol
+        pkgs.typstyle
+      ];
+
+      workflowPolicyTools = pkgs: [
         pkgs.actionlint
         pkgs.pinact
         pkgs.zizmor
         pkgs.act
-        pkgs.editorconfig-checker
-        # `act -n` in `just actions-events` needs a Docker daemon; colima
-        # runs one in a Linux VM (`colima start`, `colima stop`).
-        pkgs.colima
         pkgs.docker-client
       ];
 
-      # Cloudflare's CLI for zone, bot and certificate settings, which
-      # wrangler and cloudflared do not cover (docs/cloudflare-todo.md).
       gnupgFor =
         pkgs:
         pkgs.gnupg.overrideAttrs (old: {
@@ -97,27 +99,38 @@
           makeBinaryWrapper ${pkgs.bash}/bin/bash "$out/bin/sh" --add-flags "--noprofile --norc --posix"
         '';
 
-      opsTools = pkgs: [
-        pkgs.cf
-        (gnupgFor pkgs)
-        (if pkgs.stdenv.hostPlatform.isDarwin then pkgs.pinentry_mac else pkgs.pinentry-curses)
-        pkgs.yubikey-manager
-        pkgs.openssh
-        pkgs.git
+      coreTools = pkgs: [
         (bashFor pkgs)
         pkgs.coreutils
         pkgs.gnugrep
         pkgs.gnused
-        pkgs.gnutar
-        pkgs.gawk
         pkgs.findutils
-        pkgs.diffutils
-        pkgs.perl
-        pkgs.curl
-        pkgs.cacert
-        pkgs.python3
-        pkgs.bind.dnsutils
       ];
+
+      pinentryFor =
+        pkgs: if pkgs.stdenv.hostPlatform.isDarwin then pkgs.pinentry_mac else pkgs.pinentry-curses;
+
+      opsTools =
+        pkgs:
+        coreTools pkgs
+        ++ [
+          # Cloudflare's CLI for zone, bot and certificate settings, which
+          # wrangler and cloudflared do not cover (docs/cloudflare.md).
+          pkgs.cf
+          (gnupgFor pkgs)
+          (pinentryFor pkgs)
+          pkgs.yubikey-manager
+          pkgs.openssh
+          pkgs.git
+          pkgs.gnutar
+          pkgs.gawk
+          pkgs.diffutils
+          pkgs.perl
+          pkgs.curl
+          pkgs.cacert
+          pkgs.python3
+          pkgs.bind.dnsutils
+        ];
 
       # Commands docs/adding-a-post.md and docs/architecture.md run.
       authoringTools = pkgs: [
@@ -127,6 +140,17 @@
         pkgs.exiftool
         pkgs.gifsicle
         pkgs.ripgrep
+      ];
+
+      typstFor =
+        pkgs:
+        lib.throwIfNot (
+          pkgs.typst.version == "0.15.1"
+        ) "flake.nix: cv/ needs typst 0.15.1; nixpkgs has ${pkgs.typst.version}" pkgs.typst;
+
+      cvTools = pkgs: [
+        (typstFor pkgs)
+        pkgs.verapdf
       ];
 
       # nixpkgs' marksman runs on a .NET runtime that propagates a Darwin
@@ -172,12 +196,25 @@
         pkgs.shellcheck
         pkgs.taplo
         pkgs.nixd
+        pkgs.tinymist
       ];
 
       nixTools = pkgs: [
         pkgs.nixfmt
         pkgs.deadnix
         pkgs.statix
+      ];
+
+      # The ossl bindings run bindgen, which needs libclang.
+      pqcNativeBuildInputs = pkgs: [
+        pkgs.pkg-config
+        pkgs.rustPlatform.bindgenHook
+      ];
+
+      # sqlite: sequoia-sop links Sequoia's cert store.
+      pqcBuildInputs = pkgs: [
+        pkgs.openssl
+        pkgs.sqlite
       ];
 
       pqcOpenpgpFor =
@@ -187,16 +224,8 @@
           version = "0.1.0";
           src = ./tools/pqc-openpgp;
           cargoLock.lockFile = ./tools/pqc-openpgp/Cargo.lock;
-          # The ossl bindings run bindgen, which needs libclang.
-          nativeBuildInputs = [
-            pkgs.pkg-config
-            pkgs.rustPlatform.bindgenHook
-          ];
-          # sqlite: sequoia-sop links Sequoia's cert store.
-          buildInputs = [
-            pkgs.openssl
-            pkgs.sqlite
-          ];
+          nativeBuildInputs = pqcNativeBuildInputs pkgs;
+          buildInputs = pqcBuildInputs pkgs;
           env.OPENSSL_NO_VENDOR = "1";
           # The build directory is random on Darwin; keep it out of the binary.
           preBuild = ''
@@ -207,21 +236,23 @@
       # pqc-openpgp also installs the two independent SOP verifiers from its
       # Cargo.lock: rsopv (rPGP over RustCrypto, verification subset only)
       # and sqop (Sequoia over OpenSSL).
-      pqcTools = pkgs: [
-        (pqcOpenpgpFor pkgs)
-        pkgs.cargo
-        pkgs.rustc
-        pkgs.rustfmt
-        pkgs.clippy
-        pkgs.rust-analyzer
-        pkgs.pkg-config
-        pkgs.rustPlatform.bindgenHook
-        pkgs.openssl
-        pkgs.sqlite
-        pkgs.jq
-        # Drives the ceremony's password prompts in the integration test.
-        pkgs.expect
-      ];
+      pqcTools =
+        pkgs:
+        [
+          (pqcOpenpgpFor pkgs)
+          pkgs.cargo
+          pkgs.rustc
+          pkgs.rustfmt
+          pkgs.clippy
+          pkgs.rust-analyzer
+        ]
+        ++ pqcNativeBuildInputs pkgs
+        ++ pqcBuildInputs pkgs
+        ++ [
+          pkgs.jq
+          # Drives the ceremony's password prompts in the integration test.
+          pkgs.expect
+        ];
 
       browserFor =
         pkgs:
@@ -255,11 +286,20 @@
           chromium_headless_shell-1255 = shell;
         };
 
-      projectTools =
+      developmentTools =
         pkgs:
-        gateTools pkgs
+        bunTools pkgs
+        ++ sourceGateTools pkgs
+        ++ workflowPolicyTools pkgs
+        ++ [
+          pkgs.lychee
+          # `act -n` in `just actions-events` needs a Docker daemon; colima
+          # runs one in a Linux VM (`colima start`, `colima stop`).
+          pkgs.colima
+        ]
         ++ opsTools pkgs
         ++ authoringTools pkgs
+        ++ cvTools pkgs
         ++ pqcTools pkgs
         ++ [
           pkgs.stdenv.cc
@@ -267,28 +307,18 @@
           pkgs.file
           pkgs.which
           pkgs.unzip
-          pkgs.taplo
-        ];
+        ]
+        ++ languageServers pkgs
+        ++ nixTools pkgs;
 
       withoutTests = drv: drv.overrideAttrs { doCheck = false; };
 
-      # `quality` matches `just ci-quality`. `gateTools` also carries the
-      # workflow-policy programs, so the source job must not reuse it.
       runnerFor =
         pkgs:
         { mode }:
         let
-          core = [
-            (bashFor pkgs)
-            pkgs.coreutils
-            pkgs.gnugrep
-            pkgs.gnused
-            pkgs.findutils
-          ];
-          bun = [
-            (bunFor pkgs)
-            pkgs.nodejs
-          ];
+          bun = bunTools pkgs;
+          core = coreTools pkgs;
           # `checks` runs both test suites; the runners carry the same
           # sources without them, so a fresh deploy build compiles only.
           crypto = [
@@ -296,21 +326,17 @@
             (withoutTests (pqcOpenpgpFor pkgs))
           ];
           tools = {
-            development = projectTools pkgs ++ languageServers pkgs ++ nixTools pkgs;
+            development = developmentTools pkgs;
+            # The programs `just ci-quality` runs.
             quality =
               bun
               ++ core
               ++ [
-                pkgs.just
                 pkgs.git
-                pkgs.typos
-                pkgs.renovate
-                pkgs.semgrep
-                pkgs.osv-scanner
-                pkgs.gitleaks
-                pkgs.editorconfig-checker
                 pkgs.taplo
-              ];
+                pkgs.lychee
+              ]
+              ++ sourceGateTools pkgs;
             browser =
               bun
               ++ core
@@ -343,56 +369,44 @@
                 pkgs.git
                 pkgs.gnutar
               ];
-            policy = core ++ [
-              pkgs.just
-              pkgs.git
-              pkgs.actionlint
-              pkgs.pinact
-              pkgs.zizmor
-              pkgs.act
-              pkgs.shellcheck
-              pkgs.docker-client
-            ];
+            policy =
+              core
+              ++ [
+                pkgs.just
+                pkgs.git
+                pkgs.shellcheck
+              ]
+              ++ workflowPolicyTools pkgs;
             renovate = core ++ [
               pkgs.git
               pkgs.renovate
             ];
           };
+          exports = {
+            development = {
+              FIONA_GNUPG = "1";
+              FIONA_PINENTRY = lib.getExe (pinentryFor pkgs);
+              FIONA_CARGO_VENDOR = pkgs.rustPlatform.importCargoLock {
+                lockFile = ./tools/pqc-openpgp/Cargo.lock;
+              };
+              PLAYWRIGHT_BROWSERS_PATH = browserFor pkgs;
+              GIT_SSH = "${pkgs.openssh}/bin/ssh";
+              # GIT_SSH_COMMAND outranks every core.sshCommand, which any
+              # checkout config can set and which itself outranks GIT_SSH,
+              # so GIT_SSH alone does not pin git's ssh client.
+              GIT_SSH_COMMAND = "${pkgs.openssh}/bin/ssh";
+            };
+            browser = {
+              FIONA_GNUPG = "1";
+              PLAYWRIGHT_BROWSERS_PATH = browserFor pkgs;
+            };
+            release.FIONA_GNUPG = "1";
+          };
           modeTools = tools.${mode} or (throw "flake.nix: unknown runner mode ${mode}");
-          callsGnupg = mode == "development" || mode == "browser" || mode == "release";
-          prelude =
-            if mode == "development" then
-              ''
-                export FIONA_GNUPG=1
-                export FIONA_PINENTRY=${
-                  if pkgs.stdenv.hostPlatform.isDarwin then
-                    "${pkgs.pinentry_mac}/bin/pinentry-mac"
-                  else
-                    "${pkgs.pinentry-curses}/bin/pinentry"
-                }
-                export FIONA_CARGO_VENDOR=${
-                  pkgs.rustPlatform.importCargoLock { lockFile = ./tools/pqc-openpgp/Cargo.lock; }
-                }
-                export PLAYWRIGHT_BROWSERS_PATH=${browserFor pkgs}
-                export GIT_SSH=${pkgs.openssh}/bin/ssh
-                # GIT_SSH_COMMAND outranks every core.sshCommand, which any
-                # checkout config can set and which itself outranks GIT_SSH,
-                # so GIT_SSH alone does not pin git's ssh client.
-                export GIT_SSH_COMMAND=${pkgs.openssh}/bin/ssh
-              ''
-            else if mode == "browser" then
-              ''
-                export FIONA_GNUPG=1
-                export PLAYWRIGHT_BROWSERS_PATH=${browserFor pkgs}
-                unset FIONA_PINENTRY FIONA_CARGO_VENDOR GIT_SSH GIT_SSH_COMMAND
-              ''
-            else if callsGnupg then
-              ''
-                export FIONA_GNUPG=1
-                unset FIONA_PINENTRY FIONA_CARGO_VENDOR PLAYWRIGHT_BROWSERS_PATH GIT_SSH GIT_SSH_COMMAND
-              ''
-            else
-              "unset FIONA_GNUPG FIONA_PINENTRY FIONA_CARGO_VENDOR PLAYWRIGHT_BROWSERS_PATH GIT_SSH GIT_SSH_COMMAND";
+          modeExports = exports.${mode} or { };
+          unexported = lib.subtractLists (builtins.attrNames modeExports) (
+            builtins.attrNames exports.development
+          );
         in
         pkgs.writeTextFile {
           name = "fiona-run";
@@ -402,9 +416,10 @@
           text = ''
             #!${pkgs.bash}/bin/bash -p
             set -euo pipefail
-            export PATH=${pkgs.lib.makeBinPath modeTools}
+            export PATH=${lib.makeBinPath modeTools}
             export SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt
-            ${prelude}
+            ${lib.concatLines (lib.mapAttrsToList (name: value: "export ${name}=${value}") modeExports)}
+            ${lib.optionalString (unexported != [ ]) "unset ${toString unexported}"}
             ${builtins.readFile ./scripts/project-environment.sh}
           '';
         };
@@ -412,11 +427,7 @@
       shellFor =
         pkgs:
         pkgs.mkShell {
-          packages =
-            projectTools pkgs
-            ++ languageServers pkgs
-            ++ nixTools pkgs
-            ++ [ (runnerFor pkgs { mode = "development"; }) ];
+          packages = developmentTools pkgs ++ [ (runnerFor pkgs { mode = "development"; }) ];
           PLAYWRIGHT_BROWSERS_PATH = browserFor pkgs;
           OPENSSL_NO_VENDOR = "1";
         };
@@ -435,14 +446,8 @@
         deploy-runner = runnerFor pkgs { mode = "deploy"; };
         policy-runner = runnerFor pkgs { mode = "policy"; };
         renovate-runner = runnerFor pkgs { mode = "renovate"; };
-        pqc-openpgp = pqcOpenpgpFor pkgs;
-        gnupg = gnupgFor pkgs;
       });
 
-      # Building pqc-interop runs `cargo test`: the RFC 9980 interop suite
-      # drives rPGP and Sequoia through the `sop` library interface with
-      # TEST-ONLY keys generated in the sandbox, no network and no YubiKey.
-      # Building gnupg runs upstream's suite against the pinned 2.5.24.
       checks = forEachSystem (pkgs: {
         pqc-interop = pqcOpenpgpFor pkgs;
         gnupg = gnupgFor pkgs;

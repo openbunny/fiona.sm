@@ -1,6 +1,12 @@
 import type { MathJaxNewcmFont } from "@mathjax/mathjax-newcm-font/js/svg.js"
 import type { LiteElement } from "@mathjax/src/js/adaptors/lite/Element.js"
-import type { LiteAdaptor } from "@mathjax/src/js/adaptors/liteAdaptor.js"
+import type {
+  LiteAdaptor,
+  liteAdaptor,
+} from "@mathjax/src/js/adaptors/liteAdaptor.js"
+import type { RegisterHTMLHandler } from "@mathjax/src/js/handlers/html.js"
+import type { TeX } from "@mathjax/src/js/input/tex.js"
+import type { SVG } from "@mathjax/src/js/output/svg.js"
 import { type ReactElement, cache } from "react"
 
 type MathDocument = {
@@ -9,6 +15,18 @@ type MathDocument = {
     font: { loadDynamicFilesSync(): void }
     fontCache: { cache: ReadonlyMap<string, string> }
   }
+}
+
+type MathJax = {
+  asyncLoad: (name: string) => unknown
+  asyncIsSynchronous: boolean
+  document(
+    root: string,
+    options: {
+      InputJax: TeX<unknown, unknown, unknown>
+      OutputJax: SVG<unknown, unknown, unknown>
+    }
+  ): MathDocument
 }
 
 type Engine = {
@@ -23,11 +41,21 @@ function mathEngine(): Engine {
   const load = process
     .getBuiltinModule("node:module")
     .createRequire(`${process.cwd()}/package.json`)
-  const { mathjax } = load("@mathjax/src/js/mathjax.js")
-  const { TeX } = load("@mathjax/src/js/input/tex.js")
-  const { SVG } = load("@mathjax/src/js/output/svg.js")
-  const { liteAdaptor } = load("@mathjax/src/js/adaptors/liteAdaptor.js")
-  const { RegisterHTMLHandler } = load("@mathjax/src/js/handlers/html.js")
+  const { mathjax } = load("@mathjax/src/js/mathjax.js") as {
+    mathjax: MathJax
+  }
+  const { TeX: TexInput } = load("@mathjax/src/js/input/tex.js") as {
+    TeX: typeof TeX
+  }
+  const { SVG: SvgOutput } = load("@mathjax/src/js/output/svg.js") as {
+    SVG: typeof SVG
+  }
+  const { liteAdaptor: createAdaptor } = load(
+    "@mathjax/src/js/adaptors/liteAdaptor.js"
+  ) as { liteAdaptor: typeof liteAdaptor }
+  const { RegisterHTMLHandler: registerHandler } = load(
+    "@mathjax/src/js/handlers/html.js"
+  ) as { RegisterHTMLHandler: typeof RegisterHTMLHandler }
   load("@mathjax/src/js/input/tex/base/BaseConfiguration.js")
   load("@mathjax/src/js/input/tex/ams/AmsConfiguration.js")
   const { MathJaxNewcmFont: fontData } = load(
@@ -35,16 +63,16 @@ function mathEngine(): Engine {
   ) as { MathJaxNewcmFont: typeof MathJaxNewcmFont }
   mathjax.asyncLoad = (name: string): unknown => load(name)
   mathjax.asyncIsSynchronous = true
-  const adaptor: LiteAdaptor = liteAdaptor()
-  RegisterHTMLHandler(adaptor)
-  const document: MathDocument = mathjax.document("", {
-    InputJax: new TeX({
+  const adaptor = createAdaptor()
+  registerHandler(adaptor)
+  const document = mathjax.document("", {
+    InputJax: new TexInput({
       packages: ["base", "ams"],
       formatError: (_jax: unknown, error: Error): never => {
         throw error
       },
     }),
-    OutputJax: new SVG({
+    OutputJax: new SvgOutput({
       fontData,
       fontCache: "global",
       linebreaks: { inline: false },
@@ -62,7 +90,16 @@ function escapeText(text: string): string {
     .replaceAll(">", "&gt;")
 }
 
-function exLength(value: string | null, tex: string): number {
+function attribute(
+  adaptor: LiteAdaptor,
+  element: LiteElement,
+  name: string
+): string | undefined {
+  const value: unknown = adaptor.getAttribute(element, name)
+  return typeof value === "string" ? value : undefined
+}
+
+function exLength(value: string | undefined, tex: string): number {
   const match = /^(-?[\d.]+)ex$/u.exec(value ?? "")
   if (!match?.[1] || !Number.isFinite(Number(match[1]))) {
     throw new Error(
@@ -77,13 +114,11 @@ function round(value: number): string {
 }
 
 function baselineAligned(adaptor: LiteAdaptor, svg: LiteElement, tex: string) {
-  const style = adaptor.getAttribute(svg, "style") ?? ""
+  const style = attribute(adaptor, svg, "style") ?? ""
   const shift = /^vertical-align: (-?[\d.]+)ex;$/u.exec(style)
   const depth = shift?.[1] ? -Number(shift[1]) : 0
-  const height = exLength(adaptor.getAttribute(svg, "height"), tex)
-  const box = (adaptor.getAttribute(svg, "viewBox") ?? "")
-    .split(" ")
-    .map(Number)
+  const height = exLength(attribute(adaptor, svg, "height"), tex)
+  const box = (attribute(adaptor, svg, "viewBox") ?? "").split(" ").map(Number)
   const [x, y, width, boxHeight] = box
   if (
     box.length !== 4 ||

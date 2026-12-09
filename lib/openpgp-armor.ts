@@ -9,6 +9,8 @@ import {
 } from "openpgp"
 import type { Key, KeyID } from "openpgp"
 
+import { toIsoInstant } from "@/lib/iso-date"
+
 const clearsignedBegin = "-----BEGIN PGP SIGNED MESSAGE-----"
 const signatureBegin = "-----BEGIN PGP SIGNATURE-----"
 const signatureEnd = "-----END PGP SIGNATURE-----"
@@ -19,8 +21,7 @@ const armorLineLength = 64
 const crc24Init = 0xb704ce
 const crc24Polynomial = 0x1864cfb
 
-// nosemgrep: ts-comment-not-kept -- the reject sets restate OpenPGP.js's defaults deliberately: without this, deleting them as no-ops would hand the
-// SHA-1 floor back to the library, and lib/openpgp-armor.test.ts pins it as this file's own contract against an upstream default loosening.
+// nosemgrep: ts-comment-not-kept -- both reject sets equal OpenPGP.js's defaults on purpose, so the SHA-1 floor lib/openpgp-armor.test.ts pins does not depend on an upstream default.
 const parserLimits = {
   maxDecompressedMessageSize: 4 * 1024 * 1024,
   ignoreMalformedPackets: false,
@@ -133,11 +134,11 @@ async function parsePublicKey(
   return { key, armored }
 }
 
-type VerifiedSignature = {
+export type VerifiedSignature = {
   readonly primaryFingerprint: string
   readonly signerFingerprint: string
   readonly signatureCreatedAt: string
-  readonly hashAlgorithm: number
+  readonly hashAlgorithm: enums.hash
 }
 
 function verifiedSigner(key: Key, keyID: KeyID) {
@@ -184,11 +185,12 @@ export async function verifyClearsignedBlock(
   await verifiedSignature.verified
   const signature = await verifiedSignature.signature
   const packet = signature.packets.at(0)
+  const hashAlgorithm = packet?.hashAlgorithm
   const created = packet?.created
   if (
     signature.packets.length !== 1 ||
-    !packet ||
-    packet.hashAlgorithm === null ||
+    hashAlgorithm === null ||
+    hashAlgorithm === undefined ||
     created === null ||
     created === undefined
   ) {
@@ -197,10 +199,10 @@ export async function verifyClearsignedBlock(
 
   return {
     ...verifiedSigner(key, verifiedSignature.keyID),
-    hashAlgorithm: packet.hashAlgorithm,
+    hashAlgorithm,
     cleartext: result.data,
     armored,
-    signatureCreatedAt: `${created.toISOString().slice(0, 19)}Z`,
+    signatureCreatedAt: toIsoInstant(created),
   }
 }
 
@@ -254,17 +256,6 @@ export async function verifyClearsigned(
   return cleartext
 }
 
-export async function verifiedClearsigned(
-  clearsigned: string,
-  armoredKey: string
-): Promise<{ cleartext: string; signatureCreatedAt: string }> {
-  const { cleartext, signatureCreatedAt } = await verifyClearsignedBlock(
-    clearsigned,
-    armoredKey
-  )
-  return { cleartext, signatureCreatedAt }
-}
-
 export async function clearsignedCleartext(
   clearsigned: string
 ): Promise<string> {
@@ -280,14 +271,6 @@ export async function clearsignedCleartext(
       config: parserLimits,
     })
   ).getText()
-}
-
-export async function verifiedClearsignedArmor(
-  clearsigned: string,
-  armoredKey: string
-): Promise<string> {
-  const { armored } = await verifyClearsignedBlock(clearsigned, armoredKey)
-  return armored
 }
 
 function crc24(bytes: Uint8Array): Uint8Array {
@@ -318,12 +301,24 @@ function armorBlock(label: string, bytes: Uint8Array): string {
   ].join("\n")
 }
 
+function withoutTrailingWhitespace(line: string): string {
+  return line.replace(/[ \t]+$/, "")
+}
+
 function dashEscaped(text: string): string {
   return text
     .split("\n")
-    .map((line) => line.replace(/[ \t]+$/, ""))
+    .map(withoutTrailingWhitespace)
     .map((line) => (/^(?:-|From )/.test(line) ? `- ${line}` : line))
     .join("\n")
+}
+
+export function asClearsignedBody(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .map(withoutTrailingWhitespace)
+    .join("\n")
+    .replace(/\n+$/, "")
 }
 
 async function hashHeader(signatureBytes: Uint8Array): Promise<string> {
@@ -341,12 +336,13 @@ async function hashHeader(signatureBytes: Uint8Array): Promise<string> {
 }
 
 export async function canonicalArmor(armored: string): Promise<string> {
-  const { type, text, data } = await unarmor(armored)
+  const block = await unarmor(armored)
+  const data: unknown = block.data
   if (!(data instanceof Uint8Array)) {
     throw new Error("OpenPGP armor did not decode to bytes")
   }
 
-  switch (type) {
+  switch (block.type) {
     case enums.armor.publicKey:
       return armorBlock("PUBLIC KEY BLOCK", data)
     case enums.armor.signed:
@@ -354,11 +350,13 @@ export async function canonicalArmor(armored: string): Promise<string> {
         clearsignedBegin,
         await hashHeader(data),
         "",
-        dashEscaped(text.replaceAll("\r\n", "\n")),
+        dashEscaped(block.text.replaceAll("\r\n", "\n")),
         armorBlock("SIGNATURE", data),
       ].join("\n")
+    case enums.armor.signature:
+      return armorBlock("SIGNATURE", data)
     default:
-      throw new Error(`Unsupported OpenPGP armor type ${String(type)}`)
+      throw new Error(`Unsupported OpenPGP armor type ${String(block.type)}`)
   }
 }
 
@@ -402,10 +400,11 @@ export async function verifiedDetachedSignature(
   }
   await verified.verified
   const packet = signature.packets.at(0)
+  const hashAlgorithm = packet?.hashAlgorithm
   const created = packet?.created
   if (
-    !packet ||
-    packet.hashAlgorithm === null ||
+    hashAlgorithm === null ||
+    hashAlgorithm === undefined ||
     created === null ||
     created === undefined
   ) {
@@ -413,7 +412,7 @@ export async function verifiedDetachedSignature(
   }
   return {
     ...verifiedSigner(key, verified.keyID),
-    hashAlgorithm: packet.hashAlgorithm,
-    signatureCreatedAt: `${created.toISOString().slice(0, 19)}Z`,
+    hashAlgorithm,
+    signatureCreatedAt: toIsoInstant(created),
   }
 }

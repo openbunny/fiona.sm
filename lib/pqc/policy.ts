@@ -30,19 +30,29 @@ export const algorithmNames: Record<number, string> = {
   34: "SLH-DSA-SHAKE-256s",
 }
 
+export function algorithmLabel(id: number): string {
+  const name = algorithmNames[id]
+  if (name === undefined) {
+    throw new Error(
+      `the policy names openpgp algorithm ${String(id)}, which has no known name`
+    )
+  }
+  return name.toLowerCase()
+}
+
 const requiredSigners: Record<Phase, readonly IdentityRole[]> = {
   legacy: ["classical"],
   dual: ["classical", "composite", "hash-based"],
   pq: ["composite", "hash-based"],
 }
 
-const requiredPolicySigners: Record<Phase, readonly IdentityRole[]> = {
+const phasePolicySigners: Record<Phase, readonly IdentityRole[]> = {
   legacy: ["classical"],
   dual: ["classical", "composite", "hash-based"],
   pq: ["classical", "composite", "hash-based"],
 }
 
-const hex64 = z.string().regex(/^[0-9a-f]{64}$/u)
+export const hex64 = z.string().regex(/^[0-9a-f]{64}$/u)
 const fingerprint = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u)
 const instant = z
   .string()
@@ -230,7 +240,7 @@ const policySchema = z
     for (const signer of policy.policySigners) {
       if (!roles.includes(signer)) issue(`unknown policy signer ${signer}`)
     }
-    for (const required of requiredPolicySigners[policy.phase]) {
+    for (const required of phasePolicySigners[policy.phase]) {
       if (!policy.policySigners.includes(required)) {
         issue(`${policy.phase} phase requires ${required} to sign the policy`)
       }
@@ -317,4 +327,11 @@ export function certificatePath(fingerprint: string, sha256: string) {
 
 export function policyPath(epoch: number) {
   return `/crypto/policy/${epoch}.json`
+}
+
+export function succeeds(next: ParsedPolicy, previous: ParsedPolicy): boolean {
+  return (
+    next.policy.predecessor?.epoch === previous.policy.epoch &&
+    next.policy.predecessor.sha256 === previous.sha256
+  )
 }

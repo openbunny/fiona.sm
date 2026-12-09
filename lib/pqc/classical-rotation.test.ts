@@ -15,14 +15,16 @@ import { wkdKeyHref } from "@/lib/publish/wkd"
 import { buildCanaryPlaintext } from "@/lib/renew/canary-text"
 
 import {
-  allowedClassicalHash,
   classicalProfileProblem,
-  evaluate,
   legacyMailSubkey,
+} from "@/lib/pqc/classical-profile"
+import { evaluate } from "@/lib/pqc/evaluate"
+import { weakenings } from "@/lib/pqc/policy-transition"
+import {
+  type CertificateFacts,
+  type Checker,
   VerifierUnavailableError,
-  weakenings,
-} from "@/lib/pqc/evaluate"
-import type { CertificateFacts, Checker } from "@/lib/pqc/evaluate"
+} from "@/lib/pqc/verifier-types"
 import {
   type ClassicalProfile,
   parsePolicy,
@@ -68,6 +70,15 @@ const certificate: CertificateFacts = {
   unknownComponentCount: 0,
   uidBindingHashes: [10],
   keys: [primaryFacts, signerFacts],
+}
+const curves = ["nist-p521", "nist-p384"] as const
+
+function onCurve(
+  facts: CertificateFacts,
+  curve: ClassicalProfile["curve"]
+): CertificateFacts {
+  const curveOid = curve === "nist-p521" ? "2B81040023" : "2B81040022"
+  return { ...facts, keys: facts.keys.map((key) => ({ ...key, curveOid })) }
 }
 
 describe("classical rotation certificate admission", () => {
@@ -122,16 +133,46 @@ describe("classical rotation certificate admission", () => {
     ).toBeDefined()
   })
 
-  it("checks digest profiles independently of key algorithm IDs", () => {
-    const fallback: ClassicalProfile = { ...profile, curve: "nist-p384" }
-    for (const hash of [8, 11, undefined]) {
-      expect(allowedClassicalHash(profile, hash)).toBe(false)
-      expect(allowedClassicalHash(fallback, hash)).toBe(false)
+  it.each(curves)(
+    "requires sha-512 on every binding of a %s certificate",
+    (curve) => {
+      const facts = onCurve(certificate, curve)
+      const [primaryKey, signingKey] = facts.keys
+      if (!primaryKey || !signingKey) throw new Error("fixture lacks keys")
+      const curveProfile = { ...profile, curve }
+      expect(
+        classicalProfileProblem(facts, curveProfile, expires)
+      ).toBeUndefined()
+      for (const hash of [8, 9, 11]) {
+        for (const [binding, change] of [
+          ["a user id binding", { uidBindingHashes: [hash] }],
+          [
+            `the binding of key ${primary}`,
+            { keys: [{ ...primaryKey, bindingHash: hash }, signingKey] },
+          ],
+          [
+            `the cross-certification of key ${signer}`,
+            {
+              keys: [
+                primaryKey,
+                { ...signingKey, backSignatureHashes: [hash] },
+              ],
+            },
+          ],
+        ] as const) {
+          expect(
+            classicalProfileProblem(
+              { ...facts, ...change },
+              curveProfile,
+              expires
+            )
+          ).toBe(
+            `${binding} uses hash algorithm ${String(hash)} where the policy requires SHA-512 (hash algorithm 10)`
+          )
+        }
+      }
     }
-    expect(allowedClassicalHash(profile, 9)).toBe(false)
-    expect(allowedClassicalHash(profile, 10)).toBe(true)
-    expect(allowedClassicalHash(fallback, 9)).toBe(true)
-  })
+  )
 })
 
 const predecessor = parsePolicy(readFileSync("lib/pqc/anchor/1.json"))
@@ -155,6 +196,8 @@ const mailKey = {
   signing: false,
   certification: false,
   encryption: true,
+  bindingHash: 10,
+  backSignatureHashes: [],
   revocation: "none",
   alive: true,
 } as const
@@ -162,6 +205,7 @@ const mailFacts: CertificateFacts = {
   fingerprint: outgoing.identity.fingerprint,
   version: 4,
   userIds: [uid],
+  uidBindingHashes: [10],
   keys: [
     {
       ...primaryFacts,
@@ -173,7 +217,7 @@ const mailFacts: CertificateFacts = {
   ],
 }
 
-function fixture() {
+function fixture(curve: ClassicalProfile["curve"] = profile.curve) {
   const incoming = encoding.encode("disposable incoming certificate")
   const files = new Map<string, Uint8Array>(
     archived.map(({ identity, bytes }) => [identity.certificate, bytes])
@@ -198,11 +242,15 @@ function fixture() {
           },
     ])
   )
-  facts.set(sha256Hex(incoming), { ...certificate, userIds: [uid] })
-  const inspect: Checker["inspectCertificate"] = async (_role, bytes) => {
+  facts.set(sha256Hex(incoming), {
+    ...onCurve(certificate, curve),
+    userIds: [uid],
+  })
+  const inspect: Checker["inspectCertificate"] = (_role, bytes) => {
     const found = facts.get(sha256Hex(bytes))
-    if (!found) throw new Error("unknown fixture certificate")
     return found
+      ? Promise.resolve(found)
+      : Promise.reject(new Error("unknown fixture certificate"))
   }
   const verified = (fingerprint: string) => ({
     kind: "valid" as const,
@@ -219,22 +267,24 @@ function fixture() {
       const id = await inspect(role, bytes)
       return verified(id.fingerprint)
     },
-    async verifyClearsigned(_bytes, data) {
-      if (!decoding.decode(data).startsWith("wrapped\n"))
-        return { kind: "invalid", detail: "missing fixture wrapper" }
-      return verified(primary)
+    verifyClearsigned(_bytes, data) {
+      return Promise.resolve(
+        decoding.decode(data).startsWith("wrapped\n")
+          ? verified(primary)
+          : { kind: "invalid", detail: "missing fixture wrapper" }
+      )
     },
-    async clearsignedText(data) {
-      return decoding.decode(data).slice("wrapped\n".length)
+    clearsignedText(data) {
+      return Promise.resolve(decoding.decode(data).slice("wrapped\n".length))
     },
   }
-  const reader = { read: async (path: string) => files.get(path) }
+  const reader = { read: (path: string) => Promise.resolve(files.get(path)) }
   const request: RotationRequest = {
     anchor: predecessor,
     reader,
     checker,
     classicalCertificate: incoming,
-    curve: profile.curve,
+    curve,
     signingKeys: [signer],
     issued,
     expires,
@@ -285,12 +335,12 @@ function fixture() {
     files,
     facts,
     wrappers,
-    candidate: { read: async (path: string) => wrappers.get(path) },
+    candidate: { read: (path: string) => Promise.resolve(wrappers.get(path)) },
   }
 }
 
-async function rotated() {
-  const rotation = fixture()
+async function rotated(curve: ClassicalProfile["curve"] = profile.curve) {
+  const rotation = fixture(curve)
   const plan = await planClassicalRotation({
     ...rotation.request,
     candidate: rotation.candidate,
@@ -408,7 +458,7 @@ describe("routine classical rotation", () => {
       if (condition === "absent") rotation.files.delete(path)
       else rotation.files.set(path, new Uint8Array([0]))
       await expect(planClassicalRotation(rotation.request)).rejects.toThrow(
-        /predecessor's certificate pin/u
+        `${path} differs from its pin`
       )
     }
   )
@@ -470,12 +520,14 @@ describe("routine classical rotation", () => {
   })
 
   it.each([
-    ["subkey", { signingFingerprint: "a".repeat(40) }],
-    ["hash", { hashAlgorithm: 8 }],
+    ["nist-p521", "subkey", { signingFingerprint: "a".repeat(40) }],
+    ["nist-p521", "sha-256 digest", { hashAlgorithm: 8 }],
+    ["nist-p521", "sha-384 digest", { hashAlgorithm: 9 }],
+    ["nist-p384", "sha-384 digest", { hashAlgorithm: 9 }],
   ] as const)(
-    "rejects a valid wrapper with an unauthorized %s",
-    async (_name, change) => {
-      const rotation = await rotated()
+    "rejects a valid %s wrapper with an unauthorized %s",
+    async (curve, _name, change) => {
+      const rotation = await rotated(curve)
       const checker: Checker = {
         ...rotation.checker,
         async verifyClearsigned(...args) {
@@ -485,12 +537,59 @@ describe("routine classical rotation", () => {
             : verified
         },
       }
-      expect((await rotation.check(checker)).findings).toContainEqual(
-        expect.objectContaining({
-          code: "INVALID_SIGNATURE",
-          subject: "/posts.asc",
-        })
+      const result = await rotation.check(checker)
+      expect(result.status).toBe("failed")
+      expect(result.findings).toContainEqual(
+        "hashAlgorithm" in change
+          ? {
+              code: "UNSUPPORTED_ALGORITHM",
+              severity: "error",
+              subject: "/posts.asc",
+              detail: `the classical signature uses hash algorithm ${String(change.hashAlgorithm)} where the policy requires SHA-512 (hash algorithm 10)`,
+            }
+          : expect.objectContaining({
+              code: "INVALID_SIGNATURE",
+              subject: "/posts.asc",
+            })
       )
+    }
+  )
+
+  it.each(curves)(
+    "refuses a published %s certificate with a sha-384 subkey binding",
+    async (curve) => {
+      const rotation = await rotated(curve)
+      const classical = rotation.plan.policy.policy.identities.find(
+        (identity) => identity.role === "classical"
+      )
+      if (!classical) throw new Error("fixture rotation lacks a classical key")
+      const facts = onCurve(certificate, curve)
+      const checker: Checker = {
+        ...rotation.checker,
+        async inspectCertificate(role, bytes, at) {
+          const found = await rotation.checker.inspectCertificate(
+            role,
+            bytes,
+            at
+          )
+          return found.fingerprint === primary
+            ? {
+                ...found,
+                keys: facts.keys.map((key) =>
+                  key.fingerprint === signer ? { ...key, bindingHash: 9 } : key
+                ),
+              }
+            : found
+        },
+      }
+      const result = await rotation.check(checker, rotation.plan.policy)
+      expect(result.status).toBe("failed")
+      expect(result.findings).toContainEqual({
+        code: "UNSUPPORTED_ALGORITHM",
+        severity: "error",
+        subject: classical.certificate,
+        detail: `the binding of key ${signer} uses hash algorithm 9 where the policy requires SHA-512 (hash algorithm 10)`,
+      })
     }
   )
 
@@ -539,6 +638,46 @@ describe("routine classical rotation", () => {
       })
     )
   })
+
+  it.each([
+    ["user id binding", { uidBindingHashes: [10, 9] }],
+    [
+      "mail subkey binding",
+      {
+        keys: mailFacts.keys.map((key) =>
+          key.encryption ? { ...key, bindingHash: 8 } : key
+        ),
+      },
+    ],
+    [
+      "primary key binding",
+      {
+        keys: mailFacts.keys.map((key) =>
+          key.primary ? { ...key, bindingHash: 9 } : key
+        ),
+      },
+    ],
+  ] as const)(
+    "refuses a correspondence certificate whose %s is not SHA-512",
+    async (_binding, change) => {
+      const rotation = await rotated()
+      const checker: Checker = {
+        ...rotation.checker,
+        inspectCertificate: (role, bytes, at) =>
+          Buffer.from(bytes).equals(outgoing.bytes)
+            ? Promise.resolve({ ...mailFacts, ...change })
+            : rotation.checker.inspectCertificate(role, bytes, at),
+      }
+      const result = await rotation.check(checker, rotation.plan.policy)
+      expect(result.findings).toContainEqual(
+        expect.objectContaining({
+          code: "UNSUPPORTED_ALGORITHM",
+          subject: outgoing.identity.certificate,
+        })
+      )
+      expect(result.status).not.toBe("authenticated")
+    }
+  )
 
   it("requires a retained correspondence subkey and the same two PQ identities on classical rotation", async () => {
     const rotation = await rotated()

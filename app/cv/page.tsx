@@ -2,17 +2,21 @@
 import type { Metadata } from "next"
 import type { ReactElement, ReactNode } from "react"
 
+import { CommandLine } from "@/components/command-line"
 import { CvPreview } from "@/components/cv-viewer"
 import { JsonLd } from "@/components/json-ld"
 import { SiteBar } from "@/components/site-bar"
 import { SiteFooter } from "@/components/site-footer"
-import { routeSocialMetadata } from "@/lib/site/metadata"
+import { routeMetadata } from "@/lib/site/metadata"
+import { siteOrigin } from "@/lib/site/site-constants"
 import { PageShell } from "@openbunny/react"
 import { profilePageJsonLd } from "@/lib/site/structured-data"
 
 const title = "principal software engineer cv"
 const description =
   "principal software engineer with eight years of production experience in go, rust, aws and kubernetes. explore platform engineering, security, and quantitative trading work."
+
+const verifyCvCommand = `curl -fsS --fail-early -O ${siteOrigin}/cv.pdf -O ${siteOrigin}/cv.pdf.asc && gpg --verify cv.pdf.asc cv.pdf`
 
 const knowsAbout = [
   "distributed systems",
@@ -25,8 +29,12 @@ const knowsAbout = [
 ]
 
 export const metadata: Metadata = {
-  title,
-  description,
+  ...routeMetadata({
+    title,
+    description,
+    path: "/cv",
+    alternateTypes: { "application/pdf": "/cv.pdf" },
+  }),
   keywords: [
     "principal software engineer",
     "platform engineering",
@@ -38,17 +46,6 @@ export const metadata: Metadata = {
     "security engineering",
     "quantitative trading",
   ],
-  alternates: {
-    canonical: "/cv",
-    types: { "application/pdf": "/cv.pdf" },
-  },
-  ...routeSocialMetadata({
-    title,
-    description,
-    path: "/cv",
-    type: "website",
-    twitterCard: "summary_large_image",
-  }),
 }
 
 function Section({
@@ -155,7 +152,7 @@ export default function CvPage(): ReactElement {
             <a className="link" href="mailto:mail@fiona.sm">
               mail@fiona.sm
             </a>
-            <a className="link" href="tel:+46727729346">
+            <a className="link whitespace-nowrap" href="tel:+46727729346">
               +46 72-772 93 46
             </a>
             <a className="link" href="https://www.linkedin.com/in/fionapesch/">
@@ -383,6 +380,21 @@ export default function CvPage(): ReactElement {
               .
             </p>
             <CvPreview />
+            <p className="mt-4 text-sm leading-relaxed">
+              <a className="link" href="/cv.pdf.asc">
+                <code>cv.pdf.asc</code>
+              </a>{" "}
+              is a detached openpgp signature over <code>cv.pdf</code> by the
+              key{" "}
+              <a className="link" href="/fiona.asc">
+                <code>fiona.asc</code>
+              </a>
+              . after <code>gpg --import fiona.asc</code>, fetch both files and
+              verify the signature:
+            </p>
+            <div className="mt-3">
+              <CommandLine command={verifyCvCommand} />
+            </div>
           </section>
         </div>
       </main>

@@ -186,6 +186,11 @@ describe("route cache policy", () => {
     ).toBe('inline; filename="fiona-cv.pdf"')
   })
 
+  it("serves the CV signature as a detached signature that revalidates with the PDF it covers", () => {
+    expect(contentTypeOf("/cv.pdf.asc")).toBe("application/pgp-signature")
+    expect(cacheControlOf("/cv.pdf.asc")).toBe(cacheControlOf("/cv.pdf"))
+  })
+
   it("serves the clearsigned post manifest as plain text, not a detached signature", () => {
     expect(contentTypeOf("/posts.asc")).toBe("text/plain; charset=utf-8")
   })

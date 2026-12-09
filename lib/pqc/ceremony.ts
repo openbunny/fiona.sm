@@ -10,21 +10,20 @@ import {
 } from "node:fs/promises"
 import { dirname, extname, join, relative, resolve } from "node:path"
 
-import type {
-  CertificateFacts,
-  Checker,
-  Evaluation,
-  SiteReader,
-} from "@/lib/pqc/evaluate"
 import {
-  allowedClassicalHash,
+  type AnchorPin,
+  loadAnchor,
+  loadRoot,
+  parsePin,
+} from "@/lib/pqc/anchor"
+import {
+  classicalBindingDigestProblem,
   classicalProfileProblem,
-  clockSkewMs,
-  evaluate,
-  requiredPolicySigners,
-  weakenings,
-} from "@/lib/pqc/evaluate"
-import { loadAnchor, loadRoot } from "@/lib/pqc/anchor"
+  classicalSignatureAllowed,
+  classicalSignatureHash,
+  gpgClassicalDigest,
+} from "@/lib/pqc/classical-profile"
+import { type Evaluation, clockSkewMs, evaluate } from "@/lib/pqc/evaluate"
 import { runGate } from "@/lib/pqc/gate"
 import {
   type ClassicalProfile,
@@ -41,8 +40,15 @@ import {
   policySignaturePath,
   serializePolicy,
   sha256Hex,
+  succeeds,
 } from "@/lib/pqc/policy"
-import { localSite } from "@/lib/pqc/site"
+import { requiredPolicySigners, weakenings } from "@/lib/pqc/policy-transition"
+import { localSite, overlay } from "@/lib/pqc/site"
+import type {
+  CertificateFacts,
+  Checker,
+  SiteReader,
+} from "@/lib/pqc/verifier-types"
 import { signingLockName, withSigningLock } from "@/lib/renew/signing-lock"
 
 type NewIdentity = {
@@ -112,8 +118,10 @@ async function pinnedIdentity(
       `the ${role} key ${facts.fingerprint} expires ${primary.expires}, before the policy's --expires ${input.expires}`
     )
   }
-  if (profile) {
-    const problem = classicalProfileProblem(facts, profile, input.expires)
+  if (role === "classical") {
+    const problem = profile
+      ? classicalProfileProblem(facts, profile, input.expires)
+      : classicalBindingDigestProblem(facts)
     if (problem) throw new Error(problem)
   }
   const sha256 = sha256Hex(certificate)
@@ -257,13 +265,7 @@ export async function planActivation(input: PlanInput): Promise<Plan> {
 }
 
 export function overlaySite(staging: string, base: string): SiteReader {
-  const top = localSite(staging)
-  const bottom = localSite(base)
-  return {
-    async read(path) {
-      return (await top.read(path)) ?? bottom.read(path)
-    },
-  }
+  return overlay(localSite(staging), localSite(base))
 }
 
 export async function writeStaging(staging: string, plan: Plan) {
@@ -289,25 +291,37 @@ function quote(value: string): string {
   return `'${value.replaceAll("'", `'\\''`)}'`
 }
 
+type SecretKeyRole = Exclude<IdentityRole, "classical">
+
+type SecretKeyPaths = Readonly<
+  Partial<Record<SecretKeyRole, string | undefined>>
+>
+
+const secretKeyFlags: Readonly<Record<SecretKeyRole, string>> = {
+  composite: "composite-key",
+  "hash-based": "hash-key",
+}
+
 export type KeyPaths = {
-  readonly incoming: Readonly<Partial<Record<IdentityRole, string | undefined>>>
-  readonly outgoing?: Readonly<
-    Partial<Record<IdentityRole, string | undefined>>
-  >
+  readonly incoming: SecretKeyPaths
+  readonly outgoing?: SecretKeyPaths
+  readonly classicalSubkeys?: {
+    readonly incoming?: string | undefined
+    readonly outgoing?: string | undefined
+  }
 }
 
 function keyFor(
-  signer: PolicyIdentity,
+  role: SecretKeyRole,
+  fingerprint: string,
   outgoing: boolean,
   keys: KeyPaths
 ): string {
-  const chosen = outgoing
-    ? keys.outgoing?.[signer.role]
-    : keys.incoming[signer.role]
+  const chosen = (outgoing ? keys.outgoing : keys.incoming)?.[role]
   if (!chosen) {
-    const flag = `--${outgoing ? "outgoing-" : ""}${signer.role === "composite" ? "composite" : "hash"}-key`
+    const flag = `--${outgoing ? "outgoing-" : ""}${secretKeyFlags[role]}`
     throw new Error(
-      `the ${outgoing ? "outgoing " : ""}${signer.role} key ${signer.fingerprint.slice(0, 16)} must sign; pass its file with ${flag}`
+      `the ${outgoing ? "outgoing " : ""}${role} key ${fingerprint.slice(0, 16)} must sign; pass its file with ${flag}`
     )
   }
   return resolve(chosen)
@@ -348,14 +362,13 @@ export async function checkedPin(
 ): Promise<CheckedPin> {
   const live = join(resolve(anchorDirectory), "pin.json")
   const bytes = await readFile(live)
-  let pin: unknown
+  let pin: AnchorPin | undefined
   try {
-    pin = JSON.parse(bytes.toString("utf8"))
+    pin = parsePin(bytes.toString("utf8"))
   } catch {
     pin = undefined
   }
-  const { epoch, sha256 } = (pin ?? {}) as { epoch?: unknown; sha256?: unknown }
-  if (epoch !== loaded.policy.epoch || sha256 !== loaded.sha256) {
+  if (pin?.epoch !== loaded.policy.epoch || pin.sha256 !== loaded.sha256) {
     throw new Error(
       `${live} no longer names epoch ${loaded.policy.epoch} (${loaded.sha256}), the policy these commands were derived from; nothing was printed, run the command again`
     )
@@ -475,8 +488,8 @@ export function signingCommands(
       const profile = step.signer.classicalProfile
       const selected =
         (incoming.has(step.signer.fingerprint)
-          ? keys.incoming.classical
-          : keys.outgoing?.classical) ??
+          ? keys.classicalSubkeys?.incoming
+          : keys.classicalSubkeys?.outgoing) ??
         profile?.signingKeys[0] ??
         step.signer.fingerprint
       if (
@@ -490,7 +503,7 @@ export function signingCommands(
       }
       return {
         command: (target) =>
-          `gpg ${profile ? "--digest-algo SHA512 " : ""}--local-user ${selected.toUpperCase()}! --no-textmode --detach-sign --armor --output ${target} ${quote(source)}`,
+          `gpg --digest-algo ${gpgClassicalDigest} --local-user ${selected.toUpperCase()}! --no-textmode --detach-sign --armor --output ${target} ${quote(source)}`,
         output,
         live,
         frozen: frozenInput,
@@ -506,7 +519,7 @@ export function signingCommands(
     signers.push(step.signer)
     return {
       command: sopSign(
-        keyFor(step.signer, outgoing, keys),
+        keyFor(step.signer.role, step.signer.fingerprint, outgoing, keys),
         source,
         step.signer
       ),
@@ -541,9 +554,18 @@ export function resignCommands(
       if (!frozenInput) {
         throw new Error(`${artifact.path} has no verified copy to sign`)
       }
+      if (signer.role === "classical") {
+        throw new Error(
+          `the classical key ${signer.fingerprint.slice(0, 16)} must sign ${output}; it signs with gpg on its card, and pqc resign prints commands only for the files passed with --composite-key and --hash-key`
+        )
+      }
       signers.push(signer)
       steps.push({
-        command: sopSign(keyFor(signer, false, keys), frozenInput, signer),
+        command: sopSign(
+          keyFor(signer.role, signer.fingerprint, false, keys),
+          frozenInput,
+          signer
+        ),
         output: join(siteDir, output),
         live: join(siteDir, artifact.path),
         frozen: frozenInput,
@@ -592,10 +614,8 @@ export async function requireClassicallySigned(
       )
     }
     if (
-      profile &&
-      (!outcome.signingFingerprint ||
-        !profile.signingKeys.includes(outcome.signingFingerprint) ||
-        !allowedClassicalHash(profile, outcome.hashAlgorithm))
+      outcome.hashAlgorithm !== classicalSignatureHash ||
+      (profile && !classicalSignatureAllowed(profile, outcome))
     ) {
       throw new Error(
         `${path}: unauthorized classical signing subkey or digest`
@@ -780,10 +800,7 @@ export async function finalizeStaging(
     const policyBytes = await staged.read(policyPath(target))
     if (!policyBytes) throw new Error(`${policyPath(target)} disappeared`)
     const parsed = parsePolicy(policyBytes)
-    if (
-      parsed.policy.predecessor?.epoch !== pinnedEpoch ||
-      parsed.policy.predecessor.sha256 !== anchor.sha256
-    ) {
+    if (!succeeds(parsed, anchor)) {
       throw new Error(
         `the staged epoch ${target} does not succeed the pinned epoch ${pinnedEpoch} (${anchor.sha256})`
       )
@@ -808,11 +825,10 @@ export async function finalizeStaging(
     const site = localSite(input.site)
     const evaluation = await deps.evaluate({
       anchor: root,
-      reader: {
-        async read(path) {
-          return contents.get(path) ?? site.read(path)
-        },
-      },
+      reader: overlay(
+        { read: (path) => Promise.resolve(contents.get(path)) },
+        site
+      ),
       checker: input.checker,
       now: input.now,
     })

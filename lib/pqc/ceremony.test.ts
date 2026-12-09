@@ -25,12 +25,12 @@ import {
   signingCommands,
   writeStaging,
 } from "@/lib/pqc/ceremony"
+import type { Evaluation } from "@/lib/pqc/evaluate"
 import type {
   CertificateFacts,
   Checker,
-  Evaluation,
   ClearsignedOutcome,
-} from "@/lib/pqc/evaluate"
+} from "@/lib/pqc/verifier-types"
 import { loadRoot } from "@/lib/pqc/anchor"
 import {
   type ClassicalProfile,
@@ -66,37 +66,39 @@ function cert(
   return encoder.encode(JSON.stringify(facts))
 }
 
-const classicalCert = encoder.encode(
-  JSON.stringify({
-    fingerprint: "4820fa938ba2573de08e4fad45b4b5460d72a034",
+function ed25519Facts(fingerprint: string): CertificateFacts {
+  return {
+    fingerprint,
     version: 4,
+    uidBindingHashes: [10],
     keys: [
       {
-        fingerprint: "4820fa938ba2573de08e4fad45b4b5460d72a034",
+        fingerprint,
         algorithmId: 22,
+        bindingHash: 10,
+        backSignatureHashes: [],
         signing: true,
         certification: true,
         encryption: false,
       },
     ],
-  })
+  }
+}
+const classicalCert = encoder.encode(
+  JSON.stringify(ed25519Facts("4820fa938ba2573de08e4fad45b4b5460d72a034"))
 )
 const now = new Date("2026-12-10T00:00:00Z")
 
-const checker: Checker = {
-  async inspectCertificate(_role, bytes) {
-    return JSON.parse(new TextDecoder().decode(bytes)) as CertificateFacts
-  },
-  async verifyDetached() {
-    return { kind: "invalid", detail: "unused" }
-  },
-  async verifyClearsigned() {
-    return { kind: "invalid", detail: "unused" }
-  },
-  async clearsignedText() {
-    throw new Error("unused")
-  },
-}
+const checker = {
+  inspectCertificate: (_role, bytes) =>
+    Promise.resolve(
+      JSON.parse(new TextDecoder().decode(bytes)) as CertificateFacts
+    ),
+  verifyDetached: () => Promise.resolve({ kind: "invalid", detail: "unused" }),
+  verifyClearsigned: () =>
+    Promise.resolve({ kind: "invalid", detail: "unused" }),
+  clearsignedText: () => Promise.reject(new Error("unused")),
+} satisfies Checker
 
 async function plan() {
   return planActivation({
@@ -159,9 +161,9 @@ function finalizeDeps(gateOk = true): FakeDeps & {
       seen.push(bytes)
       return authenticated(1, sha256Hex(bytes))
     },
-    async runGate(_site, pinned, _checker, _now, root) {
+    runGate(_site, pinned, _checker, _now, root) {
       gates.push({ pinned: pinned.sha256, root: root?.sha256 })
-      return {
+      return Promise.resolve({
         ok: gateOk,
         phase: "dual",
         epoch: 1,
@@ -175,7 +177,7 @@ function finalizeDeps(gateOk = true): FakeDeps & {
                 detail: "stub",
               },
             ],
-      }
+      })
     },
   }
 }
@@ -235,6 +237,49 @@ describe("planActivation", () => {
       })
     ).rejects.toThrow(/primary key/u)
   })
+
+  const ed25519 = ed25519Facts("4820fa938ba2573de08e4fad45b4b5460d72a034")
+  const [ed25519Primary] = ed25519.keys
+  it.each([
+    [
+      "a SHA-256 user id binding",
+      { ...ed25519, uidBindingHashes: [8] },
+      "a user id binding uses hash algorithm 8",
+    ],
+    [
+      "a SHA-256 key binding",
+      { ...ed25519, keys: [{ ...ed25519Primary, bindingHash: 8 }] },
+      `the binding of key ${ed25519.fingerprint} uses hash algorithm 8`,
+    ],
+    [
+      "a SHA-256 cross-certification",
+      { ...ed25519, keys: [{ ...ed25519Primary, backSignatureHashes: [8] }] },
+      `the cross-certification of key ${ed25519.fingerprint} uses hash algorithm 8`,
+    ],
+    [
+      "an unreported user id binding digest",
+      { ...ed25519, uidBindingHashes: undefined },
+      "a user id binding uses hash algorithm undefined",
+    ],
+  ])(
+    "refuses to pin an Ed25519 classical key with %s",
+    async (_name, facts, detail) => {
+      await expect(
+        planActivation({
+          anchor: loadRoot(),
+          identities: [],
+          phase: "dual",
+          issued: "2026-12-05T00:00:00Z",
+          expires: "2027-06-01T00:00:00Z",
+          checker,
+          classicalCertificate: encoder.encode(JSON.stringify(facts)),
+          now,
+        })
+      ).rejects.toThrow(
+        `${detail} where the policy requires SHA-512 (hash algorithm 10)`
+      )
+    }
+  )
 })
 
 describe("signingCommands", () => {
@@ -271,7 +316,9 @@ describe("signingCommands", () => {
       ),
     ])
     expect(lines.join("\n")).not.toContain("PQC_PASSWORD_INPUT")
-    const firstPrompt = lines.indexOf(prompts[0] as string)
+    const firstPrompt = lines.findIndex((line) =>
+      line.startsWith("IFS= read -rs -p ")
+    )
     const checks = lines.filter((line) => line.startsWith("cmp -s "))
     expect(
       checks.filter((line) => lines.indexOf(line) < firstPrompt)
@@ -281,7 +328,7 @@ describe("signingCommands", () => {
     }
     const classical = lines.filter((line) => line.startsWith("gpg "))
     expect(classical).toEqual([
-      `gpg --local-user 4820FA938BA2573DE08E4FAD45B4B5460D72A034! --no-textmode --detach-sign --armor --output "$pqc_run/0.sig" '/w/inputs/3.json' || exit 1`,
+      `gpg --digest-algo SHA512 --local-user 4820FA938BA2573DE08E4FAD45B4B5460D72A034! --no-textmode --detach-sign --armor --output "$pqc_run/0.sig" '/w/inputs/3.json' || exit 1`,
     ])
     const pq = lines.filter((line) => line.startsWith("sqop sign"))
     expect(pq.length).toBeGreaterThan(0)
@@ -328,21 +375,61 @@ describe("signingCommands", () => {
     ).toThrow(/no verified copy/u)
   })
 
-  it("refuses to print a command for a key whose file was not given", async () => {
-    const result = await plan()
+  it.each([
+    ["hash-based", { composite: "/k/c" }, "--hash-key"],
+    ["composite", { "hash-based": "/k/h" }, "--composite-key"],
+  ] as const)(
+    "names the %s key's own flag when its file was not given",
+    async (role, incoming, flag) => {
+      const result = await plan()
+      expect(() =>
+        signingCommands(
+          result,
+          "/s",
+          "/site",
+          { incoming },
+          "/w",
+          frozen,
+          undefined,
+          { lockRoot: "/checkout" }
+        )
+      ).toThrow(
+        new RegExp(
+          `the ${role} key [0-9a-f]{16} must sign; pass its file with ${flag}$`,
+          "u"
+        )
+      )
+    }
+  )
+
+  it("refuses a detached classical signature instead of asking for a key file", async () => {
+    const { policy } = (await plan()).policy
+    const [first, ...rest] = policy.artifacts
+    if (!first) throw new Error("fixture policy lacks artifacts")
+    const classical = policy.identities.find(
+      (identity) => identity.role === "classical"
+    )
+    if (!classical) throw new Error("fixture policy lacks a classical key")
+    const output = artifactSignaturePath(first.path, classical.fingerprint)
+    const detached = {
+      ...policy,
+      artifacts: [
+        { ...first, signatures: { classical: output, ...first.signatures } },
+        ...rest,
+      ],
+    }
     expect(() =>
-      signingCommands(
-        result,
-        "/s",
+      resignCommands(
+        detached,
         "/site",
-        { incoming: { composite: "/k/c" } },
+        { incoming: { composite: "/k/c", "hash-based": "/k/h" } },
         "/w",
         frozen,
         undefined,
         { lockRoot: "/checkout" }
       )
     ).toThrow(
-      /hash-based key [0-9a-f]{16} must sign; pass its file with --hash-key/u
+      `the classical key ${classical.fingerprint.slice(0, 16)} must sign ${output}; it signs with gpg on its card, and pqc resign prints commands only for the files passed with --composite-key and --hash-key`
     )
   })
 
@@ -644,9 +731,11 @@ describe("staging and finalize", () => {
     await expect(
       finalizeAt(staging, site, anchors, {
         ...finalizeDeps(),
-        async evaluate() {
-          return { ...authenticated(1, result.policy.sha256), status: "failed" }
-        },
+        evaluate: () =>
+          Promise.resolve({
+            ...authenticated(1, result.policy.sha256),
+            status: "failed",
+          }),
       })
     ).rejects.toThrow(/nothing was promoted/u)
     expect(await readdir(anchors)).toEqual([])
@@ -920,7 +1009,7 @@ describe("ceremony hardening", () => {
   it("does not run the pinned callback when the promoted files fail the gate", async () => {
     const staging = await scratch()
     await writeStaging(staging, await plan())
-    const beforePin = vi.fn(async () => undefined)
+    const beforePin = vi.fn(() => Promise.resolve())
     await expect(
       finalizeAt(
         staging,
@@ -947,9 +1036,10 @@ describe("ceremony hardening", () => {
       await expect(
         finalizeAt(staging, await scratch(), anchors, {
           ...finalizeDeps(),
-          async evaluate() {
-            return authenticated(epoch, digest ?? result.policy.sha256)
-          },
+          evaluate: () =>
+            Promise.resolve(
+              authenticated(epoch, digest ?? result.policy.sha256)
+            ),
         })
       ).rejects.toThrow(/nothing was promoted/u)
       expect(await readdir(anchors)).toEqual([])
@@ -1011,21 +1101,7 @@ describe("ceremony hardening", () => {
   })
 
   it("refuses a classical certificate for a different key", async () => {
-    const other = encoder.encode(
-      JSON.stringify({
-        fingerprint: "1".repeat(40),
-        version: 4,
-        keys: [
-          {
-            fingerprint: "1".repeat(40),
-            algorithmId: 22,
-            signing: true,
-            certification: true,
-            encryption: false,
-          },
-        ],
-      })
-    )
+    const other = encoder.encode(JSON.stringify(ed25519Facts("1".repeat(40))))
     await expect(
       planActivation({
         anchor: loadRoot(),
@@ -1145,16 +1221,16 @@ describe("ceremony hardening", () => {
 
   it("refuses to sign an artifact that does not verify classically", async () => {
     const files = new Map([["/canary.asc", encoder.encode("statement")]])
-    const reader = { read: async (path: string) => files.get(path) }
+    const reader = { read: (path: string) => Promise.resolve(files.get(path)) }
     const accepting: Checker = {
       ...checker,
-      async verifyClearsigned() {
-        return {
+      verifyClearsigned: () =>
+        Promise.resolve({
           kind: "valid",
           signers: ["x"],
+          hashAlgorithm: 10,
           createdAt: "2026-12-04T00:00:00Z",
-        }
-      },
+        }),
     }
     await expect(
       requireClassicallySigned(["/canary.asc"], reader, classicalCert, checker)
@@ -1169,6 +1245,33 @@ describe("ceremony hardening", () => {
       accepting
     )
   })
+
+  it.each([undefined, 8, 9])(
+    "refuses a classical wrapper digest %s without a profile",
+    async (hashAlgorithm) => {
+      const reader = {
+        read: () => Promise.resolve(encoder.encode("statement")),
+      }
+      const wrapperChecker: Checker = {
+        ...checker,
+        verifyClearsigned: () =>
+          Promise.resolve({
+            kind: "valid",
+            signers: ["x"],
+            hashAlgorithm,
+            createdAt: "2026-12-04T00:00:00Z",
+          }),
+      }
+      await expect(
+        requireClassicallySigned(
+          ["/canary.asc"],
+          reader,
+          classicalCert,
+          wrapperChecker
+        )
+      ).rejects.toThrow("unauthorized classical signing subkey or digest")
+    }
+  )
 
   it("refuses leftovers from an interrupted run", async () => {
     const result = await plan()
@@ -1272,12 +1375,14 @@ describe("successor inputs and interrupted promotion", () => {
         ]),
       },
       reader: {
-        read: async (path) =>
-          path === absent
-            ? undefined
-            : path.startsWith("/crypto/signatures/")
-              ? oldSidecar
-              : original,
+        read: (path) =>
+          Promise.resolve(
+            path === absent
+              ? undefined
+              : path.startsWith("/crypto/signatures/")
+                ? oldSidecar
+                : original
+          ),
       },
     })
     return { first, updated }
@@ -1285,12 +1390,12 @@ describe("successor inputs and interrupted promotion", () => {
 
   it("reuses a sidecar only when it authenticates the proposed bytes under the named signer", async () => {
     const checked: Uint8Array[] = []
-    const { updated } = await rotation(async (role, _cert, wrapper) => {
+    const { updated } = await rotation((role, _cert, wrapper) => {
       checked.push(wrapper)
-      return {
+      return Promise.resolve({
         kind: "valid",
         signers: [role === "composite" ? composite : signer],
-      }
+      })
     })
     expect(checked).toContain(replacement)
     expect(updated.previousFiles.get("/canary.asc")).toEqual(original)
@@ -1311,10 +1416,12 @@ describe("successor inputs and interrupted promotion", () => {
     "halts preparation when sidecar verification returns %s",
     async (kind) => {
       await expect(
-        rotation(async () => ({
-          kind,
-          detail: "verifier unavailable or inconsistent",
-        }))
+        rotation(() =>
+          Promise.resolve({
+            kind,
+            detail: "verifier unavailable or inconsistent",
+          })
+        )
       ).rejects.toThrow("verifier unavailable or inconsistent")
     }
   )
@@ -1329,10 +1436,17 @@ describe("successor inputs and interrupted promotion", () => {
     { label: "missing", fingerprint: undefined, hash: 10, accepted: false },
     { label: "other", fingerprint: primary, hash: 10, accepted: false },
     { label: "weaker digest", fingerprint: signer, hash: 9, accepted: false },
+    {
+      label: "P-384 SHA-384",
+      fingerprint: signer,
+      hash: 9,
+      curve: "nist-p384" as const,
+      accepted: false,
+    },
     { label: "authorised", fingerprint: signer, hash: 10, accepted: true },
   ])(
     "checks the $label wrapper signing subkey or digest before PQ signing",
-    async ({ fingerprint, hash, accepted }) => {
+    async ({ fingerprint, hash, curve = profile.curve, accepted }) => {
       const outcome: Extract<ClearsignedOutcome, { kind: "valid" }> = {
         kind: "valid",
         signers: [primary],
@@ -1342,10 +1456,10 @@ describe("successor inputs and interrupted promotion", () => {
       }
       const run = requireClassicallySigned(
         ["/canary.asc"],
-        { read: async () => replacement },
+        { read: () => Promise.resolve(replacement) },
         certificate,
-        { ...checker, verifyClearsigned: async () => outcome },
-        profile
+        { ...checker, verifyClearsigned: () => Promise.resolve(outcome) },
+        { ...profile, curve }
       )
       if (accepted)
         await expect(run).resolves.toEqual(
@@ -1384,7 +1498,8 @@ describe("successor inputs and interrupted promotion", () => {
       else await rm(wrapperPath)
       const deps: FakeDeps = {
         ...finalizeDeps(),
-        evaluate: async () => authenticated(2, updated.policy.sha256),
+        evaluate: () =>
+          Promise.resolve(authenticated(2, updated.policy.sha256)),
       }
       await expect(
         finalizeAt(staging, site, anchors, deps, first.policy)

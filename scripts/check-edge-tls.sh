@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Run in the project Nix environment with a pinned CA bundle.
 set -euo pipefail
 umask 077
 unset SSLKEYLOGFILE

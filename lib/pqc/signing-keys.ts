@@ -1,5 +1,5 @@
 import type { IdentityRole, TrustPolicy } from "@/lib/pqc/policy"
-import { algorithmNames } from "@/lib/pqc/policy"
+import { algorithmLabel } from "@/lib/pqc/policy"
 
 export type SigningKey = {
   readonly role: IdentityRole
@@ -7,12 +7,6 @@ export type SigningKey = {
   readonly algorithmName: string
   readonly fingerprint: string
   readonly certificate: string
-}
-
-export function algorithmLabel(algorithm: number): string {
-  return (
-    algorithmNames[algorithm] ?? `algorithm ${String(algorithm)}`
-  ).toLowerCase()
 }
 
 export function signingKeys(policy: TrustPolicy): ReadonlyArray<SigningKey> {

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs"
 
+import { errorMessage } from "@/lib/error-message"
 import { hashArticleText } from "@/lib/manifest/article-hash"
 import {
   archivedArticleTextPath,
@@ -103,7 +104,7 @@ function relationProblems(
     for (const relation of post.relations ?? []) {
       if (!isRole(relation.role)) {
         problems.push(
-          `post "${post.slug}" has relation role "${relation.role}", which is not follows, supersedes, or cites.`
+          `post "${post.slug}" has relation role "${String(relation.role)}", which is not follows, supersedes, or cites.`
         )
       }
       if (relation.slug === post.slug) {
@@ -130,7 +131,7 @@ function relationProblems(
       try {
         archivedArticleMatches(target.slug, relation.sha256, articleTextDir)
       } catch (error) {
-        problems.push(error instanceof Error ? error.message : String(error))
+        problems.push(errorMessage(error))
       }
     }
   }

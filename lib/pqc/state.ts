@@ -1,15 +1,13 @@
 import { randomUUID } from "node:crypto"
-import { dirname } from "node:path"
-import { link, lstat, open, rename, rm } from "node:fs/promises"
+import { link, lstat, open, rm } from "node:fs/promises"
 import { setTimeout as sleep } from "node:timers/promises"
 
 import { z } from "zod"
 
-import type { VerifierState } from "@/lib/pqc/evaluate"
+import { syncParentDirectory, writeFileAtomically } from "@/lib/atomic-write"
+import { hex64, identityRoles } from "@/lib/pqc/policy"
 import { readRegularFile } from "@/lib/pqc/site"
-import { identityRoles } from "@/lib/pqc/policy"
-
-const hex64 = z.string().regex(/^[0-9a-f]{64}$/u)
+import type { VerifierState } from "@/lib/pqc/verifier-types"
 
 const legacyState = z.strictObject({
   version: z.literal(1),
@@ -103,30 +101,8 @@ function regression(
   return undefined
 }
 
-async function writeState(path: string, next: VerifierState) {
-  const temporary = `${path}.${randomUUID()}.tmp`
-  const handle = await open(temporary, "wx", 0o600)
-  try {
-    try {
-      await handle.writeFile(`${JSON.stringify(next, null, 2)}\n`)
-      await handle.sync()
-    } finally {
-      await handle.close()
-    }
-    await rename(temporary, path)
-  } finally {
-    await rm(temporary, { force: true })
-  }
-}
-
-async function syncDirectory(path: string) {
-  const directory = await open(dirname(path), "r")
-  try {
-    await directory.sync()
-  } finally {
-    await directory.close()
-  }
-}
+const serializeState = (state: VerifierState) =>
+  `${JSON.stringify(state, null, 2)}\n`
 
 export async function replaceState(
   path: string,
@@ -155,7 +131,7 @@ export async function replaceState(
         throw new Error("refusing to archive non-regular state")
       archive = `${path}.prior-${randomUUID()}`
       await link(path, archive)
-      await syncDirectory(path)
+      await syncParentDirectory(path)
       const current = await lstat(path, { bigint: true })
       if (
         current.dev !== before.dev ||
@@ -165,10 +141,14 @@ export async function replaceState(
       )
         throw new Error("state changed while retaining prior evidence")
     }
-    if (replacement) await writeState(path, replacement)
-    else if (before !== undefined) await rm(path)
-    else throw new Error("no monitoring state to reset")
-    await syncDirectory(path)
+    if (replacement)
+      await writeFileAtomically(path, serializeState(replacement))
+    else if (before === undefined)
+      throw new Error("no monitoring state to reset")
+    else {
+      await rm(path)
+      await syncParentDirectory(path)
+    }
     return archive
   } finally {
     await rm(lockPath)
@@ -202,10 +182,9 @@ export async function lockState(
         }
         if (state?.version === 1 && next.version === 2) {
           await link(path, `${path}.v1-${randomUUID()}`)
-          await syncDirectory(path)
+          await syncParentDirectory(path)
         }
-        await writeState(path, next)
-        await syncDirectory(path)
+        await writeFileAtomically(path, serializeState(next))
       },
     }
   } catch (error) {

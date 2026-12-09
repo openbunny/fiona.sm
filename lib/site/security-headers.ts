@@ -1,3 +1,41 @@
+export const cspDirectives = {
+  "default-src": ["'self'"],
+  "script-src":
+    process.env.NODE_ENV === "development"
+      ? ["'self'", "'unsafe-inline'", "'unsafe-eval'"]
+      : [
+          "'self'",
+          "'unsafe-inline'",
+          "https://static.cloudflareinsights.com/beacon.min.js/",
+        ],
+  "script-src-attr": ["'none'"],
+  "style-src": ["'self'"],
+  "style-src-attr": ["'none'"],
+  "img-src": ["'self'", "data:"],
+  "font-src": ["'self'"],
+  "connect-src": ["'self'"],
+  "media-src": ["'none'"],
+  "object-src": ["'none'"],
+  "frame-src": ["'none'"],
+  "child-src": ["'none'"],
+  "worker-src": ["'none'"],
+  "manifest-src": ["'self'"],
+  "base-uri": ["'none'"],
+  "form-action": ["'none'"],
+  "frame-ancestors": ["'none'"],
+  "upgrade-insecure-requests": [],
+} as const satisfies Readonly<Record<string, readonly string[]>>
+
+export type CspDirectives = {
+  readonly [Name in keyof typeof cspDirectives]?: readonly string[]
+}
+
+export function cspValue(directives: CspDirectives): string {
+  return Object.entries(directives)
+    .map(([name, sources]) => [name, ...sources].join(" "))
+    .join("; ")
+}
+
 export const securityHeaders: ReadonlyArray<{
   readonly key: string
   readonly value: string
@@ -48,29 +86,5 @@ export const securityHeaders: ReadonlyArray<{
     key: "Strict-Transport-Security",
     value: "max-age=63072000; includeSubDomains; preload",
   },
-  {
-    key: "Content-Security-Policy",
-    value: [
-      "default-src 'self'",
-      process.env["NODE_ENV"] === "development"
-        ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
-        : "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js/",
-      "script-src-attr 'none'",
-      "style-src 'self'",
-      "style-src-attr 'none'",
-      "img-src 'self' data:",
-      "font-src 'self'",
-      "connect-src 'self'",
-      "media-src 'none'",
-      "object-src 'none'",
-      "frame-src 'none'",
-      "child-src 'none'",
-      "worker-src 'none'",
-      "manifest-src 'self'",
-      "base-uri 'none'",
-      "form-action 'none'",
-      "frame-ancestors 'none'",
-      "upgrade-insecure-requests",
-    ].join("; "),
-  },
+  { key: "Content-Security-Policy", value: cspValue(cspDirectives) },
 ]

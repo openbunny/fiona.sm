@@ -16,14 +16,9 @@ const nextConfig: NextConfig = {
   },
   images: {
     unoptimized: true,
-    remotePatterns: [],
   },
   experimental: {
     optimizePackageImports: ["@base-ui/react"],
-    serverActions: {
-      allowedOrigins: ["fiona.sm", "www.fiona.sm"],
-      bodySizeLimit: "8kb",
-    },
   },
 }
 

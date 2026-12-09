@@ -1,34 +1,34 @@
 [[IgnoredVulns]]
 id = "RUSTSEC-2025-0144"
 ignoreUntil = 2027-03-01T00:00:00Z
-reason = "Pinned-parent case: ml-dsa 0.0.4 timing side channel in Decompose during ML-DSA signing, reached through pgp 0.21.1. rPGP never signs with a production key: tools/pqc-openpgp builds rsopv with the SOP verification subset, which has no sign subcommand (tests/cli.rs asserts this); lib/pqc/checker.ts runs it only as `rsopv verify` on public data; the ceremony prints only `sqop sign` commands, which run on Sequoia over OpenSSL. rPGP signs only TEST-ONLY keys inside tools/pqc-openpgp/tests."
+reason = "Pinned-parent case: ml-dsa 0.0.4 timing side channel in Decompose during ML-DSA signing, reached through pgp 0.22.0. rPGP never signs with a production key: tools/pqc-openpgp builds rsopv with the SOP verification subset, which has no sign subcommand (tests/cli.rs asserts this); lib/pqc/checker.ts runs it only as `rsopv verify` on public data; the ceremony prints only `sqop sign` commands, which run on Sequoia over OpenSSL. rPGP signs only TEST-ONLY keys inside tools/pqc-openpgp/tests."
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0387"
 ignoreUntil = 2027-03-01T00:00:00Z
-reason = "Pinned-parent case: crypto-bigint 0.5.5 timing variability in operations on secret integers, reached through cx448 (Ed448) and elliptic-curve (NIST ECC) in pgp 0.21.1. In this repository rPGP runs only in rsopv, which verifies signatures: the Ed448 half of an ML-DSA-87+Ed448 signature, and nothing with NIST curves. Verification computes on public keys, signatures and data only, so there is no secret integer for the timing to reveal."
+reason = "Pinned-parent case: crypto-bigint 0.5.5 timing variability in operations on secret integers, reached through cx448 (Ed448) and elliptic-curve (NIST ECC) in pgp 0.22.0. In this repository rPGP runs only in rsopv, which verifies signatures: the Ed448 half of an ML-DSA-87+Ed448 signature, and nothing with NIST curves. Verification computes on public keys, signatures and data only, so there is no secret integer for the timing to reveal."
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0620"
 ignoreUntil = 2027-03-01T00:00:00Z
-reason = "Pinned-parent case: curve25519-dalek 4.1.3, reached through pgp 0.21.1 and its ed25519-dalek and x25519-dalek, whose requirements exclude the fixed 5.x release. The arithmetic bug is in the AVX-512 backend only. That backend is compiled only under cfg(all(curve25519_dalek_backend = \"simd\", nightly)) (src/backend/mod.rs); nixpkgs and this flake build with stable rustc, and aarch64-darwin uses the serial backend."
+reason = "Pinned-parent case: curve25519-dalek 4.1.3, reached through pgp 0.22.0 and its ed25519-dalek and x25519-dalek, whose requirements exclude the fixed 5.x release. The arithmetic bug is in the AVX-512 backend only. That backend is compiled only under cfg(all(curve25519_dalek_backend = \"simd\", nightly)) (src/backend/mod.rs); nixpkgs and this flake build with stable rustc, and aarch64-darwin uses the serial backend."
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2023-0071"
 ignoreUntil = 2027-03-01T00:00:00Z
-reason = "Pinned-parent case: rsa 0.9.10 Marvin timing attack on RSA private-key operations, reached through pgp 0.21.1 and rpgpie 0.12.1. No RSA key exists in the post-quantum tooling, and rPGP runs only in the verification-only rsopv, which performs no private-key operation."
+reason = "Pinned-parent case: rsa 0.9.10 Marvin timing attack on RSA private-key operations, reached through pgp 0.22.0 and rpgpie 0.13.0. No RSA key exists in the post-quantum tooling, and rPGP runs only in the verification-only rsopv, which performs no private-key operation."
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0543"
 ignoreUntil = 2027-03-01T00:00:00Z
-reason = "Unmaintained-notice case: chrono is unmaintained (informational, no fix). Reached through rpgpie 0.12.1 and the sop 0.8.2 command-line frontend of rsopv and sqop; both use it to format and parse the timestamps of the SOP interface, and the checker reads signature times only from their verified output."
+reason = "Unmaintained-notice case: chrono is unmaintained (informational, no fix). Reached through the sop 0.8.2 command-line frontend of rsopv and sqop, which uses it to format and parse the timestamps of the SOP interface, and the checker reads signature times only from their verified output."
 
 [[IgnoredVulns]]
 id = "GHSA-5x2r-hc65-25f9"
 ignoreUntil = 2027-03-01T00:00:00Z
-reason = "Contained-verifier case: ml-dsa 0.0.4 accepts an ML-DSA signature with a repeated hint index (CVE-2026-24850), a second encoding of a signature the key already made, not a forgery. Reached through pgp 0.21.1, the newest release, which requires ml-dsa 0.0.4. lib/pqc/checker.ts counts a signature only when rsopv and sqop both accept it, and tools/pqc-openpgp/tests/interop.rs a_repeated_mldsa_hint_index_is_rejected_by_the_pair shows Sequoia on OpenSSL rejecting the re-encoded signature that rPGP accepts."
+reason = "Contained-verifier case: ml-dsa 0.0.4 accepts an ML-DSA signature with a repeated hint index (CVE-2026-24850), a second encoding of a signature the key already made, not a forgery. Reached through pgp 0.22.0, the newest release, which requires ml-dsa 0.0.4. lib/pqc/checker.ts counts a signature only when rsopv and sqop both accept it, and tools/pqc-openpgp/tests/interop.rs a_repeated_mldsa_hint_index_is_rejected_by_the_pair shows Sequoia on OpenSSL rejecting the re-encoded signature that rPGP accepts."
 
 [[IgnoredVulns]]
 id = "GHSA-h37v-hp6w-2pp8"
 ignoreUntil = 2027-03-01T00:00:00Z
-reason = "Contained-verifier case: pgp 0.21.1 requires ml-dsa ^0.0.4, excluding the fixed 0.1.0-rc.5. The advisory describes incorrect reconstruction at r0 = 0 and possible rejection. An acceptance by rsopv alone cannot pass lib/pqc/checker.ts, which also requires sqop on OpenSSL. A disagreement fails the gate. The precise upstream boundary has no whole-signature regression vector in this repository."
+reason = "Contained-verifier case: pgp 0.22.0 requires ml-dsa ^0.0.4, excluding the fixed 0.1.0-rc.5. The advisory describes incorrect reconstruction at r0 = 0 and possible rejection. An acceptance by rsopv alone cannot pass lib/pqc/checker.ts, which also requires sqop on OpenSSL. A disagreement fails the gate. The precise upstream boundary has no whole-signature regression vector in this repository."

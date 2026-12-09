@@ -31,7 +31,7 @@ Web Key Directory: gpg --locate-keys mail@fiona.sm
 Standards: HTML5, openpgp, RFC 9116
 Language: English
 Doctype: HTML5
-Components: Next.js, shadcn/ui, Bun
+Components: Next.js, Bun
 Type: Courier Prime, JetBrains Mono, self-hosted
 Colour: see app/globals.css
 Host: Cloudflare

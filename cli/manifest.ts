@@ -3,8 +3,13 @@ import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { Command } from "commander"
-import { consola } from "consola"
 
+import {
+  exitWithError,
+  printResult,
+  stderrLogger,
+  withSigningOptions,
+} from "@/cli/shared/signing"
 import { canary } from "@/lib/canary/canary"
 import { manifestEnforcementEnabled } from "@/lib/manifest/manifest-policy"
 import { writeArticleTexts } from "@/lib/manifest/article-archive"
@@ -19,14 +24,13 @@ import { manifestProcessExitCode } from "@/lib/manifest/manifest-report"
 import { runManifestGate } from "@/lib/manifest/manifest-run"
 import { signManifest } from "@/lib/manifest/manifest-sign"
 import {
+  hasSigningSelection,
   loadSigningContext,
   type SigningOptions,
 } from "@/lib/renew/signing-profile"
 import { withSigningLock } from "@/lib/renew/signing-lock"
 
-const log = consola
-  .create({ stdout: process.stderr, stderr: process.stderr })
-  .withTag("manifest")
+const log = stderrLogger("manifest")
 
 const program = new Command()
   .name("manifest")
@@ -34,28 +38,8 @@ const program = new Command()
     "Generate and verify the clearsigned manifest attesting to built post content"
   )
 
-function hasSelection(options: SigningOptions): boolean {
-  return [
-    options.candidateRoot,
-    options.candidatePolicy,
-    options.candidateSha256,
-    options.signingSubkey,
-  ].some((value) => value !== undefined)
-}
-
 const selectedCommand = (name: string) =>
-  program
-    .command(name)
-    .option(
-      "--candidate-root <dir>",
-      "Private candidate checkout outside this source checkout"
-    )
-    .option("--candidate-policy <file>", "Canonical successor policy bytes")
-    .option("--candidate-sha256 <hex>", "Reviewed candidate policy SHA-256")
-    .option(
-      "--signing-subkey <fingerprint>",
-      "Full signing subkey fingerprint explicitly authorised by the policy"
-    )
+  withSigningOptions(program.command(name))
 
 selectedCommand("generate")
   .description(
@@ -76,7 +60,7 @@ selectedCommand("generate")
       }
     ) => {
       try {
-        const context = hasSelection(options)
+        const context = hasSigningSelection(options)
           ? await loadSigningContext(process.cwd(), options)
           : undefined
         const candidate = options.candidateRoot !== undefined
@@ -89,7 +73,7 @@ selectedCommand("generate")
             "Candidate generation creates an exclusive manifest-review directory inside the candidate root. Omit output path overrides."
           )
         }
-        await withSigningLock(context?.root ?? process.cwd(), async () => {
+        await withSigningLock(context?.root ?? process.cwd(), () => {
           const preview =
             candidate && context
               ? mkdtempSync(join(context.root, "manifest-review-"))
@@ -119,17 +103,11 @@ selectedCommand("generate")
         log.info(
           "The manifest is not signed, and the build fails without a signature."
         )
-        log.info("Sign it with `bun run manifest sign`, which regenerates and")
-        log.info("clearsigns in one step and overwrites the manifest file.")
         log.info(
-          "The article text files above are not signed directly; `bun run manifest verify`"
-        )
-        log.info(
-          "checks each one against the signed manifest and against a fresh build."
+          "Sign it with `bun run manifest sign`, which regenerates, clearsigns and overwrites it."
         )
       } catch (error) {
-        log.error(error instanceof Error ? error.message : String(error))
-        process.exit(1)
+        exitWithError(log, error)
       }
     }
   )
@@ -179,10 +157,9 @@ selectedCommand("sign")
           dryRun: options.dryRun === true,
           logger: log,
         })
-        process.stdout.write(output.endsWith("\n") ? output : `${output}\n`)
+        printResult(output)
       } catch (error) {
-        log.error(error instanceof Error ? error.message : String(error))
-        process.exit(1)
+        exitWithError(log, error)
       }
     }
   )
@@ -219,7 +196,7 @@ selectedCommand("verify")
     ) => {
       let result
       try {
-        const context = hasSelection(options)
+        const context = hasSigningSelection(options)
           ? await loadSigningContext(process.cwd(), options)
           : undefined
         const candidate =
@@ -247,8 +224,7 @@ selectedCommand("verify")
           enforced: options.enforce,
         })
       } catch (error) {
-        log.error(error instanceof Error ? error.message : String(error))
-        process.exit(64)
+        exitWithError(log, error, 64)
       }
 
       if (result.messages.length === 0) {

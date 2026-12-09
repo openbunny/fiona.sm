@@ -1,20 +1,13 @@
-import { existsSync, readFileSync } from "node:fs"
-
 import { JSDOM } from "jsdom"
 import { describe, expect, it } from "vitest"
 
 import { posts } from "@/lib/blog/posts"
+import { readBuildOutput } from "@/tests/support/build-output"
 
 const OUT = "out"
 
 function exportedPost(slug: string): Document {
-  const path = `${OUT}/blog/${slug}.html`
-  if (!existsSync(path)) {
-    throw new Error(
-      `${path} does not exist. This test reads the static export: run \`bun run build\` first.`
-    )
-  }
-  return new JSDOM(readFileSync(path, "utf8")).window.document
+  return new JSDOM(readBuildOutput(`${OUT}/blog/${slug}.html`)).window.document
 }
 
 function isConcealed(element: Element): boolean {
@@ -48,6 +41,7 @@ describe("exported citation graph", () => {
       const entries = [...bibliography.querySelectorAll(":scope > li")]
       const entryIds = entries.map((entry) => entry.id.replace(/^ref-/u, ""))
 
+      expect(marks.length, `${slug} cites nothing`).toBeGreaterThan(0)
       expect(new Set(entryIds).size, "duplicate reference ids").toBe(
         entryIds.length
       )

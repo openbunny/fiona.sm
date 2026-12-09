@@ -9,8 +9,7 @@ import {
   postQuantumVerifySteps,
 } from "@/lib/pqc/artifact-signatures"
 import { policyPath, type TrustPolicy } from "@/lib/pqc/policy"
-
-const prose = "font-display text-[0.92rem] leading-[1.7] text-pretty"
+import { proseClass } from "@/components/prose"
 
 export function PostQuantumSection(props: {
   readonly id: string
@@ -26,7 +25,7 @@ export function PostQuantumSection(props: {
     return (
       <PageSection id={id}>
         <SectionHeading number={number}>post-quantum signatures</SectionHeading>
-        <p className={prose}>
+        <p className={proseClass}>
           the pinned trust policy is in its {policy.phase} phase: /posts.asc
           carries only its classical ed25519 signature, and no post-quantum key
           signs it.
@@ -49,7 +48,7 @@ export function PostQuantumSection(props: {
       copyAll
       lead={
         <>
-          <p className={prose}>
+          <p className={proseClass}>
             two post-quantum keys also sign /posts.asc, each with a detached
             signature over its exact bytes, clearsign wrapper included:{" "}
             {signers.map((signer) => signer.algorithm).join(" and ")}, as the{" "}
@@ -64,7 +63,7 @@ export function PostQuantumSection(props: {
             and do not replace it. run these commands in the directory where
             step {manifestStep} saved posts.asc.
           </p>
-          <p className={prose}>
+          <p className={proseClass}>
             the keys, signatures, and policy are served by this site, the same
             origin as the manifest, so whoever controls the site can replace
             them together. the sha-256 check below proves only that a

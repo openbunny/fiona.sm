@@ -7,10 +7,14 @@ import { describe, expect, it } from "vitest"
 import { cspMetaOf } from "@/lib/site/csp-meta"
 import { inlineScriptHashes } from "@/lib/site/inline-script-hashes"
 import { routeHeaders } from "@/lib/site/route-headers"
+import {
+  readBuildOutput,
+  requireBuildOutput,
+} from "@/tests/support/build-output"
 
 const OUT = "out"
 
-const files = readdirSync(OUT, {
+const files = readdirSync(requireBuildOutput(OUT), {
   recursive: true,
   withFileTypes: true,
 })
@@ -48,7 +52,7 @@ describe("per-page CSP meta element", () => {
   it.each(pages)(
     "%s carries its own script policy ahead of every script-bearing element",
     (path) => {
-      const html = readFileSync(join(OUT, path), "utf8")
+      const html = readBuildOutput(join(OUT, path))
       const { document } = new JSDOM(html).window
       const policies = document.querySelectorAll(
         'meta[http-equiv="Content-Security-Policy"]'

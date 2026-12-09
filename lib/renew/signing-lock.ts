@@ -5,7 +5,7 @@ export const signingLockName = ".signing.lock"
 
 export async function withSigningLock<T>(
   root: string,
-  work: () => Promise<T>
+  work: () => T | Promise<T>
 ): Promise<T> {
   const lockPath = join(root, signingLockName)
   let handle
@@ -15,7 +15,7 @@ export async function withSigningLock<T>(
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error
     throw new Error(
       [
-        `${lockPath} exists: a canary renewal, manifest generation or signing, or post-quantum signing or finalize is running, or one was interrupted.`,
+        `${lockPath} exists: a canary renewal, manifest generation or signing, CV signing, or post-quantum signing or finalize is running, or one was interrupted.`,
         "  The card was not asked to sign anything.",
         "  Remove the file only if none of them is running, then re-run.",
       ].join("\n"),

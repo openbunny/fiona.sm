@@ -14,7 +14,7 @@ describe("withCspMeta", () => {
     )
 
     expect(html).toMatch(
-      /^<!DOCTYPE html><html lang="en"><head><meta charSet="utf-8"\/><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-[A-Za-z0-9+/]+=*' 'unsafe-inline' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js\/"><link rel="preload"/u
+      /^<!DOCTYPE html><html lang="en"><head><meta charSet="utf-8"\/><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-[A-Za-z0-9+/]+=*' 'unsafe-inline' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js\/"\/><link rel="preload"/u
     )
   })
 
@@ -46,6 +46,14 @@ describe("withCspMeta", () => {
     const once = withCspMeta(page("<script>a()</script>"))
 
     expect(() => withCspMeta(once)).toThrow(/already carries/u)
+  })
+
+  it("refuses a page whose existing policy element is not self-closed", () => {
+    const unclosed = page(
+      `<meta http-equiv="Content-Security-Policy" content="script-src 'self'">`
+    )
+
+    expect(() => withCspMeta(unclosed)).toThrow(/already carries/u)
   })
 
   it("refuses a page that declares no utf-8 charset", () => {

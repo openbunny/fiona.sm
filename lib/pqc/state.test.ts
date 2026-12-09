@@ -13,7 +13,7 @@ import { join } from "node:path"
 
 import { afterEach, describe, expect, it } from "vitest"
 
-import type { VerifierState } from "@/lib/pqc/evaluate"
+import type { VerifierState } from "@/lib/pqc/verifier-types"
 import { lockState, replaceState } from "@/lib/pqc/state"
 
 const dirs: string[] = []
@@ -61,7 +61,7 @@ describe("verifier state", () => {
     await lock.release()
     expect((await stat(path)).mode & 0o777).toBe(0o600)
     await save(path, { ...state, epoch: 3 })
-    expect(JSON.parse(await readFile(path, "utf8")).epoch).toBe(3)
+    expect(JSON.parse(await readFile(path, "utf8"))).toMatchObject({ epoch: 3 })
     expect(await readdir(dir)).toEqual(["state.json"])
   })
 

@@ -1,2 +1,7 @@
 export const siteOrigin = "https://fiona.sm"
 export const feedPath = "/feed.xml"
+export const htmlContentType = "text/html; charset=utf-8"
+export const cacheRevalidate = "public, max-age=0, must-revalidate"
+export const cacheEdgeMinute = "public, max-age=0, s-maxage=60, must-revalidate"
+export const cacheFiveMinutes = "public, max-age=300, must-revalidate"
+export const cacheImmutable = "public, max-age=31536000, immutable"

@@ -65,7 +65,8 @@ describe("/canary/status.json", () => {
     for (const archive of archives) {
       expect(
         archive["key"] === null ||
-          existsSync(join(process.cwd(), "public", String(archive["key"])))
+          (typeof archive["key"] === "string" &&
+            existsSync(join(process.cwd(), "public", archive["key"])))
       ).toBe(true)
     }
   })

@@ -82,4 +82,5 @@ The classical and both post-quantum signatures on the three epoch-1 artifacts
 verified against the repository pin. The six-post manifest dry run writes
 only the reviewed plaintext to stdout. The release build reports one missing
 entry for the follow-up and exits with status 2. Publishing requires the
-owner's signed manifest and both detached signatures over its final bytes.
+owner's signed manifest and both detached signatures over its final bytes;
+`f788d20` published the follow-up with both.

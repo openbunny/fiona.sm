@@ -12,15 +12,15 @@ import { describe, expect, it } from "vitest"
 import { canary } from "@/lib/canary/canary"
 import {
   algorithmFromPublicKey,
+  asClearsignedBody,
   binaryFromPublicKey,
   canonicalArmor,
   clearsignedCleartext,
   fingerprintFromPublicKey,
   primaryUserIdFromPublicKey,
-  verifiedClearsignedArmor,
-  verifiedClearsigned,
   verifiedPublicKeyArmor,
   verifyClearsigned,
+  verifyClearsignedBlock,
 } from "@/lib/openpgp-armor"
 
 const root = process.cwd()
@@ -186,14 +186,12 @@ describe("algorithmFromPublicKey", () => {
   })
 
   it("reports RSA for an rsaEncryptSign key", async () => {
-    const { publicKey: key } = await generateKey({
-      type: "rsa",
-      rsaBits: 2048,
-      userIDs: [{ name: "Test", email: "test@example.invalid" }],
-      format: "object",
-    })
-    await expect(algorithmFromPublicKey(key.armor())).resolves.toBe("RSA")
-  }, 20_000)
+    const key = readFileSync(
+      join(root, "test/fixtures/clearsigned-hash-signer.asc"),
+      "utf8"
+    )
+    await expect(algorithmFromPublicKey(key)).resolves.toBe("RSA")
+  })
 })
 
 describe("verifiedPublicKeyArmor", () => {
@@ -400,12 +398,12 @@ describe("verifyClearsigned rejects a signature that does not verify", () => {
   })
 })
 
-describe("verifiedClearsigned", () => {
+describe("verifyClearsignedBlock signature metadata", () => {
   it.each(["\u0000", "\r", "\u001b", "\u202e"])(
     "rejects unsupported display controls",
     async (control) => {
       await expect(
-        verifiedClearsigned(control + statement, fixturePublicKey)
+        verifyClearsignedBlock(control + statement, fixturePublicKey)
       ).rejects.toThrow("control characters")
     }
   )
@@ -426,25 +424,49 @@ describe("verifiedClearsigned", () => {
     })
 
     await expect(
-      verifiedClearsigned(clearsigned, pair.publicKey.armor())
-    ).resolves.toEqual({
+      verifyClearsignedBlock(clearsigned, pair.publicKey.armor())
+    ).resolves.toMatchObject({
       cleartext: "verified time\n",
       signatureCreatedAt: "2024-01-02T03:04:05Z",
     })
   })
 })
 
-describe("verifiedClearsignedArmor", () => {
+describe("verifyClearsignedBlock", () => {
   it("returns the fixture statement byte for byte", async () => {
-    await expect(
-      verifiedClearsignedArmor(statement, fixturePublicKey)
-    ).resolves.toBe(statement)
+    const { armored } = await verifyClearsignedBlock(
+      statement,
+      fixturePublicKey
+    )
+    expect(armored).toBe(statement)
   })
 
   it("never returns text that sits outside the signed block", async () => {
     await expect(
-      verifiedClearsignedArmor(`${prepended}${statement}`, fixturePublicKey)
+      verifyClearsignedBlock(`${prepended}${statement}`, fixturePublicKey)
     ).rejects.toThrow(/carries text outside the armored block/)
+  })
+})
+
+describe("asClearsignedBody", () => {
+  it("ignores the line separator clearsigning treats as framing", () => {
+    expect(asClearsignedBody("a\nb\n")).toBe(asClearsignedBody("a\nb"))
+  })
+
+  it("ignores trailing whitespace clearsigning strips from each line", () => {
+    expect(asClearsignedBody("a  \nb\t\n")).toBe(asClearsignedBody("a\nb"))
+  })
+
+  it("ignores the line ending clearsigning normalises", () => {
+    expect(asClearsignedBody("a\r\nb")).toBe(asClearsignedBody("a\nb"))
+  })
+
+  it("still reports a body whose content differs", () => {
+    expect(asClearsignedBody("a\nb\n")).not.toBe(asClearsignedBody("a\nc\n"))
+  })
+
+  it("still reports a body with a line removed", () => {
+    expect(asClearsignedBody("a\nb\n")).not.toBe(asClearsignedBody("a\n"))
   })
 })
 
@@ -503,6 +525,7 @@ describe("canonicalArmor", () => {
     "public/.well-known/security.txt",
     "public/canary/2026-09-30.asc",
     "public/canary/2026-09-30.key.asc",
+    "public/crypto/policy/1.json.4820fa938ba2573de08e4fad45b4b5460d72a034.sig",
   ])("returns %s byte for byte, as gpg wrote it", async (path) => {
     const armored = readFileSync(join(root, path), "utf8")
     expect(await canonicalArmor(armored)).toBe(armored)

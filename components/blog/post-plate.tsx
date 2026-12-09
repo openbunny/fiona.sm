@@ -1,15 +1,12 @@
 import type { ReactElement } from "react"
 
-import { Plate } from "@openbunny/react"
-import { postBySlug } from "@/lib/blog/posts"
+import { Plate, type PlateAsset } from "@openbunny/react"
 
 export function PostPlate({
-  slug,
+  artwork,
 }: {
-  readonly slug: string
+  readonly artwork: PlateAsset | undefined
 }): ReactElement | null {
-  const artwork = postBySlug(slug)?.artwork
-
   return artwork === undefined ? null : (
     <Plate asset={artwork} className="w-[250px]" />
   )

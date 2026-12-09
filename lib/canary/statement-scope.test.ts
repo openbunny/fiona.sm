@@ -69,10 +69,9 @@ describe("statementKeyScope", () => {
       .split("\n")
       .filter((line) => !line.startsWith("signing keys named by"))
       .join("\n")
-    expect(statementKeyScope(stripped)).toMatchObject({
-      kind: "unrecognised",
-      reason: expect.stringContaining("key list"),
-    })
+    const scope = statementKeyScope(stripped)
+    expect(scope).toHaveProperty("kind", "unrecognised")
+    expect(scope).toHaveProperty("reason", expect.stringContaining("key list"))
   })
 
   it("reports an unknown role in the key list as unrecognised", () => {

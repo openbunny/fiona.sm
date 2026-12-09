@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -11,23 +10,16 @@ import { evaluateManifestGate } from "@/lib/manifest/manifest-gate"
 import { generateManifestText } from "@/lib/manifest/manifest-generate"
 import { defaultBuildOutputDir } from "@/lib/manifest/manifest-paths"
 import { parseManifestEntries } from "@/lib/manifest/manifest-text"
+import { requireBuildOutput } from "@/tests/support/build-output"
 
 const buildOutputDir = defaultBuildOutputDir()
-
-function requireBuildOutput(): void {
-  if (!existsSync(buildOutputDir)) {
-    throw new Error(
-      `${buildOutputDir} does not exist. This test hashes the prerendered blog pages, so it has nothing to check without a production build: run \`bun run build\` first. In \`bun run check\` and in CI a build always precedes it, so a missing directory is a real failure rather than a reason to skip.`
-    )
-  }
-}
 
 describe("the post manifest generated from the real build output", () => {
   it(
     "clearsigns and verifies one digest per published post",
     { timeout: 20_000 },
     async () => {
-      requireBuildOutput()
+      requireBuildOutput(buildOutputDir)
 
       const signer = await generateKey({
         type: "curve25519",

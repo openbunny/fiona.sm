@@ -1,3 +1,5 @@
+import { cacheRevalidate, htmlContentType } from "../lib/site/site-constants"
+
 type Env = {
   readonly ASSETS: { fetch(request: Request): Promise<Response> }
 }
@@ -11,8 +13,8 @@ const notFound = {
       new Request(new URL("/404", request.url), { headers: forwarded })
     )
     const headers = new Headers(page.headers)
-    headers.set("Content-Type", "text/html; charset=utf-8")
-    headers.set("Cache-Control", "public, max-age=0, must-revalidate")
+    headers.set("Content-Type", htmlContentType)
+    headers.set("Cache-Control", cacheRevalidate)
     headers.delete("ETag")
     return new Response(request.method === "HEAD" ? null : page.body, {
       status: 404,

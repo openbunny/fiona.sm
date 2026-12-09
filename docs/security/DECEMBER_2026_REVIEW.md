@@ -55,7 +55,7 @@ specification-level errors. The threat model now carries that row.
 ## Findings register
 
 Severity reflects demonstrated effect, not theoretical ceiling. Status is as
-of this review's changes, all uncommitted in this workspace.
+of this review's changes, which landed in `3ee1f2c`.
 
 | ID        | Severity | Finding                                                                                                                                                                                                                                                                                                                                                   | Disposition                                                                                                                                                                                                                                                       |
 | --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -136,7 +136,10 @@ decision on the external dependency.
   (`lib/pqc/checker.ts`) was raised to 2.6.0 on the owner's 8 December
   decision, with AGENTS.md §11 and the unsigned security documents; the
   signed migration post's article names the earlier floor and stays
-  untouched, future-post material like its CI sentence.
+  untouched, future-post material like its CI sentence. Status, 9 December
+  2026: the floors are set by `verifierFloors` in
+  `lib/pqc/verifier-floors.ts`
+  ([AGENTS.md §11](../../AGENTS.md#11-the-post-quantum-trust-policy)).
 - `scripts/verify-asc.ts`, `lib/canary/canary-history.ts` and tests —
   DEC26-003, DEC26-004.
 - `lib/manifest/manifest-gate.ts` and test — DEC26-005.
@@ -151,7 +154,8 @@ decision on the external dependency.
 - Documentation corrections — DEC26-008; threat-model rows for correlated
   verifiers, SSH downgrade and coding agents.
 - Article draft `beyond-post-quantum-signatures` with companion text and
-  archive, unsigned (pending actions).
+  archive, unsigned at review time; `2fb531a` signed the manifest that
+  publishes it.
 
 ## Runbook
 
@@ -165,11 +169,12 @@ specific to this review's subjects:
 - Build and source checks: `fiona-run just bun`.
 - Differential dual-verifier suite: `fiona-run just pqc` (Rust interop matrix
   plus the integration project); fixtures alone: `fiona-run just pqc-fixtures`.
-  While the draft post is registered but the manifest unsigned, the four
+  While the draft post was registered but the manifest unsigned, the four
   reader-step fixtures in `tests/unit/reader-gpg-steps.integration.test.ts`
   that compare the latest published post against the signed `public/posts.asc`
-  fail, by design: they mirror `manifest verify`'s missing-entry failure and
-  go green when the owner signs. Everything else in `just pqc` passes.
+  failed by design, mirroring `manifest verify`'s missing-entry failure;
+  everything else in `just pqc` passed. The manifest signed in `2fb531a`
+  resolves them.
 - Signed-artifact gates, as the deploy build runs them:
   `fiona-run bun run verify-asc`, then after a build
   `fiona-run bun run manifest verify` and `fiona-run bun run pqc gate --site out`.
@@ -193,8 +198,9 @@ specific to this review's subjects:
 - Correlated-verifier surface (DEC26-011) is documented, not eliminated.
 - First-visit rollback (DEC26-013) stands until a witness is integrated.
 - Cloudflare dashboard state, GitHub repository settings and the Blacksmith
-  cache scoping are owner-visible only; the protection proposal's read-only
-  checks remain the way to re-audit them.
+  cache scoping are owner-visible only; the
+  [GitHub settings](GITHUB_SETTINGS.md#read-only-checks) read-only checks
+  remain the way to re-audit them.
 - The TLS measurement is one day's observation from one network; nothing
   monitors continuing hybrid negotiation.
 - PQ signing-key custody properties (file-based keys on an encrypted volume)
@@ -203,26 +209,24 @@ specific to this review's subjects:
 - The Rust interop suite re-executes in CI only when its derivation inputs
   change; a cached pass is vouched by the Nix store (owner-accepted, F2).
 
-## Pending external actions
+## External actions
 
-Each needs the owner; none was performed.
+Each needed the owner.
 
-1. Review and land this review's changes; everything is left uncommitted in
-   this workspace.
-2. Publish the article: review the draft, then
-   `bun run manifest sign --expected-sha256 <sha of the reviewed manifest text>`
-   per [the manifest procedure](../post-manifest.md#regenerating-and-signing),
-   followed by `just pqc-resign`. The generated unsigned manifest text and its
-   digest are preserved in the workspace evidence directory; regenerate and
-   re-review after any edit to the draft. Until signing, the deploy build
-   fails by design (AGENTS.md §7).
+1. Resolved: `3ee1f2c` landed this review's changes.
+2. Resolved: `2fb531a` signed the manifest that publishes
+   `beyond-post-quantum-signatures`, through
+   [the manifest procedure](../post-manifest.md#regenerating-and-signing)
+   and `just pqc-resign`.
 3. DEC26-013, decided 2026-12-08 (superseding the design-first decision of
    the same day): accepted risk. The renewal cadence bounds the rollback
    window to one renewal interval; no witness is integrated and fiona-012
-   was closed. The recommendation below stays as the design of record if
-   the decision is ever revisited.
+   was closed. The [recommendation above](#witness-and-transparency-recommendation-dec26-013)
+   stays as the design of record if the decision is ever revisited.
 4. Decided 2026-12-08: the Sequoia verifier floor was raised to 2.6.0
    (`lib/pqc/checker.ts`, AGENTS.md §11, the unsigned security documents).
+   Status, 9 December 2026: `verifierFloors` in `lib/pqc/verifier-floors.ts`
+   holds the floors.
 5. Decided 2026-12-08: the shared checkout's `core.sshCommand` stays for
    interactive use; the runner's `GIT_SSH_COMMAND` pin makes agent work
    immune to it.

@@ -26,7 +26,8 @@ function figure(links: readonly ParsedPolicy[], pin = activationPin) {
   return container
 }
 
-function text(container: Element): string {
+function text(container: Element | undefined): string {
+  if (!container) throw new Error("the figure has no such step")
   return (container.textContent ?? "").replaceAll(/\s+/gu, " ")
 }
 
@@ -42,10 +43,10 @@ describe("PolicyEpochChain", () => {
   it("attaches the pin to the epoch it names as a labelled reference", () => {
     const [root, activation] =
       figure(chain).querySelectorAll("figure > ol > li")
-    expect(text(activation as Element)).toContain(
+    expect(text(activation)).toContain(
       "repository build pin: lib/pqc/anchor/pin.json names this policy by its sha-256"
     )
-    expect(text(root as Element)).not.toContain("pin")
+    expect(text(root)).not.toContain("pin")
   })
 
   it("says a digest from the same origin is not an independent anchor", () => {

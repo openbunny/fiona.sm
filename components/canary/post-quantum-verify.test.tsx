@@ -15,6 +15,7 @@ import {
   postQuantumTools,
 } from "@/components/canary/post-quantum-verify"
 import { loadAnchor, loadRoot } from "@/lib/pqc/anchor"
+import { sopTools, unmetBackend } from "@/lib/pqc/checker"
 import type { TrustPolicy } from "@/lib/pqc/policy"
 import { policyPath } from "@/lib/pqc/policy"
 
@@ -69,7 +70,7 @@ describe("postQuantumSteps for the pinned policy", () => {
 
   it.skipIf(!existsSync("/usr/bin/jq") && !existsSync("/opt/homebrew/bin/jq"))(
     "accepts certificates that match policy.json and rejects one that does not",
-    async () => {
+    () => {
       const dir = mkdtempSync(join(tmpdir(), "pq-recipe-"))
       try {
         writeFileSync(join(dir, "composite.asc"), "composite")
@@ -206,6 +207,40 @@ describe("post-quantum prose", () => {
       )
       expect(stripped, text).not.toMatch(/[A-Z]/)
     }
+  })
+
+  it("states the verifier floors the checker enforces", () => {
+    const stated = (name: string) => {
+      const found = new RegExp(
+        `${name} (\\d+)\\.(\\d+)\\.(\\d+) or later`,
+        "u"
+      ).exec(postQuantumTools)
+      if (!found) throw new Error(`the tool list states no ${name} floor`)
+      const [major = 0, minor = 0, patch = 0] = found.slice(1).map(Number)
+      const below =
+        patch > 0
+          ? [major, minor, patch - 1]
+          : minor > 0
+            ? [major, minor - 1, 999]
+            : [major - 1, 999, 999]
+      return { at: `${major}.${minor}.${patch}`, below: below.join(".") }
+    }
+    const [rsopv, sqop] = sopTools()
+    if (!rsopv || !sqop) throw new Error("the checker lacks a sop tool")
+    const rpgp = stated("rpgp")
+    const sequoia = stated("sequoia")
+    const openssl = stated("openssl")
+    expect(unmetBackend(rsopv, `rpgp ${rpgp.at}\n- pqc: yes`)).toBeUndefined()
+    expect(
+      unmetBackend(sqop, `OpenSSL ${openssl.at}\nSequoia ${sequoia.at}`)
+    ).toBeUndefined()
+    expect(unmetBackend(rsopv, `rpgp ${rpgp.below}\n- pqc: yes`)).toBeDefined()
+    expect(
+      unmetBackend(sqop, `OpenSSL ${openssl.at}\nSequoia ${sequoia.below}`)
+    ).toBeDefined()
+    expect(
+      unmetBackend(sqop, `OpenSSL ${openssl.below}\nSequoia ${sequoia.at}`)
+    ).toBeDefined()
   })
 
   it("names no fingerprint or epoch-specific path in prose", () => {

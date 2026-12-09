@@ -16,9 +16,9 @@ use openpgp::{Packet, PacketPile, Profile};
 const MESSAGE: &[u8] = b"TEST-ONLY correspondence";
 
 #[test]
-fn classical_signatures_identify_the_certified_signing_subkey() -> Result<()> {
+fn sequoia_default_classical_signatures_identify_the_certified_signing_subkey() -> Result<()> {
     for profile in [Profile::RFC9580, Profile::RFC4880] {
-        for (suite, curve_oid, allowed_hashes) in [
+        for (suite, curve_oid, sequoia_default_hashes) in [
             (
                 CipherSuite::P521,
                 "2B81040023",
@@ -59,7 +59,11 @@ fn classical_signatures_identify_the_certified_signing_subkey() -> Result<()> {
             let [Packet::Signature(signature_packet)] = parsed.as_slice() else {
                 anyhow::bail!("expected a single signature");
             };
-            assert!(allowed_hashes.contains(&signature_packet.hash_algo()));
+            assert!(
+                sequoia_default_hashes.contains(&signature_packet.hash_algo()),
+                "Sequoia's default signing hash is {:?}; this checks Sequoia's own choice, not the SHA-512 rule the site enforces",
+                signature_packet.hash_algo()
+            );
             let verified = sop
                 .verify()?
                 .certs(&public)?

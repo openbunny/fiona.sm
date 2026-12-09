@@ -1,29 +1,23 @@
 /** @vitest-environment jsdom */
 
-import { renderToReadableStream } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import RootLayout from "@/app/layout"
+import { renderHtml } from "@/tests/support/render-html"
 
 afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-async function renderRawHtml(): Promise<string> {
-  const stream = await renderToReadableStream(
-    <RootLayout>
-      <p>content</p>
-    </RootLayout>
-  )
-  await stream.allReady
-  return new Response(stream).text()
-}
-
 describe("RootLayout without JavaScript", () => {
   it("carries no application analytics beacon reference, even in production", async () => {
     vi.stubEnv("NODE_ENV", "production")
 
-    const html = await renderRawHtml()
+    const html = await renderHtml(
+      <RootLayout>
+        <p>content</p>
+      </RootLayout>
+    )
 
     expect(html).not.toContain("/_vercel/insights")
     expect(html).not.toContain("/_vercel/speed-insights")

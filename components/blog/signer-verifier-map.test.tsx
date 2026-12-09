@@ -13,13 +13,15 @@ afterEach(() => {
   cleanup()
 })
 
-const activation = readPolicyChain(1)[1]?.policy as TrustPolicy
+const activation = readPolicyChain(1)[1]?.policy
+if (!activation) throw new Error("the policy chain has no epoch 1")
 
 function figure(policy: TrustPolicy): HTMLElement {
   return render(<SignerVerifierMap policy={policy} />).container
 }
 
-function text(element: Element): string {
+function text(element: Element | undefined): string {
+  if (!element) throw new Error("the figure has no such row")
   return (element.textContent ?? "").replaceAll(/\s+/gu, " ")
 }
 
@@ -86,10 +88,10 @@ describe("SignerVerifierMap", () => {
 
   it("requires rpgp and sequoia for each sidecar and openpgp.js for the clearsignature", () => {
     const [classical, composite, hashBased] = rows(figure(activation))
-    expect(text(classical as HTMLElement)).toContain("openpgp.js")
-    expect(text(classical as HTMLElement)).not.toContain("rpgp")
+    expect(text(classical)).toContain("openpgp.js")
+    expect(text(classical)).not.toContain("rpgp")
     for (const row of [composite, hashBased]) {
-      const shown = text(row as HTMLElement)
+      const shown = text(row)
       expect(shown).toContain("rpgp")
       expect(shown).toContain("sequoia")
       expect(shown).toContain("the exact published bytes")

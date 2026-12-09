@@ -3,14 +3,13 @@ import type { ReactElement, ReactNode } from "react"
 import { MathFormula } from "@/components/blog/math-formula"
 import { formatLongDate } from "@/lib/iso-date"
 import type { AnchorPin } from "@/lib/pqc/anchor"
-import { requiredPolicySigners, weakenings } from "@/lib/pqc/evaluate"
 import {
   type IdentityRole,
   type ParsedPolicy,
-  type PolicyIdentity,
-  algorithmNames,
+  algorithmLabel,
   policyPath,
 } from "@/lib/pqc/policy"
+import { requiredPolicySigners, weakenings } from "@/lib/pqc/policy-transition"
 
 const PIN_FILE = "lib/pqc/anchor/pin.json"
 
@@ -18,12 +17,6 @@ const listed = (words: readonly string[]): string =>
   words.length < 2
     ? words.join("")
     : `${words.slice(0, -1).join(", ")} and ${words.at(-1) ?? ""}`
-
-const algorithmName = (identity: PolicyIdentity): string =>
-  (
-    algorithmNames[identity.algorithm] ??
-    `algorithm ${String(identity.algorithm)}`
-  ).toLowerCase()
 
 function Literal({ children }: { readonly children: ReactNode }): ReactElement {
   return <code className="font-mono text-[0.75rem] break-all">{children}</code>
@@ -77,7 +70,7 @@ function Epoch({
           <ul>
             {policy.identities.map((identity) => (
               <li key={identity.fingerprint}>
-                {identity.role}, {algorithmName(identity)}
+                {identity.role}, {algorithmLabel(identity.algorithm)}
               </li>
             ))}
           </ul>
@@ -204,7 +197,7 @@ function FullValues({
                 <ul>
                   {policy.identities.map((identity) => (
                     <li key={identity.fingerprint}>
-                      {identity.role}, {algorithmName(identity)}:{" "}
+                      {identity.role}, {algorithmLabel(identity.algorithm)}:{" "}
                       <Literal>{identity.fingerprint}</Literal>
                     </li>
                   ))}

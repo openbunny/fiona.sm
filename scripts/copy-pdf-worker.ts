@@ -11,8 +11,11 @@ const source = join(
 const targetDir = join("out", "vendor")
 const target = join(targetDir, "pdf.worker.min.mjs")
 
-if (statSync(source).size < 10_000) {
-  throw new Error("The pinned PDF.js worker is unexpectedly small")
+const { size } = statSync(source)
+if (size < 10_000) {
+  throw new Error(
+    `${source} is ${String(size)} bytes; copy-pdf-worker refuses a worker under 10000 bytes as truncated`
+  )
 }
 
 mkdirSync(targetDir, { recursive: true })

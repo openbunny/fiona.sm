@@ -14,6 +14,7 @@ const social = routeSocialMetadata({
   description,
   path: "/",
   type: "website",
+  twitterCard: "summary",
 })
 
 export const metadata: Metadata = {

@@ -4,7 +4,7 @@ import { CommandBlock as SharedCommandBlock } from "@openbunny/react"
 import type { CommandStep } from "@openbunny/react"
 import type { ReactElement, ReactNode } from "react"
 
-import { copyText } from "@/lib/copy-text"
+import { copyCommandLabel, copyText } from "@/lib/copy-text"
 
 export function CommandBlock(props: {
   readonly id: string
@@ -20,7 +20,7 @@ export function CommandBlock(props: {
       <SharedCommandBlock
         {...props}
         copy={copyText}
-        copyLabel={(command) => `copy command: ${command}`}
+        copyLabel={copyCommandLabel}
         copyAllCaption="copy all"
         copyAllLabel={`copy all ${props.title} commands`}
       />

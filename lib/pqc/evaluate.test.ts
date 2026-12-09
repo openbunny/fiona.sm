@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { weakenings } from "@/lib/pqc/evaluate"
+import { weakenings } from "@/lib/pqc/policy-transition"
 import {
   type TrustPolicy,
   artifactSignaturePath,

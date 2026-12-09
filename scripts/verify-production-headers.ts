@@ -7,7 +7,13 @@ import {
 } from "@/lib/site/production-headers"
 import { siteOrigin } from "@/lib/site/site-constants"
 
-const paths = ["/", "/cv.pdf", "/resume", "/header-check-missing-path"]
+const paths = [
+  "/",
+  "/cv.pdf",
+  "/cv.pdf.asc",
+  "/resume",
+  "/header-check-missing-path",
+]
 
 const declared = declaredHeaderNames(
   readFileSync(join("out", "_headers"), "utf8")

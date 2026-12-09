@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { execa } from "execa"
 
 import { executablePath } from "@/lib/executable-path"
+import { gpgClassicalDigest } from "@/lib/pqc/classical-profile"
 import {
   cardSerialForKey,
   signingFingerprintFromCard,
@@ -69,38 +70,35 @@ async function secretKeyListing(key: string): Promise<string> {
   }
 }
 
-export async function clearsignWithCard(
-  plaintext: string,
+async function signWithCard(
+  mode: readonly string[],
+  input: string | Uint8Array,
   key: string,
   label: string,
-  logger: Logger = silentLogger
+  logger: Logger
 ): Promise<string> {
   cardSerialForKey(await secretKeyListing(key), key)
-  const dir = await mkdtemp(join(tmpdir(), "fiona-canary-"))
-  const unsignedPath = join(dir, "statement.txt")
-  const signedPath = join(dir, "statement.asc")
+  const dir = await mkdtemp(join(tmpdir(), "fiona-card-"))
+  const inputPath = join(dir, "input")
+  const signedPath = join(dir, "signed.asc")
 
   try {
-    await writeFile(unsignedPath, plaintext, {
-      encoding: "utf8",
-      mode: 0o600,
-      flag: "wx",
-    })
+    await writeFile(inputPath, input, { mode: 0o600, flag: "wx" })
     logger.info(`Signing ${label} with ${key}`)
     logger.info("Enter your OpenPGP user PIN when pinentry appears\u2026")
     logger.info("Touch the YubiKey when it blinks (signature UIF is on)\u2026")
     await execa(
       executablePath("gpg"),
       [
-        "--clearsign",
+        ...mode,
         "--armor",
         "--digest-algo",
-        "SHA512",
+        gpgClassicalDigest,
         "--local-user",
         `${key}!`,
         "--output",
         signedPath,
-        unsignedPath,
+        inputPath,
       ],
       { stdio: "inherit" }
     )
@@ -109,3 +107,19 @@ export async function clearsignWithCard(
     await rm(dir, { recursive: true, force: true })
   }
 }
+
+export const clearsignWithCard = (
+  plaintext: string,
+  key: string,
+  label: string,
+  logger: Logger = silentLogger
+): Promise<string> =>
+  signWithCard(["--clearsign"], plaintext, key, label, logger)
+
+export const detachSignWithCard = (
+  data: Uint8Array,
+  key: string,
+  label: string,
+  logger: Logger = silentLogger
+): Promise<string> =>
+  signWithCard(["--no-textmode", "--detach-sign"], data, key, label, logger)

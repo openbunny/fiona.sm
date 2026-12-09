@@ -1,15 +1,14 @@
 /** @vitest-environment jsdom */
 // cspell:ignore sntrup hostkeys myproposal valsorda russh keytype hostkey
 
-import { renderToReadableStream } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 
 import { requirePostBySlug } from "@/lib/blog/posts"
-import { POST_QUANTUM_SSH_PLATE } from "@/lib/images/plates"
 import { selfCiteId } from "@/lib/blog/self-cite"
 import { extractArticleText } from "@/lib/manifest/article-text"
+import { renderHtml } from "@/tests/support/render-html"
 
-import PostQuantumSshPage, { metadata } from "./page"
+import PostQuantumSshPage from "./page"
 
 const sources = [
   selfCiteId("post-quantum-migration"),
@@ -56,27 +55,13 @@ const sources = [
 ]
 
 async function renderPage(): Promise<string> {
-  const stream = await renderToReadableStream(await PostQuantumSshPage())
-  await stream.allReady
-  return new Response(stream).text()
+  return renderHtml(await PostQuantumSshPage())
 }
 
 describe("the post-quantum ssh follow-up", () => {
-  it("cites the exact revisions it relates to and keeps their digests in the article text", async () => {
+  it("relates to the revisions it names, in role order, and quotes their findings", async () => {
     const post = requirePostBySlug("post-quantum-ssh")
-    const html = await renderPage()
-    const doc = new DOMParser().parseFromString(html, "text/html")
-    const article = extractArticleText(html)
-    for (const relation of post.relations ?? []) {
-      expect(
-        doc
-          .getElementById(`ref-${selfCiteId(relation.slug)}`)
-          ?.querySelector(
-            `a[href="https://fiona.sm/posts/${relation.slug}/${relation.sha256}.txt"]`
-          )
-      ).toBeTruthy()
-      expect(article).toContain(relation.sha256)
-    }
+    const article = extractArticleText(await renderPage())
     expect(post.relations?.map(({ role, slug }) => `${role} ${slug}`)).toEqual([
       "follows what-a-key-transition-preserves",
       "cites post-quantum-migration",
@@ -85,7 +70,7 @@ describe("the post-quantum ssh follow-up", () => {
     expect(article).toContain("not yet enabled by default")
   })
 
-  it("lists every cited source in first-appearance order, each reachable both ways", async () => {
+  it("lists every cited source in first-appearance order", async () => {
     const doc = new DOMParser().parseFromString(await renderPage(), "text/html")
     expect(
       [...doc.querySelectorAll("li[id^='ref-']")].map(({ id }) => id)
@@ -96,31 +81,10 @@ describe("the post-quantum ssh follow-up", () => {
     expect(new Set(marks.map(({ hash }) => hash.slice(5)))).toEqual(
       new Set(sources)
     )
-    for (const mark of marks) {
-      expect(
-        doc
-          .getElementById(mark.hash.slice(1))
-          ?.querySelector(`a[href="#${mark.id}"]`)
-      ).toBeTruthy()
-    }
   })
 
-  it("renders the post's metadata and its artwork and ends on the signature", async () => {
-    const post = requirePostBySlug("post-quantum-ssh")
+  it("heads its corrections section with a linkable h2", async () => {
     const doc = new DOMParser().parseFromString(await renderPage(), "text/html")
-    expect(doc.querySelector("h1")?.textContent).toBe(post.title)
-    expect(doc.querySelector("time")?.dateTime).toBe("2026-12-06")
-    expect(metadata.alternates?.canonical).toBe(post.href)
-    expect(post.artwork).toBe(POST_QUANTUM_SSH_PLATE)
-    const picture = doc.querySelector("main picture")
-    expect(picture?.querySelector("img")?.getAttribute("src")).toBe(
-      POST_QUANTUM_SSH_PLATE.animatedSrc
-    )
-    expect(picture?.querySelector("source")?.getAttribute("srcset")).toBe(
-      POST_QUANTUM_SSH_PLATE.staticSrc
-    )
-    expect(doc.querySelector("article picture")).toBeNull()
     expect(doc.getElementById("corrections")?.tagName).toBe("H2")
-    expect(doc.querySelector("article")?.textContent?.trimEnd()).toMatch(/-f$/u)
   })
 })

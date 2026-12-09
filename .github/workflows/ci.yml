@@ -21,7 +21,7 @@ jobs:
   signature:
     name: signature
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 5
     permissions:
       contents: read
@@ -37,7 +37,7 @@ jobs:
             /bin/bash .github/scripts/assert-owner-signed-head.sh .github/owner-commit-signing-key.asc "$OWNER_SIGNING_SUBKEY" "$GITHUB_SHA"
   check:
     name: check
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: blacksmith-8vcpu-ubuntu-2604
     timeout-minutes: 20
     permissions:
       contents: read
@@ -62,9 +62,14 @@ jobs:
           "$RUNNER_TEMP/quality-runner/bin/fiona-run" bun install --frozen-lockfile --ignore-scripts
       - run: |
           "$RUNNER_TEMP/quality-runner/bin/fiona-run" just ci-quality
+  # A push to main tests the export release packed; any other event builds
+  # its own. A push whose release did not succeed skips e2e, so admit and
+  # deploy do not run.
   e2e:
     name: e2e
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    needs: release
+    if: ${{ !cancelled() && (needs.release.result == 'success' || (needs.release.result == 'skipped' && github.event_name != 'push')) }}
+    runs-on: blacksmith-8vcpu-ubuntu-2604
     timeout-minutes: 35
     permissions:
       contents: read
@@ -117,29 +122,46 @@ jobs:
           nix develop .#agent -c fiona-run --preflight
       - run: |
           "$RUNNER_TEMP/browser-runner/bin/fiona-run" bun install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.release.result == 'success'
+        with:
+          name: ${{ needs.release.outputs.artifact }}
+          path: ${{ runner.temp }}/export
+      - name: Refuse an export the release job did not pack
+        if: needs.release.result == 'success'
+        env:
+          DIGEST: ${{ needs.release.outputs.digest }}
+        run: |
+          "$RUNNER_TEMP/release-runner/bin/fiona-run" bash .github/scripts/unpack-export.sh "$RUNNER_TEMP/export/export.tar" "$DIGEST" out
       # The fixtures use only temporary directories and GnuPG homes, so they
       # run beside the export and Playwright; either failure fails the step.
       - name: Run the fixtures, the signed export and Playwright
         shell: bash
+        env:
+          RELEASED: ${{ needs.release.result == 'success' }}
         run: |
           "$RUNNER_TEMP/browser-runner/bin/fiona-run" just pqc-fixtures >"$RUNNER_TEMP/fixtures.log" 2>&1 &
           fixtures=$!
           status=0
-          "$RUNNER_TEMP/release-runner/bin/fiona-run" bun run build:cloudflare &&
+          if [[ $RELEASED == true ]]; then
             "$RUNNER_TEMP/browser-runner/bin/fiona-run" bun run test:e2e:export || status=$?
+          else
+            "$RUNNER_TEMP/release-runner/bin/fiona-run" bun run build:cloudflare &&
+              "$RUNNER_TEMP/browser-runner/bin/fiona-run" bun run test:e2e:export || status=$?
+          fi
           wait "$fixtures" || { echo "::error::just pqc-fixtures failed"; status=1; }
           echo "::group::just pqc-fixtures"
           cat "$RUNNER_TEMP/fixtures.log"
           echo "::endgroup::"
           exit "$status"
-  # Builds the export deploy uploads, beside check and e2e, from main's Nix
-  # cache (owner decision 2026-12-06, docs/deployment.md). The job output
+  # Builds the export deploy uploads, beside check and before e2e, from main's
+  # Nix cache (owner decision 2026-12-06, docs/deployment.md). The job output
   # pins the uploaded tarball, which no other job can set.
   release:
     name: release
     needs: signature
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: blacksmith-16vcpu-ubuntu-2404
+    runs-on: blacksmith-16vcpu-ubuntu-2604
     timeout-minutes: 25
     permissions:
       contents: read
@@ -173,7 +195,7 @@ jobs:
       # Every signed and post-quantum gate runs here.
       - run: fiona-run bun run build:cloudflare
       # Next names each build randomly, so this export's inline scripts and
-      # CSP hashes differ from the one e2e tested; check the bytes to upload.
+      # CSP hashes differ from the one check tested; check the bytes to upload.
       - name: Check the export to upload
         run: fiona-run bun x --no-install vitest run --project build-output
       - name: Pack the export
@@ -199,7 +221,7 @@ jobs:
     name: admit
     needs: [check, e2e, release]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 5
     permissions:
       contents: read
@@ -223,7 +245,7 @@ jobs:
     name: deploy
     needs: [signature, check, e2e, admit, release]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.admit.outputs.attempt == format('{0}', github.run_attempt)
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 10
     environment: production
     permissions:
@@ -274,7 +296,7 @@ jobs:
   verify:
     name: verify
     needs: [release, deploy]
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 20
     permissions:
       contents: read

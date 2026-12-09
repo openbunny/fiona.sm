@@ -1,5 +1,6 @@
 import { routeHeaders } from "@/lib/site/route-headers"
 import { securityHeaders } from "@/lib/site/security-headers"
+import { cacheImmutable, cacheRevalidate } from "@/lib/site/site-constants"
 
 const headerRuleLimit = 100
 const headerLineLimit = 2000
@@ -15,10 +16,10 @@ const byteOrder = (left: string, right: string): number =>
 export function cloudflareHeaders(): string {
   const globalHeaders = new Map<string, string>([
     ...securityHeaders.map(({ key, value }) => [key, value] as const),
-    ["Cache-Control", "public, max-age=0, must-revalidate"],
+    ["Cache-Control", cacheRevalidate],
   ])
   const blocks = new Map<string, Block>()
-  for (const rule of routeHeaders.slice(1)) {
+  for (const rule of routeHeaders.filter(({ source }) => source !== "/*")) {
     if (rule.source.startsWith("/*")) {
       throw new Error(
         `${rule.source} would sort among the global rules; give it a literal first segment.`
@@ -59,9 +60,7 @@ export function cloudflareHeaders(): string {
       [
         "/_next/static/*",
         {
-          set: new Map([
-            ["Cache-Control", "public, max-age=31536000, immutable"],
-          ]),
+          set: new Map([["Cache-Control", cacheImmutable]]),
           unset: new Set<string>(),
         },
       ] as const,

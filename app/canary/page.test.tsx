@@ -1,12 +1,13 @@
 /** @vitest-environment jsdom */
 
 import { screen } from "@testing-library/react"
-import { renderToReadableStream } from "react-dom/server"
 import { afterEach, describe, expect, it } from "vitest"
 
 import Page, { metadata } from "@/app/canary/page"
 import { canary } from "@/lib/canary/canary"
 import { site } from "@/lib/site/site"
+import { BLOG_PLATE, CANARY_PLATE, HOME_PLATE } from "@/lib/images/plates"
+import { renderHtml } from "@/tests/support/render-html"
 
 afterEach(() => {
   document.body.innerHTML = ""
@@ -25,9 +26,7 @@ function spokenText(element: Element): string {
 }
 
 async function renderPage(): Promise<void> {
-  const stream = await renderToReadableStream(<Page />)
-  await stream.allReady
-  document.body.innerHTML = await new Response(stream).text()
+  document.body.innerHTML = await renderHtml(<Page />)
 }
 
 describe("Page (minimal)", () => {
@@ -35,19 +34,13 @@ describe("Page (minimal)", () => {
     await renderPage()
 
     expect(
-      document.querySelector(
-        'img[src="/img/04c8fcd7c622920e408c9052bde20ec31f444e57f335d8f35251ccb2a440dd7047e71fbda44ab3dad8f8f3f57042ed302b1237bd49de939f4ad37cbef69e42f3.webp"]'
-      )
+      document.querySelector(`img[src="${CANARY_PLATE.animatedSrc}"]`)
     ).not.toBeNull()
     expect(
-      document.querySelector(
-        'img[src="/img/bd0a1c582aa64034a09953f1571e2782fdae0b481ffc42371b836b1fc92611e7f02ec73b31412729aae840b832052051b5db404ecf532a3a38219451eb273c34.webp"]'
-      )
+      document.querySelector(`img[src="${HOME_PLATE.animatedSrc}"]`)
     ).toBeNull()
     expect(
-      document.querySelector(
-        'img[src="/img/b61842fbffc49046f48357cbff20ecf3cdabcb6a2b29aa0c24e05287cc5369436d39ff32fd3f1bde373f6375ec9e19a76305eb736fb876d90ec7c777df333d6f.webp"]'
-      )
+      document.querySelector(`img[src="${BLOG_PLATE.animatedSrc}"]`)
     ).toBeNull()
   })
 

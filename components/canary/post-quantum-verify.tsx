@@ -2,13 +2,13 @@ import type { CommandStep } from "@openbunny/react"
 
 import type { IdentityRole, TrustPolicy } from "@/lib/pqc/policy"
 import { policyPath } from "@/lib/pqc/policy"
+import { formatVersion, verifierFloors } from "@/lib/pqc/verifier-floors"
 import {
   freshWorkspaceStep,
   verifiedTextCommand,
 } from "@/lib/canary/verify-commands"
 
-export const postQuantumTools =
-  "curl, shasum, jq, gpg (gnupg 2.4.1 or later) and two independent sop verifiers: sqop (sequoia-sop on sequoia 2.5.1 or later and openssl 3.5 or later) and rsopv (rpgpie-sop on rpgp 0.21.1 or later). a post-quantum signature counts only when both accept it."
+export const postQuantumTools = `curl, shasum, jq, gpg (gnupg 2.4.1 or later) and two independent sop verifiers: sqop (sequoia-sop on sequoia ${formatVersion(verifierFloors.sequoia)} or later and openssl ${formatVersion(verifierFloors.openssl)} or later) and rsopv (rpgpie-sop on rpgp ${formatVersion(verifierFloors.rpgp)} or later). a post-quantum signature counts only when both accept it.`
 
 export const postQuantumNote =
   "passing every step shows that each listed file carries a valid signature from every key the policy names, the post-quantum ones each accepted by two openpgp implementations. it shows no more than the policy sha-256 comparison does: the policy, the certificates, the signatures and this page share one origin, and whoever controls that origin controls all of them unless you authenticated the digest independently of it. it says nothing about whether the statement is true. the steps keep no record between runs, so they cannot detect a rollback to an older policy or a replayed older signature; pqc verify --state can, from its second run on."

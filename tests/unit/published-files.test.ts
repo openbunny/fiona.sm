@@ -15,8 +15,8 @@ import { fingerprintRows } from "@/lib/canary/fingerprint"
 import { formatLongDateTime } from "@/lib/iso-date"
 import {
   binaryFromPublicKey,
-  verifiedClearsigned,
   verifyClearsigned,
+  verifyClearsignedBlock,
 } from "@/lib/openpgp-armor"
 import {
   buildSecurityPolicy,
@@ -38,7 +38,7 @@ function asOfLines(statement: string): (string | undefined)[] {
 
 async function signatureCreatedAt(path: string): Promise<Date> {
   const publicKey = readFileSync(join(root, "public/fiona.asc"), "utf8")
-  const verified = await verifiedClearsigned(
+  const verified = await verifyClearsignedBlock(
     readFileSync(join(root, path), "utf8"),
     publicKey
   )

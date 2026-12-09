@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { cardSigningKey, clearsignWithCard } from "@/lib/renew/gpg-card"
+import {
+  cardSigningKey,
+  clearsignWithCard,
+  detachSignWithCard,
+} from "@/lib/renew/gpg-card"
 
 const fingerprint = "4820FA938BA2573DE08E4FAD45B4B5460D72A034"
 
@@ -24,7 +28,8 @@ const gpg = vi.hoisted(() => {
   const calls: string[] = []
   const stdout = new Map<string, string>()
   const failing = new Set<string>()
-  return { calls, stdout, failing, installed: true }
+  const inputs: Uint8Array[] = []
+  return { calls, stdout, failing, inputs, installed: true }
 })
 
 const gpgPath = "/nix/store/gnupg/bin/gpg"
@@ -40,20 +45,33 @@ vi.mock("execa", () => ({
   execa: async (file: string, args: readonly string[]) => {
     gpg.calls.push(`${file} ${args.join(" ")}`)
     const mode =
-      ["--card-status", "--list-secret-keys", "--clearsign"].find((flag) =>
-        args.includes(flag)
-      ) ?? "other"
+      [
+        "--card-status",
+        "--list-secret-keys",
+        "--clearsign",
+        "--detach-sign",
+      ].find((flag) => args.includes(flag)) ?? "other"
 
     if (gpg.failing.has(mode)) {
       throw new Error("gpg: selecting card failed")
     }
 
-    if (mode === "--clearsign") {
-      const output = args[args.indexOf("--output") + 1]
-      if (output !== undefined) {
-        const { writeFile } = await import("node:fs/promises")
-        await writeFile(output, "-----BEGIN PGP SIGNED MESSAGE-----\n", "utf8")
-      }
+    const output = args[args.indexOf("--output") + 1]
+    const input = args.at(-1)
+    if (
+      (mode === "--clearsign" || mode === "--detach-sign") &&
+      output !== undefined &&
+      input !== undefined
+    ) {
+      const { readFile, writeFile } = await import("node:fs/promises")
+      gpg.inputs.push(await readFile(input))
+      await writeFile(
+        output,
+        mode === "--clearsign"
+          ? "-----BEGIN PGP SIGNED MESSAGE-----\n"
+          : "-----BEGIN PGP SIGNATURE-----\n",
+        "utf8"
+      )
     }
 
     return { stdout: gpg.stdout.get(mode) ?? "" }
@@ -64,6 +82,7 @@ beforeEach(() => {
   gpg.calls.length = 0
   gpg.stdout.clear()
   gpg.failing.clear()
+  gpg.inputs.length = 0
   gpg.installed = true
 })
 
@@ -109,7 +128,11 @@ describe("clearsignWithCard", () => {
     expect(gpg.calls[0]).toBe(
       `${gpgPath} --with-colons --list-secret-keys ${fingerprint}`
     )
-    expect(gpg.calls.some((call) => call.includes("--clearsign"))).toBe(true)
+    expect(
+      gpg.calls.some((call) =>
+        call.includes("--clearsign --armor --digest-algo SHA512 ")
+      )
+    ).toBe(true)
   })
 
   it("refuses to sign with a secret key that is not on a card", async () => {
@@ -137,5 +160,29 @@ describe("clearsignWithCard", () => {
       clearsignWithCard("statement", fingerprint, "public/canary.asc")
     ).rejects.toThrow(/no secret key/)
     expect(gpg.calls.some((call) => call.includes("--clearsign"))).toBe(false)
+  })
+})
+
+describe("detachSignWithCard", () => {
+  it("signs the exact bytes as a binary detached signature with SHA-512", async () => {
+    gpg.stdout.set("--list-secret-keys", cardBackedSecret)
+    const data = Uint8Array.of(0x25, 0x50, 0x44, 0x46, 0x0d, 0x0a, 0xff, 0x00)
+
+    const signed = await detachSignWithCard(data, fingerprint, "public/cv.pdf")
+
+    expect(signed).toBe("-----BEGIN PGP SIGNATURE-----\n")
+    expect(gpg.inputs).toStrictEqual([Buffer.from(data)])
+    expect(gpg.calls.at(-1)).toContain(
+      `--no-textmode --detach-sign --armor --digest-algo SHA512 --local-user ${fingerprint}! --output `
+    )
+  })
+
+  it("refuses to sign with a secret key that is not on a card", async () => {
+    gpg.stdout.set("--list-secret-keys", onDiskSecret)
+
+    await expect(
+      detachSignWithCard(Uint8Array.of(1), fingerprint, "public/cv.pdf")
+    ).rejects.toThrow(/not held on an OpenPGP card/)
+    expect(gpg.calls.some((call) => call.includes("--detach-sign"))).toBe(false)
   })
 })

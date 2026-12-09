@@ -1,17 +1,15 @@
-# `bun run check:links` resolves only in-tree links, so each failure is
-# repository-owned and gates. `just links-remote` reaches unreliable vendor
-# hosts, so it reports outside the gates with `offline` overridden.
+# `bun run check:links`, part of `bun run check`, resolves only in-tree links.
+# `bun run check:links:remote` overrides `offline` and runs outside the gates,
+# since vendor hosts fail independently of this repository.
 
 offline = true
 
 # A fragment naming no heading in the target file is a broken link even
-# when the file exists. `full` is lychee's widest fragment mode; the
-# stricter config wins, since checking more cannot pass what less failed.
+# when the file exists.
 include_fragments = "full"
 
-# Every request configured as if the network run were the gate, so
-# `just links-remote` differs from `bun run check:links` only in reaching the
-# network.
+# Request settings for `bun run check:links:remote`; the offline check makes
+# no request.
 max_retries = 2
 retry_wait_time = 5
 timeout = 20
@@ -22,18 +20,9 @@ user_agent = "lychee (+https://github.com/lycheeverse/lychee)"
 method = "get"
 
 # Anchored to whole path segments: a bare word is a substring match
-# ("build" would exclude any path merely containing those letters), and a
+# ("dist" would exclude any path merely containing those letters), and a
 # link checker that skips a file reports success for it.
-exclude_path = [
-  "(^|/)node_modules/",
-  "(^|/)\\.next/",
-  "(^|/)dist/",
-  "(^|/)build/",
-  "(^|/)coverage/",
-  "(^|/)playwright-report/",
-  "(^|/)test-results/",
-  "(^|/)\\.git/",
-]
+exclude_path = ["(^|/)dist/"]
 
 # Placeholders in templates and examples, not links.
 exclude = [

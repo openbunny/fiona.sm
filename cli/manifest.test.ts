@@ -8,6 +8,7 @@ import type {
   ManifestRunOptions,
   ManifestRunResult,
 } from "@/lib/manifest/manifest-run"
+import type * as signingProfile from "@/lib/renew/signing-profile"
 
 const stubs = vi.hoisted(() => ({
   generateManifest:
@@ -27,7 +28,8 @@ const stubs = vi.hoisted(() => ({
   lockRoots: [] as string[],
 }))
 
-vi.mock("@/lib/renew/signing-profile", () => ({
+vi.mock("@/lib/renew/signing-profile", async (importOriginal) => ({
+  ...(await importOriginal<typeof signingProfile>()),
   loadSigningContext: stubs.loadSigningContext,
 }))
 

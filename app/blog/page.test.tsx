@@ -1,12 +1,13 @@
 /** @vitest-environment jsdom */
 
 import { cleanup, screen, within } from "@testing-library/react"
-import { renderToReadableStream } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { canary } from "@/lib/canary/canary"
 import { BLOG_POSTS_PER_PAGE, type BlogPost } from "@/lib/blog/posts"
 import type * as blogPosts from "@/lib/blog/posts"
+import { BLOG_PLATE } from "@/lib/images/plates"
+import { renderHtml } from "@/tests/support/render-html"
 
 const mockPosts = vi.hoisted(() => ({ current: [] as BlogPost[] }))
 
@@ -44,9 +45,7 @@ afterEach(() => {
 
 async function renderBlogPage(): Promise<void> {
   const { default: BlogPage } = await import("@/app/blog/page")
-  const stream = await renderToReadableStream(<BlogPage />)
-  await stream.allReady
-  document.body.innerHTML = await new Response(stream).text()
+  document.body.innerHTML = await renderHtml(<BlogPage />)
 }
 
 describe("BlogPage", () => {
@@ -101,9 +100,7 @@ describe("BlogPage", () => {
   it("carries the blog plate masthead above the heading", async () => {
     await renderBlogPage()
 
-    const plate = document.querySelector(
-      'img[src="/img/b61842fbffc49046f48357cbff20ecf3cdabcb6a2b29aa0c24e05287cc5369436d39ff32fd3f1bde373f6375ec9e19a76305eb736fb876d90ec7c777df333d6f.webp"]'
-    )
+    const plate = document.querySelector(`img[src="${BLOG_PLATE.animatedSrc}"]`)
     expect(plate).not.toBeNull()
 
     const heading = screen.getByRole("heading", { level: 1, name: "blog" })
@@ -202,11 +199,8 @@ describe("BlogPage", () => {
     expect(blocks).toHaveLength(2)
     const data = JSON.parse(
       blocks.find((text) => text.includes('"@type":"Blog"')) ?? ""
-    ) as {
-      readonly "@type": string
-      readonly blogPost: readonly { readonly url: string }[]
-    }
-    expect(data["@type"]).toBe("Blog")
+    ) as { readonly blogPost: readonly unknown[] }
+    expect(data).toHaveProperty("@type", "Blog")
     expect(data.blogPost).toHaveLength(BLOG_POSTS_PER_PAGE + 1)
   })
 })

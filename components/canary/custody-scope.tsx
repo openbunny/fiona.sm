@@ -8,8 +8,7 @@ import {
 import { formatLongDateTime } from "@/lib/iso-date"
 import { verifyClearsigned } from "@/lib/openpgp-armor"
 import type { ParsedPolicy } from "@/lib/pqc/policy"
-
-const prose = "font-display text-[0.92rem] leading-[1.7] text-pretty"
+import { proseClass } from "@/components/prose"
 
 function ScopeText({
   scope,
@@ -24,7 +23,7 @@ function ScopeText({
   const count = String(policy.identities.length)
   if (scope.kind === "unrecognised") {
     return (
-      <p className={prose} data-scope="unrecognised">
+      <p className={proseClass} data-scope="unrecognised">
         this page cannot tell which keys clauses 1 and 2 of the statement refer
         to: {scope.reason}. read those clauses in the statement itself.
       </p>
@@ -32,7 +31,7 @@ function ScopeText({
   }
   if (scope.kind === "unnamed") {
     return (
-      <p className={prose} data-scope="unnamed">
+      <p className={proseClass} data-scope="unnamed">
         clause 1 speaks of &ldquo;the private key matching the fingerprint
         published on this page&rdquo;: one key, named by no fingerprint. this
         page lists {count} signing keys, and the clause does not say which one
@@ -57,7 +56,7 @@ function ScopeText({
     scope.keys.length === listed.size &&
     scope.keys.every((key) => listed.get(key.role) === key.fingerprint)
   return (
-    <p className={prose} data-scope="named">
+    <p className={proseClass} data-scope="named">
       clauses 1 and 2 cover{" "}
       {scope.custody === "classical"
         ? "the classical key the statement lists"
@@ -84,7 +83,7 @@ export function CustodyScopeNote({
   return (
     <div className="mt-6 flex flex-col gap-3">
       <ScopeText scope={scope} parsed={parsed} signedAt={signedAt} />
-      <p className={prose}>
+      <p className={proseClass}>
         a valid signature shows that its key signed those bytes. it says nothing
         about who holds the key: only the statement&apos;s clauses make that
         claim, and only for the keys they name.

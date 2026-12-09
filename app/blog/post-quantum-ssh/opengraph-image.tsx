@@ -1,14 +1,9 @@
-import { ogCardImageMetadata, ogCardResponse } from "@/lib/images/og-cards"
+import { ogCardRoute } from "@/lib/images/og-cards"
+
+const card = ogCardRoute("post-quantum-ssh")
 
 export const dynamic = "force-static"
 export const dynamicParams = false
+export const generateImageMetadata = card.generateImageMetadata
 
-export function generateImageMetadata(): ReturnType<
-  typeof ogCardImageMetadata
-> {
-  return ogCardImageMetadata("post-quantum-ssh")
-}
-
-export default function Image(): Promise<Response> {
-  return ogCardResponse("post-quantum-ssh")
-}
+export default card.image

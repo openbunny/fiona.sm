@@ -1,22 +1,26 @@
-import { feedPath, siteOrigin } from "./site-constants"
+import {
+  cacheEdgeMinute,
+  cacheFiveMinutes,
+  cacheImmutable,
+  cacheRevalidate,
+  feedPath,
+  htmlContentType,
+  siteOrigin,
+} from "./site-constants"
 
-import { securityHeaders } from "./security-headers"
+import { cspDirectives, cspValue, securityHeaders } from "./security-headers"
 
-const globalCsp = securityHeaders.find(
-  ({ key }) => key === "Content-Security-Policy"
-)?.value
-if (!globalCsp?.includes("worker-src 'none'")) {
-  throw new Error("Unexpected global worker policy")
-}
-const cvCsp = globalCsp.replace("worker-src 'none'", "worker-src 'self'")
+const cacheControl = (
+  value: string
+): { readonly key: string; readonly value: string } => ({
+  key: "Cache-Control",
+  value,
+})
 const crossOriginRead = [
   { key: "Access-Control-Allow-Origin", value: "*" },
   { key: "Cross-Origin-Resource-Policy", value: "cross-origin" },
 ]
-const htmlType = {
-  key: "Content-Type",
-  value: "text/html; charset=utf-8",
-}
+const htmlType = { key: "Content-Type", value: htmlContentType }
 const plainTextType = {
   key: "Content-Type",
   value: "text/plain; charset=utf-8",
@@ -59,12 +63,24 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
         value: 'inline; filename="fiona-cv.pdf"',
       },
       { key: "Link", value: `<${siteOrigin}/cv>; rel="canonical"` },
-      { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
+      cacheControl(cacheRevalidate),
+    ],
+  },
+  {
+    source: "/cv.pdf.asc",
+    headers: [
+      { key: "Content-Type", value: "application/pgp-signature" },
+      cacheControl(cacheRevalidate),
     ],
   },
   {
     source: "/cv",
-    headers: [{ key: "Content-Security-Policy", value: cvCsp }],
+    headers: [
+      {
+        key: "Content-Security-Policy",
+        value: cspValue({ ...cspDirectives, "worker-src": ["'self'"] }),
+      },
+    ],
   },
   {
     source: "/",
@@ -91,22 +107,13 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
   { source: "/blog/verify-posts", headers: [], unset: ["Link"] },
   {
     source: "/blog/:slug.txt",
-    headers: [
-      plainTextType,
-      { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
-    ],
+    headers: [plainTextType, cacheControl(cacheRevalidate)],
     unset: ["Link"],
   },
   { source: "/blog/page/:page.txt", headers: [plainTextType] },
   ...htmlDocumentRoutes.map((source) => ({
     source,
-    headers: [
-      htmlType,
-      {
-        key: "Cache-Control",
-        value: "public, max-age=0, s-maxage=60, must-revalidate",
-      },
-    ],
+    headers: [htmlType, cacheControl(cacheEdgeMinute)],
   })),
   ...["/404", "/_not-found"].map((source) => ({
     source,
@@ -120,10 +127,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
         key: "Content-Type",
         value: "application/pgp-keys; charset=utf-8",
       },
-      {
-        key: "Cache-Control",
-        value: "public, max-age=300, must-revalidate",
-      },
+      cacheControl(cacheFiveMinutes),
     ],
   },
   {
@@ -131,10 +135,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
     headers: [
       ...crossOriginRead,
       plainTextType,
-      {
-        key: "Cache-Control",
-        value: "public, max-age=300, must-revalidate",
-      },
+      cacheControl(cacheFiveMinutes),
     ],
   },
   {
@@ -142,10 +143,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
     headers: [
       ...crossOriginRead,
       plainTextType,
-      {
-        key: "Cache-Control",
-        value: "public, max-age=300, must-revalidate",
-      },
+      cacheControl(cacheFiveMinutes),
     ],
   },
   {
@@ -154,10 +152,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
       plainTextType,
       ...crossOriginRead,
       postCanonical,
-      {
-        key: "Cache-Control",
-        value: "public, max-age=31536000, immutable",
-      },
+      cacheControl(cacheImmutable),
     ],
   },
   {
@@ -166,30 +161,18 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
       plainTextType,
       ...crossOriginRead,
       postCanonical,
-      {
-        key: "Cache-Control",
-        value: "public, max-age=300, must-revalidate",
-      },
+      cacheControl(cacheFiveMinutes),
     ],
   },
   ...["/favicon.ico", "/manifest.webmanifest"].map((source) => ({
     source,
     headers: [
-      {
-        key: "Cache-Control",
-        value: "public, max-age=86400, stale-while-revalidate=2592000",
-      },
+      cacheControl("public, max-age=86400, stale-while-revalidate=2592000"),
     ],
   })),
   {
     source: "/img/:name",
-    headers: [
-      ...crossOriginRead,
-      {
-        key: "Cache-Control",
-        value: "public, max-age=31536000, immutable",
-      },
-    ],
+    headers: [...crossOriginRead, cacheControl(cacheImmutable)],
   },
   {
     source: "/.well-known/openpgpkey/hu/:hash",
@@ -199,10 +182,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
         value: "application/octet-stream",
       },
       ...crossOriginRead,
-      {
-        key: "Cache-Control",
-        value: "public, max-age=300, must-revalidate",
-      },
+      cacheControl(cacheFiveMinutes),
     ],
   },
   {
@@ -210,10 +190,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
     headers: [
       plainTextType,
       ...crossOriginRead,
-      {
-        key: "Cache-Control",
-        value: "public, max-age=300, must-revalidate",
-      },
+      cacheControl(cacheFiveMinutes),
     ],
   },
   {
@@ -224,22 +201,12 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
         key: "Content-Type",
         value: "application/json; charset=utf-8",
       },
-      {
-        key: "Cache-Control",
-        value: "public, max-age=300, must-revalidate",
-      },
+      cacheControl(cacheFiveMinutes),
     ],
   },
   {
     source: "/canary/:date.asc",
-    headers: [
-      ...crossOriginRead,
-      plainTextType,
-      {
-        key: "Cache-Control",
-        value: "public, max-age=0, must-revalidate",
-      },
-    ],
+    headers: [...crossOriginRead, plainTextType, cacheControl(cacheRevalidate)],
   },
   {
     source: "/feed.xml",
@@ -249,10 +216,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
         value: "application/atom+xml; charset=utf-8",
       },
       ...crossOriginRead,
-      {
-        key: "Cache-Control",
-        value: "public, max-age=0, s-maxage=60, must-revalidate",
-      },
+      cacheControl(cacheEdgeMinute),
     ],
   },
   ...[
@@ -275,7 +239,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
     headers: [
       { key: "Content-Type", value: "image/png" },
       ...crossOriginRead,
-      { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+      cacheControl(cacheImmutable),
     ],
   })),
   {
@@ -290,28 +254,28 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
     source: "/crypto/keys/:fingerprint/:digest.asc",
     headers: [
       { key: "Content-Type", value: "application/pgp-keys" },
-      { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+      cacheControl(cacheImmutable),
     ],
   },
   {
     source: "/crypto/policy/:epoch.json",
     headers: [
       { key: "Content-Type", value: "application/json" },
-      { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
+      cacheControl(cacheRevalidate),
     ],
   },
   {
     source: "/crypto/policy/:name.sig",
     headers: [
       { key: "Content-Type", value: "application/pgp-signature" },
-      { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
+      cacheControl(cacheRevalidate),
     ],
   },
   {
     source: "/crypto/signatures/*",
     headers: [
       { key: "Content-Type", value: "application/pgp-signature" },
-      { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
+      cacheControl(cacheRevalidate),
     ],
   },
 ]

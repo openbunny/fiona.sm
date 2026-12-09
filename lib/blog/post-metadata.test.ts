@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { postMetadata } from "@/lib/blog/post-metadata"
 import { posts } from "@/lib/blog/posts"
+import { site } from "@/lib/site/site"
 
 describe("postMetadata", () => {
   it.each(posts)(
@@ -22,6 +23,22 @@ describe("postMetadata", () => {
       expect(postMetadata(post.slug).alternates).toEqual({
         canonical: post.href,
         types: { "text/plain": `/posts/${post.slug}.txt` },
+      })
+    }
+  )
+
+  it.each(posts)(
+    "previews $slug as its own post, keeping the site-wide open graph fields",
+    (post) => {
+      expect(postMetadata(post.slug).openGraph).toMatchObject({
+        url: `https://fiona.sm/blog/${post.slug}`,
+        title: post.title,
+        siteName: site.name,
+        locale: site.locale,
+      })
+      expect(postMetadata(post.slug).twitter).toMatchObject({
+        card: "summary_large_image",
+        title: post.title,
       })
     }
   )

@@ -56,10 +56,7 @@ type Responses = {
   readonly header?: () => Response
 }
 
-type Fetch = (
-  input: string | URL | Request,
-  init?: RequestInit
-) => Promise<Response>
+type Fetch = (input: string | URL, init?: RequestInit) => Promise<Response>
 
 function chainFetch(responses: Responses = {}) {
   return vi.fn<Fetch>(async (input) => {
@@ -198,9 +195,9 @@ describe("fetchConfirmedBlock", () => {
       blocksUrl,
       nodeUrl,
     ])
-    expect(
-      JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))
-    ).toMatchObject({
+    const body = fetchMock.mock.calls[2]?.[1]?.body
+    if (typeof body !== "string") throw new Error("header request has no body")
+    expect(JSON.parse(body)).toMatchObject({
       method: "get_block_header_by_height",
       params: { height: quotedHeight },
     })
@@ -228,9 +225,7 @@ describe("fetchConfirmedBlock", () => {
   })
 
   it("gives up after one retry", async () => {
-    const fetchMock = vi.fn(async () => {
-      throw new Error("network down")
-    })
+    const fetchMock = vi.fn(() => Promise.reject(new Error("network down")))
     vi.stubGlobal("fetch", fetchMock)
 
     await expect(fetchConfirmedBlock(checkedAt)).rejects.toThrow(/network down/)

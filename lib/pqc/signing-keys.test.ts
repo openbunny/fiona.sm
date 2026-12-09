@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
 
 import { loadAnchor, loadRoot } from "@/lib/pqc/anchor"
-import { algorithmLabel, signingKeys } from "@/lib/pqc/signing-keys"
+import { algorithmLabel } from "@/lib/pqc/policy"
+import { signingKeys } from "@/lib/pqc/signing-keys"
 
 describe("signingKeys", () => {
   it("lists every identity of the pinned policy in policy order", () => {
@@ -21,16 +22,5 @@ describe("signingKeys", () => {
     expect(signingKeys(loadRoot().policy).map((key) => key.role)).toEqual([
       "classical",
     ])
-  })
-})
-
-describe("algorithmLabel", () => {
-  it("lowercases the registered name", () => {
-    expect(algorithmLabel(31)).toBe("ml-dsa-87+ed448")
-    expect(algorithmLabel(22)).toBe("eddsalegacy (ed25519)")
-  })
-
-  it("names an unregistered algorithm by its number", () => {
-    expect(algorithmLabel(99)).toBe("algorithm 99")
   })
 })

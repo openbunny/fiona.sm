@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { canary } from "@/lib/canary/canary"
 import { manifestClearsignMarker } from "@/lib/manifest/manifest-lookup"
 import { defaultManifestPath } from "@/lib/manifest/manifest-paths"
-import { verifiedClearsigned } from "@/lib/openpgp-armor"
+import { verifyClearsignedBlock } from "@/lib/openpgp-armor"
 
 export async function signedManifestInstant(
   raw: string,
@@ -15,8 +15,7 @@ export async function signedManifestInstant(
     )
   }
 
-  const { signatureCreatedAt } = await verifiedClearsigned(raw, publicKeyArmor)
-  return signatureCreatedAt
+  return (await verifyClearsignedBlock(raw, publicKeyArmor)).signatureCreatedAt
 }
 
 export async function manifestSignedAt(

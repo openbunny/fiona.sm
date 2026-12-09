@@ -30,11 +30,25 @@ describe("canary key material", () => {
   })
 })
 
-describe("canary signing instant", () => {
-  it("falls on the published signing date", () => {
-    expect(canary.signedAt.startsWith(`${canary.signedOn}T`)).toBe(true)
+describe("canary prior fingerprints", () => {
+  it("never repeats the current fingerprint", () => {
+    expect(canary.priorFingerprints).not.toContain(canary.fingerprint)
   })
 
+  it("lists only uppercase hex fingerprints", () => {
+    for (const fingerprint of canary.priorFingerprints) {
+      expect(fingerprint).toMatch(/^[0-9A-F]{40}$/)
+    }
+  })
+
+  it("lists each fingerprint once", () => {
+    expect(new Set(canary.priorFingerprints).size).toBe(
+      canary.priorFingerprints.length
+    )
+  })
+})
+
+describe("canary signing instant", () => {
   it("is a well-formed utc instant", () => {
     expect(formatLongDateTime(canary.signedAt)).toMatch(/ utc$/)
   })

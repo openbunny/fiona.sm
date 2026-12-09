@@ -1,0 +1,10 @@
+{
+  "fingerprint": "4820FA938BA2573DE08E4FAD45B4B5460D72A034",
+  "priorFingerprints": [],
+  "algorithm": "Ed25519",
+  "signedAt": "2026-12-07T05:44:37Z",
+  "renewBy": "2027-01-06",
+  "previousStatementHash": "4ac09b0debb01a7716a721ee1a889a657738ad5381cc0b105ece355a2c533651",
+  "moneroBlockHeight": 3822499,
+  "moneroBlockHash": "e4d17cbc08c1aa9a43adedb57f59ea482968a9e260493e16189bc01032de5c06"
+}

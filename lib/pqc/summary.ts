@@ -4,7 +4,8 @@ import type {
   Phase,
   TrustPolicy,
 } from "@/lib/pqc/policy"
-import { algorithmNames, policyPath } from "@/lib/pqc/policy"
+import { algorithmLabel, policyPath } from "@/lib/pqc/policy"
+import { type SigningKey, signingKeys } from "@/lib/pqc/signing-keys"
 
 export type PostQuantumSummary = {
   readonly state: string
@@ -22,16 +23,6 @@ export const trustAnchorDistribution =
 export const sameOriginLimit =
   "the digest this page shows comes from the same origin as the policy, the certificates and the signatures, so a match against that copy shows only that this site agrees with itself."
 
-function algorithmName(id: number): string {
-  const name = algorithmNames[id]
-  if (name === undefined) {
-    throw new Error(
-      `the policy names openpgp algorithm ${String(id)}, which has no known name`
-    )
-  }
-  return name.toLowerCase()
-}
-
 export function postQuantumSummary(
   policy: TrustPolicy,
   sha256: string
@@ -47,7 +38,7 @@ export function postQuantumSummary(
   const algorithms = policy.identities
     .filter((identity) => identity.role !== "classical")
     .map(
-      (identity) => `${algorithmName(identity.algorithm)} (${identity.role})`
+      (identity) => `${algorithmLabel(identity.algorithm)} (${identity.role})`
     )
     .join(" and ")
   return {
@@ -59,14 +50,6 @@ export function postQuantumSummary(
 }
 
 export type SignatureForm = "clearsignature" | "detached"
-
-type RoleSummary = {
-  readonly role: IdentityRole
-  readonly algorithm: number
-  readonly algorithmName: string
-  readonly fingerprint: string
-  readonly certificate: string
-}
 
 type ArtifactSummary = {
   readonly path: string
@@ -84,7 +67,7 @@ export type SecuritySummary = {
   readonly expires: string
   readonly policyHref: string
   readonly policySha256: string
-  readonly roles: ReadonlyArray<RoleSummary>
+  readonly roles: ReadonlyArray<SigningKey>
   readonly artifacts: ReadonlyArray<ArtifactSummary>
 }
 
@@ -97,13 +80,7 @@ export function securitySummary({
       "a legacy policy has no post-quantum requirement to summarise"
     )
   }
-  const roles = policy.identities.map((identity) => ({
-    role: identity.role,
-    algorithm: identity.algorithm,
-    algorithmName: algorithmName(identity.algorithm),
-    fingerprint: identity.fingerprint,
-    certificate: identity.certificate,
-  }))
+  const roles = signingKeys(policy)
   const artifacts = policy.artifacts.map((artifact) => ({
     path: artifact.path,
     signatures: artifact.signers.map((role) => {

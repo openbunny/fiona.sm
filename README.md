@@ -143,14 +143,11 @@ normalisation and format.
 ### Proof of date
 
 The statement's last line quotes a Monero block height and hash fetched at
-signing time. `bun run canary renew` takes the block ten below the chain tip,
-requires monerospace.org and an independent node to return the same hash and
-timestamp for that height, with the timestamp at most 80 minutes before
-signing, and rejects a height that does not exceed the published one or
-advances implausibly for the time elapsed since the last signing
-([AGENTS.md §4](AGENTS.md#4-the-canary-must-verify-or-the-build-must-fail)).
-The node query above uses the daemon's `get_block_header_by_height` RPC
-[[3]](#bibliography).
+signing time. `bun run canary renew` fetches that block and refuses to sign
+unless it passes the checks in
+[`lib/renew/canary-renew.ts`](lib/renew/canary-renew.ts) and
+[`lib/renew/monero.ts`](lib/renew/monero.ts). The node query above uses the
+daemon's `get_block_header_by_height` RPC [[3]](#bibliography).
 
 ### Generated README content
 
@@ -186,15 +183,16 @@ which re-signs the changed files with both post-quantum keys. The policy
 digest is also distributed outside the site, in the signature of mail from
 `mail@fiona.sm`; distribution is not authentication, so check the digest over
 a channel whose binding to the owner you already trust.
-[docs/security/](docs/security/MIGRATION_READINESS_MATRIX.md) holds the
-readiness matrix, threat model, ceremony and evidence records.
+[docs/security/](docs/security/README.md) indexes the procedures, references
+and dated records of the migration.
 
 ### Tool providers
 
-The [project Nix runner](docs/security/NIX_DEVELOPMENT_ENVIRONMENT.md) supplies
-Bun, Git, OpenSSH, GnuPG, both independent post-quantum verifiers, Chromium
-and the repository gates. Its default shell uses a temporary home and disables
-card access. The owner opens a separate ceremony session to sign.
+The project Nix runner, `fiona-run`, supplies the tools that the gates, the
+build and the post-quantum checks run, and CI's Nix jobs use runners built
+from the same flake.
+[Nix development environment](docs/security/NIX_DEVELOPMENT_ENVIRONMENT.md)
+owns its isolation, its owner ceremony mode and the per-job CI runners.
 
 ## Developer instructions
 
@@ -227,20 +225,22 @@ Prerequisite: Nix with flakes enabled.
    bun dev
    ```
 
-With direnv, `direnv allow` loads the flake. Run project commands through `fiona-run` there.
-Launch Zed from the shell with `zed .` so it resolves the language servers.
-`just actions-check` needs a Docker daemon: run `colima start` first and
-`colima stop` afterwards.
+With direnv, `direnv allow` loads the same shell and reloads it when
+a file it watches changes; run project commands through `fiona-run`
+there. Launch Zed from the shell with `zed .` so it resolves the language
+servers.
 
 Read [AGENTS.md](AGENTS.md) before changing visitor-facing text,
-`app/globals.css` or the canary pipeline. Its
-[gates section](AGENTS.md#6-gates) owns the checks: `just check` is the
-offline pre-push gate, `just quality` is the merge gate, and
-`just actions-check` gates the workflow files.
+`app/globals.css` or the canary pipeline; its
+[gates section](AGENTS.md#6-gates) owns the checks and their prerequisites.
 [Adding a post](docs/adding-a-post.md) owns publishing a post,
 [deployment](docs/deployment.md) owns the build, deployment and the GitHub jobs, and
 [architecture notes](docs/architecture.md) record component decisions. The
 owner renews the canary with the YubiKey through `bun run canary renew`.
+`just cv` builds the CV from `cv/` into `build/cv.pdf`
+([AGENTS.md §13](AGENTS.md#13-the-cv)), and the owner signs the published
+copy with `bun run cv sign`
+([CV PDF publication](docs/deployment.md#cv-pdf-publication)).
 
 Contributions follow the openbunny organisation defaults [[1]](#bibliography):
 contribution, code of conduct, security and support policies, and the DCO

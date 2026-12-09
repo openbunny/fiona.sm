@@ -5,6 +5,7 @@ import type { ReactElement } from "react"
 import { CanaryFreshnessNotice } from "@/components/canary/canary-freshness"
 import { useCanaryFreshness } from "@/hooks/use-canary-freshness"
 import { formatLongDate } from "@/lib/iso-date"
+import { proseClass } from "@/components/prose"
 
 const FINGERPRINT_HEADING = "key fingerprints"
 
@@ -41,7 +42,7 @@ export function CanaryStatus({
     return (
       <div className="mb-10 flex flex-col gap-6">
         <CanaryFreshnessNotice freshness={freshness} renewBy={dueBy} />
-        <p className="font-display text-[0.92rem] leading-[1.7] text-pretty text-muted">
+        <p className={`${proseClass} text-muted`}>
           that date is read against the device clock. an incorrect device clock
           produces an incorrect due status, so compare the two dates against an
           independent clock.
@@ -58,7 +59,7 @@ export function CanaryStatus({
           <p className="font-sc text-[0.72rem]">
             renew by {formatLongDate(dueBy)}
           </p>
-          <p className="font-display text-[0.92rem] leading-[1.7]">
+          <p className={proseClass}>
             this page compares that date against the device clock in javascript,
             which is not running, so the comparison does not run here. compare{" "}
             {formatLongDate(dueBy)} with today directly. if today is past{" "}
@@ -100,7 +101,7 @@ export function CanaryStatus({
       </dl>
       <p
         data-clock={today === "" ? "static" : "visitor"}
-        className="font-display text-[0.92rem] leading-[1.7] text-pretty text-muted"
+        className={`${proseClass} text-muted`}
       >
         this statement must be replaced by {formatLongDate(dueBy)}. compare that
         date with today.

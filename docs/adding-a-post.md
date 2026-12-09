@@ -23,7 +23,7 @@ Every image file is named by the SHA-512 of its content (`AGENTS.md` §10).
 Steps 2 and 4 rename each file they produce with:
 
 ```sh
-f=<file>; mv "$f" "public/img/$(shasum -a 512 "$f" | cut -d' ' -f1).${f##*.}"
+f=<file> && mv "$f" "public/img/$(shasum -a 512 "$f" | cut -d' ' -f1).${f##*.}"
 ```
 
 Done when the entry exists and `href` names the route step 3 creates.
@@ -41,7 +41,13 @@ canvas. Resampling by a fraction blurs it.
 ```sh
 magick src.gif -coalesce -filter point -scale 200% -background none \
   -gravity center -extent 500x500 -strip -loop 0 scaled.gif
+```
+
+```sh
 gif2webp -m 6 -q 100 scaled.gif -o plate.webp
+```
+
+```sh
 magick "scaled.gif[0]" -coalesce -strip plate.png
 ```
 
@@ -53,9 +59,9 @@ or `0.01s` qualify) to 100 ms with
 counted from 1. Rename both files into `public/img/` with the command in
 step 1. Declare a
 `<SLUG>_PLATE: PlateAsset` in `lib/images/plates.ts` with the two
-`/img/...` paths and `width: 500, height: 500`, set `artwork` to it in
-`lib/blog/posts.ts`, and add `<camelSlug>: publicFile(<SLUG>_PLATE.staticSrc)`
-to `ogArtFiles` in `lib/images/og-art.ts`.
+`/img/...` paths and `width: 500, height: 500`, and set `artwork` to it in
+`lib/blog/posts.ts`. The post's share card draws the static PNG from that
+entry.
 
 Done when `webpmux -info` on the WebP prints `Loop Count : 0`, the static
 PNG is the animation's first frame at the same size, and both are
@@ -73,17 +79,21 @@ Create `app/blog/<slug>/` with:
   component; `Screenshot` for an in-body image and the `Reference` type, both
   from `@openbunny/react`; and `CommandLine`
   (`components/command-line.tsx`, the lowercase wrapper) for a shell
-  command; `MathFormula` (`components/blog/math-formula.tsx`) renders TeX to
-  MathML at build time, inline or with `display` between paragraphs, and
-  refuses TeX that would need an inline style. End the body with
-  `<Paragraph>-f</Paragraph>`.
-- `opengraph-image.tsx`: a copy of an existing post's, with the slug
-  changed. It exports `dynamic = "force-static"`, `dynamicParams = false`,
-  `generateImageMetadata` and the default image function, all keyed by the
-  slug. No `twitter-image.tsx` exists; the same card serves both. Add the
-  post's card to `ogCards` in `lib/images/og-cards.ts`, drawing the post's
-  `ogArtFiles` entry, or `ogArtFiles.blog` for a post with no artwork. Its
-  `alt` names the picture and quotes the title the card draws.
+  command; `MathFormula` (`components/blog/math-formula.tsx`) typesets TeX
+  into inline SVG at build time (`AGENTS.md` §3), inline or with `display`
+  between paragraphs, and refuses a formula whose SVG would carry a `style`
+  attribute. End the body with `<Paragraph>-f</Paragraph>`.
+- `opengraph-image.tsx`: `const card = ogCardRoute("<slug>")` from
+  `lib/images/og-cards.ts`, then `export const dynamic = "force-static"`,
+  `export const dynamicParams = false`,
+  `export const generateImageMetadata = card.generateImageMetadata` and
+  `export default card.image`, as in `app/blog/worms-wmd/opengraph-image.tsx`.
+  `generateImageMetadata` must be the last named export
+  (`tests/unit/og-card-routes.test.ts`). Add a one-line description of the
+  card's picture for the slug to `postPictures` in the same file; the type
+  check fails until it exists. The card's artwork, title and `alt` come from
+  the post's entry in `lib/blog/posts.ts`, with the blog plate for a post
+  with no artwork.
 
 Every external claim the author marks for citation gets a `Reference` whose
 `url` resolves. Check each with `curl -sL -o /dev/null -w '%{http_code}'`.
@@ -130,18 +140,28 @@ carries no metadata.
 
 ## 5. Test
 
-Copy `page.test.tsx` from an existing post and change what differs: title,
-date, citation order, reference URLs, artwork paths. Add the card's picture
-to `pictures` in `lib/images/og-cards.test.ts`. Citation numbers follow first appearance; a source cited twice reuses
-its number and gets one back-link per citation.
+`components/blog/post-article.test.tsx` and
+`lib/blog/post-metadata.test.ts` check every entry in `posts`: title, date,
+metadata, artwork, site bar, footer, manifest note, the `-f` ending,
+citation back-links and the archived revisions of its relations. Write
+`app/blog/<slug>/page.test.tsx` for what only this post has: citation order
+and numbering, reference URLs, commands, in-body images and specific phrases,
+as `app/blog/worms-wmd/page.test.tsx` does. Citation numbers follow first
+appearance; a source cited twice reuses its number and gets one back-link per
+citation. Add a pattern for the card's picture to `pictures` in
+`lib/images/og-cards.test.ts`.
 
-Done when `bunx vitest run app/blog/<slug> lib/images tests/unit/image-names.test.ts`
-passes.
+Done when this command passes:
+
+```sh
+bun x --no-install vitest run app/blog/<slug> components/blog lib/blog lib/images tests/unit/image-names.test.ts tests/unit/og-card-routes.test.ts
+```
 
 ## 6. Prepare the article text
 
-Finish editorial review. The Atom and full-text feeds need a normalised
-companion before a full build can prerender them. Follow step 1 of the
+Finish editorial review. `/feed.xml` and `/llms-full.txt` read the post's
+normalised text from `public/posts/<slug>.txt`, so a full build cannot
+prerender them until it exists. Follow step 1 of the
 [manifest procedure](post-manifest.md#regenerating-and-signing) to prerender
 the blog routes and generate the candidate texts into private storage. Run
 the targeted tests in the candidate checkout with the generated companions.

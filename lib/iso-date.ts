@@ -21,7 +21,7 @@ export function isoDateMidnightUtc(isoDate: string): string {
   return `${isoDate}T00:00:00Z`
 }
 
-function toIsoInstant(instant: Date): string {
+export function toIsoInstant(instant: Date): string {
   return `${instant.toISOString().slice(0, 19)}Z`
 }
 

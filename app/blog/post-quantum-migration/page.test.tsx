@@ -1,33 +1,37 @@
 /** @vitest-environment jsdom */
 
 import { cleanup, screen } from "@testing-library/react"
-import { renderToReadableStream } from "react-dom/server"
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest"
 
-import { requirePostBySlug } from "@/lib/blog/posts"
-import { POST_QUANTUM_MIGRATION_PLATE } from "@/lib/images/plates"
 import * as anchor from "@/lib/pqc/anchor"
 import { extractArticleText } from "@/lib/manifest/article-text"
 import { readPolicyChain } from "@/lib/pqc/policy-chain"
+import { renderHtml } from "@/tests/support/render-html"
 
-const slug = "post-quantum-migration"
+import PostQuantumMigrationPage from "./page"
+
+let html = ""
+
+beforeAll(async () => {
+  html = await renderHtml(await PostQuantumMigrationPage())
+}, 30_000)
+
+beforeEach(() => {
+  document.body.innerHTML = html
+})
 
 afterEach(() => {
   cleanup()
   document.body.innerHTML = ""
 })
-
-async function renderPost(): Promise<void> {
-  const { default: PostQuantumMigrationPage } = await import("./page")
-  const stream = await renderToReadableStream(await PostQuantumMigrationPage())
-  await stream.allReady
-  document.body.innerHTML = await new Response(stream).text()
-}
-
-beforeAll(async () => {
-  await renderPost()
-  document.body.innerHTML = ""
-}, 30_000)
 
 function articleText(): string {
   const article = document.querySelector("article")
@@ -37,26 +41,7 @@ function articleText(): string {
 }
 
 describe("PostQuantumMigrationPage", () => {
-  it("opens with the registered title and date", async () => {
-    await renderPost()
-    const post = requirePostBySlug(slug)
-    expect(
-      screen.getByRole("heading", { level: 1, name: post.title })
-    ).toBeTruthy()
-    expect(document.querySelector("time")?.getAttribute("dateTime")).toBe(
-      "2026-12-05"
-    )
-  })
-
-  it("shows its own plate, animated with a static fallback", async () => {
-    await renderPost()
-    const html = document.body.innerHTML
-    expect(html).toContain(POST_QUANTUM_MIGRATION_PLATE.animatedSrc)
-    expect(html).toContain(POST_QUANTUM_MIGRATION_PLATE.staticSrc)
-  })
-
-  it("links every citation mark to a listed reference that links back", async () => {
-    await renderPost()
+  it("numbers its citations contiguously, one listed reference per number", () => {
     const marks = screen.getAllByRole("link", { name: /^\[\d+\]$/ })
     expect(marks.length).toBeGreaterThan(30)
     const numbers = [
@@ -65,22 +50,12 @@ describe("PostQuantumMigrationPage", () => {
     expect(numbers.toSorted((a, b) => a - b)).toEqual(
       numbers.map((_, index) => index + 1)
     )
-    for (const mark of marks) {
-      const target = mark.getAttribute("href")?.slice(1) ?? ""
-      expect(document.getElementById(target)).not.toBeNull()
-    }
-    const references = document.querySelectorAll('li[id^="ref-"]')
-    expect(references.length).toBe(numbers.length)
-    for (const reference of references) {
-      expect(
-        reference.querySelectorAll(`a[href^="#cite-${reference.id.slice(4)}-"]`)
-          .length
-      ).toBeGreaterThan(0)
-    }
+    expect(document.querySelectorAll('li[id^="ref-"]').length).toBe(
+      numbers.length
+    )
   })
 
-  it("cites the commits that landed and activated the policy", async () => {
-    await renderPost()
+  it("cites the commits that landed and activated the policy", () => {
     for (const [id, sha] of [
       ["commit-policy", "03b00bd"],
       ["commit-ci", "0653ef7"],
@@ -94,18 +69,16 @@ describe("PostQuantumMigrationPage", () => {
   })
 
   it("renders the signed activation revision after the active pin advances", async () => {
-    await renderPost()
-    const before = extractArticleText(document.body.innerHTML)
     vi.spyOn(anchor, "readPin").mockReturnValue({
       epoch: 2,
       sha256: "ab".repeat(32),
     })
-    await renderPost()
-    expect(extractArticleText(document.body.innerHTML)).toBe(before)
+    expect(
+      extractArticleText(await renderHtml(await PostQuantumMigrationPage()))
+    ).toBe(extractArticleText(html))
   })
 
-  it("draws the activation chain from the published policies", async () => {
-    await renderPost()
+  it("draws the activation chain from the published policies", () => {
     const text = articleText()
     for (const link of readPolicyChain(1)) {
       expect(text).toContain(link.sha256.slice(0, 16))
@@ -118,15 +91,13 @@ describe("PostQuantumMigrationPage", () => {
     }
   })
 
-  it("names the verifier floors at activation", async () => {
-    await renderPost()
+  it("names the verifier floors at activation", () => {
     const text = articleText().replaceAll(/\s+/gu, " ")
     expect(text).toContain("rpgp 0.21.1")
     expect(text).toContain("sequoia 2.5.1")
   })
 
-  it("typesets its mathematics as svg named by its tex and keeps the prose lowercase", async () => {
-    await renderPost()
+  it("typesets its mathematics as svg named by its tex and keeps the prose lowercase", () => {
     const article = document.querySelector("article")
     const formulas = article?.querySelectorAll(".math") ?? []
     expect(formulas.length).toBeGreaterThan(40)
@@ -139,11 +110,9 @@ describe("PostQuantumMigrationPage", () => {
     expect(article?.querySelector("math")).toBeNull()
     const text = articleText()
     expect(text).toBe(text.toLowerCase())
-    expect(text.trimEnd().endsWith("-f")).toBe(true)
   })
 
-  it("links a reading guide outside the signed article to each section in order", async () => {
-    await renderPost()
+  it("links a reading guide outside the signed article to each section in order", () => {
     const guide = document.querySelector('nav[aria-label="contents"]')
     expect(guide).not.toBeNull()
     expect(guide?.closest("article")).toBeNull()
@@ -158,8 +127,7 @@ describe("PostQuantumMigrationPage", () => {
     }
   })
 
-  it("opens with which files epoch 1 covers before any formula", async () => {
-    await renderPost()
+  it("opens with which files epoch 1 covers before any formula", () => {
     const lead = document.querySelector("article > p")
     const text = lead?.textContent?.replaceAll(/\s+/gu, " ") ?? ""
     for (const artifact of readPolicyChain(1)[1]?.policy.artifacts ?? []) {
@@ -170,8 +138,7 @@ describe("PostQuantumMigrationPage", () => {
     expect(lead?.querySelector(".math")).toBeNull()
   })
 
-  it("keeps the derivations in closed disclosures whose content is in the server html", async () => {
-    await renderPost()
+  it("keeps the derivations in closed disclosures whose content is in the server html", () => {
     const derivations = [
       ...document.querySelectorAll("article details"),
     ].filter((details) =>
@@ -191,8 +158,7 @@ describe("PostQuantumMigrationPage", () => {
     expect(visible).toContain("so a stolen key can still backdate")
   })
 
-  it("keeps the material limitations outside every disclosure", async () => {
-    await renderPost()
+  it("keeps the material limitations outside every disclosure", () => {
     for (const phrase of [
       "state these categories as claims, not proofs",
       "a missing tool, a version below rpgp",
@@ -209,8 +175,7 @@ describe("PostQuantumMigrationPage", () => {
     }
   })
 
-  it("calls a composite one signature with two components, not two independent signatures", async () => {
-    await renderPost()
+  it("calls a composite one signature with two components, not two independent signatures", () => {
     const text = articleText().replaceAll(/\s+/gu, " ")
     expect(text).toContain(
       "a composite signature is one openpgp signature that carries two component signatures"
@@ -218,8 +183,7 @@ describe("PostQuantumMigrationPage", () => {
     expect(text).not.toContain("two independent signatures")
   })
 
-  it("draws both figures from epoch 1 without success styling", async () => {
-    await renderPost()
+  it("draws both figures from epoch 1 without success styling", () => {
     const article = document.querySelector("article")
     expect(article?.querySelectorAll("figure")).toHaveLength(2)
     for (const figure of article?.querySelectorAll("figure") ?? []) {

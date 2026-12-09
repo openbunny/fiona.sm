@@ -22,20 +22,25 @@ import {
   type CollectedCitations,
 } from "@/lib/blog/citation-collector"
 import { assertArticleRelations } from "@/lib/blog/post-relations"
-import { requirePostBySlug, type BlogPost } from "@/lib/blog/posts"
+import {
+  requirePostBySlug,
+  type BlogPost,
+  type PostSlug,
+} from "@/lib/blog/posts"
 import {
   assertCitedRelations,
   assertDistinctReferenceIds,
   selfCiteReferences,
 } from "@/lib/blog/self-cite"
 import { formatLongDate } from "@/lib/iso-date"
-import { isOgCardKey, ogCardImage } from "@/lib/images/og-cards"
+import { ogCardImage } from "@/lib/images/og-cards"
 import {
   manifestEntryForSlug,
   readManifestLookup,
 } from "@/lib/manifest/manifest-lookup"
 import { manifestSignedAt } from "@/lib/manifest/manifest-signed-at"
 import { blogPostingJsonLd } from "@/lib/site/structured-data"
+import { proseClass } from "@/components/prose"
 
 export type CiteMark = (id: string, ...group: string[]) => ReactElement
 
@@ -104,11 +109,7 @@ export function Paragraph({
 }: {
   readonly children: ReactNode
 }): ReactElement {
-  return (
-    <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
-      {children}
-    </p>
-  )
+  return <p className={proseClass}>{children}</p>
 }
 
 export type ArticleHeading = {
@@ -181,7 +182,7 @@ export async function PostArticle({
   citationNumbering,
   body,
 }: {
-  readonly slug: string
+  readonly slug: PostSlug
   readonly references: readonly Reference[]
   readonly contents?: readonly ArticleHeading[]
   readonly citationNumbering?: readonly string[]
@@ -209,9 +210,7 @@ export async function PostArticle({
     ...item,
     authors: `[${String(cited.numberOf(item.id))}] ${item.authors}`,
   }))
-  const imageUrl = isOgCardKey(slug)
-    ? (await ogCardImage(slug, post.href)).url
-    : undefined
+  const imageUrl = (await ogCardImage(slug, post.href)).url
   const sha256 = manifestEntryForSlug(slug, readManifestLookup())?.sha256
 
   return (
@@ -230,7 +229,7 @@ export async function PostArticle({
             {formatLongDate(post.date)}
           </time>
         </div>
-        {post.artwork === undefined ? null : <PostPlate slug={slug} />}
+        <PostPlate artwork={post.artwork} />
         {contents === undefined ? null : <ReadingGuide headings={contents} />}
         <article className="mt-8 flex flex-col gap-5">{article}</article>
         <PostRelations post={post} />

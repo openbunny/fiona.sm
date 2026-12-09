@@ -1,5 +1,6 @@
 import type { ReactElement } from "react"
 
+import { proseClass } from "@/components/prose"
 import type { CanaryFreshness } from "@/lib/canary/canary-status"
 import { formatLongDate } from "@/lib/iso-date"
 
@@ -23,7 +24,7 @@ export function CanaryFreshnessNotice({
         />
         expired
       </p>
-      <p className="font-display text-[0.92rem] leading-[1.7]">
+      <p className={proseClass}>
         this statement was due {formatLongDate(renewBy)} and has not been
         replaced, so it says nothing about today. a missed renewal is not proof
         of compromise: travel, illness, or a lost key will do it. treat this

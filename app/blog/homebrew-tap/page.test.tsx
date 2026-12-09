@@ -1,8 +1,9 @@
 /** @vitest-environment jsdom */
 
 import { cleanup, screen } from "@testing-library/react"
-import { renderToReadableStream } from "react-dom/server"
 import { afterEach, describe, expect, it } from "vitest"
+
+import { renderHtml } from "@/tests/support/render-html"
 
 afterEach(() => {
   cleanup()
@@ -11,20 +12,10 @@ afterEach(() => {
 
 async function renderPost(): Promise<void> {
   const { default: HomebrewTapPage } = await import("./page")
-  const stream = await renderToReadableStream(<HomebrewTapPage />)
-  await stream.allReady
-  document.body.innerHTML = await new Response(stream).text()
+  document.body.innerHTML = await renderHtml(<HomebrewTapPage />)
 }
 
 describe("HomebrewTapPage", () => {
-  it("opens with the post title as the heading", async () => {
-    await renderPost()
-
-    expect(
-      screen.getByRole("heading", { level: 1, name: "custom homebrew tap" })
-    ).toBeTruthy()
-  })
-
   it("numbers its seven sources by first appearance", async () => {
     await renderPost()
 

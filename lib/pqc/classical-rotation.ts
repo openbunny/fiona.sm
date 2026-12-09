@@ -1,13 +1,16 @@
-import { classicalProfileProblem, legacyMailSubkey } from "@/lib/pqc/evaluate"
-import type { Checker, SiteReader } from "@/lib/pqc/evaluate"
-import { planActivation, requireClassicallySigned } from "@/lib/pqc/ceremony"
 import { subjectProblem } from "@/lib/pqc/artifact-subject"
-import { sha256Hex } from "@/lib/pqc/policy"
-import type {
-  ClassicalProfile,
-  ParsedPolicy,
-  PolicyIdentity,
+import { planActivation, requireClassicallySigned } from "@/lib/pqc/ceremony"
+import {
+  classicalProfileProblem,
+  legacyMailSubkey,
+} from "@/lib/pqc/classical-profile"
+import { pinnedBytes } from "@/lib/pqc/pinned-certificate"
+import {
+  type ClassicalProfile,
+  type ParsedPolicy,
+  sha256Hex,
 } from "@/lib/pqc/policy"
+import type { Checker, SiteReader } from "@/lib/pqc/verifier-types"
 
 export type RotationRequest = {
   readonly anchor: ParsedPolicy
@@ -22,19 +25,6 @@ export type RotationRequest = {
   readonly allowTestOnly?: boolean
 }
 
-async function pinnedBytes(
-  reader: SiteReader,
-  identity: Pick<PolicyIdentity, "certificate" | "certificateSha256">
-) {
-  const bytes = await reader.read(identity.certificate)
-  if (!bytes || sha256Hex(bytes) !== identity.certificateSha256) {
-    throw new Error(
-      `${identity.certificate} differs from the predecessor's certificate pin`
-    )
-  }
-  return bytes
-}
-
 export async function planClassicalRotation(input: RotationRequest) {
   const { policy } = input.anchor
   if (policy.phase !== "dual")
@@ -44,7 +34,7 @@ export async function planClassicalRotation(input: RotationRequest) {
   const old = policy.identities.find(
     (identity) => identity.role === "classical"
   )
-  if (!old || !old.certificateSha256)
+  if (!old?.certificateSha256)
     throw new Error("the predecessor has no pinned classical certificate")
   const cert = input.classicalCertificate
   const facts = await input.checker.inspectCertificate("classical", cert)

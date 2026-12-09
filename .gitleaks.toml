@@ -25,7 +25,7 @@ keywords = [
 # secrets to generic-api-key. Scoped to that one rule, by path, so a real
 # private key committed under the same path still fires the private-key rule.
 [[allowlists]]
-targetRules = [ "generic-api-key" ]
+targetRules = ["generic-api-key"]
 description = "armoured public keys and signed canary statements published by fiona.sm"
 paths = [
   '''^public/(.*/)?[^/]*\.asc$''',

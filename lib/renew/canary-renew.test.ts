@@ -10,29 +10,33 @@ import {
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
-import { basename, join } from "node:path"
+import { basename, dirname, join } from "node:path"
 import * as readline from "node:readline/promises"
 import { PassThrough } from "node:stream"
-import { createCleartextMessage, generateKey, sign } from "openpgp"
+import { createCleartextMessage, generateKey, sign, type Subkey } from "openpgp"
 import * as profile from "@/lib/renew/signing-profile"
 import { loadAnchor } from "@/lib/pqc/anchor"
+import * as checker from "@/lib/pqc/checker"
 import {
   binaryFromPublicKey,
   fingerprintFromPublicKey,
+  verifyClearsignedBlock,
 } from "@/lib/openpgp-armor"
 import { sha256Hex } from "@/lib/pqc/policy"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { canary } from "@/lib/canary/canary"
-import { fingerprintLine } from "@/lib/canary/fingerprint"
 import {
-  formatCanaryModuleWithPrettier,
-  renewCanary,
-  type RenewDeps,
-} from "@/lib/renew/canary-renew"
+  type CanaryState,
+  canaryStatePath,
+  parseCanaryStateText,
+  serializeCanaryState,
+} from "@/lib/canary/canary-state"
+import { fingerprintLine } from "@/lib/canary/fingerprint"
+import { renewCanary, type RenewDeps } from "@/lib/renew/canary-renew"
 import { confirmationDepth } from "@/lib/renew/monero"
 import { signingLockName } from "@/lib/renew/signing-lock"
-import { nowIsoUtc, todayIsoUtc } from "@/lib/iso-date"
+import { addIsoDays, nowIsoUtc, todayIsoUtc } from "@/lib/iso-date"
 import { wkdKeyHref, wkdPolicyHref } from "@/lib/publish/wkd"
 
 const blockHash =
@@ -45,21 +49,19 @@ const outgoingStatement = "-----BEGIN PGP SIGNED MESSAGE-----\nouting\n"
 const outgoingKey = "-----BEGIN PGP PUBLIC KEY BLOCK-----\nold\n"
 const publicKeyArmor = "-----BEGIN PGP PUBLIC KEY BLOCK-----\nfresh\n"
 
-const moduleSource = `const priorFingerprints: readonly string[] = []
-
-export const canary = {
-  name: "Fiona P",
-  email: "mail@fiona.sm",
-  fingerprint: "${canary.fingerprint}",
+const outgoingState: CanaryState = {
+  fingerprint: canary.fingerprint,
+  priorFingerprints: [],
   algorithm: "Ed25519",
-  signedOn: "1999-01-01",
   signedAt: "1999-01-01T00:00:00Z",
   renewBy: "1999-04-01",
+  previousStatementHash:
+    "138f57d7487d5f54e7f1b92733ead3a330b89721fa99925cb05840cf6642eb8e",
   moneroBlockHeight: 3700000,
-  moneroBlockHash: "2852fc32d11b2811025102bb435a0f655fa92769f103d8c40ca5bd214f48b893",
-  previousStatementHash: "138f57d7487d5f54e7f1b92733ead3a330b89721fa99925cb05840cf6642eb8e",
-} as const
-`
+  moneroBlockHash:
+    "2852fc32d11b2811025102bb435a0f655fa92769f103d8c40ca5bd214f48b893",
+}
+const stateSource = serializeCanaryState(outgoingState)
 
 const readmeSource = `# fiona.sm
 
@@ -125,7 +127,39 @@ function pinAnchor(root: string, epochs: readonly number[]): void {
   )
 }
 
-function fixtureRoot(source = moduleSource, readme = readmeSource): string {
+function pinActivePolicy(root: string): void {
+  pinAnchor(root, [0, 1])
+  const classical = loadAnchor(
+    join(root, "lib/pqc/anchor")
+  ).policy.identities.find(({ role }) => role === "classical")
+  if (!classical) throw new Error("epoch 1 names no classical identity")
+  const certificate = join(root, "public", classical.certificate)
+  mkdirSync(dirname(certificate), { recursive: true })
+  copyFileSync(join("public", classical.certificate), certificate)
+  vi.spyOn(checker, "sopChecker").mockReturnValue({
+    ...checker.sopChecker(),
+    inspectCertificate: () =>
+      Promise.resolve({
+        fingerprint: classical.fingerprint,
+        version: 4,
+        uidBindingHashes: [10],
+        keys: [
+          {
+            fingerprint: classical.fingerprint,
+            primary: true,
+            signing: true,
+            certification: true,
+            encryption: false,
+            algorithmId: 22,
+            bindingHash: 10,
+            backSignatureHashes: [],
+          },
+        ],
+      }),
+  })
+}
+
+function fixtureRoot(state = stateSource, readme = readmeSource): string {
   const root = mkdtempSync(join(tmpdir(), "canary-renew-"))
   roots.push(root)
   mkdirSync(join(root, "public"), { recursive: true })
@@ -133,9 +167,41 @@ function fixtureRoot(source = moduleSource, readme = readmeSource): string {
   pinAnchor(root, [0])
   writeFileSync(join(root, "public/canary.asc"), outgoingStatement)
   writeFileSync(join(root, "public/fiona.asc"), outgoingKey)
-  writeFileSync(join(root, "lib/canary/canary.ts"), source)
+  writeFileSync(join(root, canaryStatePath), state)
   writeFileSync(join(root, "README.md"), readme)
   return root
+}
+
+function verification(
+  clearsigned: string,
+  signatureCreatedAt = nowIsoUtc()
+): Awaited<ReturnType<typeof verifyClearsignedBlock>> {
+  return {
+    cleartext: clearsigned.slice(
+      "-----BEGIN PGP SIGNED MESSAGE-----\n\n".length,
+      clearsigned.indexOf("\n-----BEGIN PGP SIGNATURE-----")
+    ),
+    armored: clearsigned,
+    signatureCreatedAt,
+    primaryFingerprint: canary.fingerprint.toLowerCase(),
+    signerFingerprint: canary.fingerprint.toLowerCase(),
+    hashAlgorithm: 10,
+  }
+}
+
+const rotatedCard: Partial<RenewDeps> = {
+  cardSigningKey: () => Promise.resolve(rotatedFingerprint),
+  fingerprintFromPublicKey: () => Promise.resolve(rotatedFingerprint),
+  verifyClearsignedBlock: (clearsigned) =>
+    Promise.resolve({
+      ...verification(clearsigned),
+      primaryFingerprint: rotatedFingerprint.toLowerCase(),
+      signerFingerprint: rotatedFingerprint.toLowerCase(),
+    }),
+}
+
+function storedState(root: string): CanaryState {
+  return parseCanaryStateText(read(root, canaryStatePath))
 }
 
 function stubDeps(
@@ -152,35 +218,32 @@ function stubDeps(
   const sleeps: number[] = []
   const deps: RenewDeps = {
     root,
-    sleep: async (milliseconds) => {
+    sleep: (milliseconds) => {
       sleeps.push(milliseconds)
+      return Promise.resolve()
     },
-    fetchConfirmedBlock: async () => ({
-      hash: blockHash,
-      height: renewedHeight,
-    }),
-    cardSigningKey: async () => {
+    fetchConfirmedBlock: () =>
+      Promise.resolve({ hash: blockHash, height: renewedHeight }),
+    cardSigningKey: () => {
       cardQueries.push(canary.fingerprint)
-      return canary.fingerprint
+      return Promise.resolve(canary.fingerprint)
     },
-    exportPublicKey: async () => publicKeyArmor,
-    clearsignWithCard: async (plaintext, _key, label, _logger) => {
+    exportPublicKey: () => Promise.resolve(publicKeyArmor),
+    clearsignWithCard: (plaintext, _key, label, _logger) => {
       signed.push(label)
-      return `-----BEGIN PGP SIGNED MESSAGE-----\n\n${plaintext}\n-----BEGIN PGP SIGNATURE-----\nstub\n-----END PGP SIGNATURE-----\n`
+      return Promise.resolve(
+        `-----BEGIN PGP SIGNED MESSAGE-----\n\n${plaintext}\n-----BEGIN PGP SIGNATURE-----\nstub\n-----END PGP SIGNATURE-----\n`
+      )
     },
-    verifyClearsigned: async (clearsigned) => ({
-      cleartext: clearsigned.slice(
-        "-----BEGIN PGP SIGNED MESSAGE-----\n\n".length,
-        clearsigned.indexOf("\n-----BEGIN PGP SIGNATURE-----")
-      ),
-      signatureCreatedAt: nowIsoUtc(),
-    }),
-    canonicalArmor: async (armored) => armored,
-    fingerprintFromPublicKey: async () => canary.fingerprint,
-    algorithmFromPublicKey: async () => "Ed25519",
-    binaryFromPublicKey: async () => new Uint8Array([0x98, 0x33, 0x16]),
-    primaryUserIdFromPublicKey: async () => `${canary.name} <${canary.email}>`,
-    formatCanaryModule: formatCanaryModuleWithPrettier,
+    verifyClearsignedBlock: (clearsigned) =>
+      Promise.resolve(verification(clearsigned)),
+    canonicalArmor: (armored) => Promise.resolve(armored),
+    fingerprintFromPublicKey: () => Promise.resolve(canary.fingerprint),
+    algorithmFromPublicKey: () => Promise.resolve("Ed25519"),
+    binaryFromPublicKey: () =>
+      Promise.resolve(new Uint8Array([0x98, 0x33, 0x16])),
+    primaryUserIdFromPublicKey: () =>
+      Promise.resolve(`${canary.name} <${canary.email}>`),
     loadedCanarySignedAt: "1999-01-01T00:00:00Z",
     ...overrides,
   }
@@ -259,13 +322,8 @@ describe("renewCanary", () => {
   it("aborts after the statement touch when its signature time is not the signed minute", async () => {
     const root = fixtureRoot()
     const { deps, signed } = stubDeps(root, {
-      verifyClearsigned: async (clearsigned) => ({
-        cleartext: clearsigned.slice(
-          "-----BEGIN PGP SIGNED MESSAGE-----\n\n".length,
-          clearsigned.indexOf("\n-----BEGIN PGP SIGNATURE-----")
-        ),
-        signatureCreatedAt: "1999-01-01T00:00:00Z",
-      }),
+      verifyClearsignedBlock: (clearsigned) =>
+        Promise.resolve(verification(clearsigned, "1999-01-01T00:00:00Z")),
     })
 
     await expect(renewCanary(live, deps)).rejects.toThrow(
@@ -283,13 +341,14 @@ describe("renewCanary", () => {
     const root = fixtureRoot()
     const order: string[] = []
     const { deps, signed } = stubDeps(root, {
-      sleep: async (milliseconds) => {
+      sleep: (milliseconds) => {
         order.push(`sleep ${milliseconds}`)
         vi.setSystemTime(new Date(Date.now() + milliseconds))
+        return Promise.resolve()
       },
-      cardSigningKey: async () => {
+      cardSigningKey: () => {
         order.push("card")
-        return canary.fingerprint
+        return Promise.resolve(canary.fingerprint)
       },
     })
 
@@ -303,9 +362,7 @@ describe("renewCanary", () => {
     expect(read(root, "public/canary.asc")).toContain(
       "as of 26 august 2026 12:01 utc"
     )
-    expect(read(root, "lib/canary/canary.ts")).toContain(
-      'signedAt: "2026-08-26T12:01:00Z"'
-    )
+    expect(storedState(root).signedAt).toBe("2026-08-26T12:01:00Z")
     expect(output).toContain("signedAt 2026-08-26T12:01:00Z")
   })
 
@@ -314,13 +371,14 @@ describe("renewCanary", () => {
     const root = fixtureRoot()
     const sleeps: number[] = []
     const { deps } = stubDeps(root, {
-      sleep: async (milliseconds) => {
+      sleep: (milliseconds) => {
         sleeps.push(milliseconds)
         vi.setSystemTime(new Date(Date.now() + milliseconds))
+        return Promise.resolve()
       },
-      cardSigningKey: async () => {
+      cardSigningKey: () => {
         vi.setSystemTime(new Date("2026-08-26T12:00:50Z"))
-        return canary.fingerprint
+        return Promise.resolve(canary.fingerprint)
       },
     })
 
@@ -341,9 +399,7 @@ describe("renewCanary", () => {
     expect(read(root, "public/canary.asc")).toContain(
       "as of 26 august 2026 12:00 utc"
     )
-    expect(read(root, "lib/canary/canary.ts")).toContain(
-      'signedAt: "2026-08-26T12:00:05Z"'
-    )
+    expect(storedState(root).signedAt).toBe("2026-08-26T12:00:05Z")
     expect(output).toContain("signedAt 2026-08-26T12:00:05Z")
   })
 
@@ -370,14 +426,14 @@ describe("renewCanary", () => {
     const root = fixtureRoot()
     const fetchInstants: string[] = []
     const { deps, signed } = stubDeps(root, {
-      fetchConfirmedBlock: async (checkedAt) => {
+      fetchConfirmedBlock: (checkedAt) => {
         fetchInstants.push(String(checkedAt))
         vi.setSystemTime(new Date("2026-08-26T12:01:00Z"))
-        return { hash: blockHash, height: renewedHeight }
+        return Promise.resolve({ hash: blockHash, height: renewedHeight })
       },
-      cardSigningKey: async () => {
+      cardSigningKey: () => {
         vi.setSystemTime(new Date("2026-08-26T12:02:00Z"))
-        return canary.fingerprint
+        return Promise.resolve(canary.fingerprint)
       },
     })
 
@@ -391,9 +447,7 @@ describe("renewCanary", () => {
     expect(read(root, "public/canary.asc")).toContain(
       "as of 26 august 2026 12:02 utc"
     )
-    expect(read(root, "lib/canary/canary.ts")).toContain(
-      'signedAt: "2026-08-26T12:02:00Z"'
-    )
+    expect(storedState(root).signedAt).toBe("2026-08-26T12:02:00Z")
     expect(output).toContain("signedAt 2026-08-26T12:02:00Z")
   })
 
@@ -402,13 +456,8 @@ describe("renewCanary", () => {
     const packetSignedAt = "2026-08-26T12:00:11Z"
     const root = fixtureRoot()
     const { deps, signed } = stubDeps(root, {
-      verifyClearsigned: async (clearsigned) => ({
-        cleartext: clearsigned.slice(
-          "-----BEGIN PGP SIGNED MESSAGE-----\n\n".length,
-          clearsigned.indexOf("\n-----BEGIN PGP SIGNATURE-----")
-        ),
-        signatureCreatedAt: packetSignedAt,
-      }),
+      verifyClearsignedBlock: (clearsigned) =>
+        Promise.resolve(verification(clearsigned, packetSignedAt)),
     })
 
     const output = await renewCanary(live, deps)
@@ -417,12 +466,7 @@ describe("renewCanary", () => {
       "public/canary.asc",
       "public/.well-known/security.txt",
     ])
-    expect(read(root, "lib/canary/canary.ts")).toContain(
-      `signedAt: "${packetSignedAt}"`
-    )
-    expect(read(root, "lib/canary/canary.ts")).toContain(
-      'signedOn: "2026-08-26"'
-    )
+    expect(storedState(root).signedAt).toBe(packetSignedAt)
     expect(read(root, "public/canary.asc")).toContain(
       "as of 26 august 2026 12:00 utc"
     )
@@ -433,22 +477,15 @@ describe("renewCanary", () => {
     freezeAt("2026-08-26T12:00:59Z")
     const root = fixtureRoot()
     const { deps, signed } = stubDeps(root, {
-      verifyClearsigned: async (clearsigned) => ({
-        cleartext: clearsigned.slice(
-          "-----BEGIN PGP SIGNED MESSAGE-----\n\n".length,
-          clearsigned.indexOf("\n-----BEGIN PGP SIGNATURE-----")
-        ),
-        signatureCreatedAt: "2026-08-26T12:01:00Z",
-      }),
+      verifyClearsignedBlock: (clearsigned) =>
+        Promise.resolve(verification(clearsigned, "2026-08-26T12:01:00Z")),
     })
 
     await expect(renewCanary(live, deps)).rejects.toThrow(
       /is outside the signed minute[\s\S]*Re-run the renewal/
     )
     expect(signed).toEqual(["public/canary.asc"])
-    expect(read(root, "lib/canary/canary.ts")).toContain(
-      'signedAt: "1999-01-01'
-    )
+    expect(read(root, canaryStatePath)).toBe(stateSource)
     expect(existsSync(join(root, "public/.well-known/security.txt"))).toBe(
       false
     )
@@ -460,17 +497,19 @@ describe("renewCanary", () => {
       height: renewedHeight,
       timestamp: Math.floor(Date.now() / 1000) - 20 * 60,
     }
-    vi.stubGlobal("fetch", async (input: string | URL | Request) => {
+    vi.stubGlobal("fetch", (input: string | URL) => {
       const url = String(input)
       const body = url.includes("json_rpc")
         ? { result: { block_header: block } }
         : url.includes("/blocks/")
           ? [block]
           : { height: renewedHeight + 1 + confirmationDepth }
-      return new Response(JSON.stringify(body), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      })
+      return Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      )
     })
 
     const text = await renewCanary({
@@ -488,7 +527,7 @@ describe("renewCanary", () => {
 
   it("names the pinned policy's keys on a dry run only when custody is chosen", async () => {
     const root = fixtureRoot()
-    pinAnchor(root, [0, 1])
+    pinActivePolicy(root)
     const { deps, cardQueries } = stubDeps(root)
     const pinned = loadAnchor(join(root, "lib/pqc/anchor"))
 
@@ -512,9 +551,10 @@ describe("renewCanary", () => {
   })
 
   it("fails dry-run when monerospace is unavailable", async () => {
-    vi.stubGlobal(
-      "fetch",
-      async () => new Response(null, { status: 503, statusText: "Unavailable" })
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(
+        new Response(null, { status: 503, statusText: "Unavailable" })
+      )
     )
 
     await expect(
@@ -547,14 +587,16 @@ describe("renewCanary", () => {
     expect(read(root, `public/canary/${canary.signedOn}.key.asc`)).toBe(
       outgoingKey
     )
-    expect(read(root, "lib/canary/canary.ts")).toContain(
-      `signedOn: "${todayIsoUtc()}"`
-    )
-    expect(read(root, "lib/canary/canary.ts")).not.toContain("1999-01-01")
-    expect(read(root, "lib/canary/canary.ts")).toContain(
-      `moneroBlockHeight: ${renewedHeight}`
-    )
-    expect(read(root, "lib/canary/canary.ts")).toContain(blockHash)
+    expect(storedState(root)).toEqual({
+      fingerprint: canary.fingerprint,
+      priorFingerprints: [],
+      algorithm: "Ed25519",
+      signedAt: nowIsoUtc(),
+      renewBy: addIsoDays(todayIsoUtc(), live.days),
+      previousStatementHash: sha256Hex(Buffer.from(outgoingStatement)),
+      moneroBlockHeight: renewedHeight,
+      moneroBlockHash: blockHash,
+    })
     expect(read(root, "public/canary.asc")).toContain(
       "previous statement: sha256:"
     )
@@ -571,19 +613,26 @@ describe("renewCanary", () => {
     expect(stagedFiles(root)).toEqual([])
     expect(backupFiles(root)).toEqual([])
     expect(output).toContain(`Archived public/canary/${canary.signedOn}.asc`)
+    expect(output).not.toContain("pqc-resign")
+    expect(output).toContain(
+      "Next: run the justfile recipes quality and bun-e2e\n"
+    )
     expect(read(root, "signature.txt")).not.toContain("Post-quantum")
   })
 
   it("prints the pinned post-quantum policy digest in the email signature once a policy is active", async () => {
     const root = fixtureRoot()
-    pinAnchor(root, [0, 1])
+    pinActivePolicy(root)
     const { deps } = stubDeps(root)
     const digest = createHash("sha256")
       .update(readFileSync("lib/pqc/anchor/1.json"))
       .digest("hex")
 
-    await renewCanary(live, deps)
+    const output = await renewCanary(live, deps)
 
+    expect(output).toMatch(
+      /Next: run the justfile recipe pqc-resign;[^\n]*\nThen: run the justfile recipes quality and bun-e2e\n/u
+    )
     expect(read(root, "signature.txt")).toContain(
       `Post-quantum trust policy, epoch 1 (fiona.sm/crypto/policy/1.json): sha256 ${digest}`
     )
@@ -616,15 +665,8 @@ describe("renewCanary", () => {
     expect(read(root, "public/canary.asc")).toContain("i am fiona")
     expect(read(root, "public/canary.asc")).not.toContain("previous statement:")
     expect(existsSync(join(root, "public/canary"))).toBe(false)
-    expect(read(root, "lib/canary/canary.ts")).toContain(
-      `signedOn: "${todayIsoUtc()}"`
-    )
-    expect(read(root, "lib/canary/canary.ts")).not.toContain(
-      "138f57d7487d5f54e7f1b92733ead3a330b89721fa99925cb05840cf6642eb8e"
-    )
-    expect(read(root, "lib/canary/canary.ts")).toContain(
-      "previousStatementHash: undefined as string | undefined"
-    )
+    expect(storedState(root).signedAt.slice(0, 10)).toBe(todayIsoUtc())
+    expect(storedState(root)).not.toHaveProperty("previousStatementHash")
     expect(stagedFiles(root)).toEqual([])
     expect(backupFiles(root)).toEqual([])
     expect(output).not.toContain("Archived public/canary")
@@ -646,7 +688,7 @@ describe("renewCanary", () => {
   it("refuses a signing key that does not match the published canary, before any touch", async () => {
     const root = fixtureRoot()
     const { deps, signed } = stubDeps(root, {
-      fingerprintFromPublicKey: async () => rotatedFingerprint,
+      fingerprintFromPublicKey: () => Promise.resolve(rotatedFingerprint),
     })
 
     await expect(renewCanary(live, deps)).rejects.toThrow(
@@ -679,7 +721,7 @@ describe("renewCanary", () => {
     expect(existsSync(join(root, signingLockName))).toBe(false)
   })
 
-  it("refuses when lib/canary/canary.ts is not the one this process loaded", async () => {
+  it("refuses when the canary state file is not the one this process loaded", async () => {
     const root = fixtureRoot()
     const { deps, cardQueries } = stubDeps(root, {
       loadedCanarySignedAt: "1998-01-01T00:00:00Z",
@@ -692,27 +734,50 @@ describe("renewCanary", () => {
     expect(existsSync(join(root, signingLockName))).toBe(false)
   })
 
-  it("fails on a formatting error before the first touch", async () => {
+  it("spends no touch when the new canary state would not validate", async () => {
     const root = fixtureRoot()
     const { deps, signed } = stubDeps(root, {
-      formatCanaryModule: async () => {
-        throw new Error("prettier rejected the module")
-      },
+      algorithmFromPublicKey: () => Promise.resolve(""),
     })
 
     await expect(renewCanary(live, deps)).rejects.toThrow(
-      /before the first touch: prettier rejected the module/u
+      new RegExp(`before the first touch: Invalid ${canaryStatePath}`, "u")
     )
     expect(signed).toEqual([])
-    expect(read(root, "lib/canary/canary.ts")).toBe(moduleSource)
+    expect(read(root, canaryStatePath)).toBe(stateSource)
   })
+
+  it.each([
+    ["a digest other than sha-512", { hashAlgorithm: 8 }, /hash algorithm 8/u],
+    [
+      "another signing key",
+      { signerFingerprint: rotatedFingerprint.toLowerCase() },
+      new RegExp(`signer ${rotatedFingerprint}`, "u"),
+    ],
+  ])(
+    "writes nothing when the statement signature carries %s",
+    async (_label, facts, reason) => {
+      const root = fixtureRoot()
+      const { deps, signed } = stubDeps(root, {
+        verifyClearsignedBlock: (clearsigned) =>
+          Promise.resolve({ ...verification(clearsigned), ...facts }),
+      })
+
+      await expect(renewCanary(live, deps)).rejects.toThrow(reason)
+      expect(signed).toEqual(["public/canary.asc"])
+      expect(read(root, "public/canary.asc")).toBe(outgoingStatement)
+      expect(read(root, canaryStatePath)).toBe(stateSource)
+    }
+  )
 
   it("writes nothing when the statement changes while it is signing", async () => {
     const root = fixtureRoot()
     const { deps } = stubDeps(root, {
-      clearsignWithCard: async (plaintext) => {
+      clearsignWithCard: (plaintext) => {
         writeFileSync(join(root, "public/canary.asc"), "concurrent statement")
-        return `-----BEGIN PGP SIGNED MESSAGE-----\n\n${plaintext}\n-----BEGIN PGP SIGNATURE-----\nstub\n-----END PGP SIGNATURE-----\n`
+        return Promise.resolve(
+          `-----BEGIN PGP SIGNED MESSAGE-----\n\n${plaintext}\n-----BEGIN PGP SIGNATURE-----\nstub\n-----END PGP SIGNATURE-----\n`
+        )
       },
     })
 
@@ -720,15 +785,15 @@ describe("renewCanary", () => {
       /changed while this renewal was signing/u
     )
     expect(read(root, "public/canary.asc")).toBe("concurrent statement")
-    expect(read(root, "lib/canary/canary.ts")).toBe(moduleSource)
+    expect(read(root, canaryStatePath)).toBe(stateSource)
     expect(existsSync(join(root, "public/canary"))).toBe(false)
   })
 
   it("refuses --rotate while the post-quantum policy is active, before reading the card", async () => {
     const root = fixtureRoot()
-    pinAnchor(root, [0, 1])
+    pinActivePolicy(root)
     const { deps, signed, cardQueries } = stubDeps(root, {
-      fingerprintFromPublicKey: async () => rotatedFingerprint,
+      fingerprintFromPublicKey: () => Promise.resolve(rotatedFingerprint),
     })
 
     const message = await rejectionMessage(
@@ -740,7 +805,7 @@ describe("renewCanary", () => {
     expect(cardQueries).toEqual([])
     expect(signed).toEqual([])
     expect(read(root, "public/canary.asc")).toBe(outgoingStatement)
-    expect(read(root, "lib/canary/canary.ts")).toBe(moduleSource)
+    expect(read(root, canaryStatePath)).toBe(stateSource)
     expect(existsSync(join(root, "public/canary"))).toBe(false)
   })
 
@@ -762,8 +827,9 @@ describe("renewCanary", () => {
   it("refuses a rotation to a key that certifies another address, before any touch", async () => {
     const root = fixtureRoot()
     const { deps, signed } = stubDeps(root, {
-      fingerprintFromPublicKey: async () => rotatedFingerprint,
-      primaryUserIdFromPublicKey: async () => `${canary.name} <src@fiona.sm>`,
+      fingerprintFromPublicKey: () => Promise.resolve(rotatedFingerprint),
+      primaryUserIdFromPublicKey: () =>
+        Promise.resolve(`${canary.name} <src@fiona.sm>`),
     })
 
     const message = await rejectionMessage(
@@ -776,14 +842,15 @@ describe("renewCanary", () => {
     expect(signed).toEqual([])
     expect(read(root, "public/canary.asc")).toBe(outgoingStatement)
     expect(read(root, "public/fiona.asc")).toBe(outgoingKey)
-    expect(read(root, "lib/canary/canary.ts")).toBe(moduleSource)
+    expect(read(root, canaryStatePath)).toBe(stateSource)
     expect(existsSync(join(root, "public/canary"))).toBe(false)
   })
 
   it("checks the key identity even when the fingerprint is unchanged", async () => {
     const root = fixtureRoot()
     const { deps, signed } = stubDeps(root, {
-      primaryUserIdFromPublicKey: async () => "Someone Else <x@example.com>",
+      primaryUserIdFromPublicKey: () =>
+        Promise.resolve("Someone Else <x@example.com>"),
     })
 
     await expect(renewCanary(live, deps)).rejects.toThrow(
@@ -796,10 +863,8 @@ describe("renewCanary", () => {
   it("rejects a stale monero block before the card is queried", async () => {
     const root = fixtureRoot()
     const { deps, cardQueries } = stubDeps(root, {
-      fetchConfirmedBlock: async () => ({
-        hash: blockHash,
-        height: canary.moneroBlockHeight,
-      }),
+      fetchConfirmedBlock: () =>
+        Promise.resolve({ hash: blockHash, height: canary.moneroBlockHeight }),
     })
 
     await expect(renewCanary(live, deps)).rejects.toThrow(/does not advance/)
@@ -809,10 +874,11 @@ describe("renewCanary", () => {
   it("rejects an implausible monero advance before the card is queried", async () => {
     const root = fixtureRoot()
     const { deps, cardQueries, signed } = stubDeps(root, {
-      fetchConfirmedBlock: async () => ({
-        hash: blockHash,
-        height: canary.moneroBlockHeight + 10_000_000,
-      }),
+      fetchConfirmedBlock: () =>
+        Promise.resolve({
+          hash: blockHash,
+          height: canary.moneroBlockHeight + 10_000_000,
+        }),
     })
 
     await expect(renewCanary(live, deps)).rejects.toThrow(
@@ -827,74 +893,61 @@ describe("renewCanary", () => {
     const height = canary.moneroBlockHeight + 1020
     const root = fixtureRoot()
     const { deps } = stubDeps(root, {
-      fetchConfirmedBlock: async () => ({ hash: blockHash, height }),
+      fetchConfirmedBlock: () => Promise.resolve({ hash: blockHash, height }),
     })
 
     await renewCanary(live, deps)
 
-    expect(read(root, "lib/canary/canary.ts")).toContain(
-      `moneroBlockHeight: ${height}`
-    )
+    expect(storedState(root).moneroBlockHeight).toBe(height)
   })
 
   it("accepts a different signing key when --rotate is given", async () => {
     const root = fixtureRoot()
-    const { deps } = stubDeps(root, {
-      fingerprintFromPublicKey: async () => rotatedFingerprint,
-    })
+    const { deps } = stubDeps(root, rotatedCard)
 
     const output = await renewCanary({ ...live, rotate: true }, deps)
 
     expect(output).toContain(`Key rotated from ${canary.fingerprint}`)
-    expect(read(root, "lib/canary/canary.ts")).toContain(
-      `fingerprint: "${rotatedFingerprint}"`
-    )
-    expect(read(root, "lib/canary/canary.ts")).toContain(
-      `  "${canary.fingerprint}",`
+    expect(storedState(root).fingerprint).toBe(rotatedFingerprint)
+    expect(storedState(root).priorFingerprints).toEqual([canary.fingerprint])
+    expect(read(root, canaryStatePath)).toBe(
+      serializeCanaryState(storedState(root))
     )
   })
 
   it("retains prior fingerprints and appends the outgoing fingerprint once on rotation", async () => {
     const prior = "1111111111111111111111111111111111111111"
     const root = fixtureRoot(
-      moduleSource.replace(
-        "const priorFingerprints: readonly string[] = []",
-        `const priorFingerprints: readonly string[] = [\n  "${prior}",\n]`
-      )
+      serializeCanaryState({ ...outgoingState, priorFingerprints: [prior] })
     )
-    const { deps } = stubDeps(root, {
-      fingerprintFromPublicKey: async () => rotatedFingerprint,
-    })
+    const { deps } = stubDeps(root, rotatedCard)
 
     await renewCanary({ ...live, rotate: true }, deps)
 
-    const source = read(root, "lib/canary/canary.ts")
-    expect(source.split(prior)).toHaveLength(2)
-    expect(source.split(canary.fingerprint)).toHaveLength(2)
+    expect(storedState(root).priorFingerprints).toEqual([
+      prior,
+      canary.fingerprint,
+    ])
   })
 
   it("leaves prior fingerprints unchanged without rotation", async () => {
     const prior = "1111111111111111111111111111111111111111"
-    const declaration = `const priorFingerprints: readonly string[] = [\n  "${prior}",\n]`
     const root = fixtureRoot(
-      moduleSource.replace(
-        "const priorFingerprints: readonly string[] = []",
-        declaration
-      )
+      serializeCanaryState({ ...outgoingState, priorFingerprints: [prior] })
     )
     const { deps } = stubDeps(root)
 
     await renewCanary(live, deps)
 
-    expect(read(root, "lib/canary/canary.ts")).toContain(declaration)
+    expect(storedState(root).priorFingerprints).toEqual([prior])
   })
 
   it("rejects invalid existing prior fingerprints before the card is queried", async () => {
     const root = fixtureRoot(
-      moduleSource.replace(
-        "const priorFingerprints: readonly string[] = []",
-        `const priorFingerprints: readonly string[] = [\n  "${canary.fingerprint}",\n]`
-      )
+      JSON.stringify({
+        ...outgoingState,
+        priorFingerprints: [canary.fingerprint],
+      })
     )
     const { deps, cardQueries } = stubDeps(root)
 
@@ -907,10 +960,7 @@ describe("renewCanary", () => {
   it("rejects duplicate existing prior fingerprints before the card is queried", async () => {
     const prior = "1111111111111111111111111111111111111111"
     const root = fixtureRoot(
-      moduleSource.replace(
-        "const priorFingerprints: readonly string[] = []",
-        `const priorFingerprints: readonly string[] = [\n  "${prior}",\n  "${prior}",\n]`
-      )
+      JSON.stringify({ ...outgoingState, priorFingerprints: [prior, prior] })
     )
     const { deps, cardQueries } = stubDeps(root)
 
@@ -973,29 +1023,37 @@ describe("renewCanary", () => {
     expect(cardQueries).toEqual([])
   })
 
-  it("spends no touch when the canary module cannot be patched unambiguously", async () => {
-    const duplicated = moduleSource.replace(
-      '  signedOn: "1999-01-01",\n',
-      '  signedOn: "1999-01-01",\n  signedOn: "1999-01-01",\n'
-    )
-    const root = fixtureRoot(duplicated)
-    const { deps, signed, cardQueries } = stubDeps(root)
+  it.each([
+    ["is not JSON", `${stateSource}}`],
+    [
+      "carries an unknown field",
+      JSON.stringify({ ...outgoingState, signedOn: "1999-01-01" }),
+    ],
+    [
+      "lacks a field",
+      JSON.stringify({ ...outgoingState, algorithm: undefined }),
+    ],
+  ])(
+    "refuses before the card query when the canary state file %s",
+    async (_label, state) => {
+      const root = fixtureRoot(state)
+      const { deps, signed, cardQueries } = stubDeps(root)
 
-    const message = await rejectionMessage(renewCanary(live, deps))
+      const message = await rejectionMessage(renewCanary(live, deps))
 
-    expect(message).toContain("signedOn appears 2 times")
-    expect(message).toContain("the card was not asked to sign")
-    expect(signed).toEqual([])
-    expect(cardQueries).toEqual([canary.fingerprint])
-    expect(read(root, "public/canary.asc")).toBe(outgoingStatement)
-    expect(read(root, "public/fiona.asc")).toBe(outgoingKey)
-    expect(existsSync(join(root, "public/canary"))).toBe(false)
-    expect(existsSync(join(root, "signature.txt"))).toBe(false)
-    expect(stagedFiles(root)).toEqual([])
-  })
+      expect(message).toContain(`Invalid ${canaryStatePath}`)
+      expect(signed).toEqual([])
+      expect(cardQueries).toEqual([])
+      expect(read(root, "public/canary.asc")).toBe(outgoingStatement)
+      expect(read(root, "public/fiona.asc")).toBe(outgoingKey)
+      expect(existsSync(join(root, "public/canary"))).toBe(false)
+      expect(existsSync(join(root, "signature.txt"))).toBe(false)
+      expect(stagedFiles(root)).toEqual([])
+    }
+  )
 
   it("spends no touch when the readme has lost its renew-by badge", async () => {
-    const root = fixtureRoot(moduleSource, "# fiona.sm\n\nprose\n")
+    const root = fixtureRoot(stateSource, "# fiona.sm\n\nprose\n")
     const { deps, signed } = stubDeps(root)
 
     const message = await rejectionMessage(renewCanary(live, deps))
@@ -1008,7 +1066,7 @@ describe("renewCanary", () => {
 
   it("spends no touch when the readme badge line is unterminated", async () => {
     const root = fixtureRoot(
-      moduleSource,
+      stateSource,
       "# fiona.sm\n\n[![renew by 1 April 1999](https://img.shields.io/badge/x)](https://fiona.sm/canary.asc)"
     )
     const { deps, signed } = stubDeps(root)
@@ -1023,9 +1081,10 @@ describe("renewCanary", () => {
   it("spends no touch when the algorithm cannot be read from the exported key", async () => {
     const root = fixtureRoot()
     const { deps, signed, cardQueries } = stubDeps(root, {
-      algorithmFromPublicKey: async () => {
-        throw new Error("Public key is not exactly one armored block")
-      },
+      algorithmFromPublicKey: () =>
+        Promise.reject(
+          new Error("Public key is not exactly one armored block")
+        ),
     })
 
     const message = await rejectionMessage(renewCanary(live, deps))
@@ -1039,9 +1098,10 @@ describe("renewCanary", () => {
   it("spends no touch when the binary wkd key cannot be derived", async () => {
     const root = fixtureRoot()
     const { deps, signed } = stubDeps(root, {
-      binaryFromPublicKey: async () => {
-        throw new Error("Public key carries text outside the armored block")
-      },
+      binaryFromPublicKey: () =>
+        Promise.reject(
+          new Error("Public key carries text outside the armored block")
+        ),
     })
 
     const message = await rejectionMessage(renewCanary(live, deps))
@@ -1066,7 +1126,7 @@ describe("renewCanary", () => {
     expect(message).toContain("Nothing is half-published")
     expect(read(root, "public/canary.asc")).toBe(outgoingStatement)
     expect(read(root, "public/fiona.asc")).toBe(outgoingKey)
-    expect(read(root, "lib/canary/canary.ts")).toBe(moduleSource)
+    expect(read(root, canaryStatePath)).toBe(stateSource)
     expect(read(root, "README.md")).toBe(readmeSource)
     expect(existsSync(join(root, "public/.well-known/security.txt"))).toBe(
       false
@@ -1099,9 +1159,7 @@ describe("renewCanary", () => {
     expect(read(root, `public/canary/${canary.signedOn}.key.asc`)).toBe(
       outgoingKey
     )
-    expect(read(root, "lib/canary/canary.ts")).toContain(
-      `signedOn: "${todayIsoUtc()}"`
-    )
+    expect(storedState(root).signedAt.slice(0, 10)).toBe(todayIsoUtc())
     expect(backupFiles(root)).toEqual([])
   })
 
@@ -1159,9 +1217,9 @@ describe("renewCanary", () => {
     const root = fixtureRoot()
     const intruder = "a copy someone else placed mid-run"
     const { deps } = stubDeps(root, {
-      cardSigningKey: async () => {
+      cardSigningKey: () => {
         writeFileSync(join(root, "public/canary.asc.prev"), intruder)
-        return canary.fingerprint
+        return Promise.resolve(canary.fingerprint)
       },
     })
 
@@ -1190,8 +1248,10 @@ describe("renewCanary", () => {
   it("refuses before either touch when the certificate is not in gpg's armor", async () => {
     const root = fixtureRoot()
     const { deps, signed } = stubDeps(root, {
-      canonicalArmor: async (armored) =>
-        armored === publicKeyArmor ? `${armored}canonical\n` : armored,
+      canonicalArmor: (armored) =>
+        Promise.resolve(
+          armored === publicKeyArmor ? `${armored}canonical\n` : armored
+        ),
     })
 
     const message = await rejectionMessage(renewCanary(live, deps))
@@ -1207,7 +1267,8 @@ describe("renewCanary", () => {
   it("writes nothing and asks for no second touch when a signature comes back outside gpg's armor", async () => {
     const root = fixtureRoot()
     const { deps, signed } = stubDeps(root, {
-      canonicalArmor: async (armored) => armored.replace("\nstub\n", "\n"),
+      canonicalArmor: (armored) =>
+        Promise.resolve(armored.replace("\nstub\n", "\n")),
     })
 
     const message = await rejectionMessage(renewCanary(live, deps))
@@ -1269,7 +1330,7 @@ describe("candidate canary renewal", () => {
     const load = vi
       .spyOn(profile, "loadSigningContext")
       .mockResolvedValue(context)
-    const signFixture = vi.fn(async (text: string, signer = subkey) =>
+    const signFixture = vi.fn(async (text: string, signer: Subkey = subkey) =>
       sign({
         message: await createCleartextMessage({ text }),
         signingKeys: key.privateKey,
@@ -1277,10 +1338,11 @@ describe("candidate canary renewal", () => {
       })
     )
     const { deps } = stubDeps(source, {
-      cardSigningKey: async () => selected,
-      exportPublicKey: async () => key.publicKey.armor(),
+      cardSigningKey: () => Promise.resolve(selected),
+      exportPublicKey: () => Promise.resolve(key.publicKey.armor()),
       fingerprintFromPublicKey,
       binaryFromPublicKey,
+      verifyClearsignedBlock,
       clearsignWithCard: (text) => signFixture(text),
     })
     return {
@@ -1307,7 +1369,7 @@ describe("candidate canary renewal", () => {
       io as unknown as typeof process.stderr
     )
     vi.spyOn(readline.Interface.prototype, "question").mockImplementation(
-      async (question) => answer(question)
+      (question) => Promise.resolve(answer(question))
     )
   }
 
@@ -1343,7 +1405,7 @@ describe("candidate canary renewal", () => {
     const f = await prepare()
     const fingerprint =
       detail === "primary"
-        ? async () => canary.fingerprint
+        ? () => Promise.resolve(canary.fingerprint)
         : async (armor: string) =>
             detail === "mail fingerprint" && armor === f.mailArmor
               ? f.context.primary
@@ -1356,7 +1418,7 @@ describe("candidate canary renewal", () => {
       ...f.deps,
       fingerprintFromPublicKey: fingerprint,
       ...(detail === "slot"
-        ? { cardSigningKey: async () => f.context.primary }
+        ? { cardSigningKey: () => Promise.resolve(f.context.primary) }
         : {}),
     }
     await expect(renewCanary(f.options, deps)).rejects.toThrow(
@@ -1449,6 +1511,28 @@ describe("candidate canary renewal", () => {
     expect(read(f.candidate, "public/canary.asc")).toBe(outgoingStatement)
   })
 
+  it.each([
+    ["primary", { primaryFingerprint: "f".repeat(40) }],
+    ["hash algorithm", { hashAlgorithm: 9 }],
+  ])(
+    "rejects a verified signature whose %s differs from the selection",
+    async (_label, facts) => {
+      const f = await prepare()
+      terminal(reviewedDigest)
+      const deps: RenewDeps = {
+        ...f.deps,
+        verifyClearsignedBlock: async (clearsigned, key) => ({
+          ...(await verifyClearsignedBlock(clearsigned, key)),
+          ...facts,
+        }),
+      }
+      await expect(renewCanary(f.options, deps)).rejects.toThrow(
+        "verified signer or digest differs"
+      )
+      expect(read(f.candidate, "public/canary.asc")).toBe(outgoingStatement)
+    }
+  )
+
   it("rejects a valid signature over different plaintext before publication", async () => {
     const f = await prepare()
     terminal(reviewedDigest)
@@ -1460,19 +1544,5 @@ describe("candidate canary renewal", () => {
       "signed text differs"
     )
     expect(read(f.candidate, "public/canary.asc")).toBe(outgoingStatement)
-  })
-})
-
-describe("canaryModule", () => {
-  it("resolves to the canary module in this repository", () => {
-    const source = readFileSync("lib/renew/canary-renew.ts", "utf8")
-    const declared = /canaryModule: join\(root, "([^"]+)"\)/.exec(source)?.[1]
-
-    expect(declared).toBeDefined()
-
-    const resolved = join(process.cwd(), declared ?? "")
-
-    expect(existsSync(resolved)).toBe(true)
-    expect(readFileSync(resolved, "utf8")).toContain("export const canary = {")
   })
 })

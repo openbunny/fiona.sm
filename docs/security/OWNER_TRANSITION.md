@@ -1,15 +1,20 @@
 # Owner-operated signing transition
 
-Epoch 1 remains active. Run these steps before the single release commit. Keep
+This procedure rotates the classical signing key under the pinned
+post-quantum policy ([README](../../README.md#post-quantum-trust-policy)).
+Run these steps before the single release commit. Keep
 the outgoing classical device, both existing PQ signers and the working mail
 identity available. The [custody comparison](DECEMBER_5_TRANSITION.md) and
 [local review](TRANSITION_REVIEW.md) describe the choices behind the ceremony.
 
 ## Choose hardware and custody
 
-The leading fixture profile is P-521 with SHA-512. The alternate profile is
-P-384 with SHA-384 or SHA-512. The software verifier accepts v4 and v6 for
-both. The reviewed card interface identifies its signing slot with a full
+The leading fixture profile is P-521 and the alternate is P-384, both
+signing with SHA-512, the one classical digest the signers produce and the
+gate accepts
+([AGENTS.md §11](../../AGENTS.md#11-the-post-quantum-trust-policy)). The
+software verifier accepts v4 and v6 for both. The reviewed card interface
+identifies its signing slot with a full
 20-byte v4 fingerprint. Use that interface only for v4. Never shorten a v6
 fingerprint. Before creating a production key, confirm the model and firmware
 of each intended token and check the vendor advisory for that product family.
@@ -29,8 +34,8 @@ Only return public certificate bytes, full fingerprints and the chosen purpose
 and expiry. Record the sender and recipient mail clients and versions
 separately. Keep current WKD, decryption capability and correspondence until
 a complete client trial succeeds. When the correspondence primary changes,
-update the fingerprint in the private resume’s `fiona/identity.typ` and
-release the PDF. Check its footer and both generated email signatures
+update the fingerprint in `cv/identity.typ`, build the PDF with `just cv`
+and publish it ([CV PDF publication](../deployment.md#cv-pdf-publication)). Check its footer and both generated email signatures
 against the new correspondence certificate.
 
 ## Freeze the policy
@@ -41,20 +46,30 @@ private copy of the exact reviewed sources, current artifacts and history.
 Use only reviewed project files. Set `private_checkout` to that copy (mode
 0700). Run the following in the project Nix shell from the original checkout.
 The Bash variables below stand for actual reviewed paths, identities and
-UTC times. Set `curve` to `nist-p521` or `nist-p384`. The policy lifetime cannot exceed 400 days or outlast an
+UTC times; `${name:?}` stops a command when `name` is unset, and each block
+runs only after the previous one succeeded. Set `curve` to `nist-p521` or `nist-p384`. The policy lifetime cannot exceed 400 days or outlast an
 authorised key. Preserve the final newline of the canonical JSON.
 
 ```bash
 umask 077
-set -euo pipefail
-pqc-openpgp inspect "$incoming_public" | jq .
-flags=(--classical-cert "$incoming_public" --classical-profile "$curve"
-       --signing-subkey "$daily" --issued "$issued" --expires "$expires")
-if [[ -n ${spare:-} ]]; then flags+=(--spare-signing-subkey "$spare"); fi
-(set -C; bun run --silent pqc ceremony prepare-policy "${flags[@]}" > "$reviewed_policy")
-sha256sum "$reviewed_policy" "$incoming_public"
-jq '.predecessor,.identities,.artifacts,.correspondence' "$reviewed_policy"
 ```
+
+```bash
+pqc-openpgp inspect "${incoming_public:?}" | jq .
+```
+
+```bash
+flags=(--classical-cert "${incoming_public:?}" --classical-profile "${curve:?}" --signing-subkey "${daily:?}" --issued "${issued:?}" --expires "${expires:?}") && if [[ -n ${spare:-} ]]; then flags+=(--spare-signing-subkey "$spare"); fi
+```
+
+```bash
+(set -C; bun run --silent pqc ceremony prepare-policy "${flags[@]}" > "${reviewed_policy:?}") && sha256sum "$reviewed_policy" "$incoming_public" && jq '.predecessor,.identities,.artifacts,.correspondence' "$reviewed_policy"
+```
+
+`prepare-policy` and `ceremony plan` read each certificate and policy they
+are given only as a regular file: a missing path fails with `<path> is
+missing`, and a symbolic link, a certificate over 4 MiB or a policy over
+64 KiB is refused.
 
 Check the predecessor against the verified current pin. Check both retained PQ
 certificates and every required signer and path. Compare the exact input
@@ -63,11 +78,11 @@ Record the reviewed policy digest independently. Install the **public** cert
 in the private candidate at the content-addressed path named in the policy.
 
 ```bash
-cert_path=$(jq -er '.identities[] | select(.role=="classical") | .certificate' "$reviewed_policy")
-cert_digest=$(jq -er '.identities[] | select(.role=="classical") | .certificateSha256' "$reviewed_policy")
-test "$(sha256sum "$incoming_public" | cut -d' ' -f1)" = "$cert_digest"
-test ! -e "$private_checkout/public$cert_path"
-install -D -m 600 -- "$incoming_public" "$private_checkout/public$cert_path"
+cert_path=$(jq -er '.identities[] | select(.role=="classical") | .certificate' "${reviewed_policy:?}") && cert_digest=$(jq -er '.identities[] | select(.role=="classical") | .certificateSha256' "$reviewed_policy")
+```
+
+```bash
+test "$(sha256sum "${incoming_public:?}" | cut -d' ' -f1)" = "${cert_digest:?}" && test ! -e "${private_checkout:?}/public${cert_path:?}" && install -D -m 600 -- "$incoming_public" "$private_checkout/public$cert_path"
 ```
 
 ## Sign the wrappers
@@ -82,11 +97,11 @@ signing subkey by its complete fingerprint. Keep the candidate's existing
 archives, policy and companion files.
 
 ```bash
-candidate_flags=(--candidate-root "$private_checkout"
-                 --candidate-policy "$reviewed_policy"
-                 --candidate-sha256 "$reviewed_policy_sha256"
-                 --signing-subkey "$daily")
-bun run canary renew "${candidate_flags[@]}" --days "$days"
+candidate_flags=(--candidate-root "${private_checkout:?}" --candidate-policy "${reviewed_policy:?}" --candidate-sha256 "${reviewed_policy_sha256:?}" --signing-subkey "${daily:?}")
+```
+
+```bash
+bun run canary renew "${candidate_flags[@]}" --days "${days:?}"
 ```
 
 The owner reviews the exact canary plaintext and its new Monero reference in
@@ -130,11 +145,11 @@ device until all authorisations verify. A failed operation requires verifying
 each existing output and its input before resuming the same plan.
 
 ```bash
-bash -euo pipefail "$commands"
-bun run pqc ceremony verify --site public --staging "$staging" --json
-(cd "$private_checkout" && bun run pqc ceremony finalize --site public --staging "$staging")
-(cd "$private_checkout" && bun run pqc verify --site public --require-current --json)
-(cd "$private_checkout" && bun run build:cloudflare)
+bash -euo pipefail "${commands:?}" && bun run pqc ceremony verify --site public --staging "${staging:?}" --json
+```
+
+```bash
+(cd -- "${private_checkout:?}" && bun run pqc ceremony finalize --site public --staging "${staging:?}" && bun run pqc verify --site public --require-current --json && bun run build:cloudflare)
 ```
 
 Hash signature outputs after creating them. The full private build checks

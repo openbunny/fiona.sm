@@ -30,9 +30,9 @@ describe("isRelativeAssetPath", () => {
 })
 
 describe("site", () => {
-  it("uses https and takes its title from the site name", () => {
+  it("uses https and takes its name from the canary's display name", () => {
     expect(site.url.startsWith("https://")).toBe(true)
-    expect(site.title).toBe(canary.displayName)
+    expect(site.name).toBe(canary.displayName)
   })
 
   it("gives the home route its own title, lowercase, distinct from the site name", () => {

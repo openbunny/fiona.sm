@@ -17,11 +17,13 @@
     "app/**/{page,layout,template,default,error,global-error,not-found,loading,route,robots,sitemap,manifest,opengraph-image,twitter-image,icon,apple-icon}.{ts,tsx}!",
     "scripts/*.ts!",
     "cli/*.ts!",
-    "e2e/**/*.spec.ts"
+    "e2e/**/*.spec.ts",
+    "html-validate.config.mjs"
   ],
   "project": [
     "{app,components,hooks,lib,scripts,cli,worker}/**/*.{ts,tsx}!",
     "app/**/*.css!",
+    "tests/support/*.ts",
     "*.{ts,mjs}"
   ],
   "next": {
@@ -57,5 +59,11 @@
   "lint-staged": {
     "config": [".lintstagedrc.mjs"]
   },
-  "ignoreBinaries": ["editorconfig-checker", "expect", "gpgconf", "lychee"]
+  "ignoreBinaries": [
+    "editorconfig-checker",
+    "expect",
+    "gpgconf",
+    "lychee",
+    "taplo"
+  ]
 }

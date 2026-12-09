@@ -92,6 +92,12 @@ describe("cloudflareHeaders", () => {
     expect(servedHeaders(headers, "/cv").get("content-disposition")).toBe(
       undefined
     )
+    expect(servedHeaders(headers, "/cv.pdf.asc").get("content-type")).toEqual([
+      "application/pgp-signature",
+    ])
+    expect(
+      servedHeaders(headers, "/cv.pdf.asc").get("content-disposition")
+    ).toBe(undefined)
   })
 
   it("caches a content-named file as immutable and leaves misses to the 404 Worker", () => {

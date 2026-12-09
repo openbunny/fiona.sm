@@ -213,7 +213,7 @@ describe("article relations", () => {
     expect(() => assertArticleRelations(source, dir)).not.toThrow()
   })
 
-  it("sorts inbound relations latest first, then by slug", async () => {
+  it("sorts inbound relations latest first, then by slug", () => {
     const sha256 = "ab".repeat(32)
     const older = fixture(
       "older",

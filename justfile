@@ -1,26 +1,27 @@
 set shell := ["bash", "-uc"]
+set lazy
 
-check_gates := "bun spelling renovate semgrep"
+check_gates := "bun spelling renovate semgrep dns typst-format"
 ci_quality_gates := check_gates + " osv secrets-history"
-quality_gates := ci_quality_gates + " mobile-layout"
+quality_gates := "ci-quality mobile-layout"
 exhaustive_gates := quality_gates + " bun-e2e pqc"
 
 _default:
     @just --list
 
-# The pre-push loop: offline, deterministic, and everything in it can fail.
-check: (_all check_gates)
+# The pre-push loop: offline, deterministic, side by side (none reads what `bun` builds).
+check: (_concurrent check_gates)
 
-# The merge gate: adds the history scan and the dependency scan.
+# The merge gate: ci-quality, then mobile-layout on the export `bun` built.
 quality: (_all quality_gates)
 
-# CI's gates, side by side (none reads what `bun` builds); e2e runs mobile-layout.
+# check plus the history and dependency scans, side by side; CI's e2e job runs mobile-layout.
 ci-quality: (_concurrent ci_quality_gates)
 
 # quality + the end-to-end browser suite. Not a merge gate.
 exhaustive: (_all exhaustive_gates)
 
-# No runner here continues past a failing gate and reports every failure together.
+# Every gate runs in turn past any failure; the recipe fails if one did.
 _all +gates:
     #!/usr/bin/env bash
     set -uo pipefail
@@ -43,7 +44,6 @@ _concurrent +gates:
     for gate in {{ gates }}; do commands+=("just $gate"); done
     bun x --no-install concurrently --group --names "$(tr ' ' ',' <<<"{{ gates }}")" "${commands[@]}"
 
-# package.json: prettier, eslint, tsc, markdownlint, cspell, ec, taplo, knip, vitest, stylelint, html-validate, check-pinned-deps.
 bun:
     bun run check
 
@@ -68,6 +68,20 @@ semgrep:
         args+=(--config "$config")
     done
     semgrep scan "${args[@]}" --error --quiet --metrics=off .
+
+typst-format:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    mapfile -t files < <(git ls-files '*.typ')
+    if ((${#files[@]} == 0)); then
+        printf 'typst-format matched no tracked .typ file.\n' >&2
+        exit 1
+    fi
+    typstyle --diff "${files[@]}"
+
+# dnsconfig.js offline; the owner runs `dnscontrol preview` and `push` with their token.
+dns:
+    dnscontrol check
 
 osv:
     osv-scanner scan source --config=osv-scanner.toml --lockfile=bun.lock --lockfile=tools/pqc-openpgp/Cargo.lock
@@ -158,7 +172,7 @@ secrets-history:
 
 # AGENTS.md §3 layout rules on every page in out/ at 320 px; build first.
 mobile-layout:
-    bunx playwright test e2e/mobile-layout.spec.ts --project=chromium-mobile
+    bun x --no-install playwright test e2e/mobile-layout.spec.ts --project=chromium-mobile
 
 # playwright exits non-zero on zero spec files, so no target guard is needed.
 bun-e2e:
@@ -170,45 +184,74 @@ cloudflare-build:
 cloudflare-deploy:
     bun run deploy
 
+cv:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    umask 077
+    standards=(a-2a ua-1)
+    commit=$(git rev-parse --short=12 HEAD)
+    if [[ -n "$(git status --porcelain)" ]]; then commit="$commit-dirty"; fi
+    SOURCE_DATE_EPOCH=$(git log -1 --format=%ct HEAD)
+    export SOURCE_DATE_EPOCH
+    unset TYPST_FONT_PATHS
+    mkdir -p build
+    work=$(mktemp -d build/.cv.XXXXXXXX)
+    trap 'rm -rf -- "$work"' EXIT
+    if ! typst compile --root cv --ignore-system-fonts --pdf-standard "$(IFS=,; echo "${standards[*]}")" --input "commit=$commit" cv/cv.typ "$work/cv.pdf" 2>"$work/diagnostics" || [[ -s "$work/diagnostics" ]]; then
+        cat "$work/diagnostics" >&2
+        exit 1
+    fi
+    bun scripts/check-pdf-links.ts "$work/cv.pdf"
+    for standard in "${standards[@]}"; do
+        flavour=${standard#a-}
+        if ! verapdf --flavour "${flavour/-/}" --format text "$work/cv.pdf" >"$work/validation" 2>&1 || ! grep -q '^PASS ' "$work/validation"; then
+            cat "$work/validation" >&2
+            exit 1
+        fi
+    done
+    mv "$work/cv.pdf" build/cv.pdf
+    echo build/cv.pdf
+
+workflows := replace(`git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml'`, "\n", " ")
 actions_gates := "actions-target actions-lint actions-pin actions-audit actions-events actions-check-selftest"
 
 actions-check: (_all actions_gates)
 
 actions-target:
-    test -n "$(git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml')"
+    test -n "{{ workflows }}"
 
 actions-lint:
-    test -n "$(git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml')"
-    actionlint $(git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml')
+    test -n "{{ workflows }}"
+    actionlint {{ workflows }}
 
 # Offline: a full 40-character SHA and a matching version comment, no API call.
 actions-pin:
-    test -n "$(git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml')"
-    pinact run --no-api --fix=false $(git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml')
+    test -n "{{ workflows }}"
+    pinact run --no-api --fix=false {{ workflows }}
 
 # Needs network: verifies every version comment against its real GitHub tag.
 actions-pin-verify:
-    test -n "$(git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml')"
-    pinact run --verify-comment --fix=false $(git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml')
+    test -n "{{ workflows }}"
+    pinact run --verify-comment --fix=false {{ workflows }}
 
 # Pedantic persona also catches a broad workflow permission the default misses.
 actions-audit:
-    test -n "$(git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml')"
-    zizmor --offline --persona=pedantic $(git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml')
+    test -n "{{ workflows }}"
+    zizmor --offline --persona=pedantic {{ workflows }}
 
-# -n validates structure only; maps ubuntu-24.04 (reusable DCO) and each .github/actionlint.yaml label to act's image.
+# -n validates structure only.
 actions-events:
     #!/usr/bin/env bash
     set -euo pipefail
-    test -n "$(git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml')"
+    test -n "{{ workflows }}"
     mapfile -t labels < <(sed -nE 's/^ +- (blacksmith-[a-z0-9-]+)$/\1/p' .github/actionlint.yaml)
     if ((${#labels[@]} == 0)); then
         printf '.github/actionlint.yaml lists no blacksmith runner label.\n' >&2
         exit 1
     fi
-    platforms=(-P ubuntu-24.04=catthehacker/ubuntu:act-24.04)
+    platforms=()
     for label in "${labels[@]}"; do
-        platforms+=(-P "$label=catthehacker/ubuntu:act-24.04")
+        platforms+=(-P "$label=catthehacker/ubuntu:act-26.04")
     done
     for event in pull_request push merge_group workflow_dispatch; do
         act "$event" -n --eventpath ".github/events/$event.json" -W .github/workflows "${platforms[@]}" --quiet

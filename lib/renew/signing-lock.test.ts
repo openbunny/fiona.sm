@@ -26,7 +26,7 @@ afterEach(() => {
 describe("withSigningLock", () => {
   it("holds the lock while the work runs and releases it afterwards", async () => {
     const root = scratch()
-    const held = await withSigningLock(root, async () =>
+    const held = await withSigningLock(root, () =>
       existsSync(join(root, signingLockName))
     )
     expect(held).toBe(true)
@@ -36,7 +36,7 @@ describe("withSigningLock", () => {
   it("releases the lock when the work fails", async () => {
     const root = scratch()
     await expect(
-      withSigningLock(root, async () => {
+      withSigningLock(root, () => {
         throw new Error("work failed")
       })
     ).rejects.toThrow("work failed")
@@ -46,7 +46,7 @@ describe("withSigningLock", () => {
   it("refuses while another holder has the lock, and leaves its lock alone", async () => {
     const root = scratch()
     writeFileSync(join(root, signingLockName), "1\n")
-    const work = vi.fn(async () => "ran")
+    const work = vi.fn(() => "ran")
     await expect(withSigningLock(root, work)).rejects.toThrow(
       /is running, or one was interrupted/u
     )
@@ -64,17 +64,18 @@ describe("withSigningLock", () => {
         async open(...args: Parameters<typeof actual.open>) {
           const handle = await actual.open(...args)
           return Object.assign(handle, {
-            async writeFile() {
-              throw Object.assign(new Error("no space left on device"), {
-                code: "ENOSPC",
-              })
-            },
+            writeFile: () =>
+              Promise.reject(
+                Object.assign(new Error("no space left on device"), {
+                  code: "ENOSPC",
+                })
+              ),
           })
         },
       }
     })
     const isolated = await import("@/lib/renew/signing-lock")
-    const work = vi.fn(async () => "ran")
+    const work = vi.fn(() => "ran")
     await expect(isolated.withSigningLock(root, work)).rejects.toThrow(
       /no space left/u
     )

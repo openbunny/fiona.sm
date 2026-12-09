@@ -2,7 +2,6 @@
 /** @vitest-environment jsdom */
 
 import { screen, within } from "@testing-library/react"
-import { renderToReadableStream } from "react-dom/server"
 import { afterEach, describe, expect, it } from "vitest"
 
 import Page from "@/app/page"
@@ -15,15 +14,14 @@ import { loadAnchor } from "@/lib/pqc/anchor"
 import { policyPath } from "@/lib/pqc/policy"
 import { signingKeys } from "@/lib/pqc/signing-keys"
 import { homeJsonLd, personSameAs } from "@/lib/site/structured-data"
+import { renderHtml } from "@/tests/support/render-html"
 
 afterEach(() => {
   document.body.innerHTML = ""
 })
 
 async function renderPage(): Promise<void> {
-  const stream = await renderToReadableStream(<Page />)
-  await stream.allReady
-  document.body.innerHTML = await new Response(stream).text()
+  document.body.innerHTML = await renderHtml(<Page />)
 }
 
 describe("Page (personal home)", () => {

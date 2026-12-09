@@ -1,14 +1,9 @@
-import { ogCardImageMetadata, ogCardResponse } from "@/lib/images/og-cards"
+import { ogCardRoute } from "@/lib/images/og-cards"
+
+const card = ogCardRoute("what-a-key-transition-preserves")
 
 export const dynamic = "force-static"
 export const dynamicParams = false
+export const generateImageMetadata = card.generateImageMetadata
 
-export function generateImageMetadata(): ReturnType<
-  typeof ogCardImageMetadata
-> {
-  return ogCardImageMetadata("what-a-key-transition-preserves")
-}
-
-export default function Image(): Promise<Response> {
-  return ogCardResponse("what-a-key-transition-preserves")
-}
+export default card.image

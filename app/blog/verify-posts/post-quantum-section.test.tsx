@@ -1,7 +1,6 @@
 /** @vitest-environment jsdom */
 
 import { screen } from "@testing-library/react"
-import { renderToReadableStream } from "react-dom/server"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { PostQuantumSection } from "@/app/blog/verify-posts/post-quantum-section"
@@ -12,13 +11,14 @@ import {
   postQuantumVerifySteps,
 } from "@/lib/pqc/artifact-signatures"
 import { policyPath, type TrustPolicy } from "@/lib/pqc/policy"
+import { renderHtml } from "@/tests/support/render-html"
 
 afterEach(() => {
   document.body.innerHTML = ""
 })
 
 async function render(policy: TrustPolicy): Promise<void> {
-  const stream = await renderToReadableStream(
+  document.body.innerHTML = await renderHtml(
     <PostQuantumSection
       id="verify-post-quantum"
       number="3"
@@ -28,8 +28,6 @@ async function render(policy: TrustPolicy): Promise<void> {
       classicalFingerprint={canary.fingerprint}
     />
   )
-  await stream.allReady
-  document.body.innerHTML = await new Response(stream).text()
 }
 
 describe("PostQuantumSection", () => {

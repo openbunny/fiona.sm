@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { posts } from "@/lib/blog/posts"
+import { errorMessage } from "@/lib/error-message"
 import { builtArticleText, hashArticleText } from "@/lib/manifest/article-hash"
 import { manifestClearsignMarker } from "@/lib/manifest/manifest-lookup"
 import {
@@ -129,10 +130,6 @@ function inspectArticleTextTree(
   }
 
   return { strayEntries: stray.sort(), corruptArchiveFiles: corrupt.sort() }
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 export async function evaluateManifestGate(

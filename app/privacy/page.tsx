@@ -13,23 +13,14 @@ import { SiteBar } from "@/components/site-bar"
 import { SiteFooter } from "@/components/site-footer"
 import { PRIVACY_PLATE } from "@/lib/images/plates"
 import { siteLastChangedAt } from "@/lib/site/commit-date"
-import { routeSocialMetadata } from "@/lib/site/metadata"
+import { routeMetadata } from "@/lib/site/metadata"
+import { proseClass } from "@/components/prose"
 
-const title = "privacy"
-const description = "what this site records about a visit."
-
-export const metadata: Metadata = {
-  title,
-  description,
-  alternates: { canonical: "/privacy" },
-  ...routeSocialMetadata({
-    title,
-    description,
-    path: "/privacy",
-    type: "website",
-    twitterCard: "summary_large_image",
-  }),
-}
+export const metadata: Metadata = routeMetadata({
+  title: "privacy",
+  description: "what this site records about a visit.",
+  path: "/privacy",
+})
 
 const sections = [
   "tracking",
@@ -48,11 +39,7 @@ function PolicyParagraph({
 }: {
   readonly children: ReactNode
 }): ReactElement {
-  return (
-    <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
-      {children}
-    </p>
-  )
+  return <p className={proseClass}>{children}</p>
 }
 
 function VendorLink({

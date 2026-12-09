@@ -10,32 +10,47 @@ what the result does and does not prove.
 
 ## Usage
 
-The numbered procedure records the original epoch 0 activation. For a new
-classical rotation, use the [transition procedure](DECEMBER_5_TRANSITION.md).
+The numbered steps activated epoch 1 on 2026-12-04 and 2026-12-05. They stay
+the procedure of record: [renewing the policy and the keys](#renewing-the-policy-and-the-keys)
+repeats steps 12 to 15 and 17 to 22, with steps 8 and 9 for a new key, and
+[recovering a lost key](#lost-or-compromised-keys) repeats the drill of steps
+10 and 11. For a classical key rotation, use the
+[transition procedure](OWNER_TRANSITION.md).
 Review and sign all final candidate bytes, verify and finalize the public
 outputs, and pass the full release gate before the owner's single commit.
 
 Prerequisites: the Nix shell, the YubiKey, and an encrypted location for the
 new keys on a machine you trust, outside the repository and any synced
 folder. The YubiKey cannot hold ML-DSA or SLH-DSA keys; the new keys are
-password-encrypted files. The commands below use bash syntax; `nix develop`
-starts bash, so run them there rather than in zsh. Sign only with `sqop`;
-`rsopv` verifies and has no `sign` command (see Concepts). A second machine
-with a checkout and Nix is needed for the last check.
+password-encrypted files. Sign only with `sqop`; `rsopv` verifies and has no
+`sign` command (see Concepts). A second machine with a checkout and Nix is
+needed for the last check.
 
-Steps 1 to 5 prepare the repository, the deploy paths, the YubiKey and the
-signed files; 6 to 15 are the ceremony; 16 to 21 publish the result; 22 and 23
-check it in production.
+Each step names where it runs: your login shell, which holds your Git
+identity, commit signing and push credentials; the agent runner,
+`nix develop .#agent -c fiona-run`; the owner runner, which step 5 opens; or
+an application outside any shell. Both runners start bash with no Git
+configuration (`scripts/project-environment.sh`), so the commands below use
+bash syntax, and commits and pushes run in the login shell. A runner's `~` is
+a temporary directory removed on exit; give every file that must outlive the
+runner an absolute path elsewhere.
 
-1. Land the post-quantum changeset. Review it, run `just quality`, commit
-   and push. GitHub CI runs `just ci-quality` and the e2e suite
-   (`docs/deployment.md`). Until a policy is activated, the gate only
-   checks that `/crypto/` is absent, so every build path works as before.
+Steps 1 to 3 prepare the repository, the deploy paths and the zone; 4 to 7
+mount the key volume, open the owner runner, check the YubiKey and sign the
+files the ceremony covers; 8 to 15 are the ceremony; 16 to 21 publish the
+result; 22 and 23 check it in production.
 
-2. Make every path that builds `main` able to run the gate once a policy is
-   pinned, or stop it building. The gate needs `rsopv`, `sqop` and
-   `pqc-openpgp`, which `nix develop .#agent` provides; a path without them
-   fails from the activation commit on:
+1. Land the post-quantum changeset. Review it and run `just quality` in the
+   agent runner, then commit and push from your login shell. GitHub CI runs
+   `just ci-quality` and the e2e suite (`docs/deployment.md`). Until a policy
+   is activated, the gate only checks that `/crypto/` is absent, so every
+   build path works as before.
+
+2. In the Cloudflare dashboard and GitHub's repository settings, make every
+   path that builds `main` able to run the gate once a policy is pinned, or
+   stop it building. The gate needs `rsopv`, `sqop` and `pqc-openpgp`, which
+   `nix develop .#agent` provides; a path without them fails from the
+   activation commit on:
    - **Cloudflare Workers Builds**: disconnect it; GitHub CI's `deploy` job
      deploys `main` after every gate passes (`docs/deployment.md`). Create
      its Cloudflare API token and the `production` environment secret first,
@@ -46,62 +61,54 @@ check it in production.
      release check.
 
    Also confirm that `https://fiona.sm` is served by the Cloudflare Worker
-   (`docs/cloudflare-todo.md`); the last step verifies that origin.
+   ([Cloudflare](../cloudflare.md)); the last step verifies that origin.
 
-3. Set the zone. `cf`, Cloudflare's CLI in the Nix shell, reads and changes
-   every setting below except Crawler Hints and Web Analytics, which are
-   dashboard switches. Features that rewrite HTML change bytes the CSP
-   hashes, the image names and the signed post text cover (AGENTS.md §10);
-   features that challenge clients contradict the site's policy of blocking
-   no crawler or agent. Off:
-   - `email_obfuscation`, `browser_check`, `automatic_https_rewrites`,
-     `server_side_exclude`, `rocket_loader`, `fonts` and `polish`
-     (`cf zones settings get <id> -z fiona.sm`).
-   - Bot Fight Mode and its JavaScript detections, AI Labyrinth, managed
-     robots.txt, Bot Preference Sync and the Cloudflare robots policy
-     variant: `fight_mode` and `enable_js` false, `crawler_protection`
-     `disabled`, `is_robots_txt_managed` and `bot_preference_sync_enabled`
-     false, `cf_robots_variant` `off`; every AI crawler and agent category
-     `disabled`, which allows it (`cf bot-management get -z fiona.sm`).
-   - Zaraz, which has no tools.
+3. Set the zone to the [Cloudflare zone settings](../cloudflare.md#zone-settings)
+   and re-read them with the commands there, in the shell its
+   [usage](../cloudflare.md#usage) names.
 
-   On or set:
-   - `security_level` `essentially_off`, `always_use_https` on,
-     `min_tls_version` 1.2, `tls_1_3` on, `early_hints` and `http3` on.
-   - Certificate Transparency alerts to `mail@fiona.sm`
-     (`cf ssl ct-alerting get -z fiona.sm`).
-   - Crawler Hints (dashboard: Caching, Configuration).
-   - Web Analytics for `fiona.sm` with automatic setup (dashboard; see
-     `docs/cloudflare-todo.md`). It is the one accepted rewrite: it adds an
-     external script with an integrity attribute before `</body>`, outside
-     every `<article>`, and the CSP names its host and path.
+4. In macOS Disk Utility, provision an encrypted APFS volume named
+   `fiona-pqc`, the name the following commands expect, and mount it in
+   Finder. Mount it before step 5 opens the owner runner, which performs no
+   storage activation.
 
-   All of these were applied on 2026-12-04; re-read them with the
-   commands named before activation.
-
-4. Check the YubiKey, without resetting it. It keeps its role: its Ed25519
-   key is the classical identity epoch 0 names, it authorizes epoch 1, and it
-   co-signs every later policy. A reset destroys that key and with it the
-   chain, so do not run `gpg --card-edit` `factory-reset` or `ykman openpgp
-reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
-   SLH-DSA OpenPGP keys, so the new keys are the encrypted files from steps 8
-   and 9. Confirm the card is the one `lib/canary/canary.ts` names, and that
-   you know its user PIN:
+5. From your login shell in the checkout, open the owner runner as step 4 of
+   the [Nix development environment](NIX_DEVELOPMENT_ENVIRONMENT.md#usage)
+   describes. It isolates the ceremony from the caller's environment, which a
+   bare `nix develop` shell keeps. Set `ceremony_home` to the new absolute
+   directory that step requires, outside `/Volumes/fiona-pqc`, which step 11
+   detaches:
 
    ```bash
-   gpg --card-status
+   nix develop .#agent -c fiona-run --owner-home "$ceremony_home"
+   ```
+
+   In the owner runner, check the YubiKey, without resetting it. It keeps its
+   role: its Ed25519 key is the classical identity epoch 0 names, it
+   authorizes epoch 1, and it co-signs every later policy. A reset destroys
+   that key and with it the chain, so do not run `gpg --card-edit`
+   `factory-reset` or `ykman openpgp reset`. Nothing is added to the card: no
+   YubiKey firmware holds ML-DSA or SLH-DSA OpenPGP keys, so the new keys are
+   the encrypted files from steps 8 and 9. Import the published certificate,
+   the only key in this GnuPG home, so the YubiKey's signing commands in steps
+   6 and 13 find their key, then confirm the card holds the key whose
+   fingerprint `lib/canary/canary-state.json` records, and that you know its
+   user PIN:
+
+   ```bash
+   gpg --import public/fiona.asc && gpg --card-status
    ```
 
    The `Signature key` fingerprint must be
-   `4820 FA93 8BA2 573D E08E  4FAD 45B4 B546 0D72 A034`. `canary renew` in the
-   next step uses the PIN and a touch, which proves the card signs.
+   `4820 FA93 8BA2 573D E08E  4FAD 45B4 B546 0D72 A034`. `canary renew` in
+   step 6 uses the PIN and a touch, which proves the card signs.
 
-5. Renew the canary, and sign the post manifest if a post changed since its
-   last signing, then commit both. The ceremony signs these files as they are,
-   and a fresh canary is signed for 30 days, the statement's lifetime, before
-   the next renewal needs new post-quantum signatures. Releasing it is a
-   separate rule: CI admits a release only while more than 7 days of that
-   lifetime remain ([deployment.md](../deployment.md)):
+6. In the owner runner, renew the canary, and sign the post manifest if a
+   post changed since its last signing. The ceremony signs these files as
+   they are, and a fresh canary is signed for 30 days, the statement's
+   lifetime, before the next renewal needs new post-quantum signatures.
+   Releasing it is a separate rule: CI admits a release only while more than
+   7 days of that lifetime remain ([deployment.md](../deployment.md)):
 
    ```bash
    bun run canary renew
@@ -111,11 +118,9 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
    bun run build && bun run manifest generate && bun run manifest sign
    ```
 
-6. Enter the shell and confirm the tools and the starting state:
+   Commit the renewal and the manifest from your login shell.
 
-   ```bash
-   nix develop
-   ```
+7. In the owner runner, confirm the tools and the starting state:
 
    ```bash
    bun run pqc status
@@ -127,38 +132,35 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
 
    `just pqc` must pass its Rust interop suite and its integration tests.
 
-7. The owner provisions an encrypted APFS volume in macOS Disk Utility and
-   mounts it in Finder before entering the project runner. Use the reviewed
-   volume name the following commands expect. The project runner performs
-   no storage activation.
-
-8. Generate the composite key. The password is read silently from the
-   terminal and passed on a file descriptor, never on the command line. It
-   must be at least 16 bytes and differ from the other passwords; the key is
-   protected with Argon2id (2 GiB of memory) and AES-256-OCB. The new key's
-   fingerprint prints right after the password prompt:
+8. In the owner runner, generate the composite key. The password is read
+   silently from the terminal and passed on a file descriptor, never on the
+   command line. It must be at least 16 bytes and differ from the other
+   passwords; the key is protected with Argon2id (2 GiB of memory) and
+   AES-256-OCB. The new key's fingerprint prints right after the password
+   prompt:
 
    ```bash
    pqc-openpgp generate --profile mldsa87-ed448 --userid "fiona (fiona.sm signing, composite) <mail@fiona.sm>" --key-out /Volumes/fiona-pqc/composite.key --cert-out /Volumes/fiona-pqc/composite.asc --password-file /dev/fd/3 3< <(IFS= read -rs -p "composite key password: " p < /dev/tty; printf %s "$p")
    ```
 
-9. Generate the hash-based key the same way:
+9. In the owner runner, generate the hash-based key the same way:
 
    ```bash
    pqc-openpgp generate --profile slhdsa-shake256s --userid "fiona (fiona.sm signing, hash-based) <mail@fiona.sm>" --key-out /Volumes/fiona-pqc/hash-based.key --cert-out /Volumes/fiona-pqc/hash-based.asc --password-file /dev/fd/3 3< <(IFS= read -rs -p "hash-based key password: " p < /dev/tty; printf %s "$p")
    ```
 
-10. Confirm both fingerprints from the certificates and keep a record of them
-    outside this machine if you want an unalterable copy to compare with the
-    published policy:
+10. In the owner runner, confirm both fingerprints from the certificates and
+    keep a record of them outside this machine if you want an unalterable copy
+    to compare with the published policy:
 
     ```bash
     pqc-openpgp inspect /Volumes/fiona-pqc/composite.asc | jq -r .fingerprint && pqc-openpgp inspect /Volumes/fiona-pqc/hash-based.asc | jq -r .fingerprint
     ```
 
-11. Copy `/Volumes/fiona-pqc` to a second encrypted medium, detach the
-    original, and rehearse recovery from the copy. The drill proves the copy
-    and each password. Each verify must print a signer:
+11. In Finder, copy `/Volumes/fiona-pqc` to a second encrypted medium and
+    detach the original. In the owner runner, rehearse recovery from the copy.
+    The drill proves the copy and each password. Each verify must print a
+    signer:
 
     ```bash
     printf 'recovery drill\n' > /tmp/drill.txt
@@ -168,17 +170,18 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
     sqop sign --with-key-password=@FD:3 /Volumes/<backup>/composite.key < /tmp/drill.txt > /tmp/drill.sig 3< <(IFS= read -rs -p "composite key password: " p < /dev/tty; printf %s "$p") && rsopv verify /tmp/drill.sig /Volumes/<backup>/composite.asc < /tmp/drill.txt && sqop verify /tmp/drill.sig /Volumes/<backup>/composite.asc < /tmp/drill.txt
     ```
 
-    Repeat with `hash-based.key` and `hash-based.asc`, detach the backup, and
-    reattach the original volume.
+    Repeat with `hash-based.key` and `hash-based.asc`. In Finder, detach the
+    backup and reattach the original volume.
 
-12. Stage the next policy epoch; `<epoch>` is 1 for the activation. `--issued`
-    defaults to the current minute and `--expires` to one year later; pass
-    both to override them. The policy may last at most 400 days, and not
-    beyond either new key's expiry (730 days after generation). `plan` pins a
-    frozen copy of the site's `fiona.asc`, refuses one whose fingerprint
-    differs from the policy's classical key, and stages nothing for an
-    artifact that is not a clearsigned statement verifying against
-    `fiona.asc`. The phase is the pinned one, or `dual` when that is `legacy`:
+12. In the owner runner, stage the next policy epoch; `<epoch>` is 1 for the
+    activation. `--issued` defaults to the current minute and `--expires` to
+    one year later; pass both to override them. The policy may last at most
+    400 days, and not beyond either new key's expiry (730 days after
+    generation). `plan` pins a frozen copy of the site's `fiona.asc`, refuses
+    one whose fingerprint differs from the policy's classical key, and stages
+    nothing for an artifact that is not a clearsigned statement verifying
+    against `fiona.asc`. The phase is the pinned one, or `dual` when that is
+    `legacy`:
 
     ```bash
     just pqc-plan <epoch>
@@ -197,27 +200,27 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
     signature in a private run directory beside the staging and moves it
     into place only when signing succeeds; artifacts are signed from copies
     of the bytes `plan` verified, and a signature is refused if the live file
-    changed since. Record the
-    SHA-256 off the machine with the fingerprints, and read
-    `staging-<epoch>/crypto/policy/<epoch>.json` before signing it.
+    changed since. Record the SHA-256 off the machine with the fingerprints,
+    and read `staging-<epoch>/crypto/policy/<epoch>.json` before signing it.
 
-13. Sign. The recipe runs the saved commands in order and stops at the first
-    failure; rerunning it signs everything again. It asks for each key's
-    password once, at the start, and the YubiKey for its PIN and a touch:
+13. Sign, in the owner runner. The recipe runs the saved commands in order and
+    stops at the first failure; rerunning it signs everything again. It asks
+    for each key's password once, at the start, and the YubiKey for its PIN
+    and a touch:
 
     ```bash
     just pqc-sign <epoch>
     ```
 
-14. Verify the staged result as if it were published, and continue only on
-    `authenticated` for `<epoch>`:
+14. In the owner runner, verify the staged result as if it were published,
+    and continue only on `authenticated` for `<epoch>`:
 
     ```bash
     just pqc-verify <epoch>
     ```
 
-15. Promote it. This copies the files the policy names into `public/crypto/`
-    and pins `<epoch>` in `lib/pqc/anchor/`:
+15. Promote it, in the owner runner. This copies the files the policy names
+    into `public/crypto/` and pins `<epoch>` in `lib/pqc/anchor/`:
 
     ```bash
     just pqc-finalize <epoch>
@@ -225,8 +228,8 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
 
 16. Optional, while the volume is mounted: publish a post about the run, as
     `docs/adding-a-post.md` describes (the activation's own post is
-    `app/blog/post-quantum-migration/`), then sign the manifest and add its
-    post-quantum signatures:
+    `app/blog/post-quantum-migration/`), then, in the owner runner, sign the
+    manifest and add its post-quantum signatures:
 
     ```bash
     bun run build && bun run manifest generate && bun run manifest sign
@@ -239,62 +242,64 @@ reset`. Nothing is added to the card: no YubiKey firmware holds ML-DSA or
     A post published later follows `docs/adding-a-post.md`, which ends with
     the same `resign` step.
 
-17. Verify the finalized tree locally in the Nix shell, where both
+17. Verify the finalized tree locally in the owner runner, where both
     verifiers exist. `just check` runs the source gates; `build:cloudflare`
     verifies the canary and the post manifest against `fiona.asc`, and its
     `pqc gate` the policy chain and every post-quantum signature with `rsopv`
     and `sqop`; `pqc verify` checks the export as a reader would and, on
-    success, updates your rollback-detection state. Nothing here publishes:
+    success, updates your rollback-detection state, a file at an absolute
+    path outside the runner's temporary home. Nothing here publishes:
 
     ```bash
     just check
     ```
 
     ```bash
-    bun run build:cloudflare && bun run pqc verify --site out --state ~/fiona-pqc-state.json
+    bun run build:cloudflare && bun run pqc verify --site out --state /path/to/fiona-pqc-state.json
     ```
 
-18. Eject the volume in Finder.
+18. Leave the owner runner (`exit`), then eject the volume in Finder.
 
-19. Distribute the policy SHA-256 from step 12 through channels the site
-    does not control, such as a profile on another service. Distribution does
-    not authenticate it: a reader trusts the digest only through a channel
-    whose binding to fiona they already trust independently, such as direct
-    confirmation over an established authenticated contact. An email footer,
-    a keyserver, the repository or another origin the same accounts control
-    carries the digest without authenticating it, and a digest served only by
-    the site proves nothing about the site.
+19. Outside this machine, distribute the policy SHA-256 from step 12 through
+    channels the site does not control, such as a profile on another service.
+    Distribution does not authenticate it: a reader trusts the digest only
+    through a channel whose binding to fiona they already trust independently,
+    such as direct confirmation over an established authenticated contact. An
+    email footer, a keyserver, the repository or another origin the same
+    accounts control carries the digest without authenticating it, and a
+    digest served only by the site proves nothing about the site.
 
-20. Review the full diff and make the commit yourself.
+20. In your login shell, review the full diff and make the commit yourself.
 
-21. Push `main`; that push is the release. Do not run `bun run deploy`: CI
-    deploys the push, and a local upload would publish the commit twice and
-    skip the CI-only gates. CI's `check` (`just ci-quality`) and `e2e` jobs run
-    on the pushed commit, the `admit` job and the `deploy` job refuse it once
-    `main` has moved past it, `release` repeats the `build:cloudflare` gates, and
-    `deploy` uploads only that export, matched by its SHA-256, before the
-    token is used. Wait for the `verify` job to pass. If a
-    job fails for a transient reason, rerun the whole current workflow
-    (**Re-run all jobs**): `deploy` accepts only its own attempt's `admit`. If
-    it fails for a real reason, fix the cause, commit and push again;
-    rerunning an older run is refused. `docs/deployment.md` describes the job and the emergency
-    fallback.
+21. Push `main` from your login shell; that push is the release. Do not run
+    `bun run deploy`: CI deploys the push, and a local upload would publish
+    the commit twice and skip the CI-only gates. CI's `check`
+    (`just ci-quality`) and `e2e` jobs run on the pushed commit, the `admit` job and
+    the `deploy` job refuse it once `main` has moved past it, `release`
+    repeats the `build:cloudflare` gates, and `deploy` uploads only that
+    export, matched by its SHA-256, before the token is used. Wait for the
+    `verify` job to pass. If a job fails for a transient reason, rerun the
+    whole current workflow (**Re-run all jobs**): `deploy` accepts only its
+    own attempt's `admit`. If it fails for a real reason, fix the cause,
+    commit and push again; rerunning an older run is refused.
+    `docs/deployment.md` describes the job and the emergency fallback.
 
-22. After the `verify` job passes, verify the live site from the second
-    machine against a copy of `/crypto/policy/<epoch>.json` and the SHA-256
-    you recorded in step 12, not one fetched from the site. Then check the
+22. After the `verify` job passes, verify the live site in the agent runner
+    of the second machine against a copy of `/crypto/policy/<epoch>.json` and
+    the SHA-256 you recorded in step 12, not one fetched from the site, with
+    the state file at an absolute path outside the runner. Then check the
     production headers, and that `/canary` shows the policy's epoch and
     digest:
 
     ```bash
-    bun run pqc verify --remote https://fiona.sm --trust-anchor /path/to/<epoch>.json --trust-anchor-sha256 RECORDED_SHA256 --state ~/fiona-pqc-state.json
+    bun run pqc verify --remote https://fiona.sm --trust-anchor /path/to/<epoch>.json --trust-anchor-sha256 RECORDED_SHA256 --state /path/to/fiona-pqc-state.json
     ```
 
     ```bash
     curl -sI https://fiona.sm/ https://fiona.sm/crypto/policy/<epoch>.json
     ```
 
-23. Update the state column of
+23. In your editor, update the state column of
     [MIGRATION_READINESS_MATRIX.md](MIGRATION_READINESS_MATRIX.md).
 
 ## Concepts
@@ -309,7 +314,7 @@ SLH-DSA-SHAKE-256s signatures over the exact published bytes of
 per changed file. The build gate fails until they exist, and its error says
 so. Make them, replacing the files at
 `public/crypto/signatures/<artifact>.<fingerprint>.sig`, with the command
-below; it runs the printed script, which checks each new signature against
+below, run in the owner runner with the volume mounted (steps 4 and 5); it runs the printed script, which checks each new signature against
 the certificate the pinned policy names before it replaces a published file
 (`bun run pqc resign --composite-key <file> --hash-key <file>` only prints
 the script, for review):
@@ -416,23 +421,25 @@ previous statement: sha256:[[sha-256 of the outgoing public/canary.asc, computed
 
 To use it at the next renewal:
 
-1. On 6 December 2026 the owner selected `every-listed` for the renewal due
-   3 January 2027. Confirm at signing time that it is still true; otherwise
-   use `classical`. `every-listed` needs the custody of
-   all three private keys to be true now.
+1. The 2026-12-07 renewal used `every-listed`. Confirm at each signing that
+   the custody of all three private keys is still true; otherwise use
+   `classical`.
 2. Without `--custody`, `canary renew` signs the existing unnamed wording.
    With it, the statement names the policy's keys and clauses 1 and 2 follow
    the chosen scope.
-3. Print the exact plaintext with the live block and dates. The dry run fetches
-   a Monero block and does not read the card:
+3. In the owner runner (step 5), print the exact plaintext with the live
+   block and dates. The dry run fetches
+   a Monero block and does not read the card; it writes the plaintext alone to
+   stdout and its progress to stderr:
 
    ```bash
    bun run canary renew --dry-run --custody every-listed
    ```
 
-4. Renew. The statement takes its date from the signing minute, so the dry
-   run's bytes are not the signed bytes; read `public/canary.asc` after the
-   touch. Then make both post-quantum signatures over each complete new
+4. Renew in the owner runner, with the volume mounted (step 4) for the
+   post-quantum signatures. The statement takes its date from the signing
+   minute, so the dry run's bytes are not the signed bytes; read
+   `public/canary.asc` after the touch. Then make both post-quantum signatures over each complete new
    wrapper, `-----BEGIN PGP SIGNED MESSAGE-----` through
    `-----END PGP SIGNATURE-----`, for `canary.asc` and `security.txt`; old
    sidecars never carry over:
@@ -445,15 +452,15 @@ To use it at the next renewal:
    just pqc-resign
    ```
 
-5. Build and confirm that `/canary` marks the scope `data-scope="named"` and
-   names the active policy's digest.
+5. Build in the owner runner and confirm that `/canary` marks the scope
+   `data-scope="named"` and names the active policy's digest.
 
 ### Renewing the policy and the keys
 
 A policy is valid for at most 400 days, and `bun run pqc status` warns when
-fewer than 60 remain. Renew by mounting the volume in the Nix shell and repeating
-steps 12 to 15 and 17 to 22 with the same
-certificates and a new staging directory for the new epoch. Both verifiers
+fewer than 60 remain. Renew by mounting the volume and opening the owner
+runner (steps 4 and 5), then repeating steps 12 to 15 and 17 to 22 with the
+same certificates and a new staging directory for the new epoch. Both verifiers
 check each existing sidecar against the exact artifact bytes. A sidecar
 that fails needs a new signature. Re-clearsigning the same text changes the
 wrapper and requires both PQ keys again. Keys are generated with 730-day
@@ -556,8 +563,11 @@ abandoned run is never published; destroy it with the volume.
 
 ### Why rPGP never signs
 
-`rsopv` is built on rPGP 0.21, whose ML-DSA signing code is affected by a
-timing side channel (RUSTSEC-2025-0144; see `osv-scanner.toml`). Verification
+The ML-DSA signing code of the rPGP release `rsopv` is built on is affected
+by a timing side channel (RUSTSEC-2025-0144; `osv-scanner.toml` names the
+affected crate version, and
+[AGENTS.md §11](../../AGENTS.md#11-the-post-quantum-trust-policy) forbids
+signing with rPGP). Verification
 handles only public data and is unaffected. `rsopv` is therefore built with
 the SOP verification subset: it has no `sign` command and never holds a
 production key.
@@ -566,15 +576,16 @@ production key.
 
 Recovering on a new machine from the step 11 backup:
 
-1. The owner mounts the recovery copy in Finder under the volume name the
-   reviewed ceremony expects.
-2. In the Nix shell, rerun the step 11 drill against `/Volumes/fiona-pqc`
-   for both keys, and compare both fingerprints (step 10) with the pinned
-   policy (`bun run pqc status`).
-3. Import `public/fiona.asc`, insert the YubiKey and check
-   `gpg --card-status`, so `canary renew` can sign.
-4. `just check` and `bun run build:cloudflare` must pass before the next
-   renewal.
+1. The owner mounts the recovery copy in Finder as `fiona-pqc`, the volume
+   name the ceremony expects (step 4).
+2. Insert the YubiKey and open the owner runner as step 5 describes, which
+   imports `public/fiona.asc` and checks `gpg --card-status`, so
+   `canary renew` can sign.
+3. In the owner runner, rerun the step 11 drill against
+   `/Volumes/fiona-pqc` for both keys, and compare both fingerprints
+   (step 10) with the pinned policy (`bun run pqc status`).
+4. In the owner runner, `just check` and `bun run build:cloudflare` must pass
+   before the next renewal.
 
 A lost PQ key cannot be replaced without the old policy signers. A policy
 update needs signatures from the previous epoch's signers, and a role cannot be

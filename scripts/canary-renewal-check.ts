@@ -4,20 +4,16 @@ import {
   type CanaryRenewalState,
   policyExpiryMessage,
 } from "@/lib/canary/renewal-reminder"
-import { readFile } from "node:fs/promises"
-import { join } from "node:path"
-
-import { todayIsoUtc } from "@/lib/iso-date"
+import { canaryStatePath } from "@/lib/canary/canary-state"
+import { errorMessage } from "@/lib/error-message"
+import { parseIsoDate, todayIsoUtc } from "@/lib/iso-date"
+import { loadAnchor } from "@/lib/pqc/anchor"
 
 const EXIT_CURRENT = 0
 const EXIT_APPROACHING = 1
 const EXIT_EXPIRED = 2
 const EXIT_CHECK_FAILED = 3
 const asOfFlag = "--as-of="
-
-function messageOf(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause)
-}
 
 function exitCodeFor(state: CanaryRenewalState): number {
   if (state === "expired") {
@@ -33,10 +29,10 @@ function asOfArgument(argv: readonly string[]): string | undefined {
 
 function assertValidIsoDate(label: string, value: string): void {
   try {
-    canaryRenewalCheck(value, value)
+    parseIsoDate(value)
   } catch (cause) {
     throw new Error(
-      `${label} ("${value}") is not a valid ISO date: ${messageOf(cause)}`
+      `${label} ("${value}") is not a valid ISO date: ${errorMessage(cause)}`
     )
   }
 }
@@ -47,22 +43,16 @@ async function renewByFromCanaryModule(): Promise<string> {
     return canary.renewBy
   } catch (cause) {
     throw new Error(
-      `could not read renewBy from lib/canary/canary.ts: ${messageOf(cause)}. ` +
-        `Confirm the module and its required files (public/canary.asc, public/fiona.asc) are present, then rerun.`
+      `could not read renewBy from ${canaryStatePath}: ${errorMessage(cause)}. ` +
+        "Restore a state file that lib/canary/canary.ts accepts, then rerun."
     )
   }
 }
 
-async function pinnedPolicyWarning(today: string): Promise<string | undefined> {
-  const anchor = join(process.cwd(), "lib", "pqc", "anchor")
-  const pin = JSON.parse(await readFile(join(anchor, "pin.json"), "utf8")) as {
-    epoch: number
-  }
-  const policy = JSON.parse(
-    await readFile(join(anchor, `${String(pin.epoch)}.json`), "utf8")
-  ) as { phase: string; expires: string }
+function pinnedPolicyWarning(today: string): string | undefined {
+  const { policy } = loadAnchor()
   if (policy.phase === "legacy") return undefined
-  return policyExpiryMessage(pin.epoch, policy.expires, today)
+  return policyExpiryMessage(policy.epoch, policy.expires, today)
 }
 
 async function main(): Promise<number> {
@@ -73,7 +63,7 @@ async function main(): Promise<number> {
   try {
     renewBy = await renewByFromCanaryModule()
   } catch (cause) {
-    process.stderr.write(`${messageOf(cause)}\n`)
+    process.stderr.write(`${errorMessage(cause)}\n`)
     return EXIT_CHECK_FAILED
   }
 
@@ -81,7 +71,7 @@ async function main(): Promise<number> {
     assertValidIsoDate("canary.renewBy", renewBy)
     assertValidIsoDate(asOf === undefined ? "today" : "--as-of", today)
   } catch (cause) {
-    process.stderr.write(`${messageOf(cause)}\n`)
+    process.stderr.write(`${errorMessage(cause)}\n`)
     return EXIT_CHECK_FAILED
   }
 
@@ -92,10 +82,10 @@ async function main(): Promise<number> {
 
   let policyWarning: string | undefined
   try {
-    policyWarning = await pinnedPolicyWarning(today)
+    policyWarning = pinnedPolicyWarning(today)
   } catch (cause) {
     process.stderr.write(
-      `could not read the pinned post-quantum policy from lib/pqc/anchor: ${messageOf(cause)}\n`
+      `could not read the pinned post-quantum policy from lib/pqc/anchor: ${errorMessage(cause)}\n`
     )
     return EXIT_CHECK_FAILED
   }

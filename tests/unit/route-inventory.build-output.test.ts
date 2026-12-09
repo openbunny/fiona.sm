@@ -1,13 +1,8 @@
-import { existsSync, readFileSync } from "node:fs"
-
 import { describe, expect, it } from "vitest"
 
 import { blogPageCount, posts } from "@/lib/blog/posts"
-import {
-  isOgCardKey,
-  ogCardImageMetadata,
-  type OgCardKey,
-} from "@/lib/images/og-cards"
+import { ogCardImageMetadata, type OgCardKey } from "@/lib/images/og-cards"
+import { readBuildOutput } from "@/tests/support/build-output"
 
 const PRERENDER_MANIFEST = ".next/prerender-manifest.json"
 const ROUTES_MANIFEST = ".next/routes-manifest.json"
@@ -40,14 +35,7 @@ const CARD_ROUTES: readonly (readonly [string, OgCardKey])[] = [
   ["/cv", "cv"],
   ["/privacy", "privacy"],
   ["/blog/verify-posts", "verify-posts"],
-  ...posts.map((post): readonly [string, OgCardKey] => {
-    if (!isOgCardKey(post.slug)) {
-      throw new Error(
-        `lib/images/og-cards.ts declares no share card for the post "${post.slug}". Add one.`
-      )
-    }
-    return [post.href, post.slug]
-  }),
+  ...posts.map((post) => [post.href, post.slug] as const),
 ]
 
 const CARD_TEMPLATES: readonly string[] = CARD_ROUTES.flatMap(([prefix]) => [
@@ -97,23 +85,13 @@ function readKey(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined
 }
 
-function requireBuildOutput(file: string, exists: boolean): void {
-  if (!exists) {
-    throw new Error(
-      `${file} does not exist. This test asserts the route inventory of a production build, so it has nothing to check without one: run \`bun run build\` first. In \`bun run check\` and in CI a build always precedes it, so a missing manifest is a real failure rather than a reason to skip.`
-    )
-  }
-}
-
 function readPrerenderManifest(): unknown {
-  requireBuildOutput(PRERENDER_MANIFEST, existsSync(PRERENDER_MANIFEST))
-  const parsed: unknown = JSON.parse(readFileSync(PRERENDER_MANIFEST, "utf8"))
+  const parsed: unknown = JSON.parse(readBuildOutput(PRERENDER_MANIFEST))
   return parsed
 }
 
 function readRoutesManifest(): unknown {
-  requireBuildOutput(ROUTES_MANIFEST, existsSync(ROUTES_MANIFEST))
-  const parsed: unknown = JSON.parse(readFileSync(ROUTES_MANIFEST, "utf8"))
+  const parsed: unknown = JSON.parse(readBuildOutput(ROUTES_MANIFEST))
   return parsed
 }
 

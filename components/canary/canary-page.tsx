@@ -22,6 +22,7 @@ import { loadAnchor } from "@/lib/pqc/anchor"
 import { proofOfDateSteps } from "@/lib/canary/proof-of-date"
 import { verifyNote, verifySteps } from "@/lib/canary/verify-commands"
 import { isRelativeAssetPath } from "@/lib/site/site"
+import { proseClass } from "@/components/prose"
 
 const STATEMENT_TITLE = "statement"
 const PUBLIC_KEY_TITLE = "public key"
@@ -47,7 +48,7 @@ function CanaryStatusSection(): ReactElement {
 
 function ClassicalOnlyLead(): ReactElement {
   return (
-    <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
+    <p className={proseClass}>
       these commands check the classical signature only. that is one of the
       three signatures the signing policy requires, so passing them does not
       complete the policy; the post-quantum section checks the rest.

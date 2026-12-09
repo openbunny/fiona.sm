@@ -1,10 +1,17 @@
 import { realpath, stat } from "node:fs/promises"
 import { join, relative, resolve, sep } from "node:path"
 
+import type { VerifiedSignature } from "@/lib/openpgp-armor"
+
 import { loadAnchor } from "@/lib/pqc/anchor"
 import { planClassicalRotation } from "@/lib/pqc/classical-rotation"
 import { sopChecker } from "@/lib/pqc/checker"
-import { classicalProfileProblem } from "@/lib/pqc/evaluate"
+import {
+  classicalBindingDigestProblem,
+  classicalProfileProblem,
+  classicalSignatureHash,
+} from "@/lib/pqc/classical-profile"
+import { pinnedBytes } from "@/lib/pqc/pinned-certificate"
 import { maxPolicyBytes, parsePolicy, sha256Hex } from "@/lib/pqc/policy"
 import { localSite, readRegularFile } from "@/lib/pqc/site"
 
@@ -13,6 +20,36 @@ export type SigningOptions = {
   candidatePolicy?: string | undefined
   candidateSha256?: string | undefined
   signingSubkey?: string | undefined
+}
+
+export function hasSigningSelection(options: SigningOptions): boolean {
+  return [
+    options.candidateRoot,
+    options.candidatePolicy,
+    options.candidateSha256,
+    options.signingSubkey,
+  ].some((value) => value !== undefined)
+}
+
+export function assertSignedBySelection(
+  verified: Omit<VerifiedSignature, "signatureCreatedAt">,
+  expected: { readonly primary: string; readonly signer: string }
+): void {
+  const primary = verified.primaryFingerprint.toUpperCase()
+  const signer = verified.signerFingerprint.toUpperCase()
+  if (
+    primary === expected.primary.toUpperCase() &&
+    signer === expected.signer.toUpperCase() &&
+    verified.hashAlgorithm === classicalSignatureHash
+  )
+    return
+  throw new Error(
+    [
+      "verified signer or digest differs from the selected signing key",
+      `  expected primary ${expected.primary.toUpperCase()}, signer ${expected.signer.toUpperCase()}, hash algorithm ${String(classicalSignatureHash)} (SHA-512)`,
+      `  verified primary ${primary}, signer ${signer}, hash algorithm ${String(verified.hashAlgorithm)}`,
+    ].join("\n")
+  )
 }
 
 function contains(parent: string, child: string): boolean {
@@ -82,7 +119,6 @@ export async function loadSigningContext(
   const primary = identity.fingerprint.toUpperCase()
   const profile = identity.classicalProfile
   const selected = options.signingSubkey?.toUpperCase() ?? primary
-  let certificate: string | undefined
   if (profile) {
     if (profile.keyVersion !== 4)
       throw new Error("the owner card interface requires a full v4 fingerprint")
@@ -91,46 +127,49 @@ export async function loadSigningContext(
         "--signing-subkey must name an explicitly authorized full signing subkey fingerprint"
       )
     }
-    const bytes = await localSite(join(root, "public")).read(
-      identity.certificate
-    )
-    if (!bytes || sha256Hex(bytes) !== identity.certificateSha256)
-      throw new Error("the selected public certificate differs from its pin")
-    const facts = await sopChecker().inspectCertificate("classical", bytes)
-    const problem = classicalProfileProblem(
-      facts,
-      profile,
-      pinned.policy.expires
-    )
-    if (facts.fingerprint !== identity.fingerprint || problem)
-      throw new Error(problem ?? "classical primary fingerprint mismatch")
-    if (options.candidateRoot) {
-      const now = Date.now()
-      if (
-        Date.parse(pinned.policy.issued) > now ||
-        Date.parse(pinned.policy.expires) <= now
-      ) {
-        throw new Error(
-          "the proposed signing policy falls outside its validity interval"
-        )
-      }
-      const reproduced = await planClassicalRotation({
-        anchor,
-        reader: localSite(join(source, "public")),
-        checker: sopChecker(),
-        classicalCertificate: bytes,
-        curve: profile.curve,
-        signingKeys: profile.signingKeys,
-        issued: pinned.policy.issued,
-        expires: pinned.policy.expires,
-      })
-      if (reproduced.policy.sha256 !== pinned.sha256)
-        throw new Error(
-          "candidate policy differs from the authorized routine rotation"
-        )
-    }
-    certificate = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
   } else if (selected !== primary)
     throw new Error("the active profile requires the primary signing key")
-  return { root, pinned, selected, primary, certificate }
+  if (pinned.policy.phase === "legacy")
+    return { root, pinned, selected, primary, certificate: undefined }
+  const bytes = await pinnedBytes(localSite(join(root, "public")), identity)
+  const facts = await sopChecker().inspectCertificate("classical", bytes)
+  const problem = profile
+    ? classicalProfileProblem(facts, profile, pinned.policy.expires)
+    : classicalBindingDigestProblem(facts)
+  if (facts.fingerprint !== identity.fingerprint || problem)
+    throw new Error(problem ?? "classical primary fingerprint mismatch")
+  if (!profile)
+    return { root, pinned, selected, primary, certificate: undefined }
+  if (options.candidateRoot) {
+    const now = Date.now()
+    if (
+      Date.parse(pinned.policy.issued) > now ||
+      Date.parse(pinned.policy.expires) <= now
+    ) {
+      throw new Error(
+        "the proposed signing policy falls outside its validity interval"
+      )
+    }
+    const reproduced = await planClassicalRotation({
+      anchor,
+      reader: localSite(join(source, "public")),
+      checker: sopChecker(),
+      classicalCertificate: bytes,
+      curve: profile.curve,
+      signingKeys: profile.signingKeys,
+      issued: pinned.policy.issued,
+      expires: pinned.policy.expires,
+    })
+    if (reproduced.policy.sha256 !== pinned.sha256)
+      throw new Error(
+        "candidate policy differs from the authorized routine rotation"
+      )
+  }
+  return {
+    root,
+    pinned,
+    selected,
+    primary,
+    certificate: new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+  }
 }

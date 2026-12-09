@@ -19,7 +19,6 @@ import { loadAnchor, loadRoot } from "@/lib/pqc/anchor"
 import { signingLockName } from "@/lib/renew/signing-lock"
 import type { GenerateManifestOptions } from "@/lib/manifest/manifest-generate"
 import {
-  asClearsignedBody,
   signManifest,
   type SignManifestDeps,
 } from "@/lib/manifest/manifest-sign"
@@ -68,35 +67,38 @@ function stubDeps(overrides: Partial<SignManifestDeps> = {}): {
   roots.push(lockRoot)
   const deps: SignManifestDeps = {
     root: lockRoot,
-    loadSigningContext: async () => ({
-      root: lockRoot,
-      pinned: loadRoot(),
-      selected: canary.fingerprint,
-      primary: canary.fingerprint,
-      certificate: undefined,
-    }),
+    loadSigningContext: () =>
+      Promise.resolve({
+        root: lockRoot,
+        pinned: loadRoot(),
+        selected: canary.fingerprint,
+        primary: canary.fingerprint,
+        certificate: undefined,
+      }),
     generateManifestText: (options) => {
       generateCalls.push(options)
       return plaintext
     },
-    cardSigningKey: async () => {
+    cardSigningKey: () => {
       cardQueries.push(canary.fingerprint)
-      return canary.fingerprint
+      return Promise.resolve(canary.fingerprint)
     },
-    exportPublicKey: async () => cardPublicKey,
-    clearsignWithCard: async (text, _key, label) => {
+    exportPublicKey: () => Promise.resolve(cardPublicKey),
+    clearsignWithCard: (text, _key, label) => {
       signed.push(label)
-      return `signed:${text}`
+      return Promise.resolve(`signed:${text}`)
     },
-    fingerprintFromPublicKey: async () => canary.fingerprint,
-    verifyClearsignedBlock: async (clearsigned, publicKey) => {
+    fingerprintFromPublicKey: () => Promise.resolve(canary.fingerprint),
+    verifyClearsignedBlock: (clearsigned, publicKey) => {
       if (publicKey !== publishedPublicKey) {
-        throw new Error("verified against the wrong public key")
+        return Promise.reject(
+          new Error("verified against the wrong public key")
+        )
       }
       if (!clearsigned.startsWith("signed:")) {
-        throw new Error("not a signature this stub recognizes")
+        return Promise.reject(new Error("not a signature this stub recognizes"))
       }
-      return verification(clearsigned.slice("signed:".length))
+      return Promise.resolve(verification(clearsigned.slice("signed:".length)))
     },
     ...overrides,
   }
@@ -161,6 +163,11 @@ describe("signManifest", () => {
   it.each([
     { signerFingerprint: canary.fingerprint, hashAlgorithm: 10 },
     { signerFingerprint: otherFingerprint, hashAlgorithm: 8 },
+    { signerFingerprint: otherFingerprint, hashAlgorithm: 9 },
+    {
+      primaryFingerprint: otherFingerprint,
+      signerFingerprint: otherFingerprint,
+    },
   ])(
     "rejects verified output with unexpected profile facts %j",
     async (facts) => {
@@ -185,18 +192,17 @@ describe("signManifest", () => {
         },
       }
       const { deps, signed } = stubDeps({
-        loadSigningContext: async (root) => ({
-          root,
-          pinned,
-          selected: otherFingerprint,
-          primary: canary.fingerprint,
-          certificate: publishedPublicKey,
-        }),
-        cardSigningKey: async () => otherFingerprint,
-        verifyClearsignedBlock: async () => ({
-          ...verification(plaintext),
-          ...facts,
-        }),
+        loadSigningContext: (root) =>
+          Promise.resolve({
+            root,
+            pinned,
+            selected: otherFingerprint,
+            primary: canary.fingerprint,
+            certificate: publishedPublicKey,
+          }),
+        cardSigningKey: () => Promise.resolve(otherFingerprint),
+        verifyClearsignedBlock: () =>
+          Promise.resolve({ ...verification(plaintext), ...facts }),
       })
       await expect(
         signManifest(
@@ -208,11 +214,32 @@ describe("signManifest", () => {
           },
           deps
         )
-      ).rejects.toThrow(/selected classical profile/u)
+      ).rejects.toThrow(/differs from the selected signing key/u)
       expect(signed).toHaveLength(1)
       expect(existsSync(manifestPath)).toBe(false)
     }
   )
+
+  it("requires sha-512 from an identity without a classical profile", async () => {
+    const { manifestPath, publicKeyPath } = fixtureRoot()
+    const { deps, signed } = stubDeps({
+      verifyClearsignedBlock: () =>
+        Promise.resolve({ ...verification(plaintext), hashAlgorithm: 8 }),
+    })
+    await expect(
+      signManifest(
+        {
+          manifestPath,
+          buildOutputDir: "frozen",
+          publicKeyPath,
+          dryRun: false,
+        },
+        deps
+      )
+    ).rejects.toThrow(/hash algorithm 8/u)
+    expect(signed).toHaveLength(1)
+    expect(existsSync(manifestPath)).toBe(false)
+  })
 
   it("names the incoming primary in a candidate and signs with the selected subkey", async () => {
     const paths = fixtureRoot()
@@ -221,20 +248,22 @@ describe("signManifest", () => {
     const selected = "AA".repeat(20)
     const pinned = loadAnchor()
     const { deps, generateCalls } = stubDeps({
-      loadSigningContext: async () => ({
-        root,
-        pinned,
-        selected,
-        primary: otherFingerprint,
-        certificate: publishedPublicKey,
-      }),
-      fingerprintFromPublicKey: async () => otherFingerprint,
-      cardSigningKey: async () => selected,
-      verifyClearsignedBlock: async () => ({
-        ...verification(plaintext),
-        signerFingerprint: selected.toLowerCase(),
-        primaryFingerprint: otherFingerprint,
-      }),
+      loadSigningContext: () =>
+        Promise.resolve({
+          root,
+          pinned,
+          selected,
+          primary: otherFingerprint,
+          certificate: publishedPublicKey,
+        }),
+      fingerprintFromPublicKey: () => Promise.resolve(otherFingerprint),
+      cardSigningKey: () => Promise.resolve(selected),
+      verifyClearsignedBlock: () =>
+        Promise.resolve({
+          ...verification(plaintext),
+          signerFingerprint: selected.toLowerCase(),
+          primaryFingerprint: otherFingerprint,
+        }),
     })
     const manifestPath = join(root, "public", "posts.asc")
     await signManifest(
@@ -257,7 +286,7 @@ describe("signManifest", () => {
   it("checks the selected subkey on the card before requesting a signature", async () => {
     const paths = fixtureRoot()
     const { deps, signed } = stubDeps({
-      cardSigningKey: async () => otherFingerprint,
+      cardSigningKey: () => Promise.resolve(otherFingerprint),
     })
     await expect(
       signManifest({ ...paths, buildOutputDir: "frozen", dryRun: false }, deps)
@@ -272,13 +301,14 @@ describe("signManifest", () => {
     mkdirSync(destination)
     const pinned = loadAnchor()
     const { deps, cardQueries } = stubDeps({
-      loadSigningContext: async () => ({
-        root,
-        pinned,
-        selected: canary.fingerprint,
-        primary: canary.fingerprint,
-        certificate: publishedPublicKey,
-      }),
+      loadSigningContext: () =>
+        Promise.resolve({
+          root,
+          pinned,
+          selected: canary.fingerprint,
+          primary: canary.fingerprint,
+          certificate: publishedPublicKey,
+        }),
     })
     const options = {
       ...incoming,
@@ -323,7 +353,7 @@ describe("signManifest", () => {
   it("refuses to sign when the card's key does not match the canary's fingerprint", async () => {
     const { manifestPath, publicKeyPath } = fixtureRoot()
     const { deps, signed, cardQueries } = stubDeps({
-      fingerprintFromPublicKey: async () => otherFingerprint,
+      fingerprintFromPublicKey: () => Promise.resolve(otherFingerprint),
     })
 
     await expect(
@@ -337,7 +367,7 @@ describe("signManifest", () => {
         deps
       )
     ).rejects.toThrow(
-      /does not match the primary fingerprint selected for manifest signing/
+      /does not match the primary fingerprint selected for manifest sign/
     )
 
     expect(cardQueries).toEqual([canary.fingerprint])
@@ -348,7 +378,7 @@ describe("signManifest", () => {
   it("names the expected and actual fingerprint and refuses before any write", async () => {
     const { manifestPath, publicKeyPath } = fixtureRoot()
     const { deps } = stubDeps({
-      fingerprintFromPublicKey: async () => otherFingerprint,
+      fingerprintFromPublicKey: () => Promise.resolve(otherFingerprint),
     })
 
     let message = ""
@@ -375,14 +405,15 @@ describe("signManifest", () => {
   it("does not suggest --rotate while the post-quantum policy pins the key", async () => {
     const { manifestPath, publicKeyPath } = fixtureRoot()
     const { deps } = stubDeps({
-      fingerprintFromPublicKey: async () => otherFingerprint,
-      loadSigningContext: async (root) => ({
-        root,
-        pinned: loadAnchor(),
-        selected: canary.fingerprint,
-        primary: canary.fingerprint,
-        certificate: undefined,
-      }),
+      fingerprintFromPublicKey: () => Promise.resolve(otherFingerprint),
+      loadSigningContext: (root) =>
+        Promise.resolve({
+          root,
+          pinned: loadAnchor(),
+          selected: canary.fingerprint,
+          primary: canary.fingerprint,
+          certificate: undefined,
+        }),
     })
 
     await expect(
@@ -401,9 +432,8 @@ describe("signManifest", () => {
   it("propagates a signer failure and writes nothing", async () => {
     const { manifestPath, publicKeyPath } = fixtureRoot()
     const { deps, cardQueries } = stubDeps({
-      clearsignWithCard: async () => {
-        throw new Error("card removed mid-signature")
-      },
+      clearsignWithCard: () =>
+        Promise.reject(new Error("card removed mid-signature")),
     })
 
     await expect(
@@ -426,9 +456,8 @@ describe("signManifest", () => {
     const { manifestPath, publicKeyPath } = fixtureRoot()
     writeFileSync(manifestPath, "existing signed manifest\n", "utf8")
     const { deps, signed } = stubDeps({
-      verifyClearsignedBlock: async () => {
-        throw new Error("signature does not verify")
-      },
+      verifyClearsignedBlock: () =>
+        Promise.reject(new Error("signature does not verify")),
     })
 
     await expect(
@@ -441,7 +470,7 @@ describe("signManifest", () => {
         },
         deps
       )
-    ).rejects.toThrow(/does not clearsign-verify/)
+    ).rejects.toThrow(/does not verify against/)
 
     expect(signed).toEqual(["public/posts.asc"])
     expect(readFileSync(manifestPath, "utf8")).toBe(
@@ -453,8 +482,8 @@ describe("signManifest", () => {
   it("refuses to write when the verified body is not the manifest that was generated", async () => {
     const { manifestPath, publicKeyPath } = fixtureRoot()
     const { deps } = stubDeps({
-      verifyClearsignedBlock: async () =>
-        verification("a different body entirely\n"),
+      verifyClearsignedBlock: () =>
+        Promise.resolve(verification("a different body entirely\n")),
     })
 
     await expect(
@@ -523,9 +552,9 @@ describe("signManifest serialization", () => {
     const { manifestPath, publicKeyPath } = fixtureRoot()
     writeFileSync(manifestPath, "previous manifest")
     const { deps } = stubDeps({
-      clearsignWithCard: async (text) => {
+      clearsignWithCard: (text) => {
         writeFileSync(manifestPath, "newer manifest")
-        return `signed:${text}`
+        return Promise.resolve(`signed:${text}`)
       },
     })
 
@@ -534,27 +563,5 @@ describe("signManifest serialization", () => {
     ).rejects.toThrow(/changed while this run was signing/u)
     expect(readFileSync(manifestPath, "utf8")).toBe("newer manifest")
     expect(existsSync(join(deps.root, signingLockName))).toBe(false)
-  })
-})
-
-describe("asClearsignedBody", () => {
-  it("ignores the line separator clearsigning treats as framing", () => {
-    expect(asClearsignedBody("a\nb\n")).toBe(asClearsignedBody("a\nb"))
-  })
-
-  it("ignores trailing whitespace clearsigning strips from each line", () => {
-    expect(asClearsignedBody("a  \nb\t\n")).toBe(asClearsignedBody("a\nb"))
-  })
-
-  it("ignores the line ending clearsigning normalises", () => {
-    expect(asClearsignedBody("a\r\nb")).toBe(asClearsignedBody("a\nb"))
-  })
-
-  it("still reports a body whose content differs", () => {
-    expect(asClearsignedBody("a\nb\n")).not.toBe(asClearsignedBody("a\nc\n"))
-  })
-
-  it("still reports a body with a line removed", () => {
-    expect(asClearsignedBody("a\nb\n")).not.toBe(asClearsignedBody("a\n"))
   })
 })

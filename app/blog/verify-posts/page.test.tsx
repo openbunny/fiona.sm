@@ -1,8 +1,7 @@
 /** @vitest-environment jsdom */
 
 import { screen, within } from "@testing-library/react"
-import { renderToReadableStream } from "react-dom/server"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 
 import Page, { metadata } from "@/app/blog/verify-posts/page"
 import { postsLatestFirst } from "@/lib/blog/posts"
@@ -22,34 +21,35 @@ import {
 } from "@/lib/pqc/artifact-signatures"
 import { siteLastChangedAt } from "@/lib/site/commit-date"
 import { site } from "@/lib/site/site"
+import { renderHtml } from "@/tests/support/render-html"
 
 const examplePost = postsLatestFirst()[0]
 if (examplePost === undefined) {
   throw new Error("expected at least one published post for this test")
 }
 
+let html = ""
+
+beforeAll(async () => {
+  html = await renderHtml(<Page />)
+})
+
+beforeEach(() => {
+  document.body.innerHTML = html
+})
+
 afterEach(() => {
   document.body.innerHTML = ""
 })
 
-async function renderPage(): Promise<void> {
-  const stream = await renderToReadableStream(<Page />)
-  await stream.allReady
-  document.body.innerHTML = await new Response(stream).text()
-}
-
 describe("VerifyPage", () => {
-  it("opens with a verify blog posts heading", async () => {
-    await renderPage()
-
+  it("opens with a verify blog posts heading", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "verify blog posts" })
     ).toBeTruthy()
   })
 
-  it("shows the site's last-changed date below the heading, not a per-page edit time", async () => {
-    await renderPage()
-
+  it("shows the site's last-changed date below the heading, not a per-page edit time", () => {
     const lastChangedAt = siteLastChangedAt()
     const time = screen.getByText(
       `site last changed ${formatLongDate(lastChangedAt.slice(0, 10))}`
@@ -60,8 +60,6 @@ describe("VerifyPage", () => {
   })
 
   it("states the manifest's own signing time in the body, as a fact about the manifest", async () => {
-    await renderPage()
-
     const signedAt = await manifestSignedAt()
     const expectedText = `manifest signed ${formatLongDate(signedAt.slice(0, 10))}.`
     const paragraph = [...document.querySelectorAll("main p")].find(
@@ -73,9 +71,7 @@ describe("VerifyPage", () => {
     expect(time?.getAttribute("datetime")).toBe(signedAt)
   })
 
-  it("numbers its four sections in order, starting at 1", async () => {
-    await renderPage()
-
+  it("numbers its four sections in order, starting at 1", () => {
     const numbers = [
       ...document.querySelectorAll("main h2 > span[aria-hidden]"),
     ].map((span) => span.textContent)
@@ -83,9 +79,7 @@ describe("VerifyPage", () => {
     expect(numbers).toEqual(["1", "2", "3", "4"])
   })
 
-  it("gives each section an anchor a link can target", async () => {
-    await renderPage()
-
+  it("gives each section an anchor a link can target", () => {
     const ids = [...document.querySelectorAll("main section[id]")].map(
       (section) => section.id
     )
@@ -98,16 +92,12 @@ describe("VerifyPage", () => {
     ])
   })
 
-  it("states accurately, from the real manifest file, whether it is signed", async () => {
-    await renderPage()
-
+  it("states accurately, from the real manifest file, whether it is signed", () => {
     const expected = manifestStatusText(readManifestLookup())
     expect(screen.getByText(expected)).toBeTruthy()
   })
 
-  it("names every signature the policy requires on the manifest in its summary", async () => {
-    await renderPage()
-
+  it("names every signature the policy requires on the manifest in its summary", () => {
     const summary =
       document
         .querySelector("#attests p")
@@ -120,9 +110,7 @@ describe("VerifyPage", () => {
     )
   })
 
-  it("offers the manifest-verify commands for fiona's actual key", async () => {
-    await renderPage()
-
+  it("offers the manifest-verify commands for fiona's actual key", () => {
     for (const command of manifestVerifyCommands(
       canary.siteOrigin,
       canary.fingerprint
@@ -133,9 +121,7 @@ describe("VerifyPage", () => {
     }
   })
 
-  it("offers the post-quantum verify commands the pinned policy names for /posts.asc", async () => {
-    await renderPage()
-
+  it("offers the post-quantum verify commands the pinned policy names for /posts.asc", () => {
     const steps = postQuantumVerifySteps(
       canary.siteOrigin,
       canary.fingerprint,
@@ -152,9 +138,7 @@ describe("VerifyPage", () => {
     )
   })
 
-  it("offers the article-text verify command for the example post, naming only public inputs", async () => {
-    await renderPage()
-
+  it("offers the article-text verify command for the example post, naming only public inputs", () => {
     const [step] = articleTextVerifySteps(
       canary.siteOrigin,
       canary.fingerprint,
@@ -174,17 +158,13 @@ describe("VerifyPage", () => {
     ).toBeNull()
   })
 
-  it("describes the normalisation instead of citing a private file", async () => {
-    await renderPage()
-
+  it("describes the normalisation instead of citing a private file", () => {
     expect(screen.queryByText("docs/post-manifest.md")).toBeNull()
     expect(screen.queryByText("lib/manifest/article-text.ts")).toBeNull()
     expect(screen.getAllByText(/screen-reader-only/).length).toBeGreaterThan(0)
   })
 
-  it("links to the manifest file and to the canary page", async () => {
-    await renderPage()
-
+  it("links to the manifest file and to the canary page", () => {
     expect(screen.getByRole("link", { name: "/posts.asc" })).toHaveAttribute(
       "href",
       "/posts.asc"
@@ -195,9 +175,7 @@ describe("VerifyPage", () => {
     )
   })
 
-  it("shows the site bar with blog linked and a way back up to it", async () => {
-    await renderPage()
-
+  it("shows the site bar with blog linked and a way back up to it", () => {
     expect(
       within(
         screen.getByRole("navigation", { name: "path and directory listing" })
@@ -210,9 +188,7 @@ describe("VerifyPage", () => {
     ).toBe("/blog")
   })
 
-  it("carries the site footer's privacy and mail links", async () => {
-    await renderPage()
-
+  it("carries the site footer's privacy and mail links", () => {
     expect(
       screen.getByRole("link", { name: "/privacy" }).getAttribute("href")
     ).toBe("/privacy")

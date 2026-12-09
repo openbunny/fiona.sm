@@ -1,7 +1,6 @@
 /** @vitest-environment jsdom */
 
 import { cleanup, render, screen } from "@testing-library/react"
-import { renderToReadableStream } from "react-dom/server"
 import { afterEach, describe, expect, it } from "vitest"
 
 import PrivacyPage, { metadata } from "@/app/privacy/page"
@@ -10,6 +9,7 @@ import { canary } from "@/lib/canary/canary"
 import { formatLongDate } from "@/lib/iso-date"
 import { siteLastChangedAt } from "@/lib/site/commit-date"
 import { site } from "@/lib/site/site"
+import { renderHtml } from "@/tests/support/render-html"
 
 afterEach(() => {
   cleanup()
@@ -17,9 +17,7 @@ afterEach(() => {
 })
 
 async function renderPrivacyPage(): Promise<void> {
-  const stream = await renderToReadableStream(<PrivacyPage />)
-  await stream.allReady
-  document.body.innerHTML = await new Response(stream).text()
+  document.body.innerHTML = await renderHtml(<PrivacyPage />)
 }
 
 describe("PrivacyPage", () => {

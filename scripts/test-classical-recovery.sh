@@ -22,14 +22,10 @@ fixture_gpg() {
   gpg --homedir "$GNUPGHOME" --batch --pinentry-mode loopback --passphrase-fd 3 "$@" 3<<<"$password"
 }
 printf 'disposable classical recovery fixture\n' > "$work/message"
+algorithm=SHA512
+hash_id=10
 for curve in nistp521 nistp384; do
   export GNUPGHOME="$original"
-  algorithm=SHA512
-  hash_id=10
-  if [[ "$curve" == nistp384 ]]; then
-    algorithm=SHA384
-    hash_id=9
-  fi
   uid="TEST-ONLY $curve <recovery-$curve@invalid>"
   fixture_gpg --cert-digest-algo "$algorithm" --quick-generate-key "$uid" "$curve" cert 1d
   primary=$(fixture_gpg --with-colons --list-keys "$uid" | awk -F: '$1=="fpr" {print $10}')

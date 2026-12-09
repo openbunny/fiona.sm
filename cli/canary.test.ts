@@ -1,3 +1,4 @@
+import { type ConsolaInstance, LogLevels } from "consola"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { RenewOptions } from "@/lib/renew/canary-renew"
@@ -5,7 +6,9 @@ import * as renewDays from "@/lib/renew/renew-days"
 
 const stubs = vi.hoisted(() => {
   const renewCanary = vi.fn<(options: RenewOptions) => Promise<string>>()
-  const state: { daysFailure: unknown } = { daysFailure: undefined }
+  const state: { daysFailure: { readonly thrown: unknown } | undefined } = {
+    daysFailure: undefined,
+  }
   return { renewCanary, state }
 })
 
@@ -19,7 +22,7 @@ vi.mock("@/lib/renew/renew-days", async (importOriginal) => {
     ...actual,
     parseRenewDays(value: string): number {
       if (stubs.state.daysFailure !== undefined) {
-        throw stubs.state.daysFailure
+        throw stubs.state.daysFailure.thrown
       }
 
       return actual.parseRenewDays(value)
@@ -189,7 +192,7 @@ describe("the canary renew command", () => {
   })
 
   it("turns a refusal that is not an Error into the same exit", async () => {
-    stubs.state.daysFailure = "the card said no"
+    stubs.state.daysFailure = { thrown: "the card said no" }
 
     const run = await runCli(["renew", "--days", "30"])
 
@@ -202,6 +205,20 @@ describe("the canary renew command", () => {
     stubs.renewCanary.mockResolvedValue(signedStatement)
 
     const run = await runCli(["renew"])
+
+    expect(run.thrown).toBeUndefined()
+    expect(run.stdout).toBe(`${signedStatement}\n`)
+  })
+
+  it("keeps progress lines off stdout, which carries only the statement", async () => {
+    stubs.renewCanary.mockImplementation(({ logger }) => {
+      const log = logger as ConsolaInstance
+      log.level = LogLevels.info
+      log.info("Fetching the Monero block")
+      return Promise.resolve(signedStatement)
+    })
+
+    const run = await runCli(["renew", "--dry-run"])
 
     expect(run.thrown).toBeUndefined()
     expect(run.stdout).toBe(`${signedStatement}\n`)

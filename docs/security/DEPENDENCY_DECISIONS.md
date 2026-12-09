@@ -1,22 +1,24 @@
-# Post-quantum migration dependency decisions
+# Dependency decisions
 
-Decisions taken for the post-quantum migration, with the evidence behind each.
-The network requests that produced the evidence are in
-[PQC_NETWORK_LEDGER.md](PQC_NETWORK_LEDGER.md).
+Decisions on the post-quantum migration's OpenPGP stack and libraries, the
+advisory exceptions in `osv-scanner.toml`, the npm overrides and the ESLint
+plugins run outside their declared peer range, with the evidence behind each.
+[AGENTS.md §9](../../AGENTS.md#9-dependency-hygiene) states the rules these
+decisions apply.
 
 ## OpenPGP implementations
 
 | Field            | Decision                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Functionality    | Generate, sign and verify RFC 9980 v6 signatures; check each signature with two independent implementations                                                                                                                                                                                                                                                                                                                          |
-| Existing         | OpenPGP.js 6.3.3 (no PQC code, latest release); GnuPG 2.4.9 recorded at migration (no RFC 9980 signing)                                                                                                                                                                                                                                                                                                                              |
-| Candidates       | rPGP 0.21 (`pqc` feature, RustCrypto `ml-dsa` and `slh-dsa` crates); Sequoia 2.4+ (OpenSSL or RustCrypto backend); GnuPG 2.5 (RFC 9980 encryption support in 2.5.24); OpenPGP.js (none)                                                                                                                                                                                                                                              |
-| Selected         | `rsopv` (rpgpie-sop 0.12.0, rPGP 0.21.1, SOP verification subset) and `sqop` (sequoia-sop 0.38.0, Sequoia 2.5.1 on OpenSSL 3.5.9), both built by `tools/pqc-openpgp` from its `Cargo.lock`; `pqc-openpgp` on sequoia-openpgp 2.5.1 (OpenSSL) for key generation and inspection                                                                                                                                                       |
+| Existing         | At migration, OpenPGP.js 6.3.3 (no PQC code) and GnuPG 2.4.9 (no RFC 9980 signing)                                                                                                                                                                                                                                                                                                                                                   |
+| Candidates       | rPGP 0.21 at selection (`pqc` feature, RustCrypto `ml-dsa` and `slh-dsa` crates); Sequoia 2.4+ (OpenSSL or RustCrypto backend); GnuPG 2.5 (RFC 9980 encryption support in 2.5.24); OpenPGP.js (none)                                                                                                                                                                                                                                 |
+| Selected         | `rsopv` (rpgpie-sop over rPGP, SOP verification subset) and `sqop` (sequoia-sop over Sequoia on OpenSSL), both built by `tools/pqc-openpgp` from its `Cargo.lock`; `pqc-openpgp` on sequoia-openpgp (OpenSSL) for key generation and inspection. `Cargo.lock` holds the versions and `verifierFloors` in `lib/pqc/verifier-floors.ts` the lowest the gate accepts                                                                    |
 | License          | rpgpie-sop and rPGP: MIT OR Apache-2.0; sequoia-sop: GPL-2.0-or-later; sequoia-openpgp: LGPL-2.0-or-later; OpenSSL: Apache-2.0. Build and verification tooling only; nothing ships in the site. The `UNLICENSED` package statically links LGPL sequoia-openpgp, and its `sqop` binary links GPL sequoia-sop: fine for undistributed internal tools, but distributing a binary carries LGPL or GPL obligations (owner's legal review) |
 | Security         | No published audit of either implementation's RFC 9980 code found. Side channels not assessed. Interop and negative tests: `tools/pqc-openpgp/tests/interop.rs`                                                                                                                                                                                                                                                                      |
 | Interoperability | Both implementations sign and verify each other's signatures for algorithms 30 to 34; both decrypt the Argon2-protected keys `pqc-openpgp` writes                                                                                                                                                                                                                                                                                    |
 | Independence     | Different parsers and different ML-DSA and SLH-DSA arithmetic: RustCrypto in rPGP, OpenSSL in this Sequoia build. Using Sequoia's RustCrypto backend instead would share primitives with rPGP and was rejected for that reason                                                                                                                                                                                                       |
-| Nix              | `pqcOpenpgpFor` builds all three binaries from `tools/pqc-openpgp/Cargo.lock`, so the verifiers are the versions the interop suite tests. nixpkgs' `rsop` carried rPGP 0.21.0 and its `sqop` is built on Nettle, which has no ML-DSA and rejects valid signatures; neither is used                                                                                                                                                   |
+| Nix              | `pqcOpenpgpFor` builds all three binaries from `tools/pqc-openpgp/Cargo.lock`, so the verifiers are the versions the interop suite tests. nixpkgs' `rsop` carried rPGP 0.21.0 when this was decided, and its `sqop` is built on Nettle, which has no ML-DSA and rejects valid signatures; neither is used                                                                                                                            |
 | Remaining risk   | Both projects are young in their PQC code; a shared upstream mistake in the RFC reading would pass both. The RFC 9980 test vectors are not yet run as a separate check                                                                                                                                                                                                                                                               |
 
 ## `pqc-openpgp` (custom code)
@@ -39,16 +41,18 @@ The package also builds the two verifiers as thin `main` functions over
 `sign` subcommand, and `sqop` on Sequoia's OpenSSL backend with the standard
 policy.
 
-| Crate             | Version | Purpose                                                              | Note                                                                    |
-| ----------------- | ------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `sequoia-openpgp` | 2.6.0   | Key generation, packet handling                                      | `crypto-openssl`, `compression`; bindgen needs libclang (`bindgenHook`) |
-| `clap`            | 4.6.10  | Argument parsing                                                     | Replaced a hand-written parser                                          |
-| `anyhow`          | 1.0.105 | Errors                                                               | Raised from 1.0.100 for RUSTSEC-2026-0190                               |
-| `serde_json`      | 1.0.157 | JSON output                                                          |                                                                         |
-| `sop`             | 0.8.2   | The SOP interface and command line of `rsopv` and `sqop`             | MIT OR Apache-2.0; feature `cli`                                        |
-| `rpgpie-sop`      | 0.12.0  | rPGP behind `sop`, feature `pqc`: `rsopv` and the interop suite      | MIT OR Apache-2.0                                                       |
-| `sequoia-sop`     | 0.38.0  | Sequoia behind `sop`, feature `crypto-openssl`: `sqop` and the suite | GPL-2.0-or-later                                                        |
-| `tempfile`        | 3.27.0  | Test-only: scratch directories removed on drop                       | Already in the lockfile through Sequoia                                 |
+`tools/pqc-openpgp/Cargo.toml` and `Cargo.lock` hold each crate's version.
+
+| Crate             | Purpose                                                              | Note                                                                    |
+| ----------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `sequoia-openpgp` | Key generation, packet handling                                      | `crypto-openssl`, `compression`; bindgen needs libclang (`bindgenHook`) |
+| `clap`            | Argument parsing                                                     | Replaced a hand-written parser                                          |
+| `anyhow`          | Errors                                                               | Raised from 1.0.100 for RUSTSEC-2026-0190                               |
+| `serde_json`      | JSON output                                                          |                                                                         |
+| `sop`             | The SOP interface and command line of `rsopv` and `sqop`             | MIT OR Apache-2.0; feature `cli`                                        |
+| `rpgpie-sop`      | rPGP behind `sop`, feature `pqc`: `rsopv` and the interop suite      | MIT OR Apache-2.0                                                       |
+| `sequoia-sop`     | Sequoia behind `sop`, feature `crypto-openssl`: `sqop` and the suite | GPL-2.0-or-later                                                        |
+| `tempfile`        | Test-only: scratch directories removed on drop                       | Already in the lockfile through Sequoia                                 |
 
 The interop suite (`tools/pqc-openpgp/tests/interop.rs`) calls both
 implementations through the `sop` trait instead of their CLIs, and locates
@@ -56,28 +60,28 @@ composite components through Sequoia's typed signature fields instead of byte
 offsets. It replaced a shell script that parsed exit codes.
 
 RustSec, from the advisory database archive downloaded on 2026-12-04, matched
-the 363 locked registry crate versions (341 names). The five hits all come
-through rPGP 0.21, which pins the affected versions: RUSTSEC-2025-0144
-(`ml-dsa` signing timing), RUSTSEC-2026-0387 (`crypto-bigint`),
-RUSTSEC-2026-0620 (`curve25519-dalek`, AVX-512 backend only),
-RUSTSEC-2023-0071 (`rsa`) and RUSTSEC-2026-0543 (`chrono`, unmaintained).
-`just osv` later reported GHSA-5x2r-hc65-25f9 and GHSA-h37v-hp6w-2pp8 in the
-same `ml-dsa` 0.0.4; both are verification defects whose effect the
-two-verifier rule turns into a refusal. `osv-scanner.toml` records the evidence
-for every entry; rPGP
-therefore only verifies, and `rsopv` cannot sign. `cargo audit` is not used because it
-clones the database from GitHub.
+five advisories in the locked registry crates: RUSTSEC-2025-0144 (`ml-dsa`
+signing timing), RUSTSEC-2026-0387 (`crypto-bigint`), RUSTSEC-2026-0620
+(`curve25519-dalek`, AVX-512 backend only), RUSTSEC-2023-0071 (`rsa`) and
+RUSTSEC-2026-0543 (`chrono`, unmaintained). `just osv` later reported
+GHSA-5x2r-hc65-25f9 and GHSA-h37v-hp6w-2pp8 in the same `ml-dsa` 0.0.4; both
+are verification defects whose effect the two-verifier rule turns into a
+refusal. `osv-scanner.toml` records the evidence for every entry; rPGP
+therefore only verifies, and `rsopv` cannot sign. `cargo audit` is not used
+because it clones the database from GitHub.
 
-## Advisory recheck on 5 December 2026
+## Advisory exceptions
 
-The crates.io release API reports the locked production parents as their
-latest stable releases: pgp 0.21.1, rpgpie 0.12.1, rpgpie-sop 0.12.0, sop
-0.8.2, sequoia-sop 0.38.0 and sequoia-openpgp 2.5.1. None of those or the
-five affected locked crate versions was yanked. pgp requires ml-dsa
-`^0.0.4`, dalek `^4.1.3` and rsa `^0.9.10`. crypto-bigint 0.5.5 reaches
-the verification stack through elliptic-curve and cx448. rpgpie and sop
-require chrono 0.4. The following limits retain the exceptions only to the
-existing review deadline. [pgp release dependencies](https://crates.io/api/v1/crates/pgp/0.21.1/dependencies).
+On 9 December 2026 the crates.io release API reported the locked production
+parents as their latest stable releases: pgp 0.22.0, rpgpie 0.13.0,
+rpgpie-sop 0.13.0, sop 0.8.2, sequoia-sop 0.38.0 and sequoia-openpgp 2.6.0.
+None of those or the five affected locked crate versions was yanked. pgp
+0.22.0 requires ml-dsa `^0.0.4`, curve25519-dalek `^4.1.3` and rsa
+`^0.9.10`, and rpgpie 0.13.0 requires rsa `^0.9.7`. crypto-bigint 0.5.5
+reaches the verification stack through elliptic-curve and cx448. chrono
+arrives only through sop 0.8.2, which requires `^0.4.10`. The exceptions
+hold only to the review deadline in `osv-scanner.toml`.
+[pgp release dependencies](https://crates.io/api/v1/crates/pgp/0.22.0/dependencies).
 
 | Advisory                                                                   | Locked                 | First patched | Disposition                                                                                                                                       |
 | -------------------------------------------------------------------------- | ---------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -85,7 +89,7 @@ existing review deadline. [pgp release dependencies](https://crates.io/api/v1/cr
 | [RUSTSEC-2026-0387](https://rustsec.org/advisories/RUSTSEC-2026-0387.html) | crypto-bigint 0.5.5    | 0.7.6         | The rPGP verification process works on public inputs.                                                                                             |
 | [RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620.html) | curve25519-dalek 4.1.3 | 5.1.0         | This version requires nightly for its affected AVX-512 backend. Both flake targets use stable Rust.                                               |
 | [RUSTSEC-2023-0071](https://rustsec.org/advisories/RUSTSEC-2023-0071.html) | rsa 0.9.10             | 0.10.0        | Private RSA operations are absent from the verification CLI.                                                                                      |
-| [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543.html) | chrono 0.4.45          | none          | Maintenance notice. Removing it requires a parent change.                                                                                         |
+| [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543.html) | chrono 0.4.45          | none          | Maintenance notice. Removing it requires a sop release without chrono.                                                                            |
 | [GHSA-5x2r-hc65-25f9](https://github.com/advisories/GHSA-5x2r-hc65-25f9)   | ml-dsa 0.0.4           | 0.1.0-rc.4    | Both stacks must accept. The locked interop suite checks the pairing on a repeated hint index.                                                    |
 | [GHSA-h37v-hp6w-2pp8](https://github.com/advisories/GHSA-h37v-hp6w-2pp8)   | ml-dsa 0.0.4           | 0.1.0-rc.5    | Upstream documents incorrect coefficient reconstruction at zero and possible rejection. One verifier's acceptance cannot authorize the signature. |
 
@@ -97,19 +101,50 @@ primitives' test vectors.
 
 ## Policy layer (TypeScript)
 
-| Need               | Selected                                              | Why                                                                                                                                                                                                                                                                                                                                                        |
-| ------------------ | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Schema validation  | zod 4.6.7                                             | MIT, no dependencies, no install scripts, SLSA provenance; strict objects reject unknown fields                                                                                                                                                                                                                                                            |
-| Canonical JSON     | canonicalize 5.1.0 (RFC 8785)                         | Apache-2.0, no dependencies, SLSA provenance; avoids a custom serializer                                                                                                                                                                                                                                                                                   |
-| Subprocesses       | execa (existing)                                      | Argument arrays, no shell, timeouts                                                                                                                                                                                                                                                                                                                        |
-| Math typesetting   | @mathjax/src 4.1.3, @mathjax/mathjax-newcm-font 4.1.3 | Apache-2.0, npm provenance, no install scripts; build time only. TeX (base, ams) to inline SVG paths in New Computer Modern: no web font or MathML, so Safari Lockdown Mode renders it; `style` removed and asserted absent (CSP `style-src-attr 'none'`); invalid TeX and other packages refused. katex stays only as an `overrides` pin for markdownlint |
-| HTML parsing (CSP) | jsdom (existing)                                      | Extracts inline scripts without running them; avoids regex HTML parsing                                                                                                                                                                                                                                                                                    |
-| Classical OpenPGP  | OpenPGP.js (existing)                                 | Third independent implementation for the classical role                                                                                                                                                                                                                                                                                                    |
+| Need               | Selected                                              | Why                                                                                                                                                                                                                                                                                               |
+| ------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Schema validation  | zod 4.6.7                                             | MIT, no dependencies, no install scripts, SLSA provenance; strict objects reject unknown fields                                                                                                                                                                                                   |
+| Canonical JSON     | canonicalize 5.1.0 (RFC 8785)                         | Apache-2.0, no dependencies, SLSA provenance; avoids a custom serializer                                                                                                                                                                                                                          |
+| Subprocesses       | execa (existing)                                      | Argument arrays, no shell, timeouts                                                                                                                                                                                                                                                               |
+| Math typesetting   | @mathjax/src 4.1.3, @mathjax/mathjax-newcm-font 4.1.3 | Apache-2.0, npm provenance, no install scripts; build time only. TeX (base, ams) to inline SVG paths in New Computer Modern: no web font or MathML, so Safari Lockdown Mode renders it; `style` removed and asserted absent (CSP `style-src-attr 'none'`); invalid TeX and other packages refused |
+| HTML parsing (CSP) | jsdom (existing)                                      | Extracts inline scripts without running them; avoids regex HTML parsing                                                                                                                                                                                                                           |
+| Classical OpenPGP  | OpenPGP.js (existing)                                 | Third independent implementation for the classical role                                                                                                                                                                                                                                           |
+
+## npm overrides
+
+`katex` is the one entry in `package.json` `overrides`. On 9 December 2026,
+removing it made `just osv` and `bun audit` report its advisory through the
+parents below. `bun pm why <package>` shows the current path.
+
+<!-- cspell:ignore pmpm -->
+
+| Override | Pin    | Advisory (first fixed)       | Held by                                                                                                                                   |
+| -------- | ------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `katex`  | 0.19.1 | GHSA-238p-pmpm-9mq7 (0.18.2) | micromark-extension-math 3.1.0 requires `^0.16.0` and resolves 0.16.47; reached through markdownlint 0.42.2 from markdownlint-cli2 0.24.2 |
+
+## ESLint 10 peer ranges
+
+`eslint-config-next` 16.5.1 brings in `eslint-plugin-react` 7.37.5,
+`eslint-plugin-jsx-a11y` 6.10.2 and `eslint-plugin-import` 2.32.0, whose
+`peerDependencies` declare eslint 9 at most, while `package.json` pins eslint
+10.16.0. ESLint 9 reached end of life on 2026-08-06
+([version support](https://eslint.org/version-support/)). On 9 December 2026,
+after the bump to `eslint-config-next` 16.5.1, a planted `react/jsx-key` and a
+planted `jsx-a11y/alt-text` violation were both reported on ESLint 10. ESLint
+aborts the run when a rule throws: a rule calling `context.getScope()`, which
+ESLint 10 removed, failed `lintText` with a `TypeError`. A rule broken by the
+upgrade therefore fails the lint rather than passing a file unchecked. The gap
+closes when
+[eslint-plugin-react#4022](https://github.com/jsx-eslint/eslint-plugin-react/issues/4022)
+ships.
 
 ## Custom code that remains
 
-- **`lib/pqc/evaluate.ts`: policy semantics.** No library implements this
-  site's policy. It calls only the injected checker for cryptography.
+- **`lib/pqc/evaluate.ts`, `lib/pqc/policy-transition.ts` and
+  `lib/pqc/classical-profile.ts`: policy semantics, successor rules and the
+  classical profile.** No library implements this site's policy. None of
+  them performs cryptography; `evaluate.ts` calls the injected checker for
+  it.
   `tests/unit/pqc-scenarios.test.ts` covers it, and a mutation check confirmed
   that the suite kills disabled guards.
 - **`lib/pqc/checker.ts`: running two SOP tools and comparing their results.**

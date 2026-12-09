@@ -3,6 +3,7 @@ import type { ReactElement } from "react"
 
 import Link from "next/link"
 
+import { proseClass } from "@/components/prose"
 import { SiteBar } from "@/components/site-bar"
 import { SiteFooter } from "@/components/site-footer"
 import { formatLongDate } from "@/lib/iso-date"
@@ -30,9 +31,7 @@ export function BlogIndex({
       <main id="main" className="mt-8 flex flex-col gap-8">
         <h1 className="font-display text-[1.4rem] leading-none">blog</h1>
         {posts.length === 0 ? (
-          <p className="font-display text-[0.92rem] leading-[1.7]">
-            nothing published yet.
-          </p>
+          <p className={proseClass}>nothing published yet.</p>
         ) : (
           <ul className="flex flex-col gap-4">
             {posts.map((post) => (

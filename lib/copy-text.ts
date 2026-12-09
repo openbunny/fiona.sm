@@ -1,5 +1,3 @@
-"use client"
-
 import type { CopyText } from "@openbunny/react"
 
 export const copyText: CopyText = {
@@ -7,3 +5,6 @@ export const copyText: CopyText = {
   copiedCaption: "copied",
   failureHint: "select the text and copy by hand.",
 }
+
+export const copyCommandLabel = (command: string): string =>
+  `copy command: ${command}`

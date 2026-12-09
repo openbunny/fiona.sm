@@ -5,10 +5,17 @@ import { describe, expect, it } from "vitest"
 
 import { contentHash, imageExtensions } from "@/lib/images/content-name"
 import { site } from "@/lib/site/site"
+import {
+  readBuildOutput,
+  requireBuildOutput,
+} from "@/tests/support/build-output"
 
 const OUT = "out"
 
-const outFiles = readdirSync(OUT, { recursive: true, encoding: "utf8" })
+const outFiles = readdirSync(requireBuildOutput(OUT), {
+  recursive: true,
+  encoding: "utf8",
+})
 const htmlFiles = outFiles.filter((path) => path.endsWith(".html"))
 
 const extensions = imageExtensions.join("|")
@@ -33,7 +40,7 @@ function toPath(reference: string): string {
 function referencedImages(): ReadonlyMap<string, string> {
   const found = new Map<string, string>()
   for (const file of htmlFiles) {
-    const html = readFileSync(join(OUT, file), "utf8")
+    const html = readBuildOutput(join(OUT, file))
     for (const [, reference] of html.matchAll(
       /(?:src|srcSet|href|content)="([^"]+)"/gu
     )) {
@@ -45,13 +52,13 @@ function referencedImages(): ReadonlyMap<string, string> {
     }
   }
   for (const file of outFiles.filter((path) => path.endsWith(".js"))) {
-    const script = readFileSync(join(OUT, file), "utf8")
+    const script = readBuildOutput(join(OUT, file))
     for (const [path] of script.matchAll(contentPath)) {
       found.set(path, file)
     }
   }
   const manifest = JSON.parse(
-    readFileSync(join(OUT, "manifest.webmanifest"), "utf8")
+    readBuildOutput(join(OUT, "manifest.webmanifest"))
   ) as { icons: { src: string }[] }
   for (const { src } of manifest.icons) {
     found.set(toPath(src), "manifest.webmanifest")

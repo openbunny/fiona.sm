@@ -1,3 +1,11 @@
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { execa } from "execa"
@@ -15,12 +23,16 @@ const script = join(process.cwd(), "scripts/canary-renewal-check.ts")
 const timeout = 120_000
 const comfortablyAheadDays = RENEWAL_WARNING_LEAD_DAYS + 10
 
-async function run(args: readonly string[]): Promise<{
+async function run(
+  args: readonly string[],
+  cwd = process.cwd()
+): Promise<{
   exitCode: number | undefined
   stdout: string
   stderr: string
 }> {
   const result = await execa("bun", ["run", script, ...args], {
+    cwd,
     reject: false,
   })
   return {
@@ -92,6 +104,34 @@ describe("canary-renewal-check", () => {
       expect(result.exitCode).toBe(3)
       expect(result.stderr).toContain('--as-of ("2026-13-40")')
       expect(result.stderr).not.toContain("canary.renewBy")
+    },
+    timeout
+  )
+
+  it(
+    "exits 3 when the pinned policy does not match its pin",
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), "canary-renewal-check-"))
+      try {
+        const anchor = join(root, "lib/pqc/anchor")
+        mkdirSync(anchor, { recursive: true })
+        copyFileSync("lib/pqc/anchor/0.json", join(anchor, "0.json"))
+        writeFileSync(
+          join(anchor, "pin.json"),
+          JSON.stringify({ epoch: 0, sha256: "0".repeat(64) })
+        )
+        const asOf = addIsoDays(canary.renewBy, -comfortablyAheadDays)
+
+        const result = await run([`--as-of=${asOf}`], root)
+
+        expect(result.exitCode).toBe(3)
+        expect(result.stderr).toContain(
+          "could not read the pinned post-quantum policy from lib/pqc/anchor"
+        )
+        expect(result.stderr).toContain("does not match pin.json")
+      } finally {
+        rmSync(root, { recursive: true, force: true })
+      }
     },
     timeout
   )

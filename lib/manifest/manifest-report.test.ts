@@ -16,16 +16,20 @@ const matching: ManifestGateState = {
 }
 
 describe("manifestStateMessages", () => {
-  it("names public/posts.asc and the generate command when the manifest is missing", () => {
+  it("names public/posts.asc, the generate and the sign command when the manifest is missing", () => {
     const messages = manifestStateMessages({ kind: "manifestMissing" })
     expect(messages).toHaveLength(1)
     expect(messages[0]).toContain("public/posts.asc is missing")
     expect(messages[0]).toContain("bun run manifest generate")
+    expect(messages[0]).toContain("bun run manifest sign --dry-run")
+    expect(messages[0]).toContain("docs/post-manifest.md")
   })
 
-  it("names the sign command's location when the manifest is unsigned", () => {
+  it("names the sign command when the manifest is unsigned", () => {
     const messages = manifestStateMessages({ kind: "manifestUnsigned" })
     expect(messages[0]).toContain("not a clearsigned PGP message")
+    expect(messages[0]).toContain("bun run manifest sign --dry-run")
+    expect(messages[0]).toContain("`bun run manifest sign`")
   })
 
   it("includes the underlying detail when the signature is invalid", () => {

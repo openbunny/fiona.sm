@@ -30,26 +30,15 @@ import {
 import { loadAnchor } from "@/lib/pqc/anchor"
 import { postQuantumSigners } from "@/lib/pqc/artifact-signatures"
 import { siteLastChangedAt } from "@/lib/site/commit-date"
-import { routeSocialMetadata } from "@/lib/site/metadata"
+import { routeMetadata } from "@/lib/site/metadata"
+import { proseClass } from "@/components/prose"
 
-const title = "verify blog posts"
-const description = "how to check a post against the signed manifest."
-
-export const metadata: Metadata = {
-  title,
-  description,
-  alternates: {
-    canonical: "/blog/verify-posts",
-    types: { "text/plain": "/posts.asc" },
-  },
-  ...routeSocialMetadata({
-    title,
-    description,
-    path: "/blog/verify-posts",
-    type: "website",
-    twitterCard: "summary_large_image",
-  }),
-}
+export const metadata: Metadata = routeMetadata({
+  title: "verify blog posts",
+  description: "how to check a post against the signed manifest.",
+  path: "/blog/verify-posts",
+  alternateTypes: { "text/plain": "/posts.asc" },
+})
 
 const sections = [
   "attests",
@@ -87,7 +76,7 @@ export default async function VerifyPage(): Promise<ReactElement> {
           <SectionHeading number={number("attests")}>
             what the manifest attests
           </SectionHeading>
-          <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
+          <p className={proseClass}>
             <Link href="/posts.asc" className="link">
               /posts.asc
             </Link>{" "}
@@ -111,21 +100,19 @@ export default async function VerifyPage(): Promise<ReactElement> {
             ) : null}
             .
           </p>
-          <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
-            {manifestStatusText(lookup)}
-          </p>
-          <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
+          <p className={proseClass}>{manifestStatusText(lookup)}</p>
+          <p className={proseClass}>
             {"manifest signed "}
             <time dateTime={signedAt}>
               {formatLongDate(signedAt.slice(0, 10))}
             </time>
             {"."}
           </p>
-          <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
+          <p className={proseClass}>
             it does not attest to source history — git log and commit signing
             already cover who wrote what.
           </p>
-          <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
+          <p className={proseClass}>
             a manifest signed before a post changed proves only what it said at
             signing, and none of this proves anything to a reader who skips the
             checks below.
@@ -159,7 +146,7 @@ export default async function VerifyPage(): Promise<ReactElement> {
           copyAll
           lead={
             <>
-              <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
+              <p className={proseClass}>
                 run these commands in the directory where step{" "}
                 {number("verify-manifest")} saved{" "}
                 <code>{signedTextName("posts.asc")}</code>, which it does only
@@ -172,7 +159,7 @@ export default async function VerifyPage(): Promise<ReactElement> {
                 <code>&lt;article&gt;</code> — so a mismatch there is not
                 evidence of tampering.
               </p>
-              <p className="font-display text-[0.92rem] leading-[1.7] text-pretty">
+              <p className={proseClass}>
                 the .txt file keeps the post&apos;s text as marked up, not as a
                 browser renders it: scripts, styles, and screen-reader-only
                 content dropped, whitespace collapsed, each block element —

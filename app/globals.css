@@ -1,7 +1,6 @@
 @source "../lib";
 
 @import "tailwindcss";
-@import "shadcn/tailwind.css";
 @import "@openbunny/theme/css/tokens.css";
 @import "@openbunny/theme/css/tailwind.css";
 @import "@openbunny/react/styles.css";
@@ -19,8 +18,6 @@
     scroll-behavior: smooth;
   }
 
-  /* A token wider than its box breaks inside itself instead of widening
-    the page; AGENTS.md §3. */
   body {
     @apply bg-background text-foreground;
 
@@ -77,8 +74,7 @@
     font-feature-settings: "calt" 0;
   }
 
-  /* Courier Prime's x-height per em (924/2048); inline code takes its
-    sentence's size and this x-height. AGENTS.md §3. */
+  /* Courier Prime's x-height per em (924/2048). */
   :root {
     --font-display-ex: 0.4512;
   }
@@ -359,8 +355,8 @@
   }
 }
 
-/* @openbunny/react 0.3.1 breaks AGENTS.md §3 here (text floor, border
-  colour, accent); delete each rule once a release fixes it. */
+/* @openbunny/react breaks AGENTS.md §3 here (text floor, border colour,
+  accent); delete each rule once a release fixes it. */
 [class~="text-[0.62rem]"],
 [class~="text-[0.65rem]"],
 [class~="text-[0.68rem]"],
