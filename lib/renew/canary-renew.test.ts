@@ -136,16 +136,20 @@ function pinActivePolicy(root: string): void {
   const certificate = join(root, "public", classical.certificate)
   mkdirSync(dirname(certificate), { recursive: true })
   copyFileSync(join("public", classical.certificate), certificate)
+  stubClassicalInspector(classical.fingerprint)
+}
+
+function stubClassicalInspector(fingerprint: string): void {
   vi.spyOn(checker, "sopChecker").mockReturnValue({
     ...checker.sopChecker(),
     inspectCertificate: () =>
       Promise.resolve({
-        fingerprint: classical.fingerprint,
+        fingerprint,
         version: 4,
         uidBindingHashes: [10],
         keys: [
           {
-            fingerprint: classical.fingerprint,
+            fingerprint,
             primary: true,
             signing: true,
             certification: true,
@@ -278,6 +282,15 @@ async function rejectionMessage(promise: Promise<unknown>): Promise<string> {
 }
 
 const live = { days: 90, dryRun: false, rotate: false }
+
+function stubPublishedClassicalInspector(): void {
+  const classical = loadAnchor().policy.identities.find(
+    ({ role }) => role === "classical"
+  )
+  if (!classical)
+    throw new Error("the pinned policy names no classical identity")
+  stubClassicalInspector(classical.fingerprint)
+}
 
 describe("renewCanary", () => {
   it.each([
@@ -492,6 +505,7 @@ describe("renewCanary", () => {
   })
 
   it("returns plaintext on dry-run with the confirmed monero block hash", async () => {
+    stubPublishedClassicalInspector()
     const block = {
       hash: blockHash,
       height: renewedHeight,
@@ -551,6 +565,7 @@ describe("renewCanary", () => {
   })
 
   it("fails dry-run when monerospace is unavailable", async () => {
+    stubPublishedClassicalInspector()
     vi.stubGlobal("fetch", () =>
       Promise.resolve(
         new Response(null, { status: 503, statusText: "Unavailable" })
