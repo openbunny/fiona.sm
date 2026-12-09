@@ -44,7 +44,7 @@ Each job that needs Nix installs it with `cachix/install-nix-action` and substit
 
 Next.js names each build randomly, so `check`'s build carries other inline scripts and CSP hashes than the export `release` uploads. `release`'s build-output tests therefore check the CSP meta hashes, image references, export privacy and route inventory of the bytes it uploads, and on a push `e2e` tests those same bytes and `verify` compares production with them. The `admit` job uses the Ubuntu image's Bash, Git and coreutils, and `signature` also its GnuPG; neither installs Nix. `deploy` builds `deploy-runner` (Bun, Node, Git, GNU tar and coreutils) from `cache.nixos.org` alone. A restored store carries no signatures, and Nix trusts every path registered in it, so a poisoned GnuPG, Bun or verifier in that entry would pass every release gate except `signature`, which uses the image's GnuPG. Code running in any job on `main`, including a check job on an unsigned head, can read the runner's cache token and write an entry under the next predictable key ([cache poisoning in GitHub Actions](https://adnanthekhan.com/2024/05/06/the-monsters-in-your-build-cache-github-actions-cache-poisoning/)). A poisoned path also outlives an input change: `nix build` keeps every restored path whose derivation did not change, and the next save copies it under the new key. The owner accepted this exposure for `release` and `verify` on 7 December 2026 (F2 in the [site security review](security/SITE_SECURITY_REVIEW.md#2026-12-06-review)). The daily renewal check runs the pinned `bun` package. Workflow policy uses `policy-runner`. Renovate uses `renovate-runner`.
 
-The canary bounds when a release is possible. `verify-asc` (`ascFailures` in `lib/canary/asc-gate.ts`), the first step of `build:cloudflare` and so of every deploy including `bun run deploy`, and `lib/canary/canary.test.ts`, part of `check`, admit a release only while at least 8 days (UTC dates) remain before the canary's renew-by date (`RENEWAL_WARNING_LEAD_DAYS` in `lib/canary/renewal-reminder.ts` is 7, the last refused count). The daily `canary renewal reminder` workflow starts failing on the same day, so releases close and the reminder fails together; the reminder does not run the release checks. It also fails from 60 days before the pinned post-quantum policy expires, because every deploy fails once that policy has expired. Renew before that day: with the 30-day renewal, within 22 days of signing, which keeps releases open on 23 of every 30 days. Renewal is `bun run canary renew`, then `just pqc-resign` while the post-quantum policy is active ([PQC_CEREMONY.md](security/PQC_CEREMONY.md)); the renewal prints these next steps itself.
+The canary bounds when a release is possible. `verify-asc` (`ascFailures` in `lib/canary/asc-gate.ts`), which `build:cloudflare` and so every deploy including `bun run deploy` runs before `next build`, and `lib/canary/canary.test.ts`, part of `check`, admit a release only while at least 8 days (UTC dates) remain before the canary's renew-by date (`RENEWAL_WARNING_LEAD_DAYS` in `lib/canary/renewal-reminder.ts` is 7, the last refused count). The daily `canary renewal reminder` workflow starts failing on the same day, so releases close and the reminder fails together; the reminder does not run the release checks. It also fails from 60 days before the pinned post-quantum policy expires, because every deploy fails once that policy has expired. Renew before that day: with the 30-day renewal, within 22 days of signing, which keeps releases open on 23 of every 30 days. Renewal is `bun run canary renew`, then `just pqc-resign` while the post-quantum policy is active ([PQC_CEREMONY.md](security/PQC_CEREMONY.md)); the renewal prints these next steps itself.
 
 A rerun keeps its original commit ([GitHub](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)), so a successful run does not show that its commit is still current. The `admit` job, before the run joins the `deploy-production` concurrency group, and the `deploy` job, before the upload, each read `refs/heads/main` with `git ls-remote`, authenticated by the job's read-only token (`.github/scripts/assert-main-head.sh`), and fail unless the answer is exactly one line naming the run's commit and `refs/heads/main`; an empty, malformed or failed lookup also fails. `deploy` runs only when `admit` passed in the same run attempt, so rerunning `deploy` alone cannot reuse an older admission. A rerun of an older run therefore cannot upload its canary, policy or CV: the check before the upload refuses it. Scheduling remains: the group keeps only one pending job, so a run admitted before `main` moves can still take the pending place of a newer push's deploy and then fail its final check; rerun the newer push's whole workflow in that case (**Re-run all jobs**), since `deploy` only accepts an admission from its own attempt. Each push to `main` runs in a concurrency group of its own commit, so neither a newer push, a rerun nor a manual dispatch cancels a run that is publishing; pull requests, merge groups and manual dispatches still cancel their own superseded runs. A push superseded before its upload ends with a failed `admit` or `deploy` job; the newer push is expected to publish when its own jobs get a turn, unless an older run took its pending place as described above. Rolling production back is an owner decision: revert on `main` and push.
 
@@ -72,55 +72,59 @@ The canonical address is `https://fiona.sm`; `www.fiona.sm` redirects to it. The
 
 ### CV PDF publication
 
-The public site contains only the validated, compiled CV at
-`public/cv.pdf` and its detached signature `public/cv.pdf.asc`. Its Typst
-source is `cv/`, which `just cv` builds into `build/cv.pdf`
-([AGENTS.md §13](../AGENTS.md#13-the-cv)); nothing else from the private
-resume repository, and no other person's resume, is copied here.
+The public site contains only the CV that `bun run build:cv` compiles from
+`cv/` into `public/cv.pdf` and its detached signature `public/cv.pdf.asc`
+([AGENTS.md §13](../AGENTS.md#13-the-cv) owns the build and its stamp);
+nothing else from the private resume repository, and no other person's
+resume, is copied here. Git tracks only the signature.
 
 Only the owner publishes a CV. `verify-asc` refuses a deploy whose
-`public/cv.pdf.asc` does not sign the exact bytes of `public/cv.pdf`
-([AGENTS.md §4](../AGENTS.md#4-the-canary-must-verify-or-the-build-must-fail)).
+`public/cv.pdf.asc` does not sign the exact bytes the build compiled
+([AGENTS.md §4](../AGENTS.md#4-the-canary-must-verify-or-the-build-must-fail)),
+so a commit that changes `cv/` needs a new signature before it deploys.
 `signature` refuses every unsigned commit that changes a file, and the
 resume repository's publisher can produce neither the signature nor an
 owner-signed commit, so it cannot land a CV.
 
-1. Build the PDF and copy it into the site, then review the file, size and
-   SHA-512 that `cv sign` would sign. The dry run does not read the card.
+1. Commit the change to `cv/`. Build the PDF and review the file, size,
+   SHA-512 and stamp commit that `cv sign` would sign. The dry run does not
+   read the card, and it refuses a `cv/` with uncommitted changes, as
+   signing does.
 
    ```bash
-   just cv && cp build/cv.pdf public/cv.pdf && bun run cv sign --dry-run
+   bun run cv sign --dry-run
    ```
 
 2. **Owner only.** In the
-   [isolated owner shell](security/NIX_DEVELOPMENT_ENVIRONMENT.md), sign
-   the PDF with the OpenPGP card. The command refuses a card whose key
-   differs from the classical identity and signer the pinned post-quantum
-   policy selects, asks for the user PIN and a YubiKey touch, signs with
-   SHA-512, verifies the signature against `public/fiona.asc` and writes
-   `public/cv.pdf.asc` atomically in canonical armor. Pass
+   [isolated owner shell](security/NIX_DEVELOPMENT_ENVIRONMENT.md), build
+   and sign the PDF with the OpenPGP card. The command refuses a card whose
+   key differs from the classical identity and signer the pinned
+   post-quantum policy selects, asks for the user PIN and a YubiKey touch,
+   signs with SHA-512, verifies the signature against `public/fiona.asc`
+   and writes `public/cv.pdf.asc` atomically in canonical armor. Pass
    `--signing-subkey` when the policy profiles the classical identity.
 
    ```bash
    bun run cv sign
    ```
 
-3. Check the signature as the deploy build does.
+3. Check the signature as the deploy build does, then commit
+   `public/cv.pdf.asc`.
 
    ```bash
    bun run verify-asc
    ```
 
-`tests/unit/cv-publication.test.ts`, run by `check`, fails while
-`public/cv.pdf.asc` does not pass the same check, and refuses through
-`lib/publish/pdf-active-content.ts` a PDF with JavaScript, an open or
-additional action, a launch action, an embedded file, encryption, or a
-stream filter or `DecodeParms` it does not decode. A CV that adds a
+`tests/unit/cv-publication.build-output.test.ts`, run by `check`, fails
+while `out/cv.pdf.asc` does not pass the same check, and refuses through
+`lib/publish/pdf-active-content.ts` an exported PDF with JavaScript, an
+open or additional action, a launch action, an embedded file, encryption,
+or a stream filter or `DecodeParms` it does not decode. A CV that adds a
 predicted image or a cross-reference stream therefore fails, naming the
-filter. `verify` compares the live PDF and signature with the committed
-bytes. Readers verify with `gpg --verify cv.pdf.asc cv.pdf`, as the `/cv`
-page shows. The post-quantum policy names no CV artifact, so the CV carries
-only the classical signature.
+filter. `verify` compares the live PDF and signature with the export
+`release` packed. Readers verify with `gpg --verify cv.pdf.asc cv.pdf`, as
+the `/cv` page shows. The post-quantum policy names no CV artifact, so the
+CV carries only the classical signature.
 
 Cloudflare's static asset redirects route `/resume` and `/CV` to `/cv`
 with 308. `/cv` is a statically rendered HTML page with a self-hosted

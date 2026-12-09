@@ -185,32 +185,7 @@ cloudflare-deploy:
     bun run deploy
 
 cv:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    umask 077
-    standards=(a-2a ua-1)
-    commit=$(git rev-parse --short=12 HEAD)
-    if [[ -n "$(git status --porcelain)" ]]; then commit="$commit-dirty"; fi
-    SOURCE_DATE_EPOCH=$(git log -1 --format=%ct HEAD)
-    export SOURCE_DATE_EPOCH
-    unset TYPST_FONT_PATHS
-    mkdir -p build
-    work=$(mktemp -d build/.cv.XXXXXXXX)
-    trap 'rm -rf -- "$work"' EXIT
-    if ! typst compile --root cv --ignore-system-fonts --pdf-standard "$(IFS=,; echo "${standards[*]}")" --input "commit=$commit" cv/cv.typ "$work/cv.pdf" 2>"$work/diagnostics" || [[ -s "$work/diagnostics" ]]; then
-        cat "$work/diagnostics" >&2
-        exit 1
-    fi
-    bun scripts/check-pdf-links.ts "$work/cv.pdf"
-    for standard in "${standards[@]}"; do
-        flavour=${standard#a-}
-        if ! verapdf --flavour "${flavour/-/}" --format text "$work/cv.pdf" >"$work/validation" 2>&1 || ! grep -q '^PASS ' "$work/validation"; then
-            cat "$work/validation" >&2
-            exit 1
-        fi
-    done
-    mv "$work/cv.pdf" build/cv.pdf
-    echo build/cv.pdf
+    bun run build:cv
 
 workflows := replace(`git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml'`, "\n", " ")
 actions_gates := "actions-target actions-lint actions-pin actions-audit actions-events actions-check-selftest"

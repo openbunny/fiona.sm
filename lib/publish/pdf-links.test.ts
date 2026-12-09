@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 
 import { pdfLinkPages } from "@/lib/publish/pdf-links"
@@ -29,12 +28,6 @@ describe("pdfLinkPages", () => {
 
   it("ignores annotations of other subtypes", async () => {
     await expect(pdfLinkPages(pdf(["Text"], []))).resolves.toEqual([])
-  })
-
-  it("finds no link in the published CV", async () => {
-    await expect(
-      pdfLinkPages(new Uint8Array(readFileSync("public/cv.pdf")))
-    ).resolves.toEqual([])
   })
 
   it("rejects bytes that are not a PDF", async () => {

@@ -12,7 +12,7 @@ const program = new Command()
 program
   .command("sign")
   .description(
-    "Write public/cv.pdf.asc, a detached signature over public/cv.pdf by the OpenPGP card"
+    "Build public/cv.pdf from the committed cv/ and write public/cv.pdf.asc, a detached signature over it by the OpenPGP card"
   )
   .option(
     "--signing-subkey <fingerprint>",
@@ -20,13 +20,12 @@ program
   )
   .option(
     "--dry-run",
-    "Print the file, size and SHA-512 that would be signed, without reading the card"
+    "Build the PDF and print its file, size, SHA-512 and stamp commit, without reading the card"
   )
   .action(async (options: { signingSubkey?: string; dryRun?: boolean }) => {
     try {
       printResult(
         await signCv({
-          pdfPath: "public/cv.pdf",
           signaturePath: "public/cv.pdf.asc",
           publicKeyPath: "public/fiona.asc",
           signingSubkey: options.signingSubkey,

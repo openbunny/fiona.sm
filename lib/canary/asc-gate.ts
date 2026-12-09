@@ -532,26 +532,32 @@ export async function canaryFailures(input: AscGateInput): Promise<string[]> {
   return failures
 }
 
-export async function cvSignatureFailures(root: string): Promise<string[]> {
+export async function cvSignatureFailures(
+  root: string,
+  site = "public"
+): Promise<string[]> {
   const failures: string[] = []
   const fail: Fail = (message) => failures.push(message)
-  const source = "public/cv.pdf.asc"
+  const source = `${site}/cv.pdf.asc`
+  const pdfSource = `${site}/cv.pdf`
+  const keySource = `${site}/fiona.asc`
+  const resign = "the owner signs each CV build with `bun run cv sign`"
   const signaturePath = join(root, source)
   if (!existsSync(signaturePath)) {
-    fail(
-      `${source} is missing: the owner signs public/cv.pdf with \`bun run cv sign\``
-    )
+    fail(`${source} is missing: ${resign}`)
     return failures
   }
 
   const signature = await readText(fail, signaturePath, source)
-  const pdf = await attempt(fail, "public/cv.pdf is not readable", () =>
-    readFile(join(root, "public/cv.pdf"))
+  const pdf = await attempt(
+    fail,
+    `${pdfSource} is not readable; \`bun run build\` builds it`,
+    () => readFile(join(root, pdfSource))
   )
   const publicKey = await attempt(
     fail,
-    `${source} not verified: public/fiona.asc is not readable`,
-    () => readFile(join(root, "public/fiona.asc"), "utf8")
+    `${source} not verified: ${keySource} is not readable`,
+    () => readFile(join(root, keySource), "utf8")
   )
   if (signature === undefined) return failures
   await assertCanonicalArmor(fail, signature, source)
@@ -559,7 +565,7 @@ export async function cvSignatureFailures(root: string): Promise<string[]> {
 
   const verified = await attempt(
     fail,
-    `${source} is not a detached signature over public/cv.pdf by public/fiona.asc`,
+    `${source} is not a detached signature over ${pdfSource} by ${keySource}; ${resign}`,
     () => verifiedDetachedSignature(pdf, signature, publicKey)
   )
   const digest =

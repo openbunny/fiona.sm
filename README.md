@@ -134,8 +134,8 @@ public policy is `https://fiona.sm/security-policy.txt`.
 
 The deploy command (`bun run build:cloudflare`) runs `bun run verify-asc` before `next build` and
 `bun run manifest verify` after it. Both check artifacts signed by the key on
-the owner's YubiKey. A change to the canary's claims or to a published post's
-text therefore cannot pass until the owner signs the regenerated artifact; that
+the owner's YubiKey. A change to the canary's claims, to `cv/` or to a published
+post's text therefore cannot pass until the owner signs the regenerated artifact; that
 failure is the design, not a broken gate.
 [The post content manifest](docs/post-manifest.md) owns the manifest's
 normalisation and format.
@@ -217,9 +217,10 @@ Prerequisite: Nix with flakes enabled.
    git config core.hooksPath .githooks
    ```
 
-4. Serve the site at `https://localhost:3000`. The development script creates
-   a one-day self-signed localhost certificate in a private temporary directory.
-   A browser may prompt before trusting it.
+4. Serve the site at `https://localhost:3000`. The development script builds
+   the CV into `public/cv.pdf` and creates a one-day self-signed localhost
+   certificate in a private temporary directory. A browser may prompt before
+   trusting it.
 
    ```bash
    bun dev
@@ -237,9 +238,9 @@ Read [AGENTS.md](AGENTS.md) before changing visitor-facing text,
 [deployment](docs/deployment.md) owns the build, deployment and the GitHub jobs, and
 [architecture notes](docs/architecture.md) record component decisions. The
 owner renews the canary with the YubiKey through `bun run canary renew`.
-`just cv` builds the CV from `cv/` into `build/cv.pdf`
-([AGENTS.md §13](AGENTS.md#13-the-cv)), and the owner signs the published
-copy with `bun run cv sign`
+The build compiles the CV from `cv/` into `public/cv.pdf`
+([AGENTS.md §13](AGENTS.md#13-the-cv)), and the owner signs each change to
+`cv/` with `bun run cv sign`
 ([CV PDF publication](docs/deployment.md#cv-pdf-publication)).
 
 Contributions follow the openbunny organisation defaults [[1]](#bibliography):

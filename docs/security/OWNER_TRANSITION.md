@@ -34,8 +34,8 @@ Only return public certificate bytes, full fingerprints and the chosen purpose
 and expiry. Record the sender and recipient mail clients and versions
 separately. Keep current WKD, decryption capability and correspondence until
 a complete client trial succeeds. When the correspondence primary changes,
-update the fingerprint in `cv/identity.typ`, build the PDF with `just cv`
-and publish it ([CV PDF publication](../deployment.md#cv-pdf-publication)). Check its footer and both generated email signatures
+update the fingerprint in `cv/identity.typ`, commit it and sign the new
+build ([CV PDF publication](../deployment.md#cv-pdf-publication)). Check its footer and both generated email signatures
 against the new correspondence certificate.
 
 ## Freeze the policy

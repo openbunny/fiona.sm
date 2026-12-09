@@ -23,6 +23,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { cvSignatureFailures } from "@/lib/canary/asc-gate"
 import { canonicalArmor, verifiedDetachedSignature } from "@/lib/openpgp-armor"
 import { loadRoot } from "@/lib/pqc/anchor"
+import { type CvStamp } from "@/lib/publish/cv-build"
 import { signCv, type SignCvDeps } from "@/lib/publish/cv-sign"
 import { signingLockName } from "@/lib/renew/signing-lock"
 
@@ -39,6 +40,11 @@ const pair = await generateKey({
 })
 const publicKey = await canonicalArmor(pair.publicKey.armor())
 const fingerprint = pair.publicKey.getFingerprint().toUpperCase()
+const stamp: CvStamp = {
+  commit: "0123456789abcdef0123456789abcdef01234567",
+  committedAt: 1_700_000_000,
+  dirty: false,
+}
 
 const roots: string[] = []
 
@@ -68,11 +74,15 @@ function fixture(overrides: Partial<SignCvDeps> = {}) {
   roots.push(root)
   mkdirSync(join(root, "public"))
   writeFileSync(join(root, "public/fiona.asc"), publicKey)
-  writeFileSync(join(root, "public/cv.pdf"), pdf)
+  const pdfPath = join(root, "public/cv.pdf")
   const cardQueries: string[] = []
   const signed: Uint8Array[] = []
   const deps: SignCvDeps = {
     root,
+    buildCv: () => {
+      writeFileSync(pdfPath, pdf)
+      return Promise.resolve({ pdf, stamp })
+    },
     loadSigningContext: () =>
       Promise.resolve({
         root,
@@ -95,12 +105,11 @@ function fixture(overrides: Partial<SignCvDeps> = {}) {
     ...overrides,
   }
   const options = {
-    pdfPath: join(root, "public/cv.pdf"),
     signaturePath: join(root, "public/cv.pdf.asc"),
     publicKeyPath: join(root, "public/fiona.asc"),
     dryRun: false,
   }
-  return { root, deps, options, cardQueries, signed }
+  return { root, deps, options, pdfPath, cardQueries, signed }
 }
 
 describe("signCv", () => {
@@ -121,16 +130,17 @@ describe("signCv", () => {
     expect(output).toContain(`Fingerprint ${fingerprint}`)
   })
 
-  it("prints the file, size, SHA-512 and signer without touching the card on a dry run", async () => {
+  it("prints the file, size, SHA-512, stamp commit and signer without touching the card on a dry run", async () => {
     const { deps, options, cardQueries, signed } = fixture()
 
     const output = await signCv({ ...options, dryRun: true }, deps)
 
     expect(output).toBe(
       [
-        `File    ${options.pdfPath}`,
+        "File    public/cv.pdf",
         `Size    ${String(pdf.length)} bytes`,
         `SHA-512 ${createHash("sha512").update(pdf).digest("hex")}`,
+        `Commit  ${stamp.commit}`,
         `Signer  ${fingerprint}`,
         "",
       ].join("\n")
@@ -140,11 +150,28 @@ describe("signCv", () => {
     expect(existsSync(options.signaturePath)).toBe(false)
   })
 
-  it("refuses a missing PDF before card access", async () => {
-    const { deps, options, cardQueries } = fixture()
-    rmSync(options.pdfPath)
+  it.each([true, false])(
+    "refuses a cv/ with uncommitted changes before card access, dry run %s",
+    async (dryRun) => {
+      const { deps, options, cardQueries } = fixture({
+        buildCv: () =>
+          Promise.resolve({ pdf, stamp: { ...stamp, dirty: true } }),
+      })
 
-    await expect(signCv(options, deps)).rejects.toThrow(/does not exist/u)
+      await expect(signCv({ ...options, dryRun }, deps)).rejects.toThrow(
+        /cv\/ has uncommitted changes/u
+      )
+      expect(cardQueries).toEqual([])
+      expect(existsSync(options.signaturePath)).toBe(false)
+    }
+  )
+
+  it("stops at a failed build before card access", async () => {
+    const { deps, options, cardQueries } = fixture({
+      buildCv: () => Promise.reject(new Error("typst compile failed")),
+    })
+
+    await expect(signCv(options, deps)).rejects.toThrow("typst compile failed")
     expect(cardQueries).toEqual([])
   })
 
@@ -216,13 +243,13 @@ describe("signCv", () => {
 
   it("writes nothing when the PDF changes while it is signing", async () => {
     let pdfPath = ""
-    const { deps, options } = fixture({
+    const { deps, options, ...paths } = fixture({
       detachSignWithCard: (data) => {
         writeFileSync(pdfPath, "replaced")
         return detached(data)
       },
     })
-    pdfPath = options.pdfPath
+    pdfPath = paths.pdfPath
 
     await expect(signCv(options, deps)).rejects.toThrow(
       /cv\.pdf changed while this run was signing/u

@@ -1183,7 +1183,7 @@ describe("cvSignatureFailures", () => {
   }
 
   const notVerified: unknown = expect.stringMatching(
-    /^public\/cv\.pdf\.asc is not a detached signature over public\/cv\.pdf by public\/fiona\.asc: /
+    /^public\/cv\.pdf\.asc is not a detached signature over public\/cv\.pdf by public\/fiona\.asc; the owner signs each CV build with `bun run cv sign`: /
   )
 
   it("accepts a SHA-512 binary signature over the exact bytes by the published key", async () => {
@@ -1197,7 +1197,7 @@ describe("cvSignatureFailures", () => {
     unlinkSync(join(dir, source))
 
     expect(await cvSignatureFailures(dir)).toEqual([
-      "public/cv.pdf.asc is missing: the owner signs public/cv.pdf with `bun run cv sign`",
+      "public/cv.pdf.asc is missing: the owner signs each CV build with `bun run cv sign`",
     ])
   })
 
@@ -1213,6 +1213,19 @@ describe("cvSignatureFailures", () => {
     )
 
     expect(await cvSignatureFailures(dir)).toEqual([armorFailure(source, 2)])
+  })
+
+  it("checks the copy in another site directory, naming its paths", async () => {
+    const { dir } = await signedCv()
+    cpSync(join(dir, "public"), join(dir, "out"), { recursive: true })
+    writeFileSync(join(dir, "out/cv.pdf"), Buffer.concat([pdf, pdf]))
+
+    expect(await cvSignatureFailures(dir)).toEqual([])
+    expect(await cvSignatureFailures(dir, "out")).toEqual([
+      expect.stringMatching(
+        /^out\/cv\.pdf\.asc is not a detached signature over out\/cv\.pdf by out\/fiona\.asc; /
+      ),
+    ])
   })
 
   it("rejects a signature over other bytes", async () => {
@@ -1266,7 +1279,10 @@ describe("cvSignatureFailures", () => {
   })
 
   it.each([
-    ["public/cv.pdf", /^public\/cv\.pdf is not readable: /],
+    [
+      "public/cv.pdf",
+      /^public\/cv\.pdf is not readable; `bun run build` builds it: /,
+    ],
     [
       "public/fiona.asc",
       /^public\/cv\.pdf\.asc not verified: public\/fiona\.asc is not readable: /,
@@ -1284,7 +1300,7 @@ describe("cvSignatureFailures", () => {
     const dir = withPublishedHistory(fixtureRoot())
 
     expect(await ascFailures({ root: dir, canary, anchorDir })).toEqual([
-      "public/cv.pdf.asc is missing: the owner signs public/cv.pdf with `bun run cv sign`",
+      "public/cv.pdf.asc is missing: the owner signs each CV build with `bun run cv sign`",
     ])
   })
 })

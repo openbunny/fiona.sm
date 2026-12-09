@@ -107,7 +107,8 @@ including `issuewild ";"`. For a full zone with Universal SSL, Cloudflare
 wildcard issuance included, so `issuewild ";"` is not the only wildcard policy
 entry. On 2026-12-04 `cf dns records list` and `dig` against
 `jerome.ns.cloudflare.com`, 1.1.1.1 and 8.8.8.8 agreed on every one of these
-records. DNS answers do not show that mail is delivered; inbound and outbound
+records; on 2026-12-09 the DNS-over-HTTPS answers of 8.8.8.8
+still matched `dnsconfig.js`. DNS answers do not show that mail is delivered; inbound and outbound
 delivery through Proton has not been tested since the zone moved to Cloudflare
 ([open owner checks](#open-owner-checks)).
 
@@ -122,8 +123,11 @@ cannot form a validated chain
 ### Zone settings
 
 The owner applied these settings on 2026-12-04, and turned off Network Error
-Logging and Speed Brain on 2026-12-07; on 2026-12-07 `/`, `/blog` and `/canary`
-returned no `NEL`, `Report-To` or `Speculation-Rules` header.
+Logging and Speed Brain on 2026-12-07. On 2026-12-09 `/`, `/blog`, `/canary`
+and `/cv` returned no `NEL`, `Report-To` or `Speculation-Rules` header;
+`http://fiona.sm/` and `https://www.fiona.sm/` answered `301` to
+`https://fiona.sm/`; the origin negotiated TLS 1.3 and 1.2, refused TLS 1.1,
+and advertised `h3`.
 
 | State | Setting                                                                                                                                                                                                                                                                               | Reason                                                                                                                      |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |

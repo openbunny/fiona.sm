@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-expected="$(sha256sum public/cv.pdf | cut -d ' ' -f1)"
-expected_signature="$(sha256sum public/cv.pdf.asc | cut -d ' ' -f1)"
+expected="$(sha256sum out/cv.pdf | cut -d ' ' -f1)"
+expected_signature="$(sha256sum out/cv.pdf.asc | cut -d ' ' -f1)"
 verified=false
 for attempt in $(seq 1 36); do
   if curl -fsS --max-time 20 -H 'Cache-Control: no-cache' -D "$RUNNER_TEMP/direct.headers" -o "$RUNNER_TEMP/direct.pdf" "https://fiona.sm/cv.pdf?commit=$GITHUB_SHA&attempt=$attempt" &&

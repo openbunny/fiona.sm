@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto"
+import { join } from "node:path"
 
 import { canonicalArmor, verifiedDetachedSignature } from "@/lib/openpgp-armor"
+import { buildCv, cvPdfPath } from "@/lib/publish/cv-build"
 import { maxArtifactBytes, readRegularFile } from "@/lib/pqc/site"
 import {
   cardSigningDeps,
@@ -11,7 +13,6 @@ import {
 import { detachSignWithCard, type Logger } from "@/lib/renew/gpg-card"
 
 export type SignCvOptions = {
-  readonly pdfPath: string
   readonly signaturePath: string
   readonly publicKeyPath: string
   readonly signingSubkey?: string | undefined
@@ -20,12 +21,14 @@ export type SignCvOptions = {
 }
 
 export type SignCvDeps = CardSigningDeps & {
+  readonly buildCv: typeof buildCv
   readonly detachSignWithCard: typeof detachSignWithCard
   readonly verifiedDetachedSignature: typeof verifiedDetachedSignature
 }
 
 const productionDeps: SignCvDeps = {
   ...cardSigningDeps,
+  buildCv,
   detachSignWithCard,
   verifiedDetachedSignature,
 }
@@ -45,12 +48,21 @@ export async function signCv(
 ): Promise<string> {
   const selection = { signingSubkey: options.signingSubkey }
   const initial = await deps.loadSigningContext(deps.root, selection)
-  const pdf = await readPdf(options.pdfPath)
+  const { pdf, stamp } = await deps.buildCv(deps.root)
+  if (stamp.dirty) {
+    throw new Error(
+      [
+        "cv/ has uncommitted changes, so the PDF carries a -dirty stamp that no deploy build reproduces.",
+        "  Commit cv/ and re-run cv sign; the card has not been asked to sign anything.",
+      ].join("\n")
+    )
+  }
   const digest = sha512Hex(pdf)
   const subject = [
-    `File    ${options.pdfPath}`,
+    `File    ${cvPdfPath}`,
     `Size    ${String(pdf.length)} bytes`,
     `SHA-512 ${digest}`,
+    `Commit  ${stamp.commit}`,
   ]
   if (options.dryRun) {
     return [...subject, `Signer  ${initial.selected}`, ""].join("\n")
@@ -66,12 +78,7 @@ export async function signCv(
         selection,
         logger: log,
         sign: async (key) => {
-          const signed = await deps.detachSignWithCard(
-            pdf,
-            key,
-            options.pdfPath,
-            log
-          )
+          const signed = await deps.detachSignWithCard(pdf, key, cvPdfPath, log)
           if ((await canonicalArmor(signed)) !== signed) {
             throw new Error(
               [
@@ -85,10 +92,10 @@ export async function signCv(
         verify: (signed, publicKey) =>
           deps.verifiedDetachedSignature(pdf, signed, publicKey),
         beforeWrite: async () => {
-          if (sha512Hex(await readPdf(options.pdfPath)) !== digest) {
+          if (sha512Hex(await readPdf(join(deps.root, cvPdfPath))) !== digest) {
             throw new Error(
               [
-                `${options.pdfPath} changed while this run was signing.`,
+                `${cvPdfPath} changed while this run was signing.`,
                 "  Nothing was written; re-run cv sign.",
               ].join("\n")
             )

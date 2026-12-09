@@ -68,7 +68,6 @@ export default defineConfig([
     ".next/**",
     "out/**",
     ".wrangler/**",
-    "build/**",
     "dist/**",
     "coverage/**",
     "playwright-report/**",

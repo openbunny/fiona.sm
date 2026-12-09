@@ -336,7 +336,8 @@
                 pkgs.taplo
                 pkgs.lychee
               ]
-              ++ sourceGateTools pkgs;
+              ++ sourceGateTools pkgs
+              ++ cvTools pkgs;
             browser =
               bun
               ++ core
@@ -357,6 +358,7 @@
               bun
               ++ core
               ++ crypto
+              ++ cvTools pkgs
               ++ [
                 pkgs.git
                 pkgs.curl

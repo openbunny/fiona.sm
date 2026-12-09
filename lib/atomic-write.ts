@@ -13,13 +13,13 @@ export async function syncParentDirectory(path: string): Promise<void> {
 
 export async function writeFileAtomically(
   path: string,
-  data: string
+  data: string | Uint8Array
 ): Promise<void> {
   const staged = `${path}.${randomUUID()}.tmp`
   const handle = await open(staged, "wx", 0o600)
   try {
     try {
-      await handle.writeFile(data, "utf8")
+      await handle.writeFile(data)
       await handle.sync()
     } finally {
       await handle.close()

@@ -19,8 +19,8 @@ stop an agent.
 - Never weaken a gate to get to green (§6).
 - An exception to the CSP is a reviewed security change to `cspDirectives`,
   never a workaround in a component (§5).
-- CV content changes only on the owner's request, and `build/cv.pdf`
-  replaces `public/cv.pdf` only when the owner says so (§13).
+- CV content changes only on the owner's request, and only the owner signs
+  the PDF the build compiles from it (§13).
 
 ## 1. Lowercase
 
@@ -191,9 +191,10 @@ clearsign-verify and its signed fields to equal, as a whole, what
 `buildSecurityTxt` (`lib/publish/security-txt.ts`) produces from those
 values, so a change to the builder or to any value it reads needs a
 re-signed `security.txt`. It requires `public/cv.pdf.asc` to be a binary
-detached signature over the exact bytes of `public/cv.pdf` that verifies
-against `public/fiona.asc` and uses SHA-512 (`cvSignatureFailures`), so a
-replaced PDF needs a new signature (§13). Every armored file the gate reads,
+detached signature over the exact bytes of `public/cv.pdf`, which
+`bun run build:cv` compiles from `cv/` before it, that verifies against
+`public/fiona.asc` and uses SHA-512 (`cvSignatureFailures`), so a change to
+`cv/` needs a new signature (§13). Every armored file the gate reads,
 `public/posts.asc` included, must also equal the armor gpg itself writes for
 the same packets (`canonicalArmor` in `lib/openpgp-armor.ts`), so an added
 armor header, a needless dash escape, a trailing space or a CR, none of which
@@ -642,15 +643,21 @@ The CV (§13) is exempt: it follows resume conventions.
 `cv/` holds the CV's only Typst source; the copy in the private resume
 repository is frozen. `cv/cv.typ` is the CV, `cv/identity.typ` the name,
 contacts and correspondence fingerprint, `cv/template.typ` the layout and
-`cv/dates.typ` the date arithmetic the template uses. `just cv` compiles
-`cv/cv.typ` with Typst 0.15.1 (`flake.nix` asserts the version) at the
-checked-out commit's time, stamps the short commit in the footer, fails on
-any compiler warning, on a link annotation (`scripts/check-pdf-links.ts`)
-and on a veraPDF failure for PDF/A-2a or PDF/UA-1, and writes
-`build/cv.pdf`. The owner copies it to `public/cv.pdf` and signs it with
-`bun run cv sign` (`lib/publish/cv-sign.ts`), which writes
-`public/cv.pdf.asc` ([CV PDF publication](docs/deployment.md#cv-pdf-publication));
-an agent stops at `bun run cv sign --dry-run`, which does not read the card.
+`cv/dates.typ` the date arithmetic the template uses. `bun run build:cv`
+(`buildCv` in `lib/publish/cv-build.ts`), which `bun run build`,
+`bun run build:cloudflare` and `just cv` run, compiles `cv/cv.typ` with
+Typst 0.15.1 (`flake.nix` asserts the version) into `public/cv.pdf`, which
+Git ignores. It stamps the footer with the first 12 hex digits of the last
+commit that changed `cv/`, suffixed `-dirty` while `cv/` has uncommitted
+changes, and sets `SOURCE_DATE_EPOCH` to that commit's committer time, so
+the bytes depend on `cv/` alone and match on macOS and Linux. It refuses a
+shallow clone, which cannot identify that commit, and fails on any compiler
+warning, on a link annotation and on a veraPDF failure for PDF/A-2a or
+PDF/UA-1. Only `public/cv.pdf.asc` is committed: after each commit that
+changes `cv/`, the owner signs the new build with `bun run cv sign`
+(`lib/publish/cv-sign.ts`), which builds the PDF itself and refuses a dirty
+`cv/` ([CV PDF publication](docs/deployment.md#cv-pdf-publication)); an
+agent stops at `bun run cv sign --dry-run`, which does not read the card.
 
 §1, §2 and §12 do not apply to `cv/`: it uses sentence case and the full
 name. `cv/words.txt` is its spelling dictionary, applied to `cv/**` only.
@@ -662,7 +669,7 @@ Typst files carry no comments (`typst-comment-not-kept` in
   a question for the owner, never an inference; an entry removed in Git
   history was removed by the owner, so ask before restoring it.
 - Keep the CV on one page, black and white, with no clickable links; the
-  template asserts the page limit and `just cv` the absence of links.
+  template asserts the page limit and the build the absence of links.
 - Verify a template change by rendering: run `just cv` and inspect the
   page.
 

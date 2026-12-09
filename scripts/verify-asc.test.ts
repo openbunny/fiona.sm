@@ -21,18 +21,6 @@ const verify = (cwd: string) =>
 
 describe("scripts/verify-asc.ts", () => {
   it(
-    "exits 0 silently on the published tree",
-    async () => {
-      const result = await verify(root)
-
-      expect(result.stderr).toBe("")
-      expect(result.stdout).toBe("")
-      expect(result.exitCode).toBe(0)
-    },
-    timeout
-  )
-
-  it(
     "exits 1 and prints each failure on stderr for the tree it runs in",
     async () => {
       const dir = mkdtempSync(join(tmpdir(), "verify-asc-"))
@@ -55,7 +43,7 @@ describe("scripts/verify-asc.ts", () => {
       expect(result.stderr).toBe(
         [
           "public/canary/notes.txt is neither a dated statement nor its key archive",
-          "public/cv.pdf.asc is missing: the owner signs public/cv.pdf with `bun run cv sign`",
+          "public/cv.pdf.asc is missing: the owner signs each CV build with `bun run cv sign`",
         ].join("\n")
       )
     },

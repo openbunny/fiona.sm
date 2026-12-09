@@ -68,7 +68,7 @@ with the commands above in the same session.
 | Ruleset `main writers`   | Id 29058398, the only ruleset on the repository: target `~DEFAULT_BRANCH`, enforcement `active`, one `update` rule, bypass `RepositoryRole` 5 (admin) `always`; the payload is setting 1 of [trust root](#trust-root)                           |
 | `production` environment | `deployment_branch_policy` with `custom_branch_policies: true` and `protected_branches: false`; one branch policy, `main` (id 69483580); no required reviewer and no wait timer. `can_admins_bypass` read back `true`, kept by decision         |
 | Blacksmith               | The Blacksmith GitHub App is installed on the `openbunny` organization with access to this repository, which every CI job needs ([deployment](../deployment.md#github-ci-deploys-production)); Blacksmith's branch-protected caches are enabled |
-| Resume publication       | The owner builds, signs and commits the CV; the resume repository's publisher cannot sign `public/cv.pdf.asc` and lands no CV ([CV PDF publication](../deployment.md#cv-pdf-publication))                                                       |
+| Resume publication       | The build compiles the CV from `cv/`; the owner signs each build and commits `public/cv.pdf.asc`, which the resume repository's publisher cannot sign, so it lands no CV ([CV PDF publication](../deployment.md#cv-pdf-publication))            |
 | Renovate                 | Opens one pull request per update and merges nothing (`renovate.json`); the owner lands each update as a signed commit                                                                                                                          |
 
 ## Decisions

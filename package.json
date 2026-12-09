@@ -16,10 +16,12 @@
     "safari 16.4"
   ],
   "scripts": {
-    "dev": "bash scripts/dev-server.sh",
-    "build": "bun run export-privacy public && next build && bun run scripts/inject-csp-meta.ts && bun run scripts/copy-pdf-worker.ts && bun run export-privacy out",
+    "dev": "bun run build:cv && bash scripts/dev-server.sh",
+    "build": "bun run build:cv && bun run build:site",
+    "build:cv": "bun run scripts/build-cv.ts",
+    "build:site": "bun run export-privacy public && next build && bun run scripts/inject-csp-meta.ts && bun run scripts/copy-pdf-worker.ts && bun run export-privacy out",
     "start": "wrangler dev --local",
-    "build:cloudflare": "bun run verify-asc && bun run build && bun run scripts/build-cloudflare-headers.ts && bun run manifest verify --build-output out/blog --article-text-dir out/posts --manifest out/posts.asc --public-key out/fiona.asc && bun run pqc gate --site out",
+    "build:cloudflare": "bun run build:cv && bun run verify-asc && bun run build:site && bun run scripts/build-cloudflare-headers.ts && bun run manifest verify --build-output out/blog --article-text-dir out/posts --manifest out/posts.asc --public-key out/fiona.asc && bun run pqc gate --site out",
     "deploy": "bun run build:cloudflare && wrangler deploy",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc --noEmit",
