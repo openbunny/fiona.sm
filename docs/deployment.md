@@ -82,9 +82,9 @@ Only the owner publishes a CV. `verify-asc` refuses a deploy whose
 `public/cv.pdf.asc` does not sign the exact bytes the build compiled
 ([AGENTS.md §4](../AGENTS.md#4-the-canary-must-verify-or-the-build-must-fail)),
 so a commit that changes `cv/` needs a new signature before it deploys.
-`signature` refuses every unsigned commit that changes a file, and the
-resume repository's publisher can produce neither the signature nor an
-owner-signed commit, so it cannot land a CV.
+`signature` refuses every unsigned commit that changes a file. The resume
+repository's publisher was retired on 9 December 2026
+([GitHub settings](security/GITHUB_SETTINGS.md#applied-settings)).
 
 1. Commit the change to `cv/`. Build the PDF and review the file, size,
    SHA-512 and stamp commit that `cv sign` would sign. The dry run does not

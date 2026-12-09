@@ -90,7 +90,10 @@ The account has no `workers.dev` subdomain and no preview deployment, so a
 change is tested with local Wrangler (`bun run start`) before CI deploys it.
 Deployment uses one Cloudflare API token, the `production` environment's
 `CLOUDFLARE_API_TOKEN`
-([deployment](deployment.md#github-ci-deploys-production)). On 2026-12-09
+([deployment](deployment.md#github-ci-deploys-production)); on 2026-12-09
+the owner confirmed under **My Profile**, **API Tokens** that it is the
+account's only token, the migration, Workers Builds and dashboard-assistant
+tokens having been deleted. On 2026-12-09
 `curl -sI https://fiona.sm/` returned one `Cache-Control` and one `Link`
 header, so no default `_headers` rule repeats the `/` rule's values, and
 `fiona-sm.vercel.app`, the former Vercel host, answered `404` with
@@ -108,9 +111,9 @@ wildcard issuance included, so `issuewild ";"` is not the only wildcard policy
 entry. On 2026-12-04 `cf dns records list` and `dig` against
 `jerome.ns.cloudflare.com`, 1.1.1.1 and 8.8.8.8 agreed on every one of these
 records; on 2026-12-09 the DNS-over-HTTPS answers of 8.8.8.8
-still matched `dnsconfig.js`. DNS answers do not show that mail is delivered; inbound and outbound
-delivery through Proton has not been tested since the zone moved to Cloudflare
-([open owner checks](#open-owner-checks)).
+still matched `dnsconfig.js`. On 2026-12-09 the owner confirmed delivery in
+both directions: a message from a non-Proton address to `mail@fiona.sm`
+arrived in Proton, and the reply from Proton arrived at the sender.
 
 DNSSEC is off, and `fiona.sm` has no DS record at 101domain. The root zone
 publishes no DS record for `.sm` and the `.sm` nameservers return no DNSKEY
@@ -160,17 +163,3 @@ On the Free plan it
 [allows no per-page rules](https://developers.cloudflare.com/web-analytics/limits/#rules-limits),
 so it covers every HTML page, and it
 [excludes EU traffic by default](https://developers.cloudflare.com/speed/observatory/rum-beacon/#rum-excluding-eeaeu). `/privacy` describes this behavior.
-
-### Open owner checks
-
-An agent holds no Cloudflare or Proton credential and cannot verify these:
-
-- Under **My Profile**, **API Tokens**, the migration token, the Workers
-  Builds token and the two dashboard-assistant tokens are deleted, leaving
-  the deploy token that `CLOUDFLARE_API_TOKEN` holds.
-- A message from a non-Proton address to `mail@fiona.sm` arrives in Proton,
-  and a reply from Proton arrives at the sender.
-
-Revoking the credential that pushed the resume workflow's earlier commits is
-a GitHub owner action
-([GitHub settings](security/GITHUB_SETTINGS.md#open-owner-action)).

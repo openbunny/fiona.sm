@@ -63,13 +63,13 @@ gh api repos/openbunny/fiona.sm/collaborators --jq '.[] | [.login, .role_name]'
 The owner applied the first two rows on 8 December 2026 and read them back
 with the commands above in the same session.
 
-| Setting                  | Value                                                                                                                                                                                                                                           |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ruleset `main writers`   | Id 29058398, the only ruleset on the repository: target `~DEFAULT_BRANCH`, enforcement `active`, one `update` rule, bypass `RepositoryRole` 5 (admin) `always`; the payload is setting 1 of [trust root](#trust-root)                           |
-| `production` environment | `deployment_branch_policy` with `custom_branch_policies: true` and `protected_branches: false`; one branch policy, `main` (id 69483580); no required reviewer and no wait timer. `can_admins_bypass` read back `true`, kept by decision         |
-| Blacksmith               | The Blacksmith GitHub App is installed on the `openbunny` organization with access to this repository, which every CI job needs ([deployment](../deployment.md#github-ci-deploys-production)); Blacksmith's branch-protected caches are enabled |
-| Resume publication       | The build compiles the CV from `cv/`; the owner signs each build and commits `public/cv.pdf.asc`, which the resume repository's publisher cannot sign, so it lands no CV ([CV PDF publication](../deployment.md#cv-pdf-publication))            |
-| Renovate                 | Opens one pull request per update and merges nothing (`renovate.json`); the owner lands each update as a signed commit                                                                                                                          |
+| Setting                  | Value                                                                                                                                                                                                                                                                             |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ruleset `main writers`   | Id 29058398, the only ruleset on the repository: target `~DEFAULT_BRANCH`, enforcement `active`, one `update` rule, bypass `RepositoryRole` 5 (admin) `always`; the payload is setting 1 of [trust root](#trust-root)                                                             |
+| `production` environment | `deployment_branch_policy` with `custom_branch_policies: true` and `protected_branches: false`; one branch policy, `main` (id 69483580); no required reviewer and no wait timer. `can_admins_bypass` read back `true`, kept by decision                                           |
+| Blacksmith               | The Blacksmith GitHub App is installed on the `openbunny` organization with access to this repository, which every CI job needs ([deployment](../deployment.md#github-ci-deploys-production)); Blacksmith's branch-protected caches are enabled                                   |
+| Resume publication       | Retired 9 December 2026: the resume repository's Publish CV workflow is disabled and `FIONA_SM_PUBLISH_TOKEN` is deleted, as secret and as token; the build compiles the CV from `cv/` and the owner signs each build ([CV PDF publication](../deployment.md#cv-pdf-publication)) |
+| Renovate                 | Opens one pull request per update and merges nothing (`renovate.json`); the owner lands each update as a signed commit                                                                                                                                                            |
 
 ## Decisions
 
@@ -110,7 +110,7 @@ Read with `git cat-file` on 6 December 2026:
   `lib/publish/email-signature.ts` and its test rather than `public/cv.pdf`
   (`git log --name-only`). Whatever pushed them could write workflow files,
   which a `GITHUB_TOKEN` cannot. The credential's type and scope were not
-  read.
+  read; the owner reported it revoked on 9 December 2026.
 
 ## Check names
 
@@ -141,12 +141,9 @@ and a rebase merge adds commits "without commit signature verification"
 ([about commit signature verification](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification)),
 so `signature` refuses the resulting head.
 
-**Renovate and resume publication.** Both open pull requests, and under
-`main writers` neither can update `main`. The owner lands each Renovate
-update by the owner path above, as one commit the owner signs. A CV from the
-resume repository's publisher cannot land: it carries no
-`public/cv.pdf.asc` by the owner's key, so `verify-asc` refuses it
-([CV PDF publication](../deployment.md#cv-pdf-publication)).
+**Renovate.** It opens pull requests, and under `main writers` it cannot
+update `main`. The owner lands each update by the owner path above, as one
+commit the owner signs.
 
 ## Merge settings
 
@@ -292,7 +289,7 @@ are not.
 
 1. Restrict updates to `main` to the owner. A ruleset with the `update` rule
    and the owner's role as the only bypass actor refuses every other push
-   and merge to `main`, Renovate's and the resume publisher's included.
+   and merge to `main`, Renovate's included.
    `RepositoryRole` 5 is the repository's admin role; the collaborators
    check confirms that only the owner holds it.
 
@@ -357,16 +354,6 @@ are not.
    [production environment](#production-environment). Every deploy then
    waits for the owner in the Actions interface. This reverses the owner's
    choice of no reviewer.
-
-## Open owner action
-
-Find the credential that pushed `bac687e` and `a551e81`
-([commit evidence](#commit-evidence)) among the resume repository's Actions
-secrets, this repository's deploy keys and GitHub Apps, and the owner
-account's personal access tokens, then revoke it. If the publisher still
-opens its pull requests with it, replace it first with a credential limited
-to this repository's contents and pull requests, without the workflows
-permission.
 
 ## Unresolved
 
