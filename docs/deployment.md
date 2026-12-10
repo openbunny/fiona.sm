@@ -68,7 +68,7 @@ The end-to-end suite asserts these headers against local Wrangler, and `verify` 
 
 [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/get-started/) injects its beacon at the edge; the export contains no analytics script tag. The production CSP permits only Cloudflare's beacon path, `https://static.cloudflareinsights.com/beacon.min.js/`, under which the injected script's versioned URL lies; beacon reports use the same-origin `/cdn-cgi/rum` endpoint. Local Wrangler does not inject it, so the script, its integrity attribute and the reporting request exist only on the public site.
 
-The canonical address is `https://fiona.sm`; `www.fiona.sm` redirects to it. The Worker custom domain is declared in `wrangler.jsonc`, which keeps `workers_dev` and `preview_urls` disabled. The page footer shows the checked-out commit, or `COMMIT_SHA` when set.
+The canonical address is `https://fiona.sm`; `www.fiona.sm` redirects to it. The Worker custom domain is declared in `wrangler.jsonc`, which keeps `workers_dev` and `preview_urls` disabled. The page footer shows the checked-out commit, or `COMMIT_SHA` when set, linked to that commit on GitHub (`commitUrl` in `lib/site/commit-hash.ts`).
 
 ### CV PDF publication
 

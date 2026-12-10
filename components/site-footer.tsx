@@ -3,7 +3,7 @@ import type { ReactElement } from "react"
 import Link from "next/link"
 
 import { MailLink } from "@/components/mail-link"
-import { commitHash } from "@/lib/site/commit-hash"
+import { commitHash, commitUrl } from "@/lib/site/commit-hash"
 import { linkLabel } from "@/lib/site/navigation"
 
 export function SiteFooter(): ReactElement {
@@ -17,10 +17,13 @@ export function SiteFooter(): ReactElement {
       >
         {linkLabel("/privacy")}
       </Link>
-      <span className="font-mono text-[0.72rem] text-muted">
-        <span className="sr-only">{`build ${hash}`}</span>
+      <a
+        href={commitUrl()}
+        className="font-mono text-[0.72rem] text-muted underline-offset-4 hover:text-foreground hover:underline"
+      >
+        <span className="sr-only">{`build ${hash} on github`}</span>
         <span aria-hidden="true">{hash}</span>
-      </span>
+      </a>
       <MailLink className="font-mono text-[0.72rem]" />
     </footer>
   )

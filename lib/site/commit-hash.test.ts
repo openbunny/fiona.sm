@@ -3,10 +3,20 @@ import { execFileSync } from "node:child_process"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { executablePath } from "@/lib/executable-path"
-import { commitHash } from "@/lib/site/commit-hash"
+import { commitHash, commitUrl } from "@/lib/site/commit-hash"
 
 afterEach(() => {
   vi.unstubAllEnvs()
+})
+
+describe("commitUrl", () => {
+  it("names the full commit on the source repository", () => {
+    vi.stubEnv("COMMIT_SHA", "1234567890abcdef1234567890abcdef12345678")
+
+    expect(commitUrl()).toBe(
+      "https://github.com/openbunny/fiona.sm/commit/1234567890abcdef1234567890abcdef12345678"
+    )
+  })
 })
 
 describe("commitHash", () => {

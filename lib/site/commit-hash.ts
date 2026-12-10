@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process"
 
 import { executablePath } from "@/lib/executable-path"
+import { sourceRepository } from "@/lib/site/site-constants"
 
 const shaPattern = /^[0-9a-f]{40}$/i
 
@@ -42,4 +43,8 @@ export function deployedCommitSha(): string {
 
 export function commitHash(): string {
   return deployedCommitSha().slice(0, 7)
+}
+
+export function commitUrl(): string {
+  return `${sourceRepository}/commit/${deployedCommitSha()}`
 }
