@@ -258,12 +258,12 @@
         pkgs:
         let
           inherit (pkgs.stdenv.hostPlatform) system isDarwin;
-          version = "159.0.8154.6";
+          version = "160.0.8195.19";
           platform = if isDarwin then "mac-arm64" else "linux64";
           hash =
             {
-              aarch64-darwin = "sha256-sI576vAqGeLuXtaVX5w4U6uRds1btXuoevu4Lp+BzCk=";
-              x86_64-linux = "sha256-d6ZEL9PIrNO++eEGf8JvXvRkJ30i8OjLWNw+QHej5Fg=";
+              aarch64-darwin = "sha256-s9P2eTBRZN4VFBrm1H7ndoSuryffGDheDlEWAeOMo9o=";
+              x86_64-linux = "sha256-CAmSi32J//X7sPE1r9k7lQvo1CYGMe2oP5q3vaI+Xis=";
             }
             .${system};
           src = pkgs.fetchurl {
@@ -283,7 +283,7 @@
               };
         in
         pkgs.linkFarm "fiona-playwright-browsers" {
-          chromium_headless_shell-1255 = shell;
+          chromium_headless_shell-1259 = shell;
         };
 
       developmentTools =
