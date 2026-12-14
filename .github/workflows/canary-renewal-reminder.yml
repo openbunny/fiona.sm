@@ -27,6 +27,7 @@ jobs:
           extra_nix_config: |
             http-connections = 64
             max-substitution-jobs = 32
-      # No install step: the script imports no package, reads the pinned policy
-      # as plain JSON, and bun resolves the tsconfig "@/*" path itself.
+      # lib/pqc/anchor.ts parses the pinned policy with zod, so the lockfile's
+      # packages must be installed; bun resolves the tsconfig "@/*" path itself.
+      - run: nix run .#bun -- install --frozen-lockfile --ignore-scripts
       - run: nix run .#bun -- run scripts/canary-renewal-check.ts
