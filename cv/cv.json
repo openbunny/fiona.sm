@@ -1,0 +1,163 @@
+{
+  "name": "Fiona Pesch",
+  "headline": "Principal Software Engineer",
+  "description": "Principal software engineer. Kubernetes services on AWS, acquisition due diligence and integration, an ERP rewrite, live trading systems, and agent infrastructure.",
+  "pgp": "4820FA938BA2573DE08E4FAD45B4B5460D72A034",
+  "contact": {
+    "email": "mail@fiona.sm",
+    "phone": "+46 76-966 28 03",
+    "linkedin": {
+      "url": "https://www.linkedin.com/in/fionapesch/",
+      "label": "linkedin.com/in/fionapesch"
+    },
+    "languages": "German (native), English (C2)"
+  },
+  "tools": [
+    "Go",
+    "Rust",
+    "OCaml",
+    "TypeScript",
+    "AWS",
+    "Kubernetes",
+    "Docker",
+    "Terraform",
+    "Nix",
+    "GitHub Actions",
+    "gRPC",
+    "PostgreSQL",
+    "RabbitMQ"
+  ],
+  "topics": [
+    "Trading systems",
+    "risk management",
+    "threat modeling",
+    "agentic development"
+  ],
+  "summary": {
+    "title": "Summary",
+    "text": "8 years 6 months in production systems. Most recently, principal software engineer at a listed German software group: Kubernetes services on AWS, acquisition due diligence and integration, and an ERP rewrite led as product owner. Outside work I build crypto trading systems and agentic development infrastructure."
+  },
+  "experience": {
+    "title": "Work experience",
+    "employers": [
+      {
+        "name": "The Platform Group",
+        "location": "Remote, Germany",
+        "dates": { "start": "2023-04", "end": "2026-10" },
+        "note": "The Platform Group AG until 15 Dec 2025; The Platform Group SE & Co. KGaA thereafter. Listed, ticker TPG.",
+        "roles": [
+          {
+            "title": "Principal Software Engineer",
+            "dates": { "start": "2025-03", "end": "2026-10" },
+            "bullets": [
+              "Technical due diligence on acquisitions with the CTO, CPO and CEO, then integration or replacement of acquired platforms, productivity improvements and cost reduction",
+              "Architecture and production operation of Go and Rust ConnectRPC microservices on AWS and Kubernetes with PostgreSQL, MySQL, MongoDB, Redis and RabbitMQ; Terraform and OpenTofu IaC across AWS, Azure and GitHub; GitHub Actions CI/CD, CloudWatch and ELK; year-round on-call",
+              "Security assessments of operations, codebases and partner API integrations across the group, technology research and development, and mentored 15 developers"
+            ]
+          },
+          {
+            "title": "Software Engineer & Product Owner",
+            "dates": { "start": "2024-04", "end": "2025-02" },
+            "bullets": [
+              "Product owner of the group ERP rewrite with a team of 10 developers: technical architecture and technology planning",
+              "Defined Go and Rust as the service languages and wrote the Go and Symfony service templates",
+              "ConnectRPC services in Go and Rust: document generation, authentication, authorization, data transformation and transfer"
+            ]
+          },
+          {
+            "title": "Software Engineer",
+            "dates": { "start": "2023-04", "end": "2024-03" },
+            "bullets": [
+              "Expanded and maintained the system landscape keeping millions of records in sync with more than 50 marketplaces, shop systems, carriers, partner ERP, PIM and merchandise systems and channel middleware: PHP, Go and Rust over REST, SOAP and file transfer with RabbitMQ queues",
+              "Migrated engineering workflows from Azure DevOps to GitHub, Jira and Confluence"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Laudert GmbH + Co. KG",
+        "location": "Vreden, Germany",
+        "dates": { "start": "2019-10", "end": "2023-04" },
+        "roles": [
+          {
+            "title": "Software Developer",
+            "bullets": [
+              "Shopware, Oxid and Symfony e-commerce with TypeScript Vue, React and Next.js frontends, Docker and CI/CD",
+              "Taught trainees PHP, TypeScript, Vue, Symfony and Shopware development, architecture and DevOps"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "S.HE Business GmbH",
+        "location": "Ahaus, Germany",
+        "dates": { "start": "2018-04", "end": "2025-09" },
+        "roles": [
+          {
+            "title": "Software Engineer and Systems Administrator",
+            "note": "Full-time through Sep 2019. Part-time Oct 2019 – Sep 2025, concurrent with Laudert and then The Platform Group.",
+            "bullets": [
+              "Healthcare mobile app: Go backend on AWS Lambda, API Gateway and ECS Fargate with a React Native frontend",
+              "Shopware 5 and 6 plugins and webshops; NAS and telephone systems administration"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "projects": {
+    "title": "Projects",
+    "entries": [
+      {
+        "title": "Quantitative trading systems · Family & friends, Limassol, Cyprus",
+        "dates": { "start": "2022-03", "end": null },
+        "bullets": [
+          "Perpetual futures funding-rate arbitrage between decentralized exchanges, traded live by an OCaml execution engine: exact arithmetic, write-ahead order journal, crash recovery, liquidation guards",
+          "Rust market-data platform over about 100 crypto, macro and regulatory sources, including Hyperliquid, dYdX v4, Binance, Bybit and OKX, with a funding-rate arbitrage scanner",
+          "Leakage-safe strategy evaluation: day-partitioned Parquet queried with DuckDB, purged time-series folds with embargo"
+        ]
+      },
+      {
+        "title": "Agent and security infrastructure",
+        "dates": { "label": "2025 – Present" },
+        "spaceAbovePt": 8.95,
+        "bullets": [
+          "MicroVM sandbox for autonomous AI coding agents without host access: prover-checked egress policy, gateway-held credentials, results returned as an exact commit and re-verified offline against a check the agent cannot change",
+          "Agent harness: Nix-declared standards and skills for Claude Code and Codex, deterministic task routing, a crash-safe coordination ledger; headless Mac Studio agent server with key-only LAN SSH and audited root sessions",
+          "Declarative GrapheneOS hardening: Go controller over ADB and fastboot, Kotlin Device Owner app, Ed25519-signed policy envelopes and a threat model; Nix-declared macOS workstation with a gated software-admission policy"
+        ]
+      }
+    ]
+  },
+  "education": {
+    "title": "Education",
+    "entries": [
+      {
+        "title": "B.Sc. Computer Science – Software Systems (not completed)",
+        "org": "Westphalian University of Applied Sciences",
+        "location": "Bocholt, Germany",
+        "dates": { "start": "2019-08", "end": "2024-01" },
+        "bullets": [
+          "Top grade (1.0, German scale) in Cloud Programming, Mobile Applications, Internet Applications and Software Engineering",
+          "Coursework in Kubernetes, Helm and AWS EKS"
+        ]
+      },
+      {
+        "title": "IT Specialist – Application Development",
+        "org": "Chamber of Industry and Commerce (IHK)",
+        "location": "Münster, Germany",
+        "dates": { "start": "2019-08", "end": "2021-06" },
+        "bullets": [
+          "Final project: Symfony middleware between the fuel-card services of several vendors"
+        ]
+      },
+      {
+        "title": "Electrical and Electronics Engineering Diploma",
+        "org": "Occupational College for Technology",
+        "location": "Ahaus, Germany",
+        "dates": { "start": "2017-07", "end": "2019-06" },
+        "bullets": []
+      }
+    ]
+  }
+}

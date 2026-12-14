@@ -48,7 +48,10 @@ you have not seen.
 ## 2. The display name is "fiona"
 
 No surname, no initial, lowercase. `canary.displayName` in
-`lib/canary/canary.ts` carries this and is the value pages render.
+`lib/canary/canary.ts` carries this and is the value pages render. The one
+exception is the heading of `/cv`, which shows the CV's full name from
+`cv/cv.json`, lowercased (§13); the page's structured data still names the
+person `"fiona"`.
 
 `canary.userId` in the same file joins `canary.name`, also `"fiona"`, and
 `canary.email` into `"fiona <mail@fiona.sm>"`, which must equal
@@ -640,10 +643,17 @@ The CV (§13) is exempt: it follows resume conventions.
 
 ## 13. The CV
 
-`cv/` holds the CV's only Typst source; the copy in the private resume
-repository is frozen. `cv/cv.typ` is the CV, `cv/identity.typ` the name,
-contacts and correspondence fingerprint, `cv/template.typ` the layout and
-`cv/dates.typ` the date arithmetic the template uses. `bun run build:cv`
+`cv/` holds the CV's only source; the copy in the private resume repository
+is frozen. `cv/cv.json` holds every fact the CV states: name, contacts,
+correspondence fingerprint, summary, roles, projects and education, in the
+PDF's sentence case. Two renderers read it and add no content of their own:
+`cv/cv.typ` lays it out with `cv/template.typ` and `cv/dates.typ` into the
+PDF, and `app/cv/page.tsx` renders it lowercased at `/cv` through
+`lib/cv/cv-content.ts`, which parses it with a strict schema. A content
+change is an edit to `cv/cv.json` alone; it reaches both, and the PDF needs
+a new signature (below). `tests/unit/cv-content.build-output.test.ts` fails
+when a string from `cv/cv.json` is missing from the built page or the
+built PDF. `bun run build:cv`
 (`buildCv` in `lib/publish/cv-build.ts`), which `bun run build`,
 `bun run build:cloudflare` and `just cv` run, compiles `cv/cv.typ` with
 Typst 0.15.1 (`flake.nix` asserts the version) into `public/cv.pdf`, which

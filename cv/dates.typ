@@ -1,5 +1,43 @@
 #let ym(year, month) = datetime(year: year, month: month, day: 1)
 
+#let _month-names = (
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+)
+
+#let _parse-month(value) = {
+  let (year, month) = value.split("-").map(int)
+  ym(year, month)
+}
+
+#let _month-label(d) = _month-names.at(d.month() - 1) + " " + str(d.year())
+
+#let span(dates) = {
+  if "label" in dates {
+    (label: dates.label, start: none, end: none)
+  } else {
+    let start = _parse-month(dates.start)
+    let end = if dates.end == none { none } else { _parse-month(dates.end) }
+    (
+      label: _month-label(start)
+        + " – "
+        + if end == none { "Present" } else { _month-label(end) },
+      start: start,
+      end: end,
+    )
+  }
+}
+
 #let _interval(start, end) = {
   let index(d) = d.year() * 12 + d.month()
   (index(start), index(if end == none { datetime.today() } else { end }))
