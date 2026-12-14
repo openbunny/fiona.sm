@@ -152,8 +152,8 @@ export default function CvPage(): ReactElement {
             <a className="link" href="mailto:mail@fiona.sm">
               mail@fiona.sm
             </a>
-            <a className="link whitespace-nowrap" href="tel:+46727729346">
-              +46 72-772 93 46
+            <a className="link whitespace-nowrap" href="tel:+46769662803">
+              +46 76-966 28 03
             </a>
             <a className="link" href="https://www.linkedin.com/in/fionapesch/">
               linkedin
