@@ -11,7 +11,7 @@ The numbered sections state these rules; this list collects the ones that
 stop an agent.
 
 - Signing is the owner's: `bun run canary renew` (§4),
-  `bun run manifest sign` (§7), `bun run cv sign` (§13), `just pqc-resign`
+  `bun run manifest sign` (§7), `bun run cv sign` (§13), `just resign-pqc`
   and every post-quantum key generation, signature and
   `bun run pqc ceremony finalize` (§11). An agent produces at most the
   `--dry-run` output of `canary renew`, `manifest sign` or `cv sign`.
@@ -114,10 +114,10 @@ repository: nothing is loaded from Thalassa or a shared theme package.
 - No visible text is smaller than `0.72rem` (11.5 px), and every link or
   control outside a sentence meets WCAG 2.2 SC 2.5.8: 24 × 24 px, or 24 px
   clear of its neighbours.
-- `just mobile-layout` (§6) measures this section's rules on every built page
-  at 320 px: sideways scroll, the text floor, tap targets, a rounded corner, a
-  border other than `1px var(--line)`, the accent outside `[data-state]`, and
-  an inline literal off its sentence's size or face.
+- `just check-mobile-layout` (§6) measures this section's rules on every
+  built page at 320 px: sideways scroll, the text floor, tap targets, a
+  rounded corner, a border other than `1px var(--line)`, the accent outside
+  `[data-state]`, and an inline literal off its sentence's size or face.
 - Compute every color pairing against its real ground with a WCAG 2.1
   contrast check (4.5:1 for body text, 3:1 for large text and UI outlines)
   and state the ratio in the commit or in `lib/site/brand-colors.ts`.
@@ -172,7 +172,7 @@ against provisional values first, so a mistake caught during rehearsal
 aborts before either touch. It also refuses to start while an earlier run's
 `.prev` or `.tmp` file sits beside an output, before the card is asked for
 anything, and writes nothing whose armor `verify-asc` would reject. While
-the pinned post-quantum phase is not `legacy`, `just pqc-resign` must follow,
+the pinned post-quantum phase is not `legacy`, `just resign-pqc` must follow,
 or `bun run pqc gate` (§11) fails the next deploy; the command prints these
 remaining steps.
 
@@ -234,36 +234,37 @@ dependencies installed with `bun install --frozen-lockfile --ignore-scripts`
 and deployment use. The justfile's `*_gates` variables own each gate's
 membership:
 
-- `just check` — the pre-push gate: `bun`, spelling (`typos`), Renovate
-  config validation, semgrep, `shell`, `dns`, `typst-format`, `just-format`
-  and `nix-lint`, side by side. Offline and deterministic. `typst-format` runs
-  `typstyle --diff` on every tracked `.typ` file and fails on any formatting
-  change. `just-format` runs `just --fmt --check`, and `nix-lint` runs
-  `nixfmt --check`, `deadnix --fail` and `statix check` on every tracked
-  `.nix` file. `shell` runs `shellcheck` on every tracked `*.sh` and
-  `.githooks/*`; a sourced script names its shell with
-  `# shellcheck shell=bash`. `scripts/test-shell-gate.sh` proves the gate
+- `just check` — the pre-push gate: `check-bun`, spelling (`typos`), Renovate
+  config validation, semgrep, `check-shell`, `check-dns`, `check-typst-format`,
+  `check-just-format` and `lint-nix`, side by side. Offline and deterministic.
+  `check-typst-format` runs `typstyle --diff` on every tracked `.typ` file
+  and fails on any formatting change. `check-just-format` runs
+  `just --fmt --check`, and `lint-nix` runs `nixfmt --check`,
+  `deadnix --fail` and `statix check` on every tracked `.nix` file.
+  `check-shell` runs `shellcheck` on every tracked `*.sh` and `.githooks/*`;
+  a sourced script names its shell with `# shellcheck shell=bash`. `scripts/test-shell-gate.sh` proves the gate
   rejects an unquoted expansion and a sourced file with no shell directive,
-  and accepts a clean script and a named shell. `dns` runs `dnscontrol check`
-  on `dnsconfig.js`, which holds the zone's records; the owner applies it
-  with `dnscontrol preview` and `dnscontrol push`.
-- `just ci-quality` — `check` plus a lockfile OSV scan and a gitleaks scan
+  and accepts a clean script and a named shell. `check-dns` runs
+  `dnscontrol check` on `dnsconfig.js`, which holds the zone's records; the
+  owner applies it with `dnscontrol preview` and `dnscontrol push`.
+- `just check-ci` — `check` plus a lockfile OSV scan and a gitleaks scan
   of committed and pushed history (branches, remote branches, tags and
   `HEAD`), side by side. CI's `check` job runs it.
-- `just quality` — the merge gate: `ci-quality`, then `just mobile-layout`,
-  which loads every page in `out/` at 320 px in local Chromium and checks
-  the §3 rules a browser can measure on the export `bun` built.
-- `just exhaustive` — `quality` plus `just bun-e2e` (the Playwright suite on
-  a `bun run build:cloudflare` export) and `just pqc` (which needs the Nix
-  shell). Not required to merge.
-- `just actions-check` — the workflow files: actionlint, pinact, zizmor and
+- `just check-merge` — the merge gate: `check-ci`, then
+  `just check-mobile-layout`, which loads every page in `out/` at 320 px in
+  local Chromium and checks the §3 rules a browser can measure on the export
+  `check-bun` built.
+- `just check-all` — `check-merge` plus `just test-e2e` (the Playwright
+  suite on a `bun run build:cloudflare` export) and `just test-pqc` (which
+  needs the Nix shell). Not required to merge.
+- `just check-actions` — the workflow files: actionlint, pinact, zizmor and
   act's structural run, which needs a Docker daemon: run `colima start` in
   `nix develop .#agent` first, outside `fiona-run`, whose PATH lacks the
   macOS system tools colima calls, and `colima stop` afterwards. act cannot
   read a Git worktree with the `worktreeConfig` extension; run it from a
   plain clone.
 
-`just bun` runs `bun run check`: one `bun run build`, then every tool in
+`just check-bun` runs `bun run check`: one `bun run build`, then every tool in
 `package.json`'s `check` script side by side, each reported independently by
 `concurrently -g`. The build comes first because `tsc` reads `.next/types`
 and the build-output tests and `html-validate` read `out/`; running the
@@ -280,7 +281,7 @@ build alongside them would race. Within it:
 - `taplo` comes from nixpkgs through the Nix runner and checks `./*.toml`,
   `.gitleaks.toml` and `tools/pqc-openpgp/Cargo.toml`.
 
-`just semgrep` runs every tracked `.semgrep*.yml`:
+`just check-semgrep` runs every tracked `.semgrep*.yml`:
 `.semgrep-comments.yml` rejects a comment outside its keep list, and
 `.semgrep-voice.yml` rejects figurative, purpose-verb, hedging, temporal and
 first-person-plural wording in comments, strings and Markdown. Both carry
@@ -300,7 +301,7 @@ tests a cross-cutting or build-output invariant with no single colocated
 subject; a `*.build-output.test.ts` suffix additionally marks one that
 requires a prior `bun run build`, and a `*.integration.test.ts` suffix one
 that runs the real gpg, shasum, rsopv or sqop, which only
-`just pqc-fixtures` runs. Shared test helpers live in `tests/support/`
+`just test-pqc-fixtures` runs. Shared test helpers live in `tests/support/`
 (`render-html.ts`, `build-output.ts`, `nojs.ts`), imported by tests and
 never matched by vitest's `include`. `test/*.ts` holds non-test setup and
 realm-shim files consumed through `vitest.config.ts`'s `setupFiles`, never
@@ -335,11 +336,11 @@ build on any manifest, article-text or archive defect
 and is what makes the command fail rather than report; keep it `true`, and
 never pass `--no-enforce` in a deploy path.
 
-`bun run check`, and with it `just check` and `just quality`, builds with
+`bun run check`, and with it `just check` and `just check-merge`, builds with
 `bun run build`, which runs neither `verify-asc`, `manifest verify` nor
 `pqc gate`. `bun run build:cloudflare` runs all three, so they run in CI's
 `release` job on every push to `main`, in CI's `e2e` job on other events,
-and locally in `just exhaustive` through `just bun-e2e`.
+and locally in `just check-all` through `just test-e2e`.
 
 Only the owner's YubiKey-backed key signs the manifest, the same
 restriction §4 states for the canary: sign through `bun run manifest sign`
@@ -351,7 +352,7 @@ the published public key before writing it. `--dry-run` prints the generated
 text without reading the card. An agent asked to touch the manifest
 produces that dry-run text and stops there; it never runs `manifest sign`
 without `--dry-run`. While the pinned post-quantum phase is not `legacy`,
-`just pqc-resign` follows signing (§11).
+`just resign-pqc` follows signing (§11).
 
 ## 8. `knip` gates in default mode, not `--production`
 
@@ -422,7 +423,7 @@ ships, plant a `react/jsx-key` and a `jsx-a11y/alt-text` violation after any
 published advisory when the parent package still pins the vulnerable
 version. Each entry is an exact version, and each stays only until its
 parent's own release resolves the fixed version: check with
-`bun pm why <package>` and delete the entry then. `just osv` is what
+`bun pm why <package>` and delete the entry then. `just scan-osv` is what
 reports the advisory, so an override is never added without a scan
 naming it; `bun audit` reads the same advisories from the npm registry
 and is the one to use when osv-scanner cannot reach `api.osv.dev`.
@@ -556,17 +557,17 @@ document may sign with rPGP outside `tools/pqc-openpgp/tests`, because its
 ML-DSA signing code is affected by RUSTSEC-2025-0144 (`osv-scanner.toml`).
 
 Only the owner generates post-quantum keys, signs, including
-`just pqc-resign`, and runs `bun run pqc ceremony finalize`, following
+`just resign-pqc`, and runs `bun run pqc ceremony finalize`, following
 `docs/security/PQC_CEREMONY.md`.
 The CLI refuses TEST-ONLY certificates; fixture rehearsals run through
-`just pqc`, which runs the Rust interop suite (`tools/pqc-openpgp/tests`,
+`just test-pqc`, which runs the Rust interop suite (`tools/pqc-openpgp/tests`,
 both implementations driven through the `sop` library interface) and
 `lib/pqc/pqc.integration.test.ts`. `nix flake check` runs the Rust suite
 (`checks.<system>.pqc-interop`) and GnuPG's upstream suite
 (`checks.<system>.gnupg`) in the build sandbox; the CI runners carry both
 packages built without their tests. CI's `e2e` job builds both checks and runs
 the TypeScript real-signature project and the GnuPG recovery fixtures through
-`just pqc-fixtures`.
+`just test-pqc-fixtures`.
 
 ## 12. Articles and other prose
 
@@ -608,7 +609,7 @@ a new signature (below). `tests/unit/cv-content.build-output.test.ts` fails
 when a string from `cv/cv.json` is missing from the built page or the
 built PDF. `bun run build:cv`
 (`buildCv` in `lib/publish/cv-build.ts`), which `bun run build`,
-`bun run build:cloudflare` and `just cv` run, compiles `cv/cv.typ` with
+`bun run build:cloudflare` and `just build-cv` run, compiles `cv/cv.typ` with
 Typst 0.15.1 (`flake.nix` asserts the version) into `public/cv.pdf`, which
 Git ignores. It stamps the footer with the first 12 hex digits of the last
 commit that changed `cv/`, suffixed `-dirty` while `cv/` has uncommitted
@@ -626,14 +627,14 @@ agent stops at `bun run cv sign --dry-run`, which does not read the card.
 name. `cv/words.txt` is its spelling dictionary, applied to `cv/**` only.
 Typst files carry no comments (`typst-comment-not-kept` in
 `.semgrep-comments.yml`) and are formatted by `typstyle -i`
-(`just typst-format`, §6).
+(`just check-typst-format`, §6).
 
 - Change CV content only on the owner's request. A fact you do not have is
   a question for the owner, never an inference; an entry removed in Git
   history was removed by the owner, so ask before restoring it.
 - Keep the CV on one page, black and white, with no clickable links; the
   template asserts the page limit and the build the absence of links.
-- Verify a template change by rendering: run `just cv` and inspect the
+- Verify a template change by rendering: run `just build-cv` and inspect the
   page.
 
 ## 14. Maximum security

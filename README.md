@@ -177,7 +177,7 @@ clearsignature plus ML-DSA-87+Ed448 and SLH-DSA-SHAKE-256s detached signatures
 under `/crypto/signatures/`. The deploy build runs `bun run pqc gate`, which
 requires each pinned post-quantum signature to verify with both `rsopv` (rPGP)
 and `sqop` (Sequoia on OpenSSL). Each `canary renew` and `manifest sign` is
-followed, in the Nix shell with the key volume attached, by `just pqc-resign`,
+followed, in the Nix shell with the key volume attached, by `just resign-pqc`,
 which re-signs the changed files with both post-quantum keys. The policy
 digest is also distributed outside the site, in the signature of mail from
 `mail@fiona.sm`; distribution is not authentication, so check the digest over

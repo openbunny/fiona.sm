@@ -136,7 +136,7 @@ source requires a new build and review.
    The owner makes the release commit and pushes it.
 
    ```bash
-   just cloudflare-build quality
+   just build-cloudflare check-merge
    ```
 
 #### Preparing a successor's manifest

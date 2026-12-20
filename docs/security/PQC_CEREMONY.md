@@ -40,9 +40,9 @@ mount the key volume, open the owner runner, check the YubiKey and sign the
 files the ceremony covers; 8 to 15 are the ceremony; 16 to 21 publish the
 result; 22 and 23 check it in production.
 
-1. Land the post-quantum changeset. Review it and run `just quality` in the
+1. Land the post-quantum changeset. Review it and run `just check-merge` in the
    agent runner, then commit and push from your login shell. GitHub CI runs
-   `just ci-quality` and the e2e suite (`docs/deployment.md`). Until a policy
+   `just check-ci` and the e2e suite (`docs/deployment.md`). Until a policy
    is activated, the gate only checks that `/crypto/` is absent, so every
    build path works as before.
 
@@ -127,10 +127,10 @@ result; 22 and 23 check it in production.
    ```
 
    ```bash
-   just pqc
+   just test-pqc
    ```
 
-   `just pqc` must pass its Rust interop suite and its integration tests.
+   `just test-pqc` must pass its Rust interop suite and its integration tests.
 
 8. In the owner runner, generate the composite key. The password is read
    silently from the terminal and passed on a file descriptor, never on the
@@ -184,7 +184,7 @@ result; 22 and 23 check it in production.
     `legacy`:
 
     ```bash
-    just pqc-plan <epoch>
+    just plan-pqc <epoch>
     ```
 
     For other values, run
@@ -209,21 +209,21 @@ result; 22 and 23 check it in production.
     and a touch:
 
     ```bash
-    just pqc-sign <epoch>
+    just sign-pqc <epoch>
     ```
 
 14. In the owner runner, verify the staged result as if it were published,
     and continue only on `authenticated` for `<epoch>`:
 
     ```bash
-    just pqc-verify <epoch>
+    just verify-pqc <epoch>
     ```
 
 15. Promote it, in the owner runner. This copies the files the policy names
     into `public/crypto/` and pins `<epoch>` in `lib/pqc/anchor/`:
 
     ```bash
-    just pqc-finalize <epoch>
+    just finalize-pqc <epoch>
     ```
 
 16. Optional, while the volume is mounted: publish a post about the run, as
@@ -236,7 +236,7 @@ result; 22 and 23 check it in production.
     ```
 
     ```bash
-    just pqc-resign /posts.asc
+    just resign-pqc /posts.asc
     ```
 
     A post published later follows `docs/adding-a-post.md`, which ends with
@@ -274,8 +274,8 @@ result; 22 and 23 check it in production.
 21. Push `main` from your login shell; that push is the release. Do not run
     `bun run deploy`: CI deploys the push, and a local upload would publish
     the commit twice and skip the CI-only gates. CI's `check`
-    (`just ci-quality`) and `e2e` jobs run on the pushed commit, the `admit` job and
-    the `deploy` job refuse it once `main` has moved past it, `release`
+    (`just check-ci`) and `e2e` jobs run on the pushed commit, the `admit` job
+    and the `deploy` job refuse it once `main` has moved past it, `release`
     repeats the `build:cloudflare` gates, and `deploy` uploads only that
     export, matched by its SHA-256, before the token is used. Wait for the
     `verify` job to pass. If a job fails for a transient reason, rerun the
@@ -320,7 +320,7 @@ the certificate the pinned policy names before it replaces a published file
 the script, for review):
 
 ```bash
-just pqc-resign
+just resign-pqc
 ```
 
 Historical post-quantum proof is not kept. `canary renew` archives the
@@ -348,11 +348,11 @@ outside `public/` before `canary renew`, `manifest generate` or a standalone
 A private checkpoint preserves that evidence for a later check. On its own
 it does not show that those bytes were ever published.
 
-`just pqc-resign` runs the commands `bun run pqc resign` prints, in order,
+`just resign-pqc` runs the commands `bun run pqc resign` prints, in order,
 and stops at the first failure. `resign` first checks each artifact's
 classical signature against the pinned `fiona.asc` and prints nothing if one
 fails, so run it after `canary renew` or `manifest sign` has finished. Confirm
-with `bun run pqc verify --site public`. `just pqc-resign /canary.asc` limits
+with `bun run pqc verify --site public`. `just resign-pqc /canary.asc` limits
 it to one file.
 
 ### The canary's key scope
@@ -449,7 +449,7 @@ To use it at the next renewal:
    ```
 
    ```bash
-   just pqc-resign
+   just resign-pqc
    ```
 
 5. Build in the owner runner and confirm that `/canary` marks the scope
@@ -475,14 +475,14 @@ their own names on the volume, for example `composite-2.key` and
 incoming names and the outgoing ones:
 
 ```bash
-just pqc-plan <epoch> composite=composite-2 outgoing_composite=composite
+just plan-pqc <epoch> composite=composite-2 outgoing_composite=composite
 ```
 
 `hash` and `outgoing_hash` name the hash-based files the same way; a key
 that is not rotated keeps its current name and needs no outgoing name. A
 signer whose key file is not given is refused at planning time, before
 anything is staged. Sign, verify and finalize as in steps 13 to 15, then pass
-the new names to `just pqc-resign` (`composite=composite-2`) for every later
+the new names to `just resign-pqc` (`composite=composite-2`) for every later
 re-signing. Artifact signatures move to paths that name the new fingerprints,
 so the old epoch's files stay as they were. `finalize` also rewrites
 `signature.txt` and `signature.html` with the new policy digest; paste them

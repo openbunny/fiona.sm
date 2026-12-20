@@ -1,4 +1,4 @@
-# Blacksmith runner labels; `just actions-events` maps each to act's image.
+# Blacksmith runner labels; `just run-actions-events` maps each to act's image.
 self-hosted-runner:
   labels:
     - blacksmith-2vcpu-ubuntu-2604

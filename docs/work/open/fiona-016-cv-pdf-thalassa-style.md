@@ -24,7 +24,7 @@ None.
 
 - [ ] The owner resumes the item and confirms whether "black and white" in
       AGENTS.md §13 still holds for the new style.
-- [ ] `just cv` renders a one-page PDF in the new style that passes the
+- [ ] `just build-cv` renders a one-page PDF in the new style that passes the
       veraPDF and link checks of `bun run build:cv`.
 - [ ] The owner signs the new build with `bun run cv sign`.
 
@@ -41,5 +41,5 @@ None collected.
 
 ## Verification
 
-Pending: `just cv`, `bun run build:cv` (veraPDF PDF/A-2a and PDF/UA-1),
+Pending: `just build-cv`, `bun run build:cv` (veraPDF PDF/A-2a and PDF/UA-1),
 `tests/unit/cv-content.build-output.test.ts`, and the owner's signature.

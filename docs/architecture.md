@@ -303,6 +303,6 @@ its function.
 ## DNS records
 
 `dnsconfig.js` declares the zone's DNS records for DNSControl, and
-`just dns`, part of `just check`, validates it offline.
+`just check-dns`, part of `just check`, validates it offline.
 [Cloudflare](cloudflare.md) owns the records' meaning and the procedure for
 applying a change.

@@ -255,8 +255,9 @@ The pattern syntax for an action in a subdirectory and for a reusable
 workflow was not confirmed, and an organization policy can override all four
 settings. The actions that `reusable-dco.yml` itself calls were not read;
 any of them outside this list would fail the `dco` job, so list them before
-applying the selection. `just actions-pin` already rejects an unpinned action in the
-repository's workflows; `sha_pinning_required` adds GitHub's own enforcement.
+applying the selection. `just check-actions-pin` already rejects an unpinned
+action in the repository's workflows; `sha_pinning_required` adds GitHub's
+own enforcement.
 
 ## Commit signatures
 

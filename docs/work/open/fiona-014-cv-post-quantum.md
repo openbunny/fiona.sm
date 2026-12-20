@@ -22,7 +22,7 @@ None.
 
 - [ ] The policy names a CV artifact, and `bun run pqc gate` verifies its
       post-quantum signature with both `rsopv` and `sqop`.
-- [ ] `bun run cv sign` or `just pqc-resign` produces that signature, and
+- [ ] `bun run cv sign` or `just resign-pqc` produces that signature, and
       the CV PDF publication procedure names the step.
 
 ## Current position

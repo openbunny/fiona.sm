@@ -288,7 +288,7 @@
         ++ workflowPolicyTools pkgs
         ++ [
           pkgs.lychee
-          # `act -n` in `just actions-events` needs a Docker daemon; colima
+          # `act -n` in `just run-actions-events` needs a Docker daemon; colima
           # runs one in a Linux VM (`colima start`, `colima stop`).
           pkgs.colima
         ]
@@ -321,7 +321,7 @@
           ];
           tools = {
             development = developmentTools pkgs;
-            # The programs `just ci-quality` runs.
+            # The programs `just check-ci` runs.
             quality =
               bun
               ++ core

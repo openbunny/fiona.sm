@@ -62,7 +62,7 @@ the required zone state and for reading it back.
 5. To change the zone, an agent proposes the change and the owner applies it:
    DNS records as a diff to [`dnsconfig.js`](../dnsconfig.js), every other
    setting in the Cloudflare dashboard. No agent holds a Cloudflare
-   credential. `just dns` validates the file offline and runs in
+   credential. `just check-dns` validates the file offline and runs in
    `just check`. The owner previews and applies a change with a token in a
    gitignored `creds.json` that names the `cloudflare` provider:
 

@@ -37,7 +37,7 @@ jobs:
           extra_nix_config: |
             http-connections = 64
             max-substitution-jobs = 32
-      - run: nix run .#policy-runner -- just actions-check
-      - run: nix run .#policy-runner -- --ci-pin-review just actions-pin-verify
+      - run: nix run .#policy-runner -- just check-actions
+      - run: nix run .#policy-runner -- --ci-pin-review just verify-actions-pin
         env:
           GITHUB_TOKEN: ${{ github.token }}

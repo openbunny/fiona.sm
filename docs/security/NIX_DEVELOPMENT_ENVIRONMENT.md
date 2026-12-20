@@ -20,7 +20,7 @@ each invocation with a separate GnuPG home.
 3. Run the required source and fixture checks.
 
    ```bash
-   just quality && just pqc
+   just check-merge && just test-pqc
    ```
 
 4. For a reviewed hardware ceremony, the **owner** opens a separate shell.
@@ -95,7 +95,7 @@ with disposable keys, and the upstream GnuPG tests. The development shell
 uses the same two derivations, so `nix build .#checks.<system>.gnupg` builds
 the GnuPG the shell runs; the CI runners carry the same sources built without
 tests, and CI's `e2e` job builds both checks.
-`just pqc-fixtures` selects the separate TypeScript real-signature project;
+`just test-pqc-fixtures` selects the separate TypeScript real-signature project;
 CI runs it before deployment. The exact upstream GnuPG archive `flake.nix`
 names is pinned by SHA-256. Its build retains the nixpkgs libusb discovery
 change and omits the 2.4-specific FreePG patch series. The release

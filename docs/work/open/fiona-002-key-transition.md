@@ -72,6 +72,6 @@ pin as the anchor; the report marks its independent acquisition unverified.
 
 On 5 December the merge gate passed, including 1,981 source tests and all
 16 mobile layout checks; the browser suite passed all 352 tests; the Linux
-development shell evaluated offline; on Darwin, `just pqc` passed the 16
+development shell evaluated offline; on Darwin, `just test-pqc` passed the 16
 native tests, the restored-signing-key fixtures and all 12 integration tests.
 The successor's release gates have not run because no successor exists.

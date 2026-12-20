@@ -42,7 +42,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      # secrets-history scans every branch, remote branch and tag, and the CV
+      # scan-secrets scans every branch, remote branch and tag, and the CV
       # build stamps the last commit that changed cv/; a shallow checkout
       # provides neither.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,7 +62,7 @@ jobs:
       - run: |
           "$RUNNER_TEMP/quality-runner/bin/fiona-run" bun install --frozen-lockfile --ignore-scripts
       - run: |
-          "$RUNNER_TEMP/quality-runner/bin/fiona-run" just ci-quality
+          "$RUNNER_TEMP/quality-runner/bin/fiona-run" just check-ci
   # A push to main tests the export release packed; any other event builds
   # its own. A push whose release did not succeed skips e2e, so admit and
   # deploy do not run.
@@ -141,7 +141,7 @@ jobs:
         env:
           RELEASED: ${{ needs.release.result == 'success' }}
         run: |
-          "$RUNNER_TEMP/browser-runner/bin/fiona-run" just pqc-fixtures >"$RUNNER_TEMP/fixtures.log" 2>&1 &
+          "$RUNNER_TEMP/browser-runner/bin/fiona-run" just test-pqc-fixtures >"$RUNNER_TEMP/fixtures.log" 2>&1 &
           fixtures=$!
           status=0
           if [[ $RELEASED == true ]]; then
@@ -150,8 +150,8 @@ jobs:
             "$RUNNER_TEMP/release-runner/bin/fiona-run" bun run build:cloudflare &&
               "$RUNNER_TEMP/browser-runner/bin/fiona-run" bun run test:e2e:export || status=$?
           fi
-          wait "$fixtures" || { echo "::error::just pqc-fixtures failed"; status=1; }
-          echo "::group::just pqc-fixtures"
+          wait "$fixtures" || { echo "::error::just test-pqc-fixtures failed"; status=1; }
+          echo "::group::just test-pqc-fixtures"
           cat "$RUNNER_TEMP/fixtures.log"
           echo "::endgroup::"
           exit "$status"

@@ -628,9 +628,9 @@ describe("renewCanary", () => {
     expect(stagedFiles(root)).toEqual([])
     expect(backupFiles(root)).toEqual([])
     expect(output).toContain(`Archived public/canary/${canary.signedOn}.asc`)
-    expect(output).not.toContain("pqc-resign")
+    expect(output).not.toContain("resign-pqc")
     expect(output).toContain(
-      "Next: run the justfile recipes quality and bun-e2e\n"
+      "Next: run the justfile recipes check-merge and test-e2e\n"
     )
     expect(read(root, "signature.txt")).not.toContain("Post-quantum")
   })
@@ -646,7 +646,7 @@ describe("renewCanary", () => {
     const output = await renewCanary(live, deps)
 
     expect(output).toMatch(
-      /Next: run the justfile recipe pqc-resign;[^\n]*\nThen: run the justfile recipes quality and bun-e2e\n/u
+      /Next: run the justfile recipe resign-pqc;[^\n]*\nThen: run the justfile recipes check-merge and test-e2e\n/u
     )
     expect(read(root, "signature.txt")).toContain(
       `Post-quantum trust policy, epoch 1 (fiona.sm/crypto/policy/1.json): sha256 ${digest}`

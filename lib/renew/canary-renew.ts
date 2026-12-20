@@ -504,9 +504,9 @@ Enter the reviewed SHA-256 to request this signature: `
       ...(context.pinned.policy.phase === "legacy"
         ? []
         : [
-            "run the justfile recipe pqc-resign; the active post-quantum policy needs every changed artifact re-signed",
+            "run the justfile recipe resign-pqc; the active post-quantum policy needs every changed artifact re-signed",
           ]),
-      "run the justfile recipes quality and bun-e2e",
+      "run the justfile recipes check-merge and test-e2e",
     ].map((step, index) => `${index === 0 ? "Next" : "Then"}: ${step}`),
     "",
   ].join("\n")

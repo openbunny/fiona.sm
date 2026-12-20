@@ -63,7 +63,7 @@ RustSec, from the advisory database archive downloaded on 2026-12-04, matched
 five advisories in the locked registry crates: RUSTSEC-2025-0144 (`ml-dsa`
 signing timing), RUSTSEC-2026-0387 (`crypto-bigint`), RUSTSEC-2026-0620
 (`curve25519-dalek`, AVX-512 backend only), RUSTSEC-2023-0071 (`rsa`) and
-RUSTSEC-2026-0543 (`chrono`, unmaintained). `just osv` later reported
+RUSTSEC-2026-0543 (`chrono`, unmaintained). `just scan-osv` later reported
 GHSA-5x2r-hc65-25f9 and GHSA-h37v-hp6w-2pp8 in the same `ml-dsa` 0.0.4; both
 are verification defects whose effect the two-verifier rule turns into a
 refusal. `osv-scanner.toml` records the evidence for every entry; rPGP
@@ -125,7 +125,7 @@ primitives' test vectors.
 ## npm overrides
 
 `katex` is the one entry in `package.json` `overrides`. On 9 December 2026,
-removing it made `just osv` and `bun audit` report its advisory through the
+removing it made `just scan-osv` and `bun audit` report its advisory through the
 parents below. `bun pm why <package>` shows the current path.
 
 <!-- cspell:ignore pmpm -->
