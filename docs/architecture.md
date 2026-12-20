@@ -133,13 +133,10 @@ a different route, layer or method:
   also assert the git-dependent "site last changed" line
   (`siteLastChangedLine`), which only this tier checks, and that copy
   buttons are gated behind `js-only`.
-- `tests/unit/nojs-content-home.build-output.test.ts`,
-  `nojs-content.build-output.test.ts` (`/canary`) and
-  `nojs-content-verify-posts.build-output.test.ts` assert the same lists
-  against the built HTML under `.next/server/app/` instead of a jsdom render.
-- `tests/unit/nojs-content-blog.build-output.test.ts` asserts its own strings
-  for `/blog` and `/blog/tickerbox-cli` against the built HTML, through the
-  shared helpers.
+- `tests/unit/nojs-content.build-output.test.ts` asserts the same lists for
+  the home, `/canary` and `/blog/verify-posts` pages, and its own strings for
+  `/blog` and `/blog/tickerbox-cli`, against the built HTML under
+  `.next/server/app/` instead of a jsdom render, one table row per route.
 
 The build-output test is the binding one: it reads the HTML the site serves,
 so it covers whatever a direct render would and whatever the build pipeline
@@ -151,7 +148,7 @@ A route's no-JS test asserts more than the presence of content. Any control
 that needs JavaScript has to be gated behind `js-only`, or a reader without
 JavaScript is shown a control that cannot work. Assert that gating by
 counting it against the controls the page rendered, as
-`nojs-content-blog.build-output.test.ts` does, never against a fixed number,
+`nojs-content.build-output.test.ts` does for `/blog/tickerbox-cli`, never against a fixed number,
 which goes stale silently when a page gains a control.
 
 Each build-output test removes React's empty streaming-SSR boundary markers
@@ -272,8 +269,9 @@ alone); the candidate-checkout options `--candidate-root`,
 `canary` and `manifest` register through `withSigningOptions`; and
 `exitWithError`, which logs `errorMessage(error)` (`lib/error-message.ts`)
 before exiting. `writeCardSignature` (`lib/renew/card-signing.ts`) holds the
-card checks, the verification against the published key and the write that
-`manifest sign` and `cv sign` share. `writeFileAtomically`
+card checks, the refusal of gpg output that is not canonical armor
+(`assertPublishableArmor`), the verification against the published key and the
+write that `manifest sign` and `cv sign` share. `writeFileAtomically`
 (`lib/atomic-write.ts`) writes a uniquely named temporary file with mode
 0600, syncs it, renames it over the target and syncs the directory;
 `writeCardSignature` and the post-quantum verifier state (`lib/pqc/state.ts`)

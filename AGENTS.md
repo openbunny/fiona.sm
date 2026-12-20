@@ -31,8 +31,9 @@ headings and labels, and each name, acronym and standard in its established
 form (OpenPGP, SHA-256, ML-DSA-87+Ed448, GitHub). The owner reversed the
 earlier all-lowercase rule on 16 December 2026; the rule has changed before,
 so confirm with the owner before a tree-wide change of case. Marcellus labels
-and headings render in capitals through CSS (`.font-sc`, `.label`); their
-source text stays in sentence case, which assistive technology reads.
+and headings render in capitals through CSS (`.font-sc`, `.label`,
+`.action`); their source text stays in sentence case, which assistive
+technology reads.
 
 Case does not change where it is behaviour or signed:
 
@@ -74,7 +75,8 @@ repository: nothing is loaded from Thalassa or a shared theme package.
   control is named by its text, so the pale rule is its only boundary.
 - A page section is a `BandSection` (`components/band-section.tsx`): its
   heading on a full-width `--ink-deep` band (`--ink-wash` text, 10.48:1), its
-  content in the 62ch text column (`columnClass` in `components/prose.ts`).
+  content in the 62ch text column (`columnClass` in `components/prose.ts`)
+  or, with `wide`, the 76ch `wideColumnClass` that posts and `/canary` use.
   The band carries a heading, not content, and is not card chrome. At most two
   sections on a page wrap content in a filled ground distinct from `--paper`;
   a post page's two are the manifest note and the cite block. A
@@ -186,8 +188,8 @@ reports use the same-origin `/cdn-cgi/rum` endpoint, so `connect-src 'self'`
 stays in place. This forbids, anywhere in the app:
 
 - A font or stylesheet loaded from another origin, or any external script
-  besides the named beacon. Theme font assets are self-hosted for this
-  reason.
+  besides the named beacon. The `@fontsource` font files are self-hosted
+  for this reason (§3).
 - A runtime `fetch`, `XMLHttpRequest`, or `WebSocket` to another origin
   (`connect-src 'self'`).
 - An inline `style` attribute. `style-src-attr 'none'` blocks it outright,
@@ -232,17 +234,21 @@ and deployment use. The justfile's `*_gates` variables own each gate's
 membership:
 
 - `just check` — the pre-push gate: `bun`, spelling (`typos`), Renovate
-  config validation, semgrep, `shell`, `dns` and `typst-format`, side by side.
-  Offline and deterministic. `typst-format` runs `typstyle --diff` on every
-  tracked `.typ` file and fails on any formatting change. `shell` runs
-  `shellcheck` on every tracked `*.sh` and `.githooks/*`; a sourced script
-  names its shell with `# shellcheck shell=bash`. `scripts/test-shell-gate.sh`
-  proves the gate rejects an unquoted expansion and a sourced file with no
-  shell directive, and accepts a clean script and a named shell. `dns` runs `dnscontrol check` on `dnsconfig.js`, which holds
-  the zone's records; the owner applies it with `dnscontrol preview` and
-  `dnscontrol push`.
-- `just ci-quality` — `check` plus a lockfile OSV scan and a gitleaks
-  history scan, side by side. CI's `check` job runs it.
+  config validation, semgrep, `shell`, `dns`, `typst-format`, `just-format`
+  and `nix-lint`, side by side. Offline and deterministic. `typst-format` runs
+  `typstyle --diff` on every tracked `.typ` file and fails on any formatting
+  change. `just-format` runs `just --fmt --check`, and `nix-lint` runs
+  `nixfmt --check`, `deadnix --fail` and `statix check` on every tracked
+  `.nix` file. `shell` runs `shellcheck` on every tracked `*.sh` and
+  `.githooks/*`; a sourced script names its shell with
+  `# shellcheck shell=bash`. `scripts/test-shell-gate.sh` proves the gate
+  rejects an unquoted expansion and a sourced file with no shell directive,
+  and accepts a clean script and a named shell. `dns` runs `dnscontrol check`
+  on `dnsconfig.js`, which holds the zone's records; the owner applies it
+  with `dnscontrol preview` and `dnscontrol push`.
+- `just ci-quality` — `check` plus a lockfile OSV scan and a gitleaks scan
+  of committed and pushed history (branches, remote branches, tags and
+  `HEAD`), side by side. CI's `check` job runs it.
 - `just quality` — the merge gate: `ci-quality`, then `just mobile-layout`,
   which loads every page in `out/` at 320 px in local Chromium and checks
   the §3 rules a browser can measure on the export `bun` built.
@@ -252,8 +258,9 @@ membership:
 - `just actions-check` — the workflow files: actionlint, pinact, zizmor and
   act's structural run, which needs a Docker daemon: run `colima start` in
   `nix develop .#agent` first, outside `fiona-run`, whose PATH lacks the
-  macOS system tools colima calls, and `colima stop` afterwards. act cannot read a Git worktree
-  with the `worktreeConfig` extension; run it from a plain clone.
+  macOS system tools colima calls, and `colima stop` afterwards. act cannot
+  read a Git worktree with the `worktreeConfig` extension; run it from a
+  plain clone.
 
 `just bun` runs `bun run check`: one `bun run build`, then every tool in
 `package.json`'s `check` script side by side, each reported independently by

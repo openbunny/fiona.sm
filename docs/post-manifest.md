@@ -170,7 +170,8 @@ bun run manifest sign "${candidate_flags[@]}" --dry-run --expected-sha256 "${rev
 **Owner only.** From the original checkout in the isolated owner shell,
 check the frozen HTML and use the same policy and subkey selection to sign
 the private candidate's `public/posts.asc`. The command checks the exact
-certificate, signer, digest algorithm and returned plaintext.
+certificate, signer, digest algorithm and returned plaintext, and refuses gpg
+output that is not the canonical armor `verify-asc` requires.
 
 ```bash
 (cd -- "$review" && sha256sum -c html.sha256) && bun run manifest sign "${candidate_flags[@]}" --expected-sha256 "$reviewed_sha256" --build-output "$frozen_blog"

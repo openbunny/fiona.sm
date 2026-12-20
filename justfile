@@ -1,7 +1,7 @@
 set shell := ["bash", "-uc"]
 set lazy
 
-check_gates := "bun spelling renovate semgrep shell dns typst-format"
+check_gates := "bun spelling renovate semgrep shell dns typst-format just-format nix-lint"
 ci_quality_gates := check_gates + " osv secrets-history"
 quality_gates := "ci-quality mobile-layout"
 exhaustive_gates := quality_gates + " bun-e2e pqc"
@@ -91,6 +91,23 @@ typst-format:
     fi
     typstyle --diff "${files[@]}"
 
+just-format:
+    just --fmt --check
+
+nix-lint:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    mapfile -t files < <(git ls-files '*.nix')
+    if ((${#files[@]} == 0)); then
+        printf 'nix-lint matched no tracked .nix file.\n' >&2
+        exit 1
+    fi
+    status=0
+    nixfmt --check "${files[@]}" || status=1
+    deadnix --fail "${files[@]}" || status=1
+    for file in "${files[@]}"; do statix check "$file" || status=1; done
+    exit "$status"
+
 # dnsconfig.js offline; the owner runs `dnscontrol preview` and `push` with their token.
 dns:
     dnscontrol check
@@ -122,7 +139,7 @@ pqc-resign $artifact="" $composite="composite" $hash="hash-based":
     trap 'rm -f "$commands"' EXIT
     args=()
     if [[ -n "$artifact" ]]; then args+=(--artifact "$artifact"); fi
-    bun run --silent pqc resign "${args[@]}" --composite-key "{{pqc_volume}}/$composite.key" --hash-key "{{pqc_volume}}/$hash.key" > "$commands"
+    bun run --silent pqc resign "${args[@]}" --composite-key "{{ pqc_volume }}/$composite.key" --hash-key "{{ pqc_volume }}/$hash.key" > "$commands"
     if [[ ! -s "$commands" ]]; then
         echo "pqc resign printed no signing commands; nothing was signed" >&2
         exit 1
@@ -135,18 +152,18 @@ pqc-plan $epoch $issued=`bun -e 'console.log(new Date().toISOString().slice(0, 1
     set -euo pipefail
     umask 077
     [[ "$epoch" =~ ^[0-9]+$ ]] || { echo "Expected a numeric epoch." >&2; exit 2; }
-    base="{{pqc_volume}}/staging-$epoch"
+    base="{{ pqc_volume }}/staging-$epoch"
     accepted="$base.commands"
     if [[ -e "$accepted" || -L "$accepted" ]]; then
         echo "$accepted already holds a plan; review it before signing" >&2
         exit 1
     fi
-    pending="$(mktemp "{{pqc_volume}}/.staging-$epoch.commands.XXXXXX")"
+    pending="$(mktemp "{{ pqc_volume }}/.staging-$epoch.commands.XXXXXX")"
     trap 'rm -f -- "$pending"' EXIT
     args=()
-    if [[ -n "$outgoing_composite" ]]; then args+=(--outgoing-composite-key "{{pqc_volume}}/$outgoing_composite.key"); fi
-    if [[ -n "$outgoing_hash" ]]; then args+=(--outgoing-hash-key "{{pqc_volume}}/$outgoing_hash.key"); fi
-    bun run --silent pqc ceremony plan --staging "$base" --composite-cert "{{pqc_volume}}/$composite.asc" --hash-cert "{{pqc_volume}}/$hash.asc" --composite-key "{{pqc_volume}}/$composite.key" --hash-key "{{pqc_volume}}/$hash.key" "${args[@]}" --issued "$issued" --expires "$expires" > "$pending"
+    if [[ -n "$outgoing_composite" ]]; then args+=(--outgoing-composite-key "{{ pqc_volume }}/$outgoing_composite.key"); fi
+    if [[ -n "$outgoing_hash" ]]; then args+=(--outgoing-hash-key "{{ pqc_volume }}/$outgoing_hash.key"); fi
+    bun run --silent pqc ceremony plan --staging "$base" --composite-cert "{{ pqc_volume }}/$composite.asc" --hash-cert "{{ pqc_volume }}/$hash.asc" --composite-key "{{ pqc_volume }}/$composite.key" --hash-key "{{ pqc_volume }}/$hash.key" "${args[@]}" --issued "$issued" --expires "$expires" > "$pending"
     if [[ ! -s "$pending" ]]; then
         echo "the planner printed no signing commands; nothing was saved" >&2
         exit 1
@@ -159,7 +176,7 @@ pqc-sign $epoch:
     #!/usr/bin/env bash
     set -euo pipefail
     [[ "$epoch" =~ ^[0-9]+$ ]] || { echo "Expected a numeric epoch." >&2; exit 2; }
-    script="{{pqc_volume}}/staging-$epoch.commands"
+    script="{{ pqc_volume }}/staging-$epoch.commands"
     if [[ ! -f "$script" || -L "$script" || ! -s "$script" ]]; then
         echo "$script must be a nonempty regular file" >&2
         exit 1
@@ -168,13 +185,13 @@ pqc-sign $epoch:
 
 # Verify a staged epoch as if it were published.
 pqc-verify $epoch:
-    [[ "$epoch" =~ ^[0-9]+$ ]] && bun run pqc ceremony verify --staging "{{pqc_volume}}/staging-$epoch"
+    [[ "$epoch" =~ ^[0-9]+$ ]] && bun run pqc ceremony verify --staging "{{ pqc_volume }}/staging-$epoch"
 
 # Promote a staged epoch into public/crypto and pin it.
 pqc-finalize $epoch:
-    [[ "$epoch" =~ ^[0-9]+$ ]] && bun run pqc ceremony finalize --staging "{{pqc_volume}}/staging-$epoch"
+    [[ "$epoch" =~ ^[0-9]+$ ]] && bun run pqc ceremony finalize --staging "{{ pqc_volume }}/staging-$epoch"
 
-# Committed and pushed history (branches, remotes, tags), not tool-private refs; in `quality`, as cost scales with history.
+# Committed and pushed history (branches, remotes, tags), not tool-private refs; in `ci-quality`, as cost scales with history.
 secrets-history:
     gitleaks git . \
         --gitleaks-ignore-path /dev/null \

@@ -12,7 +12,7 @@ claim, and tell the author which one and why.
 
 ## 1. Register the post
 
-Add an entry to the top of `posts` in `lib/blog/posts.ts`: `slug`, `title`,
+Add an entry to the top of `published` in `lib/blog/posts.ts`: `slug`, `title`,
 `description` (one sentence), `date` (ISO `YYYY-MM-DD`), `href`
 (`/blog/<slug>`). The page
 metadata, the atom feed, `/llms.txt` and the structured data all read

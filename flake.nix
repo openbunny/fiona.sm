@@ -62,6 +62,10 @@
         pkgs.editorconfig-checker
         pkgs.dnscontrol
         pkgs.typstyle
+        pkgs.shellcheck
+        pkgs.nixfmt
+        pkgs.deadnix
+        pkgs.statix
       ];
 
       workflowPolicyTools = pkgs: [
@@ -191,17 +195,9 @@
         pkgs.yaml-language-server
         (marksmanFor pkgs)
         pkgs.bash-language-server
-        # bash-language-server runs it for diagnostics.
-        pkgs.shellcheck
         pkgs.taplo
         pkgs.nixd
         pkgs.tinymist
-      ];
-
-      nixTools = pkgs: [
-        pkgs.nixfmt
-        pkgs.deadnix
-        pkgs.statix
       ];
 
       # The ossl bindings run bindgen, which needs libclang.
@@ -307,8 +303,7 @@
           pkgs.which
           pkgs.unzip
         ]
-        ++ languageServers pkgs
-        ++ nixTools pkgs;
+        ++ languageServers pkgs;
 
       withoutTests = drv: drv.overrideAttrs { doCheck = false; };
 
@@ -334,8 +329,6 @@
                 pkgs.git
                 pkgs.taplo
                 pkgs.lychee
-                # `just shell` lints every tracked shell script.
-                pkgs.shellcheck
               ]
               ++ sourceGateTools pkgs
               ++ cvTools pkgs;

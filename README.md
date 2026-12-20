@@ -132,11 +132,12 @@ public policy is `https://fiona.sm/security-policy.txt`.
 
 ### Signed artifacts gate the build
 
-The deploy command (`bun run build:cloudflare`) runs `bun run verify-asc` before `next build` and
-`bun run manifest verify` after it. Both check artifacts signed by the key on
-the owner's YubiKey. A change to the canary's claims, to `cv/` or to a published
-post's text therefore cannot pass until the owner signs the regenerated artifact; that
-failure is the design, not a broken gate.
+The deploy command (`bun run build:cloudflare`) runs `bun run verify-asc`
+before `next build` and `bun run manifest verify` after it. Both check
+artifacts signed by the key on the owner's YubiKey. A change to the canary's
+claims, to `cv/` or to a published post's text therefore cannot pass until the
+owner signs the regenerated artifact; that failure is the design, not a broken
+gate.
 [The post content manifest](docs/post-manifest.md) owns the manifest's
 normalisation and format.
 
@@ -157,17 +158,15 @@ date" section from the newly signed statement. Change their templates in
 [`lib/publish/readme-proof-date.ts`](lib/publish/readme-proof-date.ts), not
 their text in this file.
 
-### Shared libraries
+### Design and fonts
 
 The site defines its palette and type in `app/globals.css`
 ([design system](AGENTS.md#3-design-system)) and its components in
-`components/`. Marcellus and Cormorant Garamond come from pinned `@fontsource`
-packages: `next/font/local` self-hosts their woff2 files for browsers, and the
-share cards read their woff files. Tailwind scans `components/` through the
-`@source` entries in `app/globals.css`.
-
-Site adapters keep copy, dates and clipboard labels local. The print rules
-stay in the site.
+`components/`; it depends on no shared theme or component package. Marcellus
+and Cormorant Garamond come from pinned `@fontsource` packages:
+`next/font/local` self-hosts their woff2 files for browsers, and the share
+cards read their woff files. Tailwind scans `components/` and `lib/` through
+the `@source` entries in `app/globals.css`.
 
 ### Post-quantum trust policy
 
