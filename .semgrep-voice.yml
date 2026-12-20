@@ -1,4 +1,3 @@
-# A site that quotes banned wording as data opts out with `nosemgrep: <rule-id> -- <reason>`.
 rules:
   - id: rust-string-figurative
     languages: [rust]

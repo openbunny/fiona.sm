@@ -784,9 +784,13 @@ describe("RFC 9980 activation with two independent implementations", () => {
     const path = join(site, signaturePaths.composite)
     const saved = await readFile(path)
     const packet = unarmor(new TextDecoder().decode(saved))
-    // nosemgrep: ts-comment-not-kept -- the offsets look arbitrary without the sizes: algorithm 31 carries 4627 ML-DSA-87 and 114 Ed448 octets, so 600 from
-    // the end lands in ML-DSA-87 in either component order and 20 in the trailing component; per-component targeting needs interop.rs's packet parser.
-    expect(packet.length).toBeGreaterThan(4627 + 114)
+    const mlDsa87SignatureOctets = 4627
+    const ed448SignatureOctets = 114
+    const insideMlDsa87InEitherOrder = 600
+    const insideTrailingComponent = 20
+    expect(packet.length).toBeGreaterThan(
+      mlDsa87SignatureOctets + ed448SignatureOctets
+    )
     try {
       await writeFile(path, packet)
       const intact = await evaluate({
@@ -796,7 +800,10 @@ describe("RFC 9980 activation with two independent implementations", () => {
         now,
       })
       expect(intact.status).toBe("authenticated")
-      for (const fromEnd of [600, 20]) {
+      for (const fromEnd of [
+        insideMlDsa87InEitherOrder,
+        insideTrailingComponent,
+      ]) {
         const corrupted = Buffer.from(packet)
         const offset = packet.length - fromEnd
         corrupted[offset] = (packet[offset] ?? 0) ^ 0x01
@@ -815,9 +822,7 @@ describe("RFC 9980 activation with two independent implementations", () => {
     }
   }, 300_000)
 
-  it("accepts a composite .sig sidecar with garbage bytes appended after the signature packet", async () => {
-    // nosemgrep: ts-comment-not-kept -- pins observed upstream tolerance, not a guarantee: the sidecar is not content-addressed and only verify-release
-    // compares exact bytes, so if either verifier starts rejecting trailing bytes this test flags the trust-boundary shift rather than letting it pass silently.
+  it("accepts a composite .sig sidecar with garbage bytes appended after the signature packet (DEC26-009)", async () => {
     const path = join(site, signaturePaths.composite)
     const saved = await readFile(path)
     try {

@@ -4,8 +4,6 @@
 
 @source "../components";
 
-/* lib/site/brand-colors.ts repeats the colors that icons, cards and the
-  manifest use; tests/unit/brand-colors.test.ts checks each against :root. */
 :root {
   color-scheme: light;
 
@@ -48,8 +46,6 @@
   --font-sc: var(--font-marcellus), "Marcellus Caps Fallback", serif;
 }
 
-/* Times New Roman at 95.5% matches Marcellus capitals, so a title keeps
-  one line until the font arrives; the overrides keep its ascent and descent. */
 @font-face {
   font-family: "Marcellus Caps Fallback";
   src: local("Times New Roman"), local("TimesNewRomanPSMT");
@@ -59,8 +55,6 @@
   line-gap-override: 0%;
 }
 
-/* Times New Roman scaled to Cormorant Garamond's metrics; it also sets the
-  Greek and mathematical symbols the latin files lack. */
 @font-face {
   font-family: "Cormorant Garamond Fallback";
   src: local("Times New Roman");
@@ -100,8 +94,6 @@
     margin-inline: auto;
   }
 
-  /* A 1px rule marks each clipped edge of a scrolling formula; the paper
-    covers hide it at the ends. --ink-mid on --paper is 10.48:1. */
   div.math {
     background:
       linear-gradient(var(--paper), var(--paper)) left / 2px 100% no-repeat

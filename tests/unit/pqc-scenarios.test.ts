@@ -709,8 +709,7 @@ describe("after activation", () => {
     expect(evaluation.nextState).toBeUndefined()
   })
 
-  it("accepts a version 1 successor authorized at a time outside the version 2 window", async () => {
-    // nosemgrep: ts-comment-not-kept -- pins DEC26-006 (docs/security/DECEMBER_2026_REVIEW.md): advance checks the authorization time window only for a version 2 successor; extending the check to version 1 flips this case to NOT_YET_VALID.
+  it("accepts a version 1 successor authorized at a time outside the version 2 window (DEC26-006)", async () => {
     const { files, one } = await epochOne()
     const two = nextPolicy(one, {})
     files.set(policyPath(2), two)

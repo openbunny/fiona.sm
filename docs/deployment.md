@@ -160,13 +160,19 @@ key saves the result. The save runs `nix store gc --max 0`, which deletes every
 store path that is not a root and keeps the closures reachable from the
 out-links. Pull requests restore `main`'s entries and do not write a cache.
 `release` and `verify` restore the same entry, with the same fallback, before
-building `release-runner`. Building a check runs its test suite: `pqc-interop`
-the Rust RFC 9980 interop suite, `gnupg` the upstream suite of the GnuPG release
+building `release-runner`, which carries the `rsopv` and `sqop` that
+`verify-release` runs. Building a check runs its test suite: `pqc-interop` the
+Rust RFC 9980 interop suite, `gnupg` the upstream suite of the GnuPG release
 `flake.nix` pins. A change to either derivation therefore runs its suite again,
 and an unchanged one reuses the cached result. The runners carry the same two
 packages built without their tests. A change to the development-shell inputs
 also runs `fiona-run --preflight` in the agent shell. A failure of the
-post-quantum fixtures or of Playwright fails `e2e`'s step.
+post-quantum fixtures or of Playwright fails `e2e`'s step; the fixtures use only
+temporary directories and GnuPG homes, so they run beside Playwright. `check`,
+`e2e`, `release` and `deploy` check out the full history: `scan-secrets` reads
+every branch, remote branch and tag, the CV build stamps the last commit that
+changed `cv/`, and the signature check follows `main`'s first parents; a shallow
+clone provides none of these.
 
 Next.js names each build randomly, so `check`'s build carries other inline
 scripts and CSP hashes than the export `release` uploads. `release`'s
@@ -187,9 +193,10 @@ path whose derivation did not change, and the next save copies it under the new
 key. The owner accepted this exposure for `release` and `verify` on 7 December
 2026 (F2 in the
 [site security review](security/SITE_SECURITY_REVIEW.md#2026-12-06-review)). The
-daily renewal check runs the pinned `bun` package. Workflow policy uses
-`policy-runner`, the weekly link check `quality-runner` and Renovate
-`renovate-runner`.
+daily renewal check runs the pinned `bun` package after installing the locked
+packages, because `lib/pqc/anchor.ts` parses the pinned policy with zod.
+Workflow policy uses `policy-runner`, the weekly link check `quality-runner` and
+Renovate `renovate-runner`.
 
 The canary bounds when a release is possible. `verify-asc` (`ascFailures` in
 `lib/canary/asc-gate.ts`), which `build:cloudflare` and so every deploy
@@ -279,11 +286,13 @@ scheduled workflows and one manual check bound the gap instead. The daily
 `canary renewal reminder` workflow fails from 7 days before `canary.renewBy` and
 from 60 days before the pinned post-quantum policy expires, before either date
 closes a release. The weekly `links remote` workflow
-(`bun run check:links:remote`) resolves every external URL the repository cites,
-so a dead source reaches the owner without a reader finding it first. A change
-in a Cloudflare setting, a certificate or a deployed route between deploys shows
-only in the site's own answers, so the owner reads them: `/canary/status.json`
-for the statement the site currently serves, compared with
+(`bun run check:links:remote`, under `lychee.toml`) resolves every external URL
+the repository cites, so a dead source reaches the owner without a reader
+finding it first. Vendor hosts fail independently of this repository, so the
+check runs on a schedule rather than in the push gates. A change in a Cloudflare
+setting, a certificate or a deployed route between deploys shows only in the
+site's own answers, so the owner reads them: `/canary/status.json` for the
+statement the site currently serves, compared with
 `lib/canary/canary-state.json`, `/canary` and `/cv` for a rendered page, and
 `/cv.pdf` for the served PDF.
 

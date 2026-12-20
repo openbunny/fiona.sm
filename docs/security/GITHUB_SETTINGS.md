@@ -128,6 +128,10 @@ job's `name`; the `check-runs` read-only command confirms it.
 | `deploy`    | `ci.yml`              | never (push to `main` only)  |
 | `verify`    | `ci.yml`              | never (push to `main` only)  |
 
+The scheduled workflows name their jobs `renewal` and `links`, never `check`:
+the protection proposal requires `check` from `ci.yml`, and a dispatch on a
+branch would add a second `check` run to its head.
+
 ## Merge paths
 
 **Owner.** The owner pushes the single signed commit to a branch and opens a

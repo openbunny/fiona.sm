@@ -1,9 +1,6 @@
 name: links remote
 on:
   schedule:
-    # 06:17 UTC on Monday, off the hour. Fails on an external link that no
-    # longer resolves; vendor hosts fail independently of this repository
-    # (lychee.toml), so it runs outside the push gates.
     - cron: "17 6 * * 1"
   workflow_dispatch:
 concurrency:
@@ -28,7 +25,5 @@ jobs:
             max-substitution-jobs = 32
       - name: Build the source-check runner
         run: nix build .#quality-runner --out-link "$RUNNER_TEMP/quality-runner"
-      # lychee and Bun come from quality-runner; the check reads lychee.toml
-      # and resolves every external URL in tracked text files.
       - run: |
           "$RUNNER_TEMP/quality-runner/bin/fiona-run" bun run check:links:remote

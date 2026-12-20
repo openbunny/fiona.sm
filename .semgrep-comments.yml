@@ -1,10 +1,9 @@
-# A site outside a rule's keep list opts out with `nosemgrep: <rule-id> -- <reason>`.
 rules:
   - id: rust-doc-comment-not-kept
     languages: [rust]
     severity: ERROR
     message: >-
-      /// or #[doc = "..."] comment outside the keep list: carries no link to
+      /// or `#[doc = "..."]` comment outside the keep list: carries no link to
       an outside authority, is not on a clap derive item, and has no doctest
       fence. Cut it, or add what the keep list requires.
     patterns:
@@ -42,8 +41,6 @@ rules:
       /* */ block comment outside the keep list. Not on the keep list at
       any size; delete it or move the reason to the issue.
     patterns:
-      # An opener glued to an identifier, slash or asterisk, or followed by a
-      # quote, is a glob inside a string (`"**/*.ts"`), not a comment.
       - pattern-regex: '(?:^|[^A-Za-z0-9_/*])/\*(?!["''`])[\s\S]*?\*/'
       - pattern-not-regex: "(?i)SPDX-License-Identifier|Copyright"
       - pattern-not-regex: '/\*\s*(\{[^{}]*\}|-?\d+(?:\.\d+)?)\s*\*/'
@@ -52,154 +49,114 @@ rules:
     languages: [typescript]
     severity: ERROR
     message: >-
-      Comment outside the keep list. TypeScript keeps only a directive a
-      tool reads (cspell:ignore, @vitest-environment) and JSDoc on a
-      genuinely published package's public API -- neither applies here on
-      the evidence in the comment itself.
-    patterns:
-      - pattern-regex: '(?:^|[ \t])//(?!/)[^\n]*$'
-      - pattern-not-regex: "(?i)cspell:ignore|@vitest-environment|SPDX-License-Identifier|Copyright"
+      Comment outside the keep list. TypeScript keeps only a line comment that
+      is a cspell:ignore directive; delete the comment or move its content
+      into a name, a type, an assertion or a test.
+    pattern-regex: '(?m)(?:^|[ \t])//(?!/)(?![ \t]*cspell:ignore[ \t]+\S[^\n]*$)[^\n]*$'
 
   - id: ts-block-comment-not-kept
     languages: [typescript]
     severity: ERROR
     message: >-
-      /* */ or /** */ block comment outside the keep list -- see
-      ts-comment-not-kept.
-    patterns:
-      - pattern-regex: '(?:^|[^A-Za-z0-9_/*])/\*(?!["''`])[\s\S]*?\*/'
-      - pattern-not-regex: "(?i)cspell:ignore|@vitest-environment|SPDX-License-Identifier|Copyright"
-
-  - id: toml-comment-not-kept
-    languages: [generic]
-    severity: ERROR
-    message: >-
-      Comment block longer than three lines, with no licence/SPDX header and
-      no nosemgrep/noqa directive carrying its reason. Trim it to fit, cite an
-      issue or doc, or cut it.
-    paths:
-      include:
-        - "**/*.toml"
-    patterns:
-      - pattern-regex: '(?:^[ \t]*#(?!!)[^\n]*\n){4,}'
-      - pattern-not-regex: "(?i)SPDX-License-Identifier|Copyright"
-      - pattern-not-regex: "(?i)(?:noqa|nosemgrep)\\b.*[-–—]\\s*\\S"
-      - pattern-not-regex: "(?i)cspell:ignore"
-
-  - id: yaml-comment-not-kept
-    languages: [yaml]
-    severity: ERROR
-    message: >-
-      Comment block longer than three lines, with no licence/SPDX header and
-      no nosemgrep/noqa directive carrying its reason. Trim it to fit, cite an
-      issue or doc, or cut it.
-    patterns:
-      - pattern-regex: '(?:^[ \t]*#(?!!)[^\n]*\n){4,}'
-      - pattern-not-regex: "(?i)SPDX-License-Identifier|Copyright"
-      - pattern-not-regex: "(?i)(?:noqa|nosemgrep)\\b.*[-–—]\\s*\\S"
-
-  - id: css-block-comment-not-kept
-    languages: [generic]
-    severity: ERROR
-    message: >-
-      /* */ comment longer than three lines, with no licence/SPDX header. Trim
-      it to fit, cite an issue or doc, or cut it.
-    paths:
-      include:
-        - "**/*.css"
-    patterns:
-      - pattern-regex: '(?:^|[^A-Za-z0-9_/])/\*(?!["''`])(?:[^*]|\*(?!/))*(?:\n(?:[^*]|\*(?!/))*){3,}\*/'
-      - pattern-not-regex: "(?i)SPDX-License-Identifier|Copyright"
-
-  - id: sh-comment-not-kept
-    languages: [bash]
-    severity: ERROR
-    message: >-
-      # comment block longer than three lines, with no licence/SPDX header
-      and no shellcheck or nosemgrep/noqa directive carrying its reason. Trim
-      it to fit, cite an issue or doc, or cut it.
-    patterns:
-      - pattern-regex: '(?:^[ \t]*#(?!!)[^\n]*\n){4,}'
-      - pattern-not-regex: "(?i)SPDX-License-Identifier|Copyright"
-      - pattern-not-regex: "(?i)(?:noqa|nosemgrep)\\b.*[-–—]\\s*\\S"
-      - pattern-not-regex: "shellcheck disable="
-
-  - id: mjs-comment-not-kept
-    languages: [javascript]
-    severity: ERROR
-    message: >-
-      Comment outside the keep list -- see ts-comment-not-kept.
-    paths:
-      include:
-        - "**/*.mjs"
-    patterns:
-      - pattern-either:
-          - pattern-regex: '(?:^|[ \t])//(?!/)[^\n]*$'
-          - pattern-regex: '(?:^|[^A-Za-z0-9_/*])/\*(?!["''`])[\s\S]*?\*/'
-      - pattern-not-regex: "(?i)cspell:ignore|@vitest-environment|SPDX-License-Identifier|Copyright"
+      Block comment outside the keep list. TypeScript keeps only the
+      /** @vitest-environment <name> */ directive.
+    pattern-regex: '(?<![A-Za-z0-9_/*])/\*(?!["''`])(?!\*[ \t]*@vitest-environment[ \t]+[a-z-]+[ \t]*\*/)[\s\S]*?\*/'
 
   - id: js-comment-not-kept
     languages: [javascript]
     severity: ERROR
     message: >-
-      Comment outside the keep list -- see ts-comment-not-kept.
+      Comment outside the keep list. JavaScript keeps only a line comment that
+      is a cspell:ignore directive.
     paths:
       include:
         - "**/*.js"
-    patterns:
-      - pattern-either:
-          - pattern-regex: '(?:^|[ \t])//(?!/)[^\n]*$'
-          - pattern-regex: '(?:^|[^A-Za-z0-9_/*])/\*(?!["''`])[\s\S]*?\*/'
-      - pattern-not-regex: "(?i)cspell:ignore|@vitest-environment|SPDX-License-Identifier|Copyright"
+        - "**/*.mjs"
+    pattern-either:
+      - pattern-regex: '(?m)(?:^|[ \t])//(?!/)(?![ \t]*cspell:ignore[ \t]+\S[^\n]*$)[^\n]*$'
+      - pattern-regex: '(?<![A-Za-z0-9_/*])/\*(?!["''`])[\s\S]*?\*/'
+
+  - id: css-comment-not-kept
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Comment in a stylesheet, which keeps none. Delete it, or move the reason
+      into the document that owns the subject.
+    paths:
+      include:
+        - "**/*.css"
+    pattern-regex: '(?<![A-Za-z0-9_/])/\*(?!["''`])[\s\S]*?\*/'
+
+  - id: toml-comment-not-kept
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Comment in a TOML file, which keeps none. Move a reason into a field the
+      consumer reads or into the document that owns the subject.
+    paths:
+      include:
+        - "**/*.toml"
+    pattern-regex: '(?m)^(?:[^#"''\n]|"(?:[^"\\\n]|\\.)*"|''[^''\n]*'')*#[^\n]*$'
+
+  - id: yaml-comment-not-kept
+    languages: [yaml]
+    severity: ERROR
+    message: >-
+      Comment in a YAML file. YAML keeps only the version comment pinact
+      reads after an action pinned to a full commit SHA and the explanation
+      zizmor's undocumented-permissions audit reads after a job permission;
+      move any other reason into the document that owns the subject.
+    pattern-regex: '(?m)^(?![ \t]*-?[ \t]*uses:[ \t]*[^\s@]+@[0-9a-f]{40}[ \t]+[#][ \t]v[0-9][0-9A-Za-z.-]*[ \t]*$)(?![ \t]+[a-z-]+:[ \t]+(?:read|write)[ \t]+[#][ \t]+\S[^\n]*$)(?:[^\n]*[ \t])?[#](?!!)[^\n]*$'
+
+  - id: sh-comment-not-kept
+    languages: [bash]
+    severity: ERROR
+    message: >-
+      Comment in a shell script, which keeps only its shebang and shellcheck
+      directives; move a reason into the document that owns the subject.
+    pattern-regex: '(?m)^(?:[^\n]*[ \t])?[#](?!!)(?![ \t]*shellcheck[ \t]+(?:shell|disable|source)=)[^\n]*$'
 
   - id: hooks-comment-not-kept
     languages: [generic]
     severity: ERROR
     message: >-
-      # comment outside the keep list in a Git hook, which carries no
-      extension for semgrep's bash parser: no licence/SPDX header and no
-      shellcheck or nosemgrep/noqa directive carrying its reason. Cut it,
-      cite an issue or doc, or add the directive.
+      Comment in a Git hook or direnv file, which semgrep's bash parser does not
+      read by extension. Shell keeps only its shebang and shellcheck
+      directives; move a reason into the document that owns the subject.
     paths:
       include:
         - ".githooks/*"
-    patterns:
-      - pattern-regex: '(?:^[ \t]*#(?!!)[^\n]*\n){4,}'
-      - pattern-not-regex: "(?i)SPDX-License-Identifier|Copyright"
-      - pattern-not-regex: "(?i)(?:noqa|nosemgrep)\\b.*[-–—]\\s*\\S"
-      - pattern-not-regex: "shellcheck disable="
+        - ".envrc"
+    pattern-regex: '(?m)^(?:[^\n]*[ \t])?[#](?!!)(?![ \t]*shellcheck[ \t]+(?:shell|disable|source)=)[^\n]*$'
 
   - id: nix-comment-not-kept
     languages: [generic]
     severity: ERROR
     message: >-
-      # comment block longer than three lines, with no licence/SPDX header and
-      no nosemgrep/noqa directive carrying its reason. Trim it to fit, cite an
-      issue or doc, or cut it.
+      Comment in a Nix file, which keeps none; move a reason into the document
+      that owns the subject.
     paths:
       include:
         - "**/*.nix"
-    patterns:
-      - pattern-regex: '(?:^[ \t]*#(?!!)[^\n]*\n){4,}'
-      - pattern-not-regex: "(?i)SPDX-License-Identifier|Copyright"
-      - pattern-not-regex: "(?i)(?:noqa|nosemgrep)\\b.*[-–—]\\s*\\S"
+    pattern-either:
+      - pattern-regex: '(?m)^(?:[^\n]*[ \t])?[#](?!!)[^\n]*$'
+      - pattern-regex: '(?:^|[ \t])/\*[\s\S]*?\*/'
 
   - id: justfile-comment-not-kept
     languages: [generic]
     severity: ERROR
     message: >-
-      # comment outside the keep list: not the single line `just --list`
-      renders as this recipe's description, no licence/SPDX header, and no
-      nosemgrep/noqa directive carrying its reason. Trim it to the one line
-      `just --list` shows, cite an issue or doc, or cut it.
+      Comment outside the keep list: the justfile keeps only the single
+      unindented line directly above a public recipe, which `just --list`
+      renders as its description. Move a reason into the document that owns
+      the subject.
     paths:
       include:
         - "/justfile"
-    patterns:
-      - pattern-regex: '(?m)^[ \t]*#(?!!)[^\n]*\n[ \t]*[^\n]*\n'
-      - pattern-not-regex: "(?i)SPDX-License-Identifier|Copyright"
-      - pattern-not-regex: "(?i)(?:noqa|nosemgrep)\\b.*[-–—]\\s*\\S"
-      - pattern-not-regex: '(?m)^[a-zA-Z_][a-zA-Z0-9_-]*(?:[ \t]+[^\n]*)?:(?!=)'
+    pattern-either:
+      - pattern-regex: '(?m)^[#](?!!)[^\n]*\n(?![a-zA-Z][a-zA-Z0-9_-]*(?:[ \t][^\n]*)?:(?!=))'
+      - pattern-regex: '(?m)^[ \t]+[#](?!!)[^\n]*$'
+      - pattern-regex: '(?m)^[ \t]*[^#\s][^\n]*[ \t][#][^\n]*$'
 
   - id: html-comment-not-kept
     languages: [generic]
@@ -217,20 +174,31 @@ rules:
       - pattern-not-regex: "(?i)SPDX-License-Identifier|Copyright"
       - pattern-not-regex: "(?i)cspell:ignore"
 
+  - id: markdown-html-comment-not-kept
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      HTML comment in a Markdown document. Markdown keeps only the markers a
+      tool reads: a markdownlint-disable or -enable naming rules, Next.js's
+      nextjs-agent-upgrade block markers and the canary-draft markers
+      lib/renew/canary-text.test.ts reads.
+    paths:
+      include:
+        - "**/*.md"
+    pattern-regex: '(?<!`)<!--(?![ \t]*(?:markdownlint-(?:disable|enable)(?:[ \t]+MD[0-9]{3})+|BEGIN:nextjs-agent-upgrade|END:nextjs-agent-upgrade|canary-draft:(?:start|end))[ \t]*-->)[\s\S]*?-->'
+
   - id: jsonc-comment-not-kept
     languages: [generic]
     severity: ERROR
     message: >-
-      // comment outside the keep list: not the reason block immediately
-      preceding a boolean `"KEY": true|false` line, and no licence/SPDX header.
-      Cut it, or move the reason onto the key it justifies.
+      Comment in a JSONC file, which keeps none. Move a reason into the
+      document that owns the subject.
     paths:
       include:
         - "**/*.jsonc"
-    patterns:
-      - pattern-regex: '(?:^[ \t]*//[^\n]*\n)+[ \t]*[^\n]*\n'
-      - pattern-not-regex: "(?i)SPDX-License-Identifier|Copyright"
-      - pattern-not-regex: '(?m)^[ \t]*"[^"\n]+"[ \t]*:[ \t]*(?:false|true)'
+    pattern-either:
+      - pattern-regex: '(?m)(?:^|[ \t,\[{])//[^\n]*$'
+      - pattern-regex: '(?:^|[ \t,\[{])/\*[\s\S]*?\*/'
 
   - id: typst-comment-not-kept
     languages: [generic]

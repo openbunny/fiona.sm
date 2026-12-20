@@ -260,8 +260,6 @@ describe("verifier state", () => {
     }
   )
 
-  // nosemgrep: ts-comment-not-kept -- trust-policy audit D4: evaluate's checkFreshness rejects all three shapes below, regression() only the first; accepting the rest is safe
-  // because commit only receives a nextState a fully successful evaluate produced. Pinned, with checkFreshness's side in tests/unit/pqc-scenarios.test.ts, so the two checks cannot drift apart silently.
   it.each([
     [
       "refuses",

@@ -1,5 +1,4 @@
 #!/bin/sh
-# Cheap checks only; the complete local gate is `just check`.
 set -eu
 
 if [ "${FIONA_NIX_RUNNER:-}" != 1 ]; then
@@ -15,9 +14,6 @@ if printf '%s\n' "$staged" | grep -q '\.toml$'; then
     }
 fi
 
-# --no-stash: the default backup uses `git stash`, shared across every
-# worktree of this checkout -- a commit racing in another worktree could
-# apply or drop the wrong entry.
 if [ -n "$staged" ]; then
     if [ -x node_modules/.bin/lint-staged ]; then
         node_modules/.bin/lint-staged --no-stash
@@ -26,12 +22,8 @@ if [ -n "$staged" ]; then
     fi
 fi
 
-# Speed bump, not a secret scanner: a credential in a fixture is not
-# recoverable once pushed.
 fixtures=$(printf '%s\n' "$staged" | grep -E '(fixtures|tests/data)/' || true)
 if [ -n "$fixtures" ]; then
-    # One `git diff` per path -- a pathspec list built by word splitting
-    # drops any path containing a space.
     if printf '%s\n' "$fixtures" \
         | while IFS= read -r path; do git diff --cached -- "$path"; done \
         | grep -Eiq '(BEGIN [A-Z ]*PRIVATE KEY|"?(api[_-]?key|secret|bearer|authorization|password|private[_-]?key)"?\s*[:=])' ; then

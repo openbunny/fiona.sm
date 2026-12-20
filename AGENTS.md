@@ -87,8 +87,12 @@ repository: nothing is loaded from Thalassa or a shared theme package.
   `next/font/local` in `app/fonts.ts` (§5 forbids a remote font host): Marcellus
   (`font-sc`, `.label`) sets tracked capitals for labels, navigation and page
   titles; Cormorant Garamond (`font-display`, `font-mono`) sets prose and every
-  literal. Literals, digests and fingerprints use lining tabular figures; an
-  inline `code` takes its sentence's size and face. Formulas use `MathFormula`
+  literal. Cormorant Garamond loads its `latin` subset, with `latin-ext` as a
+  fallback it does not preload; Greek and mathematical characters, which neither
+  subset carries, fall to `Cormorant Garamond Fallback` in `app/globals.css`,
+  Times New Roman scaled to Cormorant Garamond's metrics. Literals, digests and
+  fingerprints use lining tabular figures; an inline `code` takes its sentence's
+  size and face. Formulas use `MathFormula`
   (`components/blog/math-formula.tsx`), which typesets TeX at build time into
   inline SVG paths in New Computer Modern, so they render in every engine,
   including Safari in Lockdown Mode. Each formula's TeX is its SVG `<title>`,
@@ -226,12 +230,13 @@ deployment use. The justfile's `*_gates` variables own each gate's membership:
 
 - `just check` — the pre-push gate: `check-bun`, spelling (`typos`), Renovate
   config validation, semgrep, `check-shell`, `check-dns`, `check-typst-format`,
-  `check-just-format` and `lint-nix`, side by side. Offline and deterministic.
-  `check-typst-format` runs `typstyle --diff` on every tracked `.typ` file and
-  fails on any formatting change. `check-just-format` runs `just --fmt --check`,
-  and `lint-nix` runs `nixfmt --check`, `deadnix --fail` and `statix check` on
-  every tracked `.nix` file. `check-shell` runs `shellcheck` on every tracked
-  `*.sh` and `.githooks/*`; a sourced script names its shell with
+  `check-just-format` and `lint-nix`, side by side, since none reads what
+  `check-bun` builds. Offline and deterministic. `check-typst-format` runs
+  `typstyle --diff` on every tracked `.typ` file and fails on any formatting
+  change. `check-just-format` runs `just --fmt --check`, and `lint-nix` runs
+  `nixfmt --check`, `deadnix --fail` and `statix check` on every tracked `.nix`
+  file. `check-shell` runs `shellcheck` on every tracked `*.sh` and
+  `.githooks/*`; a sourced script names its shell with
   `# shellcheck shell=bash`. `scripts/test-shell-gate.sh` proves the gate
   rejects an unquoted expansion and a sourced file with no shell directive, and
   accepts a clean script and a named shell. `check-dns` runs `dnscontrol check`
@@ -239,7 +244,8 @@ deployment use. The justfile's `*_gates` variables own each gate's membership:
   `dnscontrol preview` and `dnscontrol push`.
 - `just check-ci` — `check` plus a lockfile OSV scan and a gitleaks scan of
   committed and pushed history (branches, remote branches, tags and `HEAD`),
-  side by side. CI's `check` job runs it.
+  side by side. CI's `check` job runs it. The gitleaks scan sits here rather
+  than in `check` because its cost grows with history.
 - `just check-merge` — the merge gate: `check-ci`, then
   `just check-mobile-layout`, which loads every page in `out/` at 320 px in
   local Chromium and checks the §3 rules a browser can measure on the export
@@ -252,6 +258,20 @@ deployment use. The justfile's `*_gates` variables own each gate's membership:
   `nix develop .#agent` first, outside `fiona-run`, whose PATH lacks the macOS
   system tools colima calls, and `colima stop` afterwards. act cannot read a Git
   worktree with the `worktreeConfig` extension; run it from a plain clone.
+  zizmor runs with the pedantic persona, which also reports a broad workflow
+  permission the default persona misses. `just test-actions-check` proves each
+  tool accepts `.github/events/fixtures/good.yml` and rejects its bad fixture;
+  `bad-false-comment.yml` is not asserted there, because catching a false
+  version comment needs `pinact --verify-comment`, which only the networked
+  `just verify-actions-pin` in CI's workflow policy job runs.
+
+The Git hooks in `.githooks/` run cheap checks; `just check` is the complete
+local gate, which `pre-push` runs. `pre-commit` runs `taplo` on staged TOML,
+then `lint-staged --no-stash`: lint-staged's default backup uses `git stash`,
+which every worktree of the checkout shares, so a commit in another worktree
+could apply or drop the wrong entry. It then refuses a staged fixture whose diff
+looks like a credential, a speed bump rather than a secret scanner, because a
+pushed credential cannot be recalled.
 
 `just check-bun` runs `bun run check`: one `bun run build`, then every tool in
 `package.json`'s `check` script side by side, each reported independently by
@@ -275,14 +295,17 @@ rejects a comment outside its keep list, and `.semgrep-voice.yml` rejects
 figurative, purpose-verb, hedging, temporal and first-person-plural wording in
 comments, strings and Markdown. Both carry rules only for file types the
 repository contains, so a new file type stays unchecked until its rules are
-added. A site outside a keep list opts out with
-`nosemgrep: <rule-id> -- <reason>`.
+added. A site outside a keep list, or one that quotes banned wording as data,
+opts out with `nosemgrep: <rule-id> -- <reason>`.
+[Gate configuration](docs/architecture.md#gate-configuration) records the reason
+for each exception in the gates' configuration files.
 
 The end-to-end suite drives local Wrangler against the exported site, and its
-header assertions cover Cloudflare asset behavior locally. On a push to `main`,
-CI's `e2e` job tests the export `release` packed, after checking its SHA-256; on
-other events it builds the export itself. CI's `verify` job checks production's
-headers after each deploy
+header assertions cover Cloudflare asset behavior locally. Playwright exits
+non-zero when it finds no spec file, so `just test-e2e` needs no guard against
+an empty suite. On a push to `main`, CI's `e2e` job tests the export `release`
+packed, after checking its SHA-256; on other events it builds the export itself.
+CI's `verify` job checks production's headers after each deploy
 ([deployment](docs/deployment.md#github-ci-deploys-production)).
 
 A colocated `*.test.ts(x)` tests the file beside it. `tests/unit/*.test.ts`
@@ -382,10 +405,11 @@ like `latest` — is nobody's job but `bun run check-pinned-deps`
 of `bun run check`. Nothing else in the gate set inspects a version string's
 shape: `tsc` and the build only care that an import resolves, not what range let
 it resolve; `renovate-config-validator` checks `renovate.json`'s own schema, not
-the ranges it would propose; `bun install --frozen-lockfile` checks the lockfile
-against `package.json`, not whether `package.json`'s strings are exact. A range
-lets two installs of the same commit resolve a different version of the same
-package, which a lockfile-pinned, reproducible build excludes. The checker scans
+the ranges it would propose or whether its `managerFilePatterns` match tracked
+files; `bun install --frozen-lockfile` checks the lockfile against
+`package.json`, not whether `package.json`'s strings are exact. A range lets two
+installs of the same commit resolve a different version of the same package,
+which a lockfile-pinned, reproducible build excludes. The checker scans
 `dependencies`, `devDependencies`, `optionalDependencies`, `peerDependencies`,
 and every value in `overrides` and `resolutions`, nested ones included. It
 accepts an exact version, an `npm:` alias to one, or a

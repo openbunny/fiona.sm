@@ -9,19 +9,18 @@ check_all_gates := check_merge_gates + " test-e2e test-pqc"
 _list:
     @just --list
 
-# The pre-push loop: offline, deterministic, side by side (none reads what `check-bun` builds).
+# The pre-push gate: offline, deterministic, side by side.
 check: (_run-concurrent check_gates)
 
 # The merge gate: check-ci, then check-mobile-layout on the export `check-bun` built.
 check-merge: (_run-sequential check_merge_gates)
 
-# check plus the history and dependency scans, side by side; CI's e2e job runs check-mobile-layout.
+# check plus the history and dependency scans, side by side.
 check-ci: (_run-concurrent check_ci_gates)
 
 # check-merge + the end-to-end browser suite. Not a merge gate.
 check-all: (_run-sequential check_all_gates)
 
-# Every gate runs in turn past any failure; the recipe fails if one did.
 _run-sequential +gates:
     #!/usr/bin/env bash
     set -uo pipefail
@@ -36,7 +35,6 @@ _run-sequential +gates:
     fi
     printf '\n\033[1;32mall gates passed:\033[0m %s\n' "{{ gates }}"
 
-# Every gate runs to completion; output is grouped per gate and any failure fails the recipe.
 _run-concurrent +gates:
     #!/usr/bin/env bash
     set -uo pipefail
@@ -47,11 +45,9 @@ _run-concurrent +gates:
 check-bun:
     bun run check
 
-# typos.toml is this repo's own config; cspell is a separate wider check inside `check-bun`.
 check-spelling:
     typos
 
-# Validates renovate.json's schema only; no gate checks managerFilePatterns against tracked files.
 check-renovate:
     renovate-config-validator --strict --no-global renovate.json
 
@@ -69,7 +65,7 @@ check-semgrep:
     done
     semgrep scan "${args[@]}" --error --quiet --metrics=off .
 
-# Lint every tracked shell script and hook; a sourced file names its shell.
+# Lint every tracked shell script and hook.
 check-shell:
     #!/usr/bin/env bash
     set -uo pipefail
@@ -108,7 +104,7 @@ lint-nix:
     for file in "${files[@]}"; do statix check "$file" || status=1; done
     exit "$status"
 
-# dnsconfig.js offline; the owner runs `dnscontrol preview` and `push` with their token.
+# Check dnsconfig.js offline.
 check-dns:
     dnscontrol check
 
@@ -191,7 +187,7 @@ verify-pqc $epoch:
 finalize-pqc $epoch:
     [[ "$epoch" =~ ^[0-9]+$ ]] && bun run pqc ceremony finalize --staging "{{ pqc_volume }}/staging-$epoch"
 
-# Committed and pushed history (branches, remotes, tags), not tool-private refs; in `check-ci`, as cost scales with history.
+# Scan committed and pushed history (branches, remotes, tags) for secrets.
 scan-secrets:
     gitleaks git . \
         --gitleaks-ignore-path /dev/null \
@@ -205,7 +201,6 @@ scan-secrets:
 check-mobile-layout:
     bun x --no-install playwright test e2e/mobile-layout.spec.ts --project=chromium-mobile
 
-# playwright exits non-zero on zero spec files, so no target guard is needed.
 test-e2e:
     bun run test:e2e
 
@@ -240,12 +235,10 @@ verify-actions-pin:
     test -n "{{ workflows }}"
     pinact run --verify-comment --fix=false {{ workflows }}
 
-# Pedantic persona also catches a broad workflow permission the default misses.
 audit-actions:
     test -n "{{ workflows }}"
     zizmor --offline --persona=pedantic {{ workflows }}
 
-# -n validates structure only.
 run-actions-events:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -263,7 +256,7 @@ run-actions-events:
         act "$event" -n --eventpath ".github/events/$event.json" -W .github/workflows "${platforms[@]}" --quiet
     done
 
-# No check here stops at its own failure: proves actionlint, pinact and zizmor each catch their violation.
+# Prove actionlint, pinact and zizmor each accept the clean fixture and catch their violation.
 test-actions-check:
     #!/usr/bin/env bash
     set -uo pipefail
@@ -272,7 +265,6 @@ test-actions-check:
     actionlint "$fixtures/good.yml" || { printf 'actionlint rejected the clean fixture\n' >&2; fail=1; }
     pinact run --no-api --fix=false "$fixtures/good.yml" || { printf 'pinact rejected the clean fixture\n' >&2; fail=1; }
     zizmor --offline --persona=pedantic "$fixtures/good.yml" || { printf 'zizmor rejected the clean fixture\n' >&2; fail=1; }
-    # nosemgrep: justfile-comment-not-kept -- bad-false-comment.yml is not asserted here: catching a false version comment needs --verify-comment, hence network, hence verify-actions-pin.
     actionlint "$fixtures/bad-unsafe-expression.yml" >/dev/null 2>&1 && { printf 'actionlint passed an untrusted inline expression\n' >&2; fail=1; }
     pinact run --no-api --fix=false "$fixtures/bad-unpinned.yml" >/dev/null 2>&1 && { printf 'pinact passed an unpinned action\n' >&2; fail=1; }
     zizmor --offline --persona=pedantic "$fixtures/bad-excess-permission.yml" >/dev/null 2>&1 && { printf 'zizmor passed a broad permission\n' >&2; fail=1; }

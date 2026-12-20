@@ -5,9 +5,6 @@ on:
     branches: [main]
   merge_group:
   workflow_dispatch:
-# A push to main gets a group of its own commit, so no newer push, rerun or
-# dispatch cancels a publishing run; admit and deploy refuse a stale commit
-# instead (docs/deployment.md). Other events cancel their superseded runs.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
@@ -15,9 +12,6 @@ permissions: {}
 env:
   OWNER_SIGNING_SUBKEY: F39854405552A54D3503D0F65E86E684E851380C
 jobs:
-  # Before any third-party action or tool the commit builds, with the image's
-  # Git and GnuPG. It reads this file, its script and certificate from the
-  # commit it gates, so an earlier unsigned commit can disable it (docs/deployment.md).
   signature:
     name: signature
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -42,9 +36,6 @@ jobs:
     permissions:
       contents: read
     steps:
-      # scan-secrets scans every branch, remote branch and tag, and the CV
-      # build stamps the last commit that changed cv/; a shallow checkout
-      # provides neither.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -55,17 +46,12 @@ jobs:
             http-connections = 64
             max-substitution-jobs = 32
             download-buffer-size = 268435456
-      # cache.nixos.org serves the whole closure; substituting it took 8
-      # seconds where restoring an Actions cache of it took 103.
       - name: Build the source-check runner
         run: nix build .#quality-runner --out-link "$RUNNER_TEMP/quality-runner"
       - run: |
           "$RUNNER_TEMP/quality-runner/bin/fiona-run" bun install --frozen-lockfile --ignore-scripts
       - run: |
           "$RUNNER_TEMP/quality-runner/bin/fiona-run" just check-ci
-  # A push to main tests the export release packed; any other event builds
-  # its own. A push whose release did not succeed skips e2e, so admit and
-  # deploy do not run.
   e2e:
     name: e2e
     needs: release
@@ -86,8 +72,6 @@ jobs:
             http-connections = 64
             max-substitution-jobs = 32
             download-buffer-size = 268435456
-      # Keyed by every file the runner derivations read; a miss restores
-      # main's newest store and builds only what changed.
       - name: Restore the runners and test suites
         id: cache
         uses: nix-community/cache-nix-action/restore@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
@@ -95,9 +79,6 @@ jobs:
           primary-key: nix-v3-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock', 'package.json', 'scripts/project-environment.sh', 'tools/pqc-openpgp/**') }}
           restore-prefixes-first-match: nix-v3-${{ runner.arch }}-
           save: false
-      # One build overlaps the compiles. Building a check runs its suite: the
-      # Rust RFC 9980 interop tests and GnuPG's upstream tests. Each out-link
-      # is a root the save's GC keeps.
       - name: Build the runners and test suites
         run: |
           system=$(nix eval --impure --raw --expr builtins.currentSystem)
@@ -134,8 +115,6 @@ jobs:
           DIGEST: ${{ needs.release.outputs.digest }}
         run: |
           "$RUNNER_TEMP/release-runner/bin/fiona-run" bash .github/scripts/unpack-export.sh "$RUNNER_TEMP/export/export.tar" "$DIGEST" out
-      # The fixtures use only temporary directories and GnuPG homes, so they
-      # run beside the export and Playwright; either failure fails the step.
       - name: Run the fixtures, the signed export and Playwright
         shell: bash
         env:
@@ -155,9 +134,6 @@ jobs:
           cat "$RUNNER_TEMP/fixtures.log"
           echo "::endgroup::"
           exit "$status"
-  # Builds the export deploy uploads, beside check and before e2e, from main's
-  # Nix cache (owner decision 2026-12-06, docs/deployment.md). The job output
-  # pins the uploaded tarball, which no other job can set.
   release:
     name: release
     needs: signature
@@ -180,8 +156,6 @@ jobs:
             http-connections = 64
             max-substitution-jobs = 32
             download-buffer-size = 268435456
-      # Keyed by every file the runner derivations read; a miss restores
-      # main's newest store and builds only what changed.
       - name: Restore the runners
         id: cache
         uses: nix-community/cache-nix-action/restore@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
@@ -194,10 +168,7 @@ jobs:
           nix build .#release-runner --out-link "$RUNNER_TEMP/release-runner"
           echo "$RUNNER_TEMP/release-runner/bin" >> "$GITHUB_PATH"
       - run: fiona-run bun install --frozen-lockfile --ignore-scripts
-      # Every signed and post-quantum gate runs here.
       - run: fiona-run bun run build:cloudflare
-      # Next names each build randomly, so this export's inline scripts and
-      # CSP hashes differ from the one check tested; check the bytes to upload.
       - name: Check the export to upload
         run: fiona-run bun x --no-install vitest run --project build-output
       - name: Pack the export
@@ -208,17 +179,12 @@ jobs:
           digest=$(fiona-run sha256sum "$RUNNER_TEMP/export.tar")
           echo "artifact=export-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
           echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
-      # A name taken earlier in the run fails this upload rather than
-      # replacing the artifact deploy reads.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.export.outputs.artifact }}
           path: ${{ runner.temp }}/export.tar
           if-no-files-found: error
           retention-days: 1
-  # A rerun keeps its original commit. Refuse a commit main has moved past
-  # before it joins deploy-production; deploy runs only on this attempt's
-  # admission, never one reused from an earlier attempt.
   admit:
     name: admit
     needs: [check, e2e, release]
@@ -260,8 +226,6 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      # signature's check again, before this job's first third-party action
-      # and the step that holds the Cloudflare token.
       - name: Refuse a head the owner did not sign or an unsigned change behind it
         shell: bash
         run: |
@@ -286,7 +250,6 @@ jobs:
           DIGEST: ${{ needs.release.outputs.digest }}
         run: fiona-run bash .github/scripts/unpack-export.sh "$RUNNER_TEMP/export/export.tar" "$DIGEST" out
       - run: fiona-run bun install --frozen-lockfile --ignore-scripts
-      # main can move while release builds; check again before the upload.
       - name: Refuse a commit that is not main's head
         shell: bash
         env:
@@ -312,8 +275,6 @@ jobs:
             http-connections = 64
             max-substitution-jobs = 32
             download-buffer-size = 268435456
-      # Keyed by every file the runner derivations read; a miss restores
-      # main's newest store and builds only what changed.
       - name: Restore the runners
         id: cache
         uses: nix-community/cache-nix-action/restore@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
@@ -321,12 +282,10 @@ jobs:
           primary-key: nix-v3-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock', 'package.json', 'scripts/project-environment.sh', 'tools/pqc-openpgp/**') }}
           restore-prefixes-first-match: nix-v3-${{ runner.arch }}-
           save: false
-      # verify-release needs rsopv and sqop.
       - name: Build the release runner
         run: |
           nix build .#release-runner --out-link "$RUNNER_TEMP/release-runner"
           echo "$RUNNER_TEMP/release-runner/bin" >> "$GITHUB_PATH"
-      # verify-release compares production with the uploaded export.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ needs.release.outputs.artifact }}

@@ -9,33 +9,20 @@ indent_size = 2
 trim_trailing_whitespace = true
 
 [*.rs]
-# rustfmt aligns a continued string literal to the opening quote, not a fixed
-# width; a fixed indent_size fails files rustfmt already declared correct.
 indent_size = unset
 
 [*.sh]
-# A heredoc body, continued pipeline or aligned `case` arm is indented by
-# what the shell reads.
 indent_size = unset
 
-# Git hooks are shell with no extension, so `*.sh` misses them. A pattern
-# containing `/` anchors to this directory, so it cannot fold into [*.sh].
 [.githooks/*]
 indent_size = unset
 
 [*.md]
-# Prettier owns Markdown layout, including list-continuation width ("1. "
-# needs three spaces, not two). Trailing spaces are a hard line break here,
-# not a mistake.
 indent_size = unset
 trim_trailing_whitespace = false
 
 [signature.txt]
-# The RFC 3676 signature separator is "-- " with a trailing space; trimmed to
-# "--", mail clients no longer recognise it.
 trim_trailing_whitespace = false
 
 [public/posts/**.txt]
-# This file's bytes are what the post content manifest hashed; a trailing
-# newline here would hash differently from what public/posts.asc attests.
 insert_final_newline = false

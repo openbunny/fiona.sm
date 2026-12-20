@@ -4,5 +4,4 @@ out/
 coverage/
 bun.lock
 
-# Emitted by `next build`; its comments are Next's, not ours.
 next-env.d.ts

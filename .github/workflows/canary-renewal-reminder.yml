@@ -1,8 +1,6 @@
 name: canary renewal reminder
 on:
   schedule:
-    # 08:37 UTC, off the hour. Fails, and notifies, within RENEWAL_WARNING_LEAD_DAYS
-    # of canary.renewBy or 60 days of the pinned post-quantum policy's expiry.
     - cron: "37 8 * * *"
   workflow_dispatch:
 concurrency:
@@ -10,8 +8,6 @@ concurrency:
   cancel-in-progress: false
 permissions: {}
 jobs:
-  # Not "check": the protection proposal requires that name from ci.yml, and a
-  # dispatch on a branch would add a second "check" run to its head.
   renewal:
     name: renewal
     runs-on: blacksmith-2vcpu-ubuntu-2604
@@ -27,7 +23,5 @@ jobs:
           extra_nix_config: |
             http-connections = 64
             max-substitution-jobs = 32
-      # lib/pqc/anchor.ts parses the pinned policy with zod, so the lockfile's
-      # packages must be installed; bun resolves the tsconfig "@/*" path itself.
       - run: nix run .#bun -- install --frozen-lockfile --ignore-scripts
       - run: nix run .#bun -- run scripts/canary-renewal-check.ts

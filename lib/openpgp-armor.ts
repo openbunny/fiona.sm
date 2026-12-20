@@ -22,7 +22,6 @@ const armorLineLength = 64
 const crc24Init = 0xb704ce
 const crc24Polynomial = 0x1864cfb
 
-// nosemgrep: ts-comment-not-kept -- both reject sets equal OpenPGP.js's defaults on purpose, so the SHA-1 floor lib/openpgp-armor.test.ts pins does not depend on an upstream default.
 const parserLimits = {
   maxDecompressedMessageSize: 4 * 1024 * 1024,
   ignoreMalformedPackets: false,

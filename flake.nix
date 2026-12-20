@@ -37,7 +37,6 @@
         else
           pkgs.bun.overrideAttrs (old: {
             version = bunVersion;
-            # src follows passthru.sources, which this override replaces.
             __intentionallyOverridingVersion = true;
             passthru = old.passthru // {
               sources.${system} = pkgs.fetchurl {
@@ -84,17 +83,14 @@
             url = "https://gnupg.org/ftp/gcrypt/gnupg/gnupg-2.5.24.tar.bz2";
             hash = "sha256-vxSdAaK5/MDkWJuK6Gl9PVxVfqSO2Vo/pV3TsRh+YDk=";
           };
-          # The FreePG patch series and generated configure patch target 2.4.
           patches = [ (pkgs.path + "/pkgs/by-name/gn/gnupg/fix-libusb-include-path.patch") ];
           postPatch = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
             substituteInPlace scd/scdaemon.c \
               --replace-fail '"libpcsclite.so.1"' '"${pkgs.lib.getLib pkgs.pcsclite}/lib/libpcsclite.so.1"'
           '';
-          # Keep project binaries independent of host GnuPG system policy.
           configureFlags = builtins.filter (flag: flag != "--sysconfdir=/etc") old.configureFlags;
         });
 
-      # Bash can read startup files for a noninteractive shell with a socket on stdin.
       bashFor =
         pkgs:
         pkgs.runCommand "fiona-bash" { nativeBuildInputs = [ pkgs.makeBinaryWrapper ]; } ''
@@ -118,8 +114,6 @@
         pkgs:
         coreTools pkgs
         ++ [
-          # Cloudflare's CLI for zone, bot and certificate settings, which
-          # wrangler and cloudflared do not cover (docs/cloudflare.md).
           pkgs.cf
           (gnupgFor pkgs)
           (pinentryFor pkgs)
@@ -136,10 +130,8 @@
           pkgs.bind.dnsutils
         ];
 
-      # Commands docs/adding-a-post.md and docs/architecture.md run.
       authoringTools = pkgs: [
         pkgs.imagemagick
-        # cwebp, gif2webp and webpmux.
         pkgs.libwebp
         pkgs.exiftool
         pkgs.gifsicle
@@ -157,17 +149,12 @@
         pkgs.verapdf
       ];
 
-      # nixpkgs' marksman propagates a Darwin sandbox profile Nix rejects;
-      # the upstream release binary has none. Version and hash match
-      # dotden's nix/zed/project-tools.nix.
       marksmanFor =
         pkgs:
         if pkgs.stdenv.hostPlatform.isDarwin then
           pkgs.stdenvNoCC.mkDerivation rec {
             pname = "marksman";
             version = "2026-02-08";
-            # A fixed-output path depends only on its name and hash; the
-            # version in the name makes a bump fetch the new asset.
             src = pkgs.fetchurl {
               name = "marksman-macos-${version}";
               url = "https://github.com/artempyanykh/marksman/releases/download/${version}/marksman-macos";
@@ -184,11 +171,8 @@
         else
           pkgs.marksman;
 
-      # The executables dotden's Zed settings launch for this repository's
-      # languages. Zed resolves them from the shell it is launched in.
       languageServers = pkgs: [
         pkgs.vtsls
-        # vscode-eslint, -css and -json-language-server.
         pkgs.vscode-langservers-extracted
         pkgs.tailwindcss-language-server
         pkgs.package-version-server
@@ -200,13 +184,11 @@
         pkgs.tinymist
       ];
 
-      # The ossl bindings run bindgen, which needs libclang.
       pqcNativeBuildInputs = pkgs: [
         pkgs.pkg-config
         pkgs.rustPlatform.bindgenHook
       ];
 
-      # sqlite: sequoia-sop links Sequoia's cert store.
       pqcBuildInputs = pkgs: [
         pkgs.openssl
         pkgs.sqlite
@@ -222,15 +204,11 @@
           nativeBuildInputs = pqcNativeBuildInputs pkgs;
           buildInputs = pqcBuildInputs pkgs;
           env.OPENSSL_NO_VENDOR = "1";
-          # The build directory is random on Darwin; keep it out of the binary.
           preBuild = ''
             export RUSTFLAGS="''${RUSTFLAGS:-} --remap-path-prefix=$NIX_BUILD_TOP=/build"
           '';
         };
 
-      # pqc-openpgp also installs the two independent SOP verifiers from its
-      # Cargo.lock: rsopv (rPGP over RustCrypto, verification subset only)
-      # and sqop (Sequoia over OpenSSL).
       pqcTools =
         pkgs:
         [
@@ -245,7 +223,6 @@
         ++ pqcBuildInputs pkgs
         ++ [
           pkgs.jq
-          # Drives the ceremony's password prompts in the integration test.
           pkgs.expect
         ];
 
@@ -288,8 +265,6 @@
         ++ workflowPolicyTools pkgs
         ++ [
           pkgs.lychee
-          # `act -n` in `just run-actions-events` needs a Docker daemon; colima
-          # runs one in a Linux VM (`colima start`, `colima stop`).
           pkgs.colima
         ]
         ++ opsTools pkgs
@@ -313,15 +288,12 @@
         let
           bun = bunTools pkgs;
           core = coreTools pkgs;
-          # `checks` runs both test suites; the runners carry the same
-          # sources without them, so a fresh deploy build compiles only.
           crypto = [
             (withoutTests (gnupgFor pkgs))
             (withoutTests (pqcOpenpgpFor pkgs))
           ];
           tools = {
             development = developmentTools pkgs;
-            # The programs `just check-ci` runs.
             quality =
               bun
               ++ core
@@ -345,7 +317,6 @@
                 pkgs.jq
                 pkgs.diffutils
                 pkgs.expect
-                # shasum, which the reader-step fixtures run as published.
                 pkgs.perl
               ];
             release =
@@ -387,9 +358,6 @@
               };
               PLAYWRIGHT_BROWSERS_PATH = browserFor pkgs;
               GIT_SSH = "${pkgs.openssh}/bin/ssh";
-              # GIT_SSH_COMMAND outranks every core.sshCommand, which any
-              # checkout config can set and which itself outranks GIT_SSH,
-              # so GIT_SSH alone does not pin git's ssh client.
               GIT_SSH_COMMAND = "${pkgs.openssh}/bin/ssh";
             };
             browser = {

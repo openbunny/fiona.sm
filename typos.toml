@@ -1,41 +1,16 @@
-# nosemgrep: toml-comment-not-kept -- excluded bytes are not authored text: lockfiles are generated, public/posts/ holds article text generated from the spell-checked app/blog sources and fixed by the signed manifest, and cspell.json's word list deliberately holds rejected spellings and WKD hash fragments.
-
-# `cspell.json` (bun run cspell) also covers this tree, deliberately
-# overlapping: typos matches known misspelling patterns, cspell rejects any
-# word absent from its dictionary -- check which gate flags a coined word.
-
 [files]
 extend-exclude = ["bun.lock", "cspell.json", "public/posts/"]
 
 [default]
-# Neither is prose, and neither can be spelled wrong. A base64 literal is a
-# key or signature payload quoted verbatim, and a `\uXXXX` escape splits the
-# word it belongs to into fragments the dictionary then rejects.
 extend-ignore-re = [
   "[A-Za-z0-9+/]{24,}={0,2}",
   "\\w*\\\\u[0-9a-fA-F]{4}\\w*",
-  # An OpenPGP fingerprint, in the grouped form GnuPG prints: each four-hex
-  # group starting with a digit leaves a two-letter tail the dictionary
-  # reads as a misspelling (`8BA2` -> `BA`). Matched whole, not by allowing `BA`.
   "\\b(?:[0-9A-Fa-f]{4}[ \\t]+){4,}[0-9A-Fa-f]{4}\\b",
 ]
 
-# No `locale` is set: the tree mixes British and American spellings, and no
-# house standard picks one.
-
 [default.extend-words]
-# GnuPG's `--with-colons` fingerprint record, which lib/renew/gpg-colon.ts
-# matches, and the tail of the openpgp4fpr: URI scheme.
 fpr = "fpr"
-
-# The blog quotes its author's prose, which drops apostrophes from
-# contractions (`ive`, `theyre`). Changing it edits a published post that
-# public/posts.asc attests, rather than fixing a typo.
 theyre = "theyre"
-
-# PDF filter and stream-dictionary names (ISO 32000-2 §7.4), FlateDecode and
-# DecodeParms, quoted verbatim in lib/publish/pdf-active-content*.ts.
 flate = "flate"
-# The SelfTargetMSIS problem that FIPS 204 cites, quoted in a post.
 MSIS = "MSIS"
 parms = "parms"

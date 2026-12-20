@@ -66,6 +66,13 @@ outside flake sources. Run flakes from the Git checkout so Nix includes only
 indexed files. A path flake requires a separate directory of reviewed public
 inputs.
 
+The runner's `bash` and `sh` wrap Bash with `--noprofile --norc`, because Bash
+can read startup files for a noninteractive shell whose stdin is a socket. The
+development runner sets both `GIT_SSH` and `GIT_SSH_COMMAND` to the pinned
+OpenSSH: `GIT_SSH_COMMAND` outranks every `core.sshCommand`, which any
+checkout's configuration can set and which itself outranks `GIT_SSH`, so
+`GIT_SSH` alone does not pin Git's SSH client.
+
 `fiona-run --preflight` prints the `/nix/store` path of each required executable
 and fails if one resolves elsewhere. It prints the versions of GnuPG, Git, Bun,
 `rsopv` (rPGP, with its `pqc` feature) and `sqop` (Sequoia and OpenSSL), and in
@@ -103,3 +110,24 @@ series. The release repairs the 2.5.23 smart card regression. The source archive
 matched both release signatures in the distribution keyring shipped by the
 previously pinned nixpkgs GnuPG 2.4.9 package.
 [Upstream release announcement](https://lists.gnupg.org/pipermail/gnupg-announce/2026q3/000516.html).
+
+`flake.nix` makes these package choices:
+
+- Bun: when nixpkgs' Bun differs from `engines.bun`, the flake replaces the
+  package's `passthru.sources` with the release asset `bunReleases` pins,
+  because the package's `src` follows `passthru.sources`.
+- GnuPG: the build drops `--sysconfdir=/etc`, so the project's binaries read no
+  host GnuPG system policy.
+- `pqc-openpgp`: the OpenSSL bindings run bindgen, which needs libclang;
+  `sequoia-sop` links SQLite for Sequoia's certificate store; the build maps
+  `$NIX_BUILD_TOP` to `/build`, because Darwin's build directory is random and
+  would otherwise enter the binary.
+- Test tools: `expect` drives the ceremony's password prompts in the integration
+  test, and Perl supplies the `shasum` the reader-step fixtures run as
+  published.
+- Language servers: the shell carries the executables the owner's Zed settings
+  launch for the repository's languages. On Darwin, `marksman` is the upstream
+  release binary, because nixpkgs' package propagates a Darwin sandbox profile
+  Nix rejects; its version and hash match dotden's `nix/zed/project-tools.nix`,
+  and the fetch names the version, because a fixed-output path depends only on
+  its name and hash.

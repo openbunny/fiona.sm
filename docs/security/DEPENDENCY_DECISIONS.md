@@ -111,8 +111,6 @@ test vectors.
 
 ## Site, font and CLI dependencies
 
-<!-- cspell:ignore libvips napi -->
-
 | Need                 | Selected                                                          | Why                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | -------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | CV PDF checks        | pdfjs-dist 6.5.438                                                | Apache-2.0, no install scripts, optional `@napi-rs/canvas` for Node rendering. Mozilla's PDF.js is the reference PDF reader. It runs at build and test time only: the CV build reads the compiled PDF's annotations with it (`lib/publish/pdf-links.ts`), and `tests/unit/cv-content.build-output.test.ts` reads its text. No page ships it; `/cv` links the PDF for download and carries the site-wide `worker-src 'none'`. The only PDF it parses is the owner-signed `cv.pdf`, built from `cv/` and gate-checked for active content (`lib/publish/pdf-active-content.ts`) |
@@ -126,8 +124,6 @@ test vectors.
 `katex` is the one entry in `package.json` `overrides`. On 9 December 2026,
 removing it made `just scan-osv` and `bun audit` report its advisory through the
 parents below. `bun pm why <package>` shows the current path.
-
-<!-- cspell:ignore pmpm -->
 
 | Override | Pin    | Advisory (first fixed)       | Held by                                                                                                                                   |
 | -------- | ------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |

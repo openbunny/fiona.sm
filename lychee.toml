@@ -1,36 +1,21 @@
-# `bun run check:links`, part of `bun run check`, resolves only in-tree links.
-# `bun run check:links:remote` overrides `offline` and runs outside the gates,
-# since vendor hosts fail independently of this repository.
-
 offline = true
 
-# A fragment naming no heading in the target file is a broken link even
-# when the file exists.
 include_fragments = "full"
 
-# Request settings for `bun run check:links:remote`; the offline check makes
-# no request.
 max_retries = 2
 retry_wait_time = 5
 timeout = 20
 max_concurrency = 8
 user_agent = "lychee (+https://github.com/lycheeverse/lychee)"
 
-# A HEAD-only check reads as a 405 on several documentation hosts.
 method = "get"
 
-# Anchored to whole path segments: a bare word is a substring match
-# ("dist" would exclude any path merely containing those letters), and a
-# link checker that skips a file reports success for it.
 exclude_path = ["(^|/)dist/"]
 
-# Placeholders in templates and examples, not links.
 exclude = [
   "^https?://(localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\[::1\\])",
   "^https?://example\\.(com|org|net)",
   "^https?://.*\\.internal",
 ]
 
-# A private repository answers 404 to an unauthenticated check, which is
-# indistinguishable from a link that is genuinely broken.
 exclude_private = true
