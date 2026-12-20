@@ -161,7 +161,7 @@ b085a92d24722850e6481300e608012a11717d75e26edb0670bc74223bcbb138
 Predecessor
 None
 Valid
-4 December 2026 to 4 December 2027
+04/12/2026 to 04/12/2027
 Keys
 classical, EdDSALegacy (Ed25519): 4820fa938ba2573de08e4fad45b4b5460d72a034
 Epoch 1
@@ -170,7 +170,7 @@ dbfb7a75c394e71622225f0d650ebc261f621cd16e4d1904776be62ed576cc42
 Predecessor
 Epoch 0, b085a92d24722850e6481300e608012a11717d75e26edb0670bc74223bcbb138
 Valid
-4 December 2026 to 4 December 2027
+04/12/2026 to 04/12/2027
 Served at
 /crypto/policy/1.json
 Keys
