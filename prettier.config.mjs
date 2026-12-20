@@ -8,4 +8,5 @@ export default {
   plugins: ["prettier-plugin-tailwindcss"],
   tailwindStylesheet: "./app/globals.css",
   tailwindFunctions: ["cn", "cva"],
+  overrides: [{ files: "*.md", options: { proseWrap: "always" } }],
 }

@@ -1,19 +1,19 @@
 # Key transition evidence, 5 December 2026
 
 The active repository policy requires the classical certificate, RFC 9980
-algorithm 31 and algorithm 34. Both independent SOP implementations must
-accept each detached signature and agree on signer and time. The scope is
-`/canary.asc`, `/posts.asc` and `/.well-known/security.txt`. The current
-pin, baseline public digests and the measured TLS path are recorded in the
+algorithm 31 and algorithm 34. Both independent SOP implementations must accept
+each detached signature and agree on signer and time. The scope is
+`/canary.asc`, `/posts.asc` and `/.well-known/security.txt`. The current pin,
+baseline public digests and the measured TLS path are recorded in the
 [implementation review](TRANSITION_REVIEW.md). The earlier article's
 [archived text](../../public/posts/post-quantum-migration/ce4839cb66961da1c0f4756340b40500ea2d27e9d04359fc06557923d4535cda.txt)
 is the revision discussed in the follow-up.
 
 ## Source ledger
 
-All retrievals below took place on 5 December 2026. A publisher's
-announcement establishes its position or intended policy. A direct GET or
-TLS connection can leave ordinary server logs.
+All retrievals below took place on 5 December 2026. A publisher's announcement
+establishes its position or intended policy. A direct GET or TLS connection can
+leave ordinary server logs.
 
 | Published                   | Evidence and claim                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Consequence for this release                                                                                                                                                                                                                                                           |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -33,39 +33,39 @@ TLS connection can leave ordinary server logs.
 
 ## Disposable compatibility evidence
 
-Sequoia software fixtures exercised v4 and v6 certification-only primaries
-with separate document-signing subkeys on P-521 and P-384. The expected
-digests are SHA-512 for P-521 and SHA-384 or SHA-512 for P-384. The
-corresponding hardware path still needs device eligibility, card, reader,
-pinentry, certificate export and recovery validation. RFC 9580 recommends
-v6 for new keys. A 20-byte card fingerprint field cannot store a standard
-32-byte v6 fingerprint. Establish actual v6 support before activating a
-profile. Record a specific end-to-end incompatibility if v4 is necessary.
+Sequoia software fixtures exercised v4 and v6 certification-only primaries with
+separate document-signing subkeys on P-521 and P-384. The expected digests are
+SHA-512 for P-521 and SHA-384 or SHA-512 for P-384. The corresponding hardware
+path still needs device eligibility, card, reader, pinentry, certificate export
+and recovery validation. RFC 9580 recommends v6 for new keys. A 20-byte card
+fingerprint field cannot store a standard 32-byte v6 fingerprint. Establish
+actual v6 support before activating a profile. Record a specific end-to-end
+incompatibility if v4 is necessary.
 [RFC 9580 §5.5](https://www.rfc-editor.org/rfc/rfc9580.html#section-5.5)
 
 Status, 9 December 2026: the site accepts only SHA-512 for every classical
 signature and binding, P-384 included
 ([AGENTS.md §11](../../AGENTS.md#11-the-post-quantum-trust-policy)).
 
-A disposable v6 mail certificate for algorithm 36 and another for algorithm
-35 each carried a single hybrid recipient key. Sequoia/OpenSSL and
-rPGP/RustCrypto encrypted and decrypted in both directions. Each protected
-message had one hybrid recipient wrapping, no password wrapping, and yielded
-the original plaintext. This tests those software stacks only. Real
-sender/recipient mail clients, WKD discovery, hardware and decryption of
-historical production mail remain owner checks. Keep mail separate from the
-two signing-only PQ certificates. Bind any future public mail certificate's
-exact bytes, purpose, validity and identities through all three policy roles
-before advertising it. [RFC 9980 §4](https://www.rfc-editor.org/rfc/rfc9980.html#section-4)
+A disposable v6 mail certificate for algorithm 36 and another for algorithm 35
+each carried a single hybrid recipient key. Sequoia/OpenSSL and rPGP/RustCrypto
+encrypted and decrypted in both directions. Each protected message had one
+hybrid recipient wrapping, no password wrapping, and yielded the original
+plaintext. This tests those software stacks only. Real sender/recipient mail
+clients, WKD discovery, hardware and decryption of historical production mail
+remain owner checks. Keep mail separate from the two signing-only PQ
+certificates. Bind any future public mail certificate's exact bytes, purpose,
+validity and identities through all three policy roles before advertising it.
+[RFC 9980 §4](https://www.rfc-editor.org/rfc/rfc9980.html#section-4)
 
 ## Custody and recovery
 
-At the baseline the pinned classical certificate contains an Ed25519 primary
-and a Cv25519 encryption subkey. Public data shows which keys were
-certified, but cannot distinguish an on-card secret from imported copies or
-prove an offline backup is restorable. The two PQ certificates remain
-signing-only. Treat any spare, offline primary and mail-client capability as
-unconfirmed until the owner supplies a sanitised inventory.
+At the baseline the pinned classical certificate contains an Ed25519 primary and
+a Cv25519 encryption subkey. Public data shows which keys were certified, but
+cannot distinguish an on-card secret from imported copies or prove an offline
+backup is restorable. The two PQ certificates remain signing-only. Treat any
+spare, offline primary and mail-client capability as unconfirmed until the owner
+supplies a sanitised inventory.
 
 | Arrangement                                                    | Routine use                                                                                                                                                                               | Evidence required before relying on recovery                                                                                                                                                                                                                                    |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -77,20 +77,20 @@ unconfirmed until the owner supplies a sanitised inventory.
 For a routine replacement, retain every outgoing authority through the last
 verified signature. Expiry or planned supersession alone does not establish
 compromise. If a signing device is stolen, preserve evidence and distinguish
-availability from exclusive custody. Assess the affected subkey and time
-range, use a previously authorised spare where available, and plan revocation
-and distribution separately. An offline verifier needs a trustworthy update
-before it can learn of a revocation. Keep immutable public certificates,
-policies, signatures and old decryption capability. If a mandatory outgoing
-authority and every authorised alternative are unavailable, record a continuity
-break and distribute a new anchor through independent channels. Never describe
-a reset as a verified successor epoch.
+availability from exclusive custody. Assess the affected subkey and time range,
+use a previously authorised spare where available, and plan revocation and
+distribution separately. An offline verifier needs a trustworthy update before
+it can learn of a revocation. Keep immutable public certificates, policies,
+signatures and old decryption capability. If a mandatory outgoing authority and
+every authorised alternative are unavailable, record a continuity break and
+distribute a new anchor through independent channels. Never describe a reset as
+a verified successor epoch.
 
 Before production, the owner supplies only the model and firmware of each
 candidate, its intended role, the custody choice and the sender/recipient
-applications and versions. Do not record serial numbers, backup locations,
-PINs, passphrases or recovery codes. Keep a working classical mail path until
-a complete disposable exchange has demonstrated the proposed PQ-required
-format in every participating client. The
+applications and versions. Do not record serial numbers, backup locations, PINs,
+passphrases or recovery codes. Keep a working classical mail path until a
+complete disposable exchange has demonstrated the proposed PQ-required format in
+every participating client. The
 [precommit manifest procedure](../post-manifest.md#preparing-a-successors-manifest)
 identifies the article bytes and signatures that depend on the final choices.

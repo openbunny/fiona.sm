@@ -250,7 +250,7 @@ rules:
       include:
         - "*.md"
     patterns:
-      - pattern-regex: '(?im)^(?!>)(?:[^`"\n]|`[^`\n]*`|"[^"\n]*")*?\b(?:at a glance|under the hood|drill down|deep dive|unlock|powerful|seamless|robust|rich|intuitive|elegant|first-class|out of the box|heavy lifting|source of truth|north star)\b'
+      - pattern-regex: '(?im)^(?![ \t]*>)(?:[^`"\n]|`[^`\n]*`|"[^"\n]*")*?\b(?:at a glance|under the hood|drill down|deep dive|unlock|powerful|seamless|robust|rich|intuitive|elegant|first-class|out of the box|heavy lifting|source of truth|north star)\b'
 
   - id: md-purpose-verb
     languages: [generic]
@@ -262,7 +262,7 @@ rules:
       include:
         - "*.md"
     patterns:
-      - pattern-regex: '(?im)^(?!>)(?:[^`"\n]|`[^`\n]*`|"[^"\n]*")*?\b(?:helps you|lets you|allows you to|makes it easy to|so you can|designed to|built to)\b'
+      - pattern-regex: '(?im)^(?![ \t]*>)(?:[^`"\n]|`[^`\n]*`|"[^"\n]*")*?\b(?:helps you|lets you|allows you to|makes it easy to|so you can|designed to|built to)\b'
 
   - id: md-hedge
     languages: [generic]
@@ -274,7 +274,7 @@ rules:
       include:
         - "*.md"
     patterns:
-      - pattern-regex: '(?im)^(?!>)(?:[^`"\n]|`[^`\n]*`|"[^"\n]*")*?\b(?:simply|essentially|basically|actually|really|quite|fairly|generally|typically|various|appropriate|as needed|please note|of course|note that|in order to|it should be noted)\b'
+      - pattern-regex: '(?im)^(?![ \t]*>)(?:[^`"\n]|`[^`\n]*`|"[^"\n]*")*?\b(?:simply|essentially|basically|actually|really|quite|fairly|generally|typically|various|appropriate|as needed|please note|of course|note that|in order to|it should be noted)\b'
 
   - id: md-hedge-just
     languages: [generic]
@@ -286,7 +286,7 @@ rules:
       include:
         - "*.md"
     patterns:
-      - pattern-regex: '(?im)^(?!>)(?!\s*(?-i:just)\b)(?:[^`"\n]|`[^`\n]*`|"[^"\n]*")*?\bjust\b'
+      - pattern-regex: '(?im)^(?![ \t]*>)(?!\s*(?-i:just)\b)(?:[^`"\n]|`[^`\n]*`|"[^"\n]*")*?\bjust\b'
 
   - id: md-temporal-filler
     languages: [generic]
@@ -299,7 +299,7 @@ rules:
       include:
         - "*.md"
     patterns:
-      - pattern-regex: '(?im)^(?!>)(?:[^`"\n]|`[^`\n]*`|"[^"\n]*")*?\b(?:right now|at the moment)\b'
+      - pattern-regex: '(?im)^(?![ \t]*>)(?:[^`"\n]|`[^`\n]*`|"[^"\n]*")*?\b(?:right now|at the moment)\b'
 
   - id: md-first-person
     languages: [generic]
@@ -310,7 +310,7 @@ rules:
       include:
         - "*.md"
     patterns:
-      - pattern-regex: "(?im)^(?!>)(?:[^`\"\\n]|`[^`\\n]*`|\"[^\"\\n]*\")*?\\b(?:we|our|let's)\\b"
+      - pattern-regex: "(?im)^(?![ \t]*>)(?:[^`\"\\n]|`[^`\\n]*`|\"[^\"\\n]*\")*?\\b(?:we|our|let's)\\b"
 
   - id: toml-comment-authored-voice
     languages: [generic]

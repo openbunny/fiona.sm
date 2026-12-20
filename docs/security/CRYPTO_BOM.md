@@ -1,12 +1,23 @@
 # Cryptographic bill of materials
 
-This document lists every cryptographic use in this repository and its deploy path. Each row names where the key operation happens, which gate verifies it, and its post-quantum (PQ) status.
+This document lists every cryptographic use in this repository and its deploy
+path. Each row names where the key operation happens, which gate verifies it,
+and its post-quantum (PQ) status.
 
-The [README](../../README.md#post-quantum-trust-policy) owns the pinned policy epoch. The owner generated the production PQ keys and ran the ceremony on 2026-12-04; on 2026-12-05 `pqc verify --remote https://fiona.sm`, started from the out-of-band digest, authenticated the live site.
+The [README](../../README.md#post-quantum-trust-policy) owns the pinned policy
+epoch. The owner generated the production PQ keys and ran the ceremony on
+2026-12-04; on 2026-12-05 `pqc verify --remote https://fiona.sm`, started from
+the out-of-band digest, authenticated the live site.
 
-The classical identity is the v4 OpenPGP key `4820FA938BA2573DE08E4FAD45B4B5460D72A034`. Its public key is `public/fiona.asc`; `lib/canary/canary-state.json` records its fingerprint and `lib/canary/canary.ts` exposes it. "Owner" means the site owner.
+The classical identity is the v4 OpenPGP key
+`4820FA938BA2573DE08E4FAD45B4B5460D72A034`. Its public key is
+`public/fiona.asc`; `lib/canary/canary-state.json` records its fingerprint and
+`lib/canary/canary.ts` exposes it. "Owner" means the site owner.
 
-`package.json` and `bun.lock` pin the TypeScript libraries, `tools/pqc-openpgp/Cargo.lock` pins the Rust crates, `flake.lock` pins OpenSSL, and `verifierFloors` in `lib/pqc/verifier-floors.ts` sets the lowest verifier versions the gate accepts; the inventory names no versions of its own.
+`package.json` and `bun.lock` pin the TypeScript libraries,
+`tools/pqc-openpgp/Cargo.lock` pins the Rust crates, `flake.lock` pins OpenSSL,
+and `verifierFloors` in `lib/pqc/verifier-floors.ts` sets the lowest verifier
+versions the gate accepts; the inventory names no versions of its own.
 
 ## Inventory
 
@@ -36,13 +47,13 @@ The classical identity is the v4 OpenPGP key `4820FA938BA2573DE08E4FAD45B4B5460D
 
 ## Profile choice
 
-The policy admits only composite ML-DSA-87+Ed448 (ID 31) and
-SLH-DSA-SHAKE-256s (ID 34) (`allowedAlgorithms` in `lib/pqc/policy.ts`), and
-`pqc-openpgp generate` offers only these two profiles; the owner removed IDs 30,
-32 and 33 on 2026-12-20. The policy requires an SLH-DSA signature, a MAY
-algorithm, so the MUST algorithm ID 30 would gain no verifier coverage, and CIRG
-recommends the highest level each application supports. Measured on Apple
-Silicon with both tools signing and both verifying, on 2026-12-04:
+The policy admits only composite ML-DSA-87+Ed448 (ID 31) and SLH-DSA-SHAKE-256s
+(ID 34) (`allowedAlgorithms` in `lib/pqc/policy.ts`), and `pqc-openpgp generate`
+offers only these two profiles; the owner removed IDs 30, 32 and 33 on
+2026-12-20. The policy requires an SLH-DSA signature, a MAY algorithm, so the
+MUST algorithm ID 30 would gain no verifier coverage, and CIRG recommends the
+highest level each application supports. Measured on Apple Silicon with both
+tools signing and both verifying, on 2026-12-04:
 
 | ID  | Signature | Certificate | Sign      |
 | --- | --------- | ----------- | --------- |
@@ -57,10 +68,29 @@ Verification took about 50–57 ms for every ID.
 
 Each domain fails independently. A control in one domain does not cover another.
 
-- **Transport.** TLS protects bytes between the reader and the Cloudflare edge. Cloudflare terminates TLS and serves the export, so transport security says nothing about whether the content is authentic. On 2026-12-08 the edge negotiated the hybrid `X25519MLKEM768` key exchange with PQ-capable clients; a classical-only client still completes classically, and nothing monitors continuing coverage.
-- **Content signatures.** OpenPGP signatures on `canary.asc`, `posts.asc`, and `security.txt` authenticate content independently of transport and of Cloudflare, provided the reader holds the correct `fiona.asc`. Each also carries detached ID 31 and ID 34 signatures over its exact published bytes; `lib/pqc/evaluate.ts` requires them under the pinned policy, and `lib/pqc/checker.ts` requires both `rsopv` and `sqop` to verify each as a binary (type 0x00) signature. Each signer's newest verified signature time is remembered per artifact, so a replayed older signature from any one signer is detected.
-- **Email.** Mail encrypted to the ECDH subkey, and Proton's transport, use classical cryptography. Neither is in this repository's scope. The PQ identities carry no encryption keys, and ML-KEM (IDs 35 and 36) is not used.
-- **Freshness.** The Monero block proves a not-before date only. `renewBy` in `lib/canary/canary-state.json` bounds staleness by convention. Policy rollback and fork detection rely on a local verifier state file (`lib/pqc/state.ts`). No external witness or transparency log exists, an accepted risk (DEC26-013 in the [December 2026 review](DECEMBER_2026_REVIEW.md#findings-register)).
+- **Transport.** TLS protects bytes between the reader and the Cloudflare edge.
+  Cloudflare terminates TLS and serves the export, so transport security says
+  nothing about whether the content is authentic. On 2026-12-08 the edge
+  negotiated the hybrid `X25519MLKEM768` key exchange with PQ-capable clients; a
+  classical-only client still completes classically, and nothing monitors
+  continuing coverage.
+- **Content signatures.** OpenPGP signatures on `canary.asc`, `posts.asc`, and
+  `security.txt` authenticate content independently of transport and of
+  Cloudflare, provided the reader holds the correct `fiona.asc`. Each also
+  carries detached ID 31 and ID 34 signatures over its exact published bytes;
+  `lib/pqc/evaluate.ts` requires them under the pinned policy, and
+  `lib/pqc/checker.ts` requires both `rsopv` and `sqop` to verify each as a
+  binary (type 0x00) signature. Each signer's newest verified signature time is
+  remembered per artifact, so a replayed older signature from any one signer is
+  detected.
+- **Email.** Mail encrypted to the ECDH subkey, and Proton's transport, use
+  classical cryptography. Neither is in this repository's scope. The PQ
+  identities carry no encryption keys, and ML-KEM (IDs 35 and 36) is not used.
+- **Freshness.** The Monero block proves a not-before date only. `renewBy` in
+  `lib/canary/canary-state.json` bounds staleness by convention. Policy rollback
+  and fork detection rely on a local verifier state file (`lib/pqc/state.ts`).
+  No external witness or transparency log exists, an accepted risk (DEC26-013 in
+  the [December 2026 review](DECEMBER_2026_REVIEW.md#findings-register)).
 
 ## Re-evaluation triggers
 
@@ -68,9 +98,15 @@ Re-evaluate this inventory when any of these occurs:
 
 - OpenPGP.js or GnuPG ships RFC 9980 signing or verification.
 - YubiKey firmware gains ML-DSA or SLH-DSA OpenPGP support.
-- A release of rPGP, Sequoia or `sop` changes what `tools/pqc-openpgp/Cargo.lock` builds into `rsopv` or `sqop`.
-- An audit of the RFC 9980 code in rPGP, Sequoia, or OpenSSL is published, or an advisory names a crate or library in either verifier stack.
-- A live probe finds that Cloudflare no longer negotiates `X25519MLKEM768`, or Cloudflare offers post-quantum certificates for this zone.
-- The owner runs the PQ key ceremony, or the policy's phase changes (legacy, dual, pq), or an epoch nears its 400-day maximum validity.
-- The deploy path changes, or stops building `rsopv` and `sqop` with Nix before `build:cloudflare`.
-- Guidance cited in `docs/security/DECEMBER_2026_CRYPTO_EVIDENCE.md` changes for Ed25519, ML-DSA, or SLH-DSA.
+- A release of rPGP, Sequoia or `sop` changes what
+  `tools/pqc-openpgp/Cargo.lock` builds into `rsopv` or `sqop`.
+- An audit of the RFC 9980 code in rPGP, Sequoia, or OpenSSL is published, or an
+  advisory names a crate or library in either verifier stack.
+- A live probe finds that Cloudflare no longer negotiates `X25519MLKEM768`, or
+  Cloudflare offers post-quantum certificates for this zone.
+- The owner runs the PQ key ceremony, or the policy's phase changes (legacy,
+  dual, pq), or an epoch nears its 400-day maximum validity.
+- The deploy path changes, or stops building `rsopv` and `sqop` with Nix before
+  `build:cloudflare`.
+- Guidance cited in `docs/security/DECEMBER_2026_CRYPTO_EVIDENCE.md` changes for
+  Ed25519, ML-DSA, or SLH-DSA.

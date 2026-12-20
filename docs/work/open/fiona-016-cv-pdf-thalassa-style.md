@@ -31,8 +31,8 @@ None.
 ## Current position
 
 Paused by the owner on 2026-12-20 when the standards review asked whether
-printed output should change. Nothing is designed or implemented. Next action
-on resume: compare `cv/template.typ` with `app/cv/page.tsx` and list the
+printed output should change. Nothing is designed or implemented. Next action on
+resume: compare `cv/template.typ` with `app/cv/page.tsx` and list the
 typographic differences.
 
 ## Evidence

@@ -1,8 +1,12 @@
 {
   "config": {
-    // No formatter reflows prose: authored wrapping is preserved, so one
-    // line-length limit would fight it.
-    "MD013": false,
+    "MD013": {
+      "line_length": 80,
+      // Prettier wraps prose at 80 columns; a code block or table row has no
+      // break point it may use.
+      "code_blocks": false,
+      "tables": false,
+    },
     // README.md's centred masthead is inline HTML.
     "MD033": false,
   },

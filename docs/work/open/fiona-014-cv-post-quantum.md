@@ -10,9 +10,10 @@
 ## Purpose
 
 `public/cv.pdf` carries only the classical detached signature
-`public/cv.pdf.asc` ([CV PDF publication](../../deployment.md#cv-pdf-publication)).
-The owner decided on 9 December 2026 that a post-quantum signature for it
-waits for the next policy epoch.
+`public/cv.pdf.asc`
+([CV PDF publication](../../deployment.md#cv-pdf-publication)). The owner
+decided on 9 December 2026 that a post-quantum signature for it waits for the
+next policy epoch.
 
 ## Dependencies
 
@@ -22,8 +23,8 @@ None.
 
 - [ ] The policy names a CV artifact, and `bun run pqc gate` verifies its
       post-quantum signature with both `rsopv` and `sqop`.
-- [ ] `bun run cv sign` or `just resign-pqc` produces that signature, and
-      the CV PDF publication procedure names the step.
+- [ ] `bun run cv sign` or `just resign-pqc` produces that signature, and the CV
+      PDF publication procedure names the step.
 
 ## Current position
 
@@ -36,5 +37,5 @@ None collected.
 
 ## Verification
 
-Pending: `bun run pqc gate` on a `bun run build:cloudflare` export whose
-policy names the CV artifact.
+Pending: `bun run pqc gate` on a `bun run build:cloudflare` export whose policy
+names the CV artifact.

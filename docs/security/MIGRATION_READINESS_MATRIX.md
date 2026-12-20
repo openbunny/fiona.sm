@@ -1,15 +1,14 @@
 # Post-quantum migration readiness
 
-This matrix tracks each post-quantum migration item by tier, with its
-evidence or the gate it awaits; its states were last changed on 2026-12-08.
-The [README](../../README.md#post-quantum-trust-policy) owns the pinned
-policy epoch, and [PQC_CEREMONY.md](PQC_CEREMONY.md) is the activation
-procedure. On 2026-12-05 `pqc verify --remote https://fiona.sm`, started from
-the policy digest distributed in the signature of mail from `mail@fiona.sm`,
-authenticated epoch 1 with both verifiers; that copy is not an independent
-anchor unless the reader already trusts the channel independently of this
-site. The 6 December rerun used the repository pin as its anchor, which
-shares the policy's origin.
+This matrix tracks each post-quantum migration item by tier, with its evidence
+or the gate it awaits; its states were last changed on 2026-12-08. The
+[README](../../README.md#post-quantum-trust-policy) owns the pinned policy
+epoch, and [PQC_CEREMONY.md](PQC_CEREMONY.md) is the activation procedure. On
+2026-12-05 `pqc verify --remote https://fiona.sm`, started from the policy
+digest distributed in the signature of mail from `mail@fiona.sm`, authenticated
+epoch 1 with both verifiers; that copy is not an independent anchor unless the
+reader already trusts the channel independently of this site. The 6 December
+rerun used the repository pin as its anchor, which shares the policy's origin.
 
 ## Tier A: implemented and enforced locally
 

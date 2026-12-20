@@ -1,7 +1,11 @@
 <!-- markdownlint-disable MD041 -->
 
 <div align="center">
-  <img src="./public/img/8f149f471dccb49d39871f9a09084fe60aee70da67e565d42ab2ed29555d4ed1302274eddd757af38b71bba0020281d8325dfd008e0f3634cc6e84d42f2f6da1.svg" alt="fiona.sm" width="160" />
+  <img
+    src="./public/img/8f149f471dccb49d39871f9a09084fe60aee70da67e565d42ab2ed29555d4ed1302274eddd757af38b71bba0020281d8325dfd008e0f3634cc6e84d42f2f6da1.svg"
+    alt="fiona.sm"
+    width="160"
+  />
 
   <h1>fiona.sm</h1>
 
@@ -19,23 +23,22 @@
 fiona.sm is fiona's personal site: a blog, a CV and a warrant canary at
 `/canary`, built as a Next.js static export. This document serves two readers:
 anyone verifying the canary or a published post, and anyone changing the site.
-The canary is the clearsigned statement at `https://fiona.sm/canary.asc`. A
-site that could ship without a verifiable statement could hide a compromise, so
-the build fails unless the statement verifies against `public/fiona.asc`
+The canary is the clearsigned statement at `https://fiona.sm/canary.asc`. A site
+that could ship without a verifiable statement could hide a compromise, so the
+build fails unless the statement verifies against `public/fiona.asc`
 ([AGENTS.md §4](AGENTS.md#4-the-canary-must-verify-or-the-build-must-fail)).
-Posts carry a narrower guarantee: a clearsigned manifest attests to each
-post's normalised article text as the build extracts it, which is published
-byte for byte at `/posts/<slug>.txt`, and the build fails when it disagrees
-with the built posts. It does not authenticate the HTML a browser receives or
-displays
+Posts carry a narrower guarantee: a clearsigned manifest attests to each post's
+normalised article text as the build extracts it, which is published byte for
+byte at `/posts/<slug>.txt`, and the build fails when it disagrees with the
+built posts. It does not authenticate the HTML a browser receives or displays
 ([§7](AGENTS.md#7-the-post-content-manifest-must-verify-or-the-build-must-fail)).
 
 ## Usage
 
 ### Verify the canary
 
-The signed document is `https://fiona.sm/canary.asc`, not the rendered
-`/canary` page.
+The signed document is `https://fiona.sm/canary.asc`, not the rendered `/canary`
+page.
 
 1. Work in a new, empty directory with a keyring of its own, so no earlier
    download and no key from your own keyring takes part:
@@ -44,8 +47,7 @@ The signed document is `https://fiona.sm/canary.asc`, not the rendered
    workdir="$(mktemp -d)" && cd "$workdir" && export GNUPGHOME="$workdir/gnupg" && mkdir -m 700 "$GNUPGHOME"
    ```
 
-2. Fetch the public key and the statement; a failed download stops the
-   command:
+2. Fetch the public key and the statement; a failed download stops the command:
 
    ```bash
    curl -fsS --fail-early -O https://fiona.sm/fiona.asc -O https://fiona.sm/canary.asc
@@ -97,12 +99,11 @@ e4d17cbc08c1aa9a43adedb57f59ea482968a9e260493e16189bc01032de5c06
 
 That block did not exist until it was mined, so the pairing puts a floor under
 the signing time: the statement cannot have been written before that block.
-Renewals since 7 December 2026 quote the block ten below the chain tip, about
-20 minutes deep, so a reorganisation of the newest blocks cannot replace it
-after signing; earlier statements quote the tip itself. The number
-is that block's own height, not the chain height a daemon reports in its
-`height` field. Ask any public Monero node whether that height carries that
-hash:
+Renewals since 7 December 2026 quote the block ten below the chain tip, about 20
+minutes deep, so a reorganisation of the newest blocks cannot replace it after
+signing; earlier statements quote the tip itself. The number is that block's own
+height, not the chain height a daemon reports in its `height` field. Ask any
+public Monero node whether that height carries that hash:
 
 ```bash
 curl --fail --max-time 20 -sS https://xmr-node.cakewallet.com:18081/json_rpc \
@@ -132,12 +133,11 @@ public policy is `https://fiona.sm/security-policy.txt`.
 
 ### Signed artifacts gate the build
 
-The deploy command (`bun run build:cloudflare`) runs `bun run verify-asc`
-before `next build` and `bun run manifest verify` after it. Both check
-artifacts signed by the key on the owner's YubiKey. A change to the canary's
-claims, to `cv/` or to a published post's text therefore cannot pass until the
-owner signs the regenerated artifact; that failure is the design, not a broken
-gate.
+The deploy command (`bun run build:cloudflare`) runs `bun run verify-asc` before
+`next build` and `bun run manifest verify` after it. Both check artifacts signed
+by the key on the owner's YubiKey. A change to the canary's claims, to `cv/` or
+to a published post's text therefore cannot pass until the owner signs the
+regenerated artifact; that failure is the design, not a broken gate.
 [The post content manifest](docs/post-manifest.md) owns the manifest's
 normalisation and format.
 
@@ -162,11 +162,11 @@ their text in this file.
 
 The site defines its palette and type in `app/globals.css`
 ([design system](AGENTS.md#3-design-system)) and its components in
-`components/`; it depends on no shared theme or component package. Marcellus
-and Cormorant Garamond come from pinned `@fontsource` packages:
-`next/font/local` self-hosts their woff2 files for browsers, and the share
-cards read their woff files. Tailwind scans `components/` and `lib/` through
-the `@source` entries in `app/globals.css`.
+`components/`; it depends on no shared theme or component package. Marcellus and
+Cormorant Garamond come from pinned `@fontsource` packages: `next/font/local`
+self-hosts their woff2 files for browsers, and the share cards read their woff
+files. Tailwind scans `components/` and `lib/` through the `@source` entries in
+`app/globals.css`.
 
 ### Post-quantum trust policy
 
@@ -178,20 +178,20 @@ under `/crypto/signatures/`. The deploy build runs `bun run pqc gate`, which
 requires each pinned post-quantum signature to verify with both `rsopv` (rPGP)
 and `sqop` (Sequoia on OpenSSL). Each `canary renew` and `manifest sign` is
 followed, in the Nix shell with the key volume attached, by `just resign-pqc`,
-which re-signs the changed files with both post-quantum keys. The policy
-digest is also distributed outside the site, in the signature of mail from
-`mail@fiona.sm`; distribution is not authentication, so check the digest over
-a channel whose binding to the owner you already trust.
-[docs/security/](docs/security/README.md) indexes the procedures, references
-and dated records of the migration.
+which re-signs the changed files with both post-quantum keys. The policy digest
+is also distributed outside the site, in the signature of mail from
+`mail@fiona.sm`; distribution is not authentication, so check the digest over a
+channel whose binding to the owner you already trust.
+[docs/security/](docs/security/README.md) indexes the procedures, references and
+dated records of the migration.
 
 ### Tool providers
 
 The project Nix runner, `fiona-run`, supplies the tools that the gates, the
-build and the post-quantum checks run, and CI's Nix jobs use runners built
-from the same flake.
-[Nix development environment](docs/security/NIX_DEVELOPMENT_ENVIRONMENT.md)
-owns its isolation, its owner ceremony mode and the per-job CI runners.
+build and the post-quantum checks run, and CI's Nix jobs use runners built from
+the same flake.
+[Nix development environment](docs/security/NIX_DEVELOPMENT_ENVIRONMENT.md) owns
+its isolation, its owner ceremony mode and the per-job CI runners.
 
 ## Developer instructions
 
@@ -203,8 +203,8 @@ Prerequisite: Nix with flakes enabled.
    nix develop .#agent -c fiona-run
    ```
 
-2. Install the dependencies without running their lifecycle scripts, as CI
-   and every deploy path do:
+2. Install the dependencies without running their lifecycle scripts, as CI and
+   every deploy path do:
 
    ```bash
    bun install --frozen-lockfile --ignore-scripts
@@ -216,8 +216,8 @@ Prerequisite: Nix with flakes enabled.
    git config core.hooksPath .githooks
    ```
 
-4. Serve the site at `https://localhost:3000`. The development script builds
-   the CV into `public/cv.pdf` and creates a one-day self-signed localhost
+4. Serve the site at `https://localhost:3000`. The development script builds the
+   CV into `public/cv.pdf` and creates a one-day self-signed localhost
    certificate in a private temporary directory. A browser may prompt before
    trusting it.
 
@@ -225,26 +225,24 @@ Prerequisite: Nix with flakes enabled.
    bun dev
    ```
 
-With direnv, `direnv allow` loads the same shell and reloads it when
-a file it watches changes; run project commands through `fiona-run`
-there. Launch Zed from the shell with `zed .` so it resolves the language
-servers.
+With direnv, `direnv allow` loads the same shell and reloads it when a file it
+watches changes; run project commands through `fiona-run` there. Launch Zed from
+the shell with `zed .` so it resolves the language servers.
 
 Read [AGENTS.md](AGENTS.md) before changing visitor-facing text,
-`app/globals.css` or the canary pipeline; its
-[gates section](AGENTS.md#6-gates) owns the checks and their prerequisites.
-[Adding a post](docs/adding-a-post.md) owns publishing a post,
-[deployment](docs/deployment.md) owns the build, deployment and the GitHub jobs, and
-[architecture notes](docs/architecture.md) record component decisions. The
-owner renews the canary with the YubiKey through `bun run canary renew`.
-The build compiles the CV from `cv/` into `public/cv.pdf`
-([AGENTS.md §13](AGENTS.md#13-the-cv)), and the owner signs each change to
-`cv/` with `bun run cv sign`
+`app/globals.css` or the canary pipeline; its [gates section](AGENTS.md#6-gates)
+owns the checks and their prerequisites. [Adding a post](docs/adding-a-post.md)
+owns publishing a post, [deployment](docs/deployment.md) owns the build,
+deployment and the GitHub jobs, and [architecture notes](docs/architecture.md)
+record component decisions. The owner renews the canary with the YubiKey through
+`bun run canary renew`. The build compiles the CV from `cv/` into
+`public/cv.pdf` ([AGENTS.md §13](AGENTS.md#13-the-cv)), and the owner signs each
+change to `cv/` with `bun run cv sign`
 ([CV PDF publication](docs/deployment.md#cv-pdf-publication)).
 
 Contributions follow the openbunny organisation defaults [[1]](#bibliography):
-contribution, code of conduct, security and support policies, and the DCO
-check on pull requests.
+contribution, code of conduct, security and support policies, and the DCO check
+on pull requests.
 
 ## Bibliography
 

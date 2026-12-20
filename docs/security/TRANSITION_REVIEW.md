@@ -2,9 +2,15 @@
 
 ## Baseline
 
-The local branch was `main` at `2d5958893c957ca5f91d647f8dcbb9a79ff418b3`, even with its local upstream reference. The initial index contained 19 staged citation-system paths. The working tree matched the index. The revision agent had left an empty open-item list. No addressable Claude session was exposed. Copies used for parallel work included the staged files.
+The local branch was `main` at `2d5958893c957ca5f91d647f8dcbb9a79ff418b3`, even
+with its local upstream reference. The initial index contained 19 staged
+citation-system paths. The working tree matched the index. The revision agent
+had left an empty open-item list. No addressable Claude session was exposed.
+Copies used for parallel work included the staged files.
 
-The Nix Darwin verifier authenticated epoch 1 against the repository pin `dbfb7a75c394e71622225f0d650ebc261f621cd16e4d1904776be62ed576cc42`. The current artifacts had these SHA-256 digests.
+The Nix Darwin verifier authenticated epoch 1 against the repository pin
+`dbfb7a75c394e71622225f0d650ebc261f621cd16e4d1904776be62ed576cc42`. The current
+artifacts had these SHA-256 digests.
 
 | Path                      | SHA-256                                                          |
 | ------------------------- | ---------------------------------------------------------------- |
@@ -12,7 +18,11 @@ The Nix Darwin verifier authenticated epoch 1 against the repository pin `dbfb7a
 | /posts.asc                | a45ff3b1a6599fdb4450a5de93a7fef4a3b6e68185568e3a85a74587b7264a4d |
 | /.well-known/security.txt | b62d0799ffe36a84860a7dc94eeaafc1c19e35a59f762780c11c4d690ab584d5 |
 
-All six pre-existing built article texts matched their public companions. Five were listed in the signed manifest. The staged citation article already lacked a manifest entry. The migration article matched revision `ce4839cb66961da1c0f4756340b40500ea2d27e9d04359fc06557923d4535cda`. The baseline state, site, rendering and policy-scenario suites passed 84 tests.
+All six pre-existing built article texts matched their public companions. Five
+were listed in the signed manifest. The staged citation article already lacked a
+manifest entry. The migration article matched revision
+`ce4839cb66961da1c0f4756340b40500ea2d27e9d04359fc06557923d4535cda`. The baseline
+state, site, rendering and policy-scenario suites passed 84 tests.
 
 ## Findings
 
@@ -26,9 +36,17 @@ All six pre-existing built article texts matched their public companions. Five w
 
 ## Edge and administration
 
-On 5 December a hostname-verified IPv6 connection from the Mac to `fiona.sm` negotiated TLS 1.3, `TLS_AES_256_GCM_SHA384` and `X25519MLKEM768`. A separate SNI handshake supplied a P-256 leaf, a P-256 WE1 intermediate and a cross-signed P-384 GTS Root R4. OpenSSL 3.5.9 verified the leaf for server authentication against the Nix NSS bundle through WE1 to its trusted GTS Root R4. These observations cover the chosen endpoints and client. Alternate chains, edge locations, backup certificates and renewal remain unmeasured.
+On 5 December a hostname-verified IPv6 connection from the Mac to `fiona.sm`
+negotiated TLS 1.3, `TLS_AES_256_GCM_SHA384` and `X25519MLKEM768`. A separate
+SNI handshake supplied a P-256 leaf, a P-256 WE1 intermediate and a cross-signed
+P-384 GTS Root R4. OpenSSL 3.5.9 verified the leaf for server authentication
+against the Nix NSS bundle through WE1 to its trusted GTS Root R4. These
+observations cover the chosen endpoints and client. Alternate chains, edge
+locations, backup certificates and renewal remain unmeasured.
 
-Recheck from the project shell with the public handshake diagnostic. It prints key and path information and discards TLS session output. Each connection can create normal server logs.
+Recheck from the project shell with the public handshake diagnostic. It prints
+key and path information and discards TLS session output. Each connection can
+create normal server logs.
 
 ```bash
 nix develop .#agent -c fiona-run bun run check-edge-tls
@@ -50,37 +68,37 @@ The independent SOP implementations now compare the primary and signing-key
 fields in their reported order and agree on the signature time. Monitoring
 records the logical policy origin, epoch, digest, signing times and local
 observation time. First observation has no earlier evidence. Use
-`--require-current --require-existing-state` for subsequent monitoring.
-Retain older state when explicitly migrating, importing or resetting a file.
-A local clock or retained file cannot establish an external observation.
+`--require-current --require-existing-state` for subsequent monitoring. Retain
+older state when explicitly migrating, importing or resetting a file. A local
+clock or retained file cannot establish an external observation.
 
-The software fixtures exercised v4 and v6 P-521 and P-384 transitions and
-daily and spare signing subkeys. A separate disposable GnuPG fixture restored
+The software fixtures exercised v4 and v6 P-521 and P-384 transitions and daily
+and spare signing subkeys. A separate disposable GnuPG fixture restored
 encrypted software keys and verified signatures from both restored subkeys.
 Hardened card custody and production backup restoration still need owner
-evidence. The staged [owner procedure](OWNER_TRANSITION.md) begins with a
-public certificate and a hardware/custody decision. No production key or
-signature was used to generate a replacement artifact during development.
+evidence. The staged [owner procedure](OWNER_TRANSITION.md) begins with a public
+certificate and a hardware/custody decision. No production key or signature was
+used to generate a replacement artifact during development.
 
 ## Candidate checks
 
-The six-post export includes the transition follow-up. Its [archived
-text](../../public/posts/what-a-key-transition-preserves/adf6f53b31dca26212827625096c6f461fe6ee46a6a2136210c2a4796294d707.txt)
-contains the signature figure's caption, the verification formula and the
-4 December Proton Mail migration remark. All 18 cited references resolve
-within the rendered follow-up. Each of the five previously signed articles
-retains its manifest digest. All 14 article companions and revisions present
-at the baseline commit matched their original bytes. The earlier migration article retains
-a bibliography defect outside its signed text: its links name 25 distinct
+The six-post export includes the transition follow-up. Its
+[archived text](../../public/posts/what-a-key-transition-preserves/adf6f53b31dca26212827625096c6f461fe6ee46a6a2136210c2a4796294d707.txt)
+contains the signature figure's caption, the verification formula and the 4
+December Proton Mail migration remark. All 18 cited references resolve within
+the rendered follow-up. Each of the five previously signed articles retains its
+manifest digest. All 14 article companions and revisions present at the baseline
+commit matched their original bytes. The earlier migration article retains a
+bibliography defect outside its signed text: its links name 25 distinct
 reference targets, of which six appear in the rendered bibliography.
 
-The source GIF and the lossless WebP decode to the same 18 frames. Each
-frame lasts 70 ms. The animation loops indefinitely, and the reduced-motion
-PNG matches the first frame.
+The source GIF and the lossless WebP decode to the same 18 frames. Each frame
+lasts 70 ms. The animation loops indefinitely, and the reduced-motion PNG
+matches the first frame.
 
 The classical and both post-quantum signatures on the three epoch-1 artifacts
-verified against the repository pin. The six-post manifest dry run writes
-only the reviewed plaintext to stdout. The release build reports one missing
-entry for the follow-up and exits with status 2. Publishing requires the
-owner's signed manifest and both detached signatures over its final bytes;
-`f788d20` published the follow-up with both.
+verified against the repository pin. The six-post manifest dry run writes only
+the reviewed plaintext to stdout. The release build reports one missing entry
+for the follow-up and exits with status 2. Publishing requires the owner's
+signed manifest and both detached signatures over its final bytes; `f788d20`
+published the follow-up with both.

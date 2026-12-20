@@ -23,23 +23,22 @@ decisions apply.
 
 ## `pqc-openpgp` (custom code)
 
-No CLI generates an SLH-DSA certificate or a signing-only v6 certificate:
-`sq` offers only the composite suites, and the SOP `generate-key` profiles add
-an ML-KEM encryption subkey. The tool therefore calls Sequoia's key generation
-and certificate APIs directly. It implements no cryptography, never signs a
-message and never verifies one. It is about 350 lines, uses clap for argument
-parsing, refuses unencrypted keys outside TEST-ONLY fixtures, never overwrites
-a file, and writes keys with mode 0600. It protects secret keys with Argon2id
-and AES-256-OCB: RFC 9580 section 3.7.2 recommends Argon2, and the parameters
-are RFC 9106 section 4's first recommended option (1 pass, 4 lanes, 2 GiB),
-the most both rPGP (a 2 GiB cap) and Sequoia's standard policy accept.
-Sequoia's own default for v6 keys is iterated S2K with AES-128-OCB. It can be dropped once a maintained
-CLI exposes the same options.
+No CLI generates an SLH-DSA certificate or a signing-only v6 certificate: `sq`
+offers only the composite suites, and the SOP `generate-key` profiles add an
+ML-KEM encryption subkey. The tool therefore calls Sequoia's key generation and
+certificate APIs directly. It implements no cryptography, never signs a message
+and never verifies one. It is about 350 lines, uses clap for argument parsing,
+refuses unencrypted keys outside TEST-ONLY fixtures, never overwrites a file,
+and writes keys with mode 0600. It protects secret keys with Argon2id and
+AES-256-OCB: RFC 9580 section 3.7.2 recommends Argon2, and the parameters are
+RFC 9106 section 4's first recommended option (1 pass, 4 lanes, 2 GiB), the most
+both rPGP (a 2 GiB cap) and Sequoia's standard policy accept. Sequoia's own
+default for v6 keys is iterated S2K with AES-128-OCB. It can be dropped once a
+maintained CLI exposes the same options.
 
 The package also builds the two verifiers as thin `main` functions over
-`sop::cli::main`: `rsopv` with the SOP verification subset, so it has no
-`sign` subcommand, and `sqop` on Sequoia's OpenSSL backend with the standard
-policy.
+`sop::cli::main`: `rsopv` with the SOP verification subset, so it has no `sign`
+subcommand, and `sqop` on Sequoia's OpenSSL backend with the standard policy.
 
 `tools/pqc-openpgp/Cargo.toml` and `Cargo.lock` hold each crate's version.
 
@@ -64,23 +63,23 @@ five advisories in the locked registry crates: RUSTSEC-2025-0144 (`ml-dsa`
 signing timing), RUSTSEC-2026-0387 (`crypto-bigint`), RUSTSEC-2026-0620
 (`curve25519-dalek`, AVX-512 backend only), RUSTSEC-2023-0071 (`rsa`) and
 RUSTSEC-2026-0543 (`chrono`, unmaintained). `just scan-osv` later reported
-GHSA-5x2r-hc65-25f9 and GHSA-h37v-hp6w-2pp8 in the same `ml-dsa` 0.0.4; both
-are verification defects whose effect the two-verifier rule turns into a
-refusal. `osv-scanner.toml` records the evidence for every entry; rPGP
-therefore only verifies, and `rsopv` cannot sign. `cargo audit` is not used
-because it clones the database from GitHub.
+GHSA-5x2r-hc65-25f9 and GHSA-h37v-hp6w-2pp8 in the same `ml-dsa` 0.0.4; both are
+verification defects whose effect the two-verifier rule turns into a refusal.
+`osv-scanner.toml` records the evidence for every entry; rPGP therefore only
+verifies, and `rsopv` cannot sign. `cargo audit` is not used because it clones
+the database from GitHub.
 
 ## Advisory exceptions
 
 On 9 December 2026 the crates.io release API reported the locked production
-parents as their latest stable releases: pgp 0.22.0, rpgpie 0.13.0,
-rpgpie-sop 0.13.0, sop 0.8.2, sequoia-sop 0.38.0 and sequoia-openpgp 2.6.0.
-None of those or the five affected locked crate versions was yanked. pgp
-0.22.0 requires ml-dsa `^0.0.4`, curve25519-dalek `^4.1.3` and rsa
-`^0.9.10`, and rpgpie 0.13.0 requires rsa `^0.9.7`. crypto-bigint 0.5.5
-reaches the verification stack through elliptic-curve and cx448. chrono
-arrives only through sop 0.8.2, which requires `^0.4.10`. The exceptions
-hold only to the review deadline in `osv-scanner.toml`.
+parents as their latest stable releases: pgp 0.22.0, rpgpie 0.13.0, rpgpie-sop
+0.13.0, sop 0.8.2, sequoia-sop 0.38.0 and sequoia-openpgp 2.6.0. None of those
+or the five affected locked crate versions was yanked. pgp 0.22.0 requires
+ml-dsa `^0.0.4`, curve25519-dalek `^4.1.3` and rsa `^0.9.10`, and rpgpie 0.13.0
+requires rsa `^0.9.7`. crypto-bigint 0.5.5 reaches the verification stack
+through elliptic-curve and cx448. chrono arrives only through sop 0.8.2, which
+requires `^0.4.10`. The exceptions hold only to the review deadline in
+`osv-scanner.toml`.
 [pgp release dependencies](https://crates.io/api/v1/crates/pgp/0.22.0/dependencies).
 
 | Advisory                                                                   | Locked                 | First patched | Disposition                                                                                                                         |
@@ -93,11 +92,11 @@ hold only to the review deadline in `osv-scanner.toml`.
 | [GHSA-5x2r-hc65-25f9](https://github.com/advisories/GHSA-5x2r-hc65-25f9)   | ml-dsa 0.0.4           | 0.1.0-rc.4    | Both stacks must accept. The locked interop suite checks the pairing on a repeated hint index.                                      |
 | [GHSA-h37v-hp6w-2pp8](https://github.com/advisories/GHSA-h37v-hp6w-2pp8)   | ml-dsa 0.0.4           | 0.1.0-rc.5    | Incorrect coefficient reconstruction at zero makes rPGP reject a valid signature; a rejection by either verifier ends in a refusal. |
 
-The two-verifier requirement contains unilateral acceptance. A common defect
-in both stacks remains possible. An affected version still ships in the
+The two-verifier requirement contains unilateral acceptance. A common defect in
+both stacks remains possible. An affected version still ships in the
 verification process. The upstream advisories and release manifests establish
-the version ranges; they do not establish exhaustive coverage of the
-primitives' test vectors.
+the version ranges; they do not establish exhaustive coverage of the primitives'
+test vectors.
 
 ## Policy layer (TypeScript)
 
@@ -154,16 +153,15 @@ ships.
 
 - **`lib/pqc/evaluate.ts`, `lib/pqc/policy-transition.ts` and
   `lib/pqc/classical-profile.ts`: policy semantics, successor rules and the
-  classical profile.** No library implements this site's policy. None of
-  them performs cryptography; `evaluate.ts` calls the injected checker for
-  it.
+  classical profile.** No library implements this site's policy. None of them
+  performs cryptography; `evaluate.ts` calls the injected checker for it.
   `tests/unit/pqc-scenarios.test.ts` covers it, and a mutation check confirmed
   that the suite kills disabled guards.
 - **`lib/pqc/checker.ts`: running two SOP tools and comparing their results.**
   It parses only the SOP `VERIFICATIONS` format.
 - **`lib/site/inline-script-hashes.ts`: hashing inline scripts.** Hashing uses
   `node:crypto` and parsing uses jsdom.
-- **`tools/pqc-openpgp/tests/interop.rs`: corrupting a composite component.**
-  It finds the component's bytes through Sequoia's parsed signature and flips
-  one bit inside them; a mutation check confirmed that skipping the corruption
-  or the truncation makes the suite fail.
+- **`tools/pqc-openpgp/tests/interop.rs`: corrupting a composite component.** It
+  finds the component's bytes through Sequoia's parsed signature and flips one
+  bit inside them; a mutation check confirmed that skipping the corruption or
+  the truncation makes the suite fail.

@@ -1,6 +1,10 @@
 # Post-quantum signing threat model
 
-This model covers the OpenPGP signatures fiona.sm publishes and the post-quantum (PQ) trust policy in `lib/pqc/`. Under the pinned policy, which the [README](../../README.md#post-quantum-trust-policy) describes and `bun run pqc status` prints, the three artifacts carry Ed25519 clearsignatures and both PQ signatures.
+This model covers the OpenPGP signatures fiona.sm publishes and the post-quantum
+(PQ) trust policy in `lib/pqc/`. Under the pinned policy, which the
+[README](../../README.md#post-quantum-trust-policy) describes and
+`bun run pqc status` prints, the three artifacts carry Ed25519 clearsignatures
+and both PQ signatures.
 
 ## Scope and assets
 
@@ -13,7 +17,15 @@ This model covers the OpenPGP signatures fiona.sm publishes and the post-quantum
 | PQ identities      | v6 signing-only keys: ML-DSA-87+Ed448 (algorithm 31, `e341a456…`), SLH-DSA-SHAKE-256s (algorithm 34, `4bac9291…`)                                               | Created 2026-12-04 as password-encrypted files (Argon2id, AES-256-OCB) on an encrypted volume; not hardware-backed        |
 | Classical identity | v4 Ed25519 key `4820FA938BA2573DE08E4FAD45B4B5460D72A034`, `public/fiona.asc`                                                                                   | Secret key on a YubiKey                                                                                                   |
 
-A valid signature shows that a listed key signed the exact bytes, not that the statement is true. The canary's Monero block (`lib/renew/monero.ts`) proves signing happened no earlier than that block, never that it stopped. The manifest attests normalised `<article>` text, not the HTML, CSS, JavaScript or headers served with it; a signed whole-site inventory is NOT IMPLEMENTED. TLS uses classical WebPKI certificates; on 2026-12-08 the Cloudflare edge negotiated the hybrid `X25519MLKEM768` key exchange for `fiona.sm` with OpenSSL 3.5.9 and curl 8.23.0 while a classical-only offer also completed, so PQ key agreement is available but not enforced, and continuing coverage is unmeasured.
+A valid signature shows that a listed key signed the exact bytes, not that the
+statement is true. The canary's Monero block (`lib/renew/monero.ts`) proves
+signing happened no earlier than that block, never that it stopped. The manifest
+attests normalised `<article>` text, not the HTML, CSS, JavaScript or headers
+served with it; a signed whole-site inventory is NOT IMPLEMENTED. TLS uses
+classical WebPKI certificates; on 2026-12-08 the Cloudflare edge negotiated the
+hybrid `X25519MLKEM768` key exchange for `fiona.sm` with OpenSSL 3.5.9 and curl
+8.23.0 while a classical-only offer also completed, so PQ key agreement is
+available but not enforced, and continuing coverage is unmeasured.
 
 Freshness is reported separately from authentication: `pqc verify` adds a
 `STATEMENT_ENDED` notice when a signed canary is past its renew-by date or a
@@ -45,7 +57,15 @@ statement is not possible from the published site.
 
 ## Security invariants
 
-`scenarios` is `tests/unit/pqc-scenarios.test.ts` (fake crypto); `integration` is `lib/pqc/pqc.integration.test.ts` (RFC 9980 crypto, TEST-ONLY keys). `interop` is `tools/pqc-openpgp/tests/interop.rs`, which drives rPGP (`rpgpie-sop`) and Sequoia (`sequoia-sop`, OpenSSL) through the `sop` library interface for algorithms 31 and 34. `just test-pqc` runs `interop` and `integration`; `nix flake check` runs `interop` in the build sandbox. GitHub CI's `e2e` job builds the `pqc-interop` flake check and runs `just test-pqc-fixtures`, which runs `integration`; a cached Nix check is vouched by the restored store rather than re-executed.
+`scenarios` is `tests/unit/pqc-scenarios.test.ts` (fake crypto); `integration`
+is `lib/pqc/pqc.integration.test.ts` (RFC 9980 crypto, TEST-ONLY keys).
+`interop` is `tools/pqc-openpgp/tests/interop.rs`, which drives rPGP
+(`rpgpie-sop`) and Sequoia (`sequoia-sop`, OpenSSL) through the `sop` library
+interface for algorithms 31 and 34. `just test-pqc` runs `interop` and
+`integration`; `nix flake check` runs `interop` in the build sandbox. GitHub
+CI's `e2e` job builds the `pqc-interop` flake check and runs
+`just test-pqc-fixtures`, which runs `integration`; a cached Nix check is
+vouched by the restored store rather than re-executed.
 
 | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Enforcement                                                                                                                                                                                                                                                                                                                                  | Failure                                                                                             | Test                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -76,26 +96,75 @@ Further invariants, added after a review of this model against the code:
 
 Further hardening after the independent review:
 
-- The schema requires each phase's signers on the policy itself, so a `dual` or `pq` policy cannot be governed by the classical key alone (`lib/pqc/policy.test.ts` › "requires the phase's signers on the policy itself").
-- The gate evaluates the whole chain from `lib/pqc/anchor/0.json` and fails unless it ends at the pinned policy (scenarios › "gate fails when an intermediate epoch is missing from the export").
-- Each PQ tool must report exactly one binary-mode verification with a signature time; a remembered signature time the site no longer provides is an `ARTIFACT_ROLLBACK`.
-- `ceremony plan` refuses a policy that outlives any of its keys, and `pqc status` warns 60 days before a pinned key expires (`lib/pqc/ceremony.test.ts` › "refuses an expired incoming credential before freezing any plan").
-- `ceremony plan` and `pqc resign` print no command for an artifact that is not a clearsigned statement verifying against `fiona.asc`, so a PQ key never signs bytes the classical key did not (`lib/pqc/ceremony.test.ts` › "refuses to sign an artifact that does not verify classically").
-- The printed signing script takes `.signing.lock`, compares every frozen input and `pin.json` with the live file before the first password prompt, signs into a private `run.XXXXXX` directory (mode 0700), compares the input again before each move, checks each re-signature against the pinned certificate with `sqop verify`, and stops at the first failure; `finalize` refuses `.partial` and `.tmp-*` leftovers.
+- The schema requires each phase's signers on the policy itself, so a `dual` or
+  `pq` policy cannot be governed by the classical key alone
+  (`lib/pqc/policy.test.ts` › "requires the phase's signers on the policy
+  itself").
+- The gate evaluates the whole chain from `lib/pqc/anchor/0.json` and fails
+  unless it ends at the pinned policy (scenarios › "gate fails when an
+  intermediate epoch is missing from the export").
+- Each PQ tool must report exactly one binary-mode verification with a signature
+  time; a remembered signature time the site no longer provides is an
+  `ARTIFACT_ROLLBACK`.
+- `ceremony plan` refuses a policy that outlives any of its keys, and
+  `pqc status` warns 60 days before a pinned key expires
+  (`lib/pqc/ceremony.test.ts` › "refuses an expired incoming credential before
+  freezing any plan").
+- `ceremony plan` and `pqc resign` print no command for an artifact that is not
+  a clearsigned statement verifying against `fiona.asc`, so a PQ key never signs
+  bytes the classical key did not (`lib/pqc/ceremony.test.ts` › "refuses to sign
+  an artifact that does not verify classically").
+- The printed signing script takes `.signing.lock`, compares every frozen input
+  and `pin.json` with the live file before the first password prompt, signs into
+  a private `run.XXXXXX` directory (mode 0700), compares the input again before
+  each move, checks each re-signature against the pinned certificate with
+  `sqop verify`, and stops at the first failure; `finalize` refuses `.partial`
+  and `.tmp-*` leftovers.
 
 Remaining gaps:
 
-- Epoch 0 names the classical identity by fingerprint only, because `/fiona.asc` is re-exported at every renewal. From epoch 1, `planActivation` pins a frozen, content-addressed copy. Epoch 1's authorization is the one step checked against a certificate the epoch being authorized supplies; the fingerprint still has to match and sign. Every later step uses the predecessor's pin, so a later change to `/fiona.asc` cannot break or redirect the chain (scenarios › "verifies epoch 1 from the root after /fiona.asc changes").
-- Key generation (`pqc-openpgp`) and the signing path (`sqop`) both use Sequoia on OpenSSL; two verifiers do not catch a defect in key generation such as weak randomness. rPGP must never sign: its ML-DSA signing code is affected by RUSTSEC-2025-0144 (`osv-scanner.toml`). `rsopv` is built without a `sign` subcommand (`tools/pqc-openpgp/tests/cli.rs`), and `lib/pqc/ceremony.test.ts` asserts that no printed command uses rPGP.
-- `rsopv` and `sqop` are built from `tools/pqc-openpgp/Cargo.lock`, which `just scan-osv` scans, so the verifiers that run are the versions the interop suite tests and their advisories surface there (`osv-scanner.toml` records each with evidence and an expiry). The checker's version floors match the text a binary prints, so they reject a stale build but not a substitute that prints a passing version. `lib/executable-path.ts` resolves each tool from a `PATH` directory outside `node_modules` and refuses one whose real path lies inside it; `tests/unit/lockfile-bins.test.ts` fails when a `bun.lock` package declares a bin with a tool's name. Every other `PATH` directory is trusted; `fiona-run --preflight` checks that the agent shell resolves each tool under `/nix/store`.
-- Artifact replay detection compares signature creation times, which the signer sets. A signer key compromise can backdate or postdate; detection relies on the remembered time being honest.
-- The certificate inspector (`pqc-openpgp inspect`, Sequoia), classical verification (OpenPGP.js) and the policy rules in `evaluate.ts`, `policy-transition.ts` and `classical-profile.ts` each have one implementation; only PQ signature verification is checked by two.
-- Retiring a whole broken family needs a code change in `policy.ts` and a new anchor distributed out of band; no procedure for that exists yet.
-- A pinned policy expires after at most 400 days. After expiry, builds fail the gate until the next epoch is signed (`PQC_CEREMONY.md`, renewing); before activation, epoch 0 expires on 2027-12-04, after which `pqc verify` reports `EXPIRED` for the legacy anchor while the legacy-phase gate still passes.
+- Epoch 0 names the classical identity by fingerprint only, because `/fiona.asc`
+  is re-exported at every renewal. From epoch 1, `planActivation` pins a frozen,
+  content-addressed copy. Epoch 1's authorization is the one step checked
+  against a certificate the epoch being authorized supplies; the fingerprint
+  still has to match and sign. Every later step uses the predecessor's pin, so a
+  later change to `/fiona.asc` cannot break or redirect the chain (scenarios ›
+  "verifies epoch 1 from the root after /fiona.asc changes").
+- Key generation (`pqc-openpgp`) and the signing path (`sqop`) both use Sequoia
+  on OpenSSL; two verifiers do not catch a defect in key generation such as weak
+  randomness. rPGP must never sign: its ML-DSA signing code is affected by
+  RUSTSEC-2025-0144 (`osv-scanner.toml`). `rsopv` is built without a `sign`
+  subcommand (`tools/pqc-openpgp/tests/cli.rs`), and `lib/pqc/ceremony.test.ts`
+  asserts that no printed command uses rPGP.
+- `rsopv` and `sqop` are built from `tools/pqc-openpgp/Cargo.lock`, which
+  `just scan-osv` scans, so the verifiers that run are the versions the interop
+  suite tests and their advisories surface there (`osv-scanner.toml` records
+  each with evidence and an expiry). The checker's version floors match the text
+  a binary prints, so they reject a stale build but not a substitute that prints
+  a passing version. `lib/executable-path.ts` resolves each tool from a `PATH`
+  directory outside `node_modules` and refuses one whose real path lies inside
+  it; `tests/unit/lockfile-bins.test.ts` fails when a `bun.lock` package
+  declares a bin with a tool's name. Every other `PATH` directory is trusted;
+  `fiona-run --preflight` checks that the agent shell resolves each tool under
+  `/nix/store`.
+- Artifact replay detection compares signature creation times, which the signer
+  sets. A signer key compromise can backdate or postdate; detection relies on
+  the remembered time being honest.
+- The certificate inspector (`pqc-openpgp inspect`, Sequoia), classical
+  verification (OpenPGP.js) and the policy rules in `evaluate.ts`,
+  `policy-transition.ts` and `classical-profile.ts` each have one
+  implementation; only PQ signature verification is checked by two.
+- Retiring a whole broken family needs a code change in `policy.ts` and a new
+  anchor distributed out of band; no procedure for that exists yet.
+- A pinned policy expires after at most 400 days. After expiry, builds fail the
+  gate until the next epoch is signed (`PQC_CEREMONY.md`, renewing); before
+  activation, epoch 0 expires on 2027-12-04, after which `pqc verify` reports
+  `EXPIRED` for the legacy anchor while the legacy-phase gate still passes.
 
 ## Verification states
 
-`evaluate()` returns `status` (`authenticated`, `not-activated` or `failed`), `localHistory`, `externalWitness` and `findings`.
+`evaluate()` returns `status` (`authenticated`, `not-activated` or `failed`),
+`localHistory`, `externalWitness` and `findings`.
 
 | State                   | `evaluate()` output                                                                                                                                                           |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -108,26 +177,75 @@ Remaining gaps:
 
 ### Monitoring state
 
-Use a private state directory and protect its parent directories against other writers. On the first successful verification `--state` creates a version 2 file. On subsequent runs add `--require-existing-state` so loss of the file stops the monitor. `--require-current` also stops on an authentic statement past its signed end date. A failed admission leaves the previous observation in place. The clock comes from the verifier host. Its greatest recorded observation time bounds backward drift with a five-minute tolerance.
+Use a private state directory and protect its parent directories against other
+writers. On the first successful verification `--state` creates a version 2
+file. On subsequent runs add `--require-existing-state` so loss of the file
+stops the monitor. `--require-current` also stops on an authentic statement past
+its signed end date. A failed admission leaves the previous observation in
+place. The clock comes from the verifier host. Its greatest recorded observation
+time bounds backward drift with a five-minute tolerance.
 
-Version 2 records the signed policy origin, policy digest, epoch and artifact evidence. Mirrors may share that logical origin. The verifier checks the chain between the remembered policy and the supplied anchor. To upgrade a version 1 file from a trusted source, pass `--migrate-state` once. A successful write keeps the original beside the new file. The acquisition of an anchor or imported history remains the operator's responsibility.
+Version 2 records the signed policy origin, policy digest, epoch and artifact
+evidence. Mirrors may share that logical origin. The verifier checks the chain
+between the remembered policy and the supplied anchor. To upgrade a version 1
+file from a trusted source, pass `--migrate-state` once. A successful write
+keeps the original beside the new file. The acquisition of an anchor or imported
+history remains the operator's responsibility.
 
-`pqc state reset <path>` retains the previous file and ends that sequence of observations. `pqc state import <source> <path>` reads a trusted version 2 backup and retains any prior destination. Keep the printed prior-evidence path private. A missing, malformed or locked state fails strict monitoring. Remove a stale lock only after establishing there is no writer. Local history cannot detect observations lost with the state or events before its first entry. The JSON report identifies the supplied or repository anchor, expected digest comparison, local time, admission decision and persistence. No external witness participates.
+`pqc state reset <path>` retains the previous file and ends that sequence of
+observations. `pqc state import <source> <path>` reads a trusted version 2
+backup and retains any prior destination. Keep the printed prior-evidence path
+private. A missing, malformed or locked state fails strict monitoring. Remove a
+stale lock only after establishing there is no writer. Local history cannot
+detect observations lost with the state or events before its first entry. The
+JSON report identifies the supplied or repository anchor, expected digest
+comparison, local time, admission decision and persistence. No external witness
+participates.
 
 ## Residual risks and limits
 
-- A first-time visitor has no state, and a browser runs no verifier. Keys, signatures and the canary page's PQ note (`lib/pqc/summary.ts`) share one origin; only a policy digest authenticated over a channel the reader already trusts independently of this origin separates them from the host. A digest merely delivered by another route, such as an email footer or the repository, does not.
-- No external witness or transparency log exists; state is a local file. NOT IMPLEMENTED, an accepted risk (DEC26-013 in the [December 2026 review](DECEMBER_2026_REVIEW.md#findings-register)).
-- Cloudflare Workers Builds has no `rsopv` or `sqop`, so an activated policy fails its builds. GitHub CI deploys `main` with the verifiers built by Nix; Workers Builds and the former Vercel project are disconnected, and the repository has no Vercel build path.
-- The local site reader (`lib/pqc/site.ts`) checks each parent directory with `lstat` before it opens a file, and opens without following links and without blocking, so a link, FIFO or device at an artifact path is refused. A directory replaced by a link between that check and the open is not detected: the reader assumes nobody else changes the site tree while it runs.
-- Every writer of the pin, the signed artifacts or their signatures (`canary renew`, `manifest generate` and `sign`, the printed post-quantum signing scripts and `ceremony finalize`) takes `.signing.lock` at the checkout root, whatever `--site` points to. Two separate checkouts writing one shared output directory hold different locks; that case is not covered.
-- Production custody of the two RFC 9980 signing keys on an owner-approved card has not been demonstrated.
-- No published audit of the RFC 9980 code in rPGP or Sequoia was found. Side-channel and constant-time behaviour of the rPGP, RustCrypto, Sequoia and OpenSSL PQ code is not assessed.
+- A first-time visitor has no state, and a browser runs no verifier. Keys,
+  signatures and the canary page's PQ note (`lib/pqc/summary.ts`) share one
+  origin; only a policy digest authenticated over a channel the reader already
+  trusts independently of this origin separates them from the host. A digest
+  merely delivered by another route, such as an email footer or the repository,
+  does not.
+- No external witness or transparency log exists; state is a local file. NOT
+  IMPLEMENTED, an accepted risk (DEC26-013 in the
+  [December 2026 review](DECEMBER_2026_REVIEW.md#findings-register)).
+- Cloudflare Workers Builds has no `rsopv` or `sqop`, so an activated policy
+  fails its builds. GitHub CI deploys `main` with the verifiers built by Nix;
+  Workers Builds and the former Vercel project are disconnected, and the
+  repository has no Vercel build path.
+- The local site reader (`lib/pqc/site.ts`) checks each parent directory with
+  `lstat` before it opens a file, and opens without following links and without
+  blocking, so a link, FIFO or device at an artifact path is refused. A
+  directory replaced by a link between that check and the open is not detected:
+  the reader assumes nobody else changes the site tree while it runs.
+- Every writer of the pin, the signed artifacts or their signatures
+  (`canary renew`, `manifest generate` and `sign`, the printed post-quantum
+  signing scripts and `ceremony finalize`) takes `.signing.lock` at the checkout
+  root, whatever `--site` points to. Two separate checkouts writing one shared
+  output directory hold different locks; that case is not covered.
+- Production custody of the two RFC 9980 signing keys on an owner-approved card
+  has not been demonstrated.
+- No published audit of the RFC 9980 code in rPGP or Sequoia was found.
+  Side-channel and constant-time behaviour of the rPGP, RustCrypto, Sequoia and
+  OpenSSL PQ code is not assessed.
 
 ## Triggered change after a cryptanalytic disclosure
 
-1. Identify the scheme, parameter set and attack model (classical or quantum, asymptotic or concrete).
-2. Retrieve the primary source and at least one independent assessment; record both, with retrieval status, in an evidence ledger such as `DECEMBER_2026_CRYPTO_EVIDENCE.md`.
-3. Assess applicability to algorithms 22, 31 and 34 at their standardized parameters, with the estimated cost.
-4. If a deployed key or parameter set is affected, the owner runs the ceremony for a successor policy: `pqc ceremony plan`, signing, `verify`, `finalize`, then `pqc gate`. A role cannot be dropped (`POLICY_DOWNGRADE`), and `policy.ts` admits only algorithms of each role's family, so retiring a whole family needs a code change and a new anchor distributed out of band. That procedure is NOT IMPLEMENTED.
+1. Identify the scheme, parameter set and attack model (classical or quantum,
+   asymptotic or concrete).
+2. Retrieve the primary source and at least one independent assessment; record
+   both, with retrieval status, in an evidence ledger such as
+   `DECEMBER_2026_CRYPTO_EVIDENCE.md`.
+3. Assess applicability to algorithms 22, 31 and 34 at their standardized
+   parameters, with the estimated cost.
+4. If a deployed key or parameter set is affected, the owner runs the ceremony
+   for a successor policy: `pqc ceremony plan`, signing, `verify`, `finalize`,
+   then `pqc gate`. A role cannot be dropped (`POLICY_DOWNGRADE`), and
+   `policy.ts` admits only algorithms of each role's family, so retiring a whole
+   family needs a code change and a new anchor distributed out of band. That
+   procedure is NOT IMPLEMENTED.
 5. Do not rotate keys or change the policy on rumour or unverified sources.

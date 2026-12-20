@@ -1,11 +1,20 @@
 # Site security review
 
-This review covers fiona.sm as built from commit `5828a6d` and its follow-up, as of 2026-12-05. The site is a Next.js 16.4.6 static export served as Cloudflare Workers static assets (`wrangler.jsonc`: `workers_dev` and `preview_urls` false; a `main` Worker, `worker/index.ts`, answers only requests no asset matches). GitHub CI's `build:cloudflare` is the only deploy build; `vercel.json` and the standalone `Dockerfile` were retired. Every finding comes from repository files and local test runs. That review made no live request; the [2026-12-06 review](#2026-12-06-review) made read-only requests to the production origin.
+This review covers fiona.sm as built from commit `5828a6d` and its follow-up, as
+of 2026-12-05. The site is a Next.js 16.4.6 static export served as Cloudflare
+Workers static assets (`wrangler.jsonc`: `workers_dev` and `preview_urls` false;
+a `main` Worker, `worker/index.ts`, answers only requests no asset matches).
+GitHub CI's `build:cloudflare` is the only deploy build; `vercel.json` and the
+standalone `Dockerfile` were retired. Every finding comes from repository files
+and local test runs. That review made no live request; the
+[2026-12-06 review](#2026-12-06-review) made read-only requests to the
+production origin.
 
-The subsequent Nix workflow runs the TypeScript ceremony fixtures as well as
-the Rust package tests and production signature gates. The implementation and
-execution boundaries are in [the Nix environment guide](NIX_DEVELOPMENT_ENVIRONMENT.md).
-The table below records the earlier review.
+The subsequent Nix workflow runs the TypeScript ceremony fixtures as well as the
+Rust package tests and production signature gates. The implementation and
+execution boundaries are in
+[the Nix environment guide](NIX_DEVELOPMENT_ENVIRONMENT.md). The table below
+records the earlier review.
 
 ## Matrix
 
@@ -26,11 +35,16 @@ The table below records the earlier review.
 | PQ activation path          | `bun run pqc gate` ends `build:cloudflare` (`--site out`). With the legacy anchor it fails if `/crypto` exists in the export.                                                                                                                                                                                                                                                                                                                                    | Workers Builds has no `rsopv` or `sqop`. Once the PQ policy is activated, its build would fail.                                                                                                                                                                                                                        | Gate added                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `tests/unit/pqc-scenarios.test.ts` (mutation-checked scenarios); `lib/pqc/pqc.integration.test.ts` (`just test-pqc`)                                                                                                                                                                                                      | Resolved: Workers Builds is disconnected. CI's `e2e` job runs the real-crypto suite through `just test-pqc-fixtures` and the `pqc-interop` flake check.                                            |
 | Live checks                 | The 2026-12-06 review made read-only `curl` requests to production                                                                                                                                                                                                                                                                                                                                                                                               | Production sent `nel`, `report-to` and `speculation-rules`, which the repository does not declare (F7), and HTML without a charset (F6). The HTTP redirect and CAA are NOT TESTED; the TLS key exchange was measured on 2026-12-08: `X25519MLKEM768` negotiated by default offers, classical-only offers also complete | CI `verify` compares the production header set with `out/_headers` (`scripts/verify-production-headers.ts`); HTML routes and the 404 Worker send `text/html; charset=utf-8`                                                                                                                                                                                                                                                                                                                                                                                                                  | `lib/site/production-headers.test.ts`, `tests/unit/csp-meta.build-output.test.ts`                                                                                                                                                                                                                                         | Resolved: the owner turned off Network Error Logging and Speed Brain; on 2026-12-07 `/`, `/blog` and `/canary` returned none of their headers. The owner can run the commands below.               |
 
-Status, 9 December 2026: the Supply chain row's "rPGP 0.21" is superseded; `tools/pqc-openpgp/Cargo.lock` holds the current rPGP version and `verifierFloors` in `lib/pqc/verifier-floors.ts` the lowest the gate accepts ([AGENTS.md §11](../../AGENTS.md#11-the-post-quantum-trust-policy)).
+Status, 9 December 2026: the Supply chain row's "rPGP 0.21" is superseded;
+`tools/pqc-openpgp/Cargo.lock` holds the current rPGP version and
+`verifierFloors` in `lib/pqc/verifier-floors.ts` the lowest the gate accepts
+([AGENTS.md §11](../../AGENTS.md#11-the-post-quantum-trust-policy)).
 
 ## 2026-12-06 review
 
-Eight parallel reviewers read the repository; a second agent tried to refute each finding above info severity. The fixes landed in `ccc38ca`; fiona-007 tracked the owner actions and closed on 2026-12-08 (`a308c37`).
+Eight parallel reviewers read the repository; a second agent tried to refute
+each finding above info severity. The fixes landed in `ccc38ca`; fiona-007
+tracked the owner actions and closed on 2026-12-08 (`a308c37`).
 
 | ID      | Severity | Finding                                                                                                                             | Disposition                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -67,15 +81,48 @@ dig +short CAA fiona.sm
 openssl s_client -connect fiona.sm:443 -groups X25519MLKEM768 -brief </dev/null
 ```
 
-The `openssl` probe needs an OpenSSL build that supports the `X25519MLKEM768` group, for example OpenSSL 3.5. With an older build it fails no matter what the server supports. Because `-groups` offers only that group, a completed handshake shows that the edge accepts it. A failed handshake with a supporting build is consistent with the edge not accepting it, but does not prove it: a network or client problem fails the same way, so repeat it and compare with a handshake that offers a classical group.
+The `openssl` probe needs an OpenSSL build that supports the `X25519MLKEM768`
+group, for example OpenSSL 3.5. With an older build it fails no matter what the
+server supports. Because `-groups` offers only that group, a completed handshake
+shows that the edge accepts it. A failed handshake with a supporting build is
+consistent with the edge not accepting it, but does not prove it: a network or
+client problem fails the same way, so repeat it and compare with a handshake
+that offers a classical group.
 
 ## Deferred controls
 
-- **Signed whole-site release inventory.** Deferred to Tier B. It needs a manifest format and a signing ceremony, and the PQ policy layer has to settle first.
-- **PQ verification in the deploy path.** Resolved in code: the CI `release` job builds `rsopv` and `sqop` with Nix before `build:cloudflare`, and `deploy` uploads only that job's export, matched by its SHA-256.
-- **Secret scan of `out/`.** Partly addressed. `bun run build`, which every deploy path runs, scans `public/` before `next build` copies it and `out/` after (`bun run export-privacy`, `lib/site/export-privacy.ts`), and `tests/unit/export-privacy.build-output.test.ts` repeats the export scan. It refuses a scanned root or entry that is a symbolic link or not a regular file, key, environment, backup, source-map, draft and post-quantum ceremony staging, work, run and lock paths, and private-key and draft markers. It is a bounded check of common classes, not exhaustive secret detection. Only `_headers` is added afterward: `scripts/build-cloudflare-headers.ts` generates it from the route policy in `build:cloudflare`, and that generated output is trusted, not rescanned.
-- **Real-crypto PQ suite in GitHub CI.** Addressed. `e2e` builds `checks.pqc-interop`, which runs the Rust interop suite, and runs `just test-pqc-fixtures`; `e2e` and `release` run the PQ gate on the export. `just test-pqc-fixtures` in `e2e` runs `lib/pqc/pqc.integration.test.ts` and the recovery fixtures on every run, so the whole of `just test-pqc` is covered; a cached Nix check is vouched by the restored store rather than re-executed.
-- **External witness or transparency log for policy state.** Accepted risk: DEC26-013 in the [December 2026 review](DECEMBER_2026_REVIEW.md#findings-register) (owner, 2026-12-08). Rollback detection relies on the local state file.
-- **`cargo-audit`.** Not adopted, because owner rules forbid the GitHub clone it performs.
-- **HSTS preload submission, DNS and the deploy token.** Owner-only. Workers Builds was disconnected on 2026-12-04.
-- **Independent side-channel assessment of the rPGP, Sequoia, and OpenSSL PQC code.** Not performed. No published audit of either RFC 9980 implementation was found.
+- **Signed whole-site release inventory.** Deferred to Tier B. It needs a
+  manifest format and a signing ceremony, and the PQ policy layer has to settle
+  first.
+- **PQ verification in the deploy path.** Resolved in code: the CI `release` job
+  builds `rsopv` and `sqop` with Nix before `build:cloudflare`, and `deploy`
+  uploads only that job's export, matched by its SHA-256.
+- **Secret scan of `out/`.** Partly addressed. `bun run build`, which every
+  deploy path runs, scans `public/` before `next build` copies it and `out/`
+  after (`bun run export-privacy`, `lib/site/export-privacy.ts`), and
+  `tests/unit/export-privacy.build-output.test.ts` repeats the export scan. It
+  refuses a scanned root or entry that is a symbolic link or not a regular file,
+  key, environment, backup, source-map, draft and post-quantum ceremony staging,
+  work, run and lock paths, and private-key and draft markers. It is a bounded
+  check of common classes, not exhaustive secret detection. Only `_headers` is
+  added afterward: `scripts/build-cloudflare-headers.ts` generates it from the
+  route policy in `build:cloudflare`, and that generated output is trusted, not
+  rescanned.
+- **Real-crypto PQ suite in GitHub CI.** Addressed. `e2e` builds
+  `checks.pqc-interop`, which runs the Rust interop suite, and runs
+  `just test-pqc-fixtures`; `e2e` and `release` run the PQ gate on the export.
+  `just test-pqc-fixtures` in `e2e` runs `lib/pqc/pqc.integration.test.ts` and
+  the recovery fixtures on every run, so the whole of `just test-pqc` is
+  covered; a cached Nix check is vouched by the restored store rather than
+  re-executed.
+- **External witness or transparency log for policy state.** Accepted risk:
+  DEC26-013 in the
+  [December 2026 review](DECEMBER_2026_REVIEW.md#findings-register) (owner,
+  2026-12-08). Rollback detection relies on the local state file.
+- **`cargo-audit`.** Not adopted, because owner rules forbid the GitHub clone it
+  performs.
+- **HSTS preload submission, DNS and the deploy token.** Owner-only. Workers
+  Builds was disconnected on 2026-12-04.
+- **Independent side-channel assessment of the rPGP, Sequoia, and OpenSSL PQC
+  code.** Not performed. No published audit of either RFC 9980 implementation
+  was found.

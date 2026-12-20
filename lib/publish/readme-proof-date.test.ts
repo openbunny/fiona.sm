@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { format, resolveConfig } from "prettier"
 import { describe, expect, it } from "vitest"
 
 import { canary } from "@/lib/canary/canary"
@@ -45,6 +46,17 @@ describe("buildReadmeProofDate", () => {
     expect(section).toContain('"height":456')
     expect(section).toContain("https://xmrchain.net/block/456")
   })
+
+  it.each([0, 3_822_499, Number.MAX_SAFE_INTEGER])(
+    "emits a section prettier leaves unchanged at height %i",
+    async (moneroBlockHeight) => {
+      const filepath = join(process.cwd(), "README.md")
+      const section = `${buildReadmeProofDate({ moneroBlockHeight, moneroBlockHash: nextHash })}\n`
+      const options = await resolveConfig(filepath)
+
+      expect(await format(section, { ...options, filepath })).toBe(section)
+    }
+  )
 })
 
 describe("patchReadmeProofDate", () => {
