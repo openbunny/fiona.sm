@@ -30,7 +30,7 @@ for path in /cv /resume /CV; do
   if [[ "$path" == /cv ]]; then
     if [[ "$status" != 200 ]] ||
       ! grep -Eiq '^content-type:[[:space:]]*text/html' "$RUNNER_TEMP/route.headers" ||
-      ! grep -q 'curriculum vitae' "$RUNNER_TEMP/route.body"; then
+      ! grep -q 'Curriculum vitae' "$RUNNER_TEMP/route.body"; then
       echo "Unexpected HTML viewer response from /cv: HTTP $status" >&2
       exit 1
     fi
