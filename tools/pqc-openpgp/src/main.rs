@@ -1,16 +1,17 @@
 use std::fs::{File, OpenOptions};
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use clap::{ArgGroup, Args, Parser, Subcommand, ValueEnum};
-use pqc_openpgp::{generate_tsk, inspect_report, Profile};
+use pqc_openpgp::{Profile, generate_tsk, inspect_report};
 use sequoia_openpgp::cert::prelude::*;
-use sequoia_openpgp::crypto::Password;
+use sequoia_openpgp::crypto::{Password, mem::Protected};
 use sequoia_openpgp::serialize::SerializeInto;
 use sequoia_openpgp::types::KeyFlags;
 
-const MAX_INPUT_BYTES: u64 = 1 << 20;
+const MAX_INPUT_BYTES: usize = 1 << 20;
+
 #[derive(Parser)]
 #[command(
     version,
@@ -125,28 +126,42 @@ impl GenerateArgs {
     }
 }
 
-fn read_bounded(path: &str) -> Result<Vec<u8>> {
-    let file = File::open(path).with_context(|| format!("opening {path}"))?;
-    let mut bytes = Vec::new();
-    file.take(MAX_INPUT_BYTES + 1).read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > MAX_INPUT_BYTES {
-        bail!("{path} exceeds {MAX_INPUT_BYTES} bytes");
+fn fill(path: &str, buf: &mut [u8]) -> Result<usize> {
+    let mut file = File::open(path).with_context(|| format!("opening {path}"))?;
+    let mut len = 0;
+    while len < buf.len() {
+        match file.read(&mut buf[len..]) {
+            Ok(0) => return Ok(len),
+            Ok(n) => len += n,
+            Err(error) if error.kind() == ErrorKind::Interrupted => {}
+            Err(error) => return Err(error).with_context(|| format!("reading {path}")),
+        }
     }
+    bail!("{path} exceeds {MAX_INPUT_BYTES} bytes")
+}
+
+fn read_bounded(path: &str) -> Result<Vec<u8>> {
+    let mut bytes = vec![0; MAX_INPUT_BYTES + 1];
+    let len = fill(path, &mut bytes)?;
+    bytes.truncate(len);
     Ok(bytes)
 }
 
 fn read_password(path: &str) -> Result<Password> {
-    let mut bytes = read_bounded(path)?;
-    while bytes.last().is_some_and(|b| *b == b'\n' || *b == b'\r') {
-        bytes.pop();
-    }
-    if bytes.len() < 16 {
+    let mut buf = Protected::new(MAX_INPUT_BYTES + 1);
+    let len = fill(path, &mut buf)?;
+    let end = buf[..len]
+        .iter()
+        .rposition(|b| !matches!(b, b'\n' | b'\r'))
+        .map_or(0, |i| i + 1);
+    let password = &buf[..end];
+    if password.len() < 16 {
         bail!("the key password must be at least 16 bytes");
     }
-    if bytes.iter().all(u8::is_ascii_whitespace) {
+    if password.iter().all(u8::is_ascii_whitespace) {
         bail!("the key password must not be only whitespace");
     }
-    Ok(Password::from(bytes))
+    Ok(Password::from(password))
 }
 
 fn create_new(path: &str, mode: u32) -> Result<File> {
@@ -181,22 +196,29 @@ fn write_key_pair(tsk: &Cert, key_out: &str, cert_out: &str) -> Result<()> {
         Ok(file) => file,
         Err(error) => {
             drop(key_file);
-            let _ = std::fs::remove_file(key_out);
-            return Err(error);
+            return Err(remove_partial(error, &[key_out]));
         }
     };
-    let written = key_file
+    key_file
         .write_all(&key_bytes)
         .and_then(|()| key_file.sync_all())
         .and_then(|()| cert_file.write_all(&cert_bytes))
-        .and_then(|()| cert_file.sync_all());
-    if let Err(error) = written {
-        let _ = std::fs::remove_file(key_out);
-        let _ = std::fs::remove_file(cert_out);
-        return Err(error).context("writing the key and certificate; both were removed");
-    }
+        .and_then(|()| cert_file.sync_all())
+        .context("writing the key and certificate")
+        .map_err(|error| remove_partial(error, &[key_out, cert_out]))?;
     println!("{}", tsk.fingerprint().to_hex());
     Ok(())
+}
+
+fn remove_partial(error: anyhow::Error, paths: &[&str]) -> anyhow::Error {
+    paths
+        .iter()
+        .fold(error, |error, path| match std::fs::remove_file(path) {
+            Ok(()) => error,
+            Err(cleanup) => error.context(format!(
+                "{path} is a partial output that could not be removed and must be deleted by hand: {cleanup}"
+            )),
+        })
 }
 
 fn inspect(path: &str, at: Option<u32>) -> Result<()> {

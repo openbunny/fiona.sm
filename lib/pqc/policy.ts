@@ -17,17 +17,15 @@ export type IdentityRole = (typeof identityRoles)[number]
 
 const allowedAlgorithms: Record<IdentityRole, readonly number[]> = {
   classical: [22, 27],
-  composite: [30, 31],
-  "hash-based": [32, 34],
+  composite: [31],
+  "hash-based": [34],
 }
 
 export const algorithmNames: Record<number, string> = {
   19: "ECDSA",
   22: "EdDSALegacy (Ed25519)",
   27: "Ed25519",
-  30: "ML-DSA-65+Ed25519",
   31: "ML-DSA-87+Ed448",
-  32: "SLH-DSA-SHAKE-128s",
   34: "SLH-DSA-SHAKE-256s",
 }
 

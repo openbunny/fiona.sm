@@ -15,7 +15,7 @@ shares the policy's origin.
 
 | Item                                                                       | Evidence                                                                                                                                                        |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| RFC 9980 interoperability across two independent stacks (30 to 34)         | `tools/pqc-openpgp/tests/interop.rs` via the `sop` library interface, including encrypted keys; `nix flake check` runs it in the sandbox                        |
+| RFC 9980 interoperability across two independent stacks (31 and 34)        | `tools/pqc-openpgp/tests/interop.rs` via the `sop` library interface, including encrypted keys; `nix flake check` runs it in the sandbox                        |
 | Versioned, canonical, chained trust policy with role algorithm allow-lists | `lib/pqc/policy.ts`; `lib/pqc/policy.test.ts`                                                                                                                   |
 | Fail-closed evaluation with stable reason codes                            | `lib/pqc/evaluate.ts`; `tests/unit/pqc-scenarios.test.ts` (mutation-checked)                                                                                    |
 | Two-implementation signature agreement, binary signatures only             | `lib/pqc/checker.ts`; `lib/pqc/checker.test.ts`                                                                                                                 |

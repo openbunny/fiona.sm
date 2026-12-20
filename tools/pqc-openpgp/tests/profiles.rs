@@ -1,3 +1,8 @@
+#![expect(
+    clippy::expect_used,
+    reason = "an integration test reports a failed precondition by panicking"
+)]
+
 use std::io::Cursor;
 
 use anyhow::Result;
@@ -5,7 +10,7 @@ use pqc_openpgp::inspect_report;
 use rpgpie_sop::RPGSOP;
 use sequoia_openpgp as openpgp;
 use sequoia_sop::SQOP;
-use sop::{Load, Save, SOP};
+use sop::{Load, SOP, Save};
 
 use openpgp::cert::prelude::*;
 use openpgp::parse::Parse;

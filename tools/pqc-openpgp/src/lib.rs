@@ -1,10 +1,11 @@
 use std::io::Write;
 use std::time::{Duration, SystemTime};
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
+use openpgp::Packet;
 use openpgp::cert::prelude::*;
-use openpgp::crypto::{mpi::PublicKey, Password, S2K};
+use openpgp::crypto::{Password, S2K, mpi::PublicKey};
 use openpgp::packet::key::{Key6, PrimaryRole, SecretParts};
 use openpgp::packet::signature::SignatureBuilder;
 use openpgp::packet::{Key, UserID};
@@ -13,50 +14,29 @@ use openpgp::policy::StandardPolicy;
 use openpgp::types::{
     AEADAlgorithm, KeyFlags, RevocationStatus, SignatureType, SymmetricAlgorithm,
 };
-use openpgp::Packet;
 use sequoia_openpgp as openpgp;
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
 pub enum Profile {
-    #[value(name = "mldsa65-ed25519", help = "RFC 9980 algorithm 30")]
-    MlDsa65Ed25519,
     #[value(name = "mldsa87-ed448", help = "RFC 9980 algorithm 31")]
     MlDsa87Ed448,
     #[value(name = "slhdsa-shake256s", help = "RFC 9980 algorithm 34")]
     SlhDsaShake256s,
-    #[value(name = "slhdsa-shake128s", help = "RFC 9980 algorithm 32")]
-    SlhDsaShake128s,
-    #[value(name = "slhdsa-shake128f", help = "RFC 9980 algorithm 33")]
-    SlhDsaShake128f,
 }
 
 impl Profile {
-    pub const ALL: [Profile; 5] = [
-        Profile::MlDsa65Ed25519,
-        Profile::MlDsa87Ed448,
-        Profile::SlhDsaShake128s,
-        Profile::SlhDsaShake128f,
-        Profile::SlhDsaShake256s,
-    ];
-
     #[must_use]
     pub fn algorithm_id(self) -> u8 {
         match self {
-            Profile::MlDsa65Ed25519 => 30,
             Profile::MlDsa87Ed448 => 31,
-            Profile::SlhDsaShake128s => 32,
-            Profile::SlhDsaShake128f => 33,
             Profile::SlhDsaShake256s => 34,
         }
     }
 
     fn primary(self) -> Result<Key6<SecretParts, PrimaryRole>> {
         Ok(match self {
-            Profile::MlDsa65Ed25519 => Key6::generate_mldsa65_ed25519()?,
             Profile::MlDsa87Ed448 => Key6::generate_mldsa87_ed448()?,
             Profile::SlhDsaShake256s => Key6::generate_slhdsa256s()?,
-            Profile::SlhDsaShake128s => Key6::generate_slhdsa128s()?,
-            Profile::SlhDsaShake128f => Key6::generate_slhdsa128f()?,
         })
     }
 }

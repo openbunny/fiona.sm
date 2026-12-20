@@ -891,7 +891,7 @@ describe("build gate", () => {
 })
 
 describe("coverage of the remaining codes", () => {
-  it("rejects a signed successor that weakens the composite algorithm", async () => {
+  it("refuses a signed successor that names composite algorithm 30", async () => {
     const { files, plan } = await activatedSite()
     const one = plan.policy
     const weaker = certificate(replacement, 30, 6)
@@ -923,7 +923,7 @@ describe("coverage of the remaining codes", () => {
       hashBased,
       replacement,
     ])
-    expect(codes(await run(files))).toEqual(["POLICY_DOWNGRADE"])
+    expect(codes(await run(files))).toEqual(["MALFORMED_POLICY"])
   })
 
   it("detects a replayed artifact in the pq phase from post-quantum signature times", async () => {

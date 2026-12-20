@@ -22,13 +22,6 @@ export function requiredPolicySigners(
   return required
 }
 
-const algorithmStrength: Readonly<Record<number, number>> = {
-  30: 1,
-  31: 2,
-  32: 1,
-  34: 2,
-}
-
 export function weakenings(current: TrustPolicy, next: TrustPolicy): string[] {
   const problems: string[] = []
   if (
@@ -82,15 +75,6 @@ export function weakenings(current: TrustPolicy, next: TrustPolicy): string[] {
       successor?.classicalProfile?.curve !== "nist-p521"
     ) {
       problems.push("classical curve downgrade")
-    }
-    if (
-      successor &&
-      (algorithmStrength[successor.algorithm] ?? 0) <
-        (algorithmStrength[identity.algorithm] ?? 0)
-    ) {
-      problems.push(
-        `${identity.role} algorithm ${identity.algorithm} -> ${successor.algorithm}`
-      )
     }
   }
   for (const artifact of current.artifacts) {

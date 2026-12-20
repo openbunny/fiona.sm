@@ -1,7 +1,7 @@
 [package]
 name = "pqc-openpgp"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 rust-version = "1.88"
 publish = false
 license = "UNLICENSED"
@@ -27,6 +27,7 @@ tempfile = "=3.27.0"
 
 [profile.release]
 panic = "abort"
+overflow-checks = true
 
 [lints.rust]
 unsafe_code = "forbid"
@@ -35,3 +36,9 @@ unsafe_code = "forbid"
 all = { level = "deny", priority = -1 }
 pedantic = { level = "deny", priority = -1 }
 missing_errors_doc = "allow"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+let_underscore_must_use = "deny"

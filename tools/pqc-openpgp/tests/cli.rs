@@ -1,3 +1,8 @@
+#![expect(
+    clippy::expect_used,
+    reason = "an integration test reports a failed precondition by panicking"
+)]
+
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
@@ -18,13 +23,7 @@ fn scratch() -> TempDir {
 
 fn generate(dir: &Path, userid: &str, extra: &[&str]) -> Output {
     tool()
-        .args([
-            "generate",
-            "--profile",
-            "mldsa65-ed25519",
-            "--userid",
-            userid,
-        ])
+        .args(["generate", "--profile", "mldsa87-ed448", "--userid", userid])
         .arg("--key-out")
         .arg(dir.join("k.key"))
         .arg("--cert-out")
@@ -38,9 +37,11 @@ fn generate(dir: &Path, userid: &str, extra: &[&str]) -> Output {
 fn refuses_unencrypted_keys_without_test_only() {
     let tmp = scratch();
     let dir = tmp.path();
-    assert!(!generate(dir, "production <p@invalid>", &["--test-only"])
-        .status
-        .success());
+    assert!(
+        !generate(dir, "production <p@invalid>", &["--test-only"])
+            .status
+            .success()
+    );
     assert!(!dir.join("k.key").exists());
 }
 
@@ -48,18 +49,22 @@ fn refuses_unencrypted_keys_without_test_only() {
 fn writes_owner_only_keys_and_never_overwrites() {
     let tmp = scratch();
     let dir = tmp.path();
-    assert!(generate(dir, "TEST-ONLY a <t@invalid>", &["--test-only"])
-        .status
-        .success());
+    assert!(
+        generate(dir, "TEST-ONLY a <t@invalid>", &["--test-only"])
+            .status
+            .success()
+    );
     let mode = fs::metadata(dir.join("k.key"))
         .expect("key")
         .permissions()
         .mode()
         & 0o777;
     assert_eq!(mode, 0o600);
-    assert!(!generate(dir, "TEST-ONLY b <t@invalid>", &["--test-only"])
-        .status
-        .success());
+    assert!(
+        !generate(dir, "TEST-ONLY b <t@invalid>", &["--test-only"])
+            .status
+            .success()
+    );
 }
 
 #[test]
@@ -67,9 +72,11 @@ fn leaves_no_orphan_key_when_the_certificate_path_exists() {
     let tmp = scratch();
     let dir = tmp.path();
     fs::write(dir.join("k.asc"), b"occupied").expect("occupy");
-    assert!(!generate(dir, "TEST-ONLY c <t@invalid>", &["--test-only"])
-        .status
-        .success());
+    assert!(
+        !generate(dir, "TEST-ONLY c <t@invalid>", &["--test-only"])
+            .status
+            .success()
+    );
     assert!(!dir.join("k.key").exists());
 }
 
@@ -90,19 +97,42 @@ fn refuses_weak_passwords() {
 }
 
 #[test]
+fn refuses_profiles_outside_the_policy() {
+    let tmp = scratch();
+    let dir = tmp.path();
+    for profile in ["mldsa65-ed25519", "slhdsa-shake128s", "slhdsa-shake128f"] {
+        let out = tool()
+            .args(["generate", "--profile", profile, "--test-only"])
+            .args(["--userid", "TEST-ONLY e <t@invalid>"])
+            .arg("--key-out")
+            .arg(dir.join("k.key"))
+            .arg("--cert-out")
+            .arg(dir.join("k.asc"))
+            .output()
+            .expect("run pqc-openpgp");
+        assert!(!out.status.success(), "generated {profile}");
+        assert!(!dir.join("k.key").exists());
+    }
+}
+
+#[test]
 fn inspect_refuses_secret_keys_and_reports_public_ones() {
     let tmp = scratch();
     let dir = tmp.path();
-    assert!(generate(dir, "TEST-ONLY d <t@invalid>", &["--test-only"])
-        .status
-        .success());
-    assert!(!tool()
-        .arg("inspect")
-        .arg(dir.join("k.key"))
-        .output()
-        .expect("run")
-        .status
-        .success());
+    assert!(
+        generate(dir, "TEST-ONLY d <t@invalid>", &["--test-only"])
+            .status
+            .success()
+    );
+    assert!(
+        !tool()
+            .arg("inspect")
+            .arg(dir.join("k.key"))
+            .output()
+            .expect("run")
+            .status
+            .success()
+    );
     let out = tool()
         .arg("inspect")
         .arg(dir.join("k.asc"))
@@ -110,7 +140,7 @@ fn inspect_refuses_secret_keys_and_reports_public_ones() {
         .expect("run");
     assert!(out.status.success());
     let report: serde_json::Value = serde_json::from_slice(&out.stdout).expect("json");
-    assert_eq!(report["keys"][0]["algorithmId"], 30);
+    assert_eq!(report["keys"][0]["algorithmId"], 31);
     assert_eq!(report["keys"][0]["encryption"], false);
 }
 

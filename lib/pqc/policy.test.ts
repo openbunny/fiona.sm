@@ -160,6 +160,26 @@ describe("parsePolicy", () => {
       /not allowed/u,
     ],
     [
+      "composite algorithm 30 (ML-DSA-65+Ed25519)",
+      {
+        ...dual,
+        identities: dual.identities.map((i) =>
+          i.role === "composite" ? { ...i, algorithm: 30 } : i
+        ),
+      },
+      /algorithm 30 not allowed for composite/u,
+    ],
+    [
+      "hash-based algorithm 32 (SLH-DSA-SHAKE-128s)",
+      {
+        ...dual,
+        identities: dual.identities.map((i) =>
+          i.role === "hash-based" ? { ...i, algorithm: 32 } : i
+        ),
+      },
+      /algorithm 32 not allowed for hash-based/u,
+    ],
+    [
       "a v6 classical identity",
       {
         ...legacy,

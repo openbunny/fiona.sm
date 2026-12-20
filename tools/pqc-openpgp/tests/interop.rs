@@ -1,18 +1,24 @@
+#![expect(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "an integration test reports a failed precondition by panicking"
+)]
+
 use std::io::Cursor;
 
-use pqc_openpgp::{generate_tsk, inspect_report, Profile};
+use pqc_openpgp::{Profile, generate_tsk, inspect_report};
 use rpgpie_sop::RPGSOP;
 use sequoia_openpgp as openpgp;
 use sequoia_sop::SQOP;
 
-use openpgp::crypto::{mpi, Password as KeyPassword, S2K};
+use openpgp::Packet;
+use openpgp::crypto::{Password as KeyPassword, S2K, mpi};
 use openpgp::packet::key::SecretKeyMaterial;
 use openpgp::parse::Parse;
 use openpgp::serialize::SerializeInto;
 use openpgp::types::{AEADAlgorithm, SymmetricAlgorithm};
-use openpgp::Packet;
 use sop::ops::Verification;
-use sop::{Load, Password, Save, SOP};
+use sop::{Load, Password, SOP, Save};
 
 #[derive(Clone, Copy, Debug)]
 enum Implementation {
@@ -133,14 +139,9 @@ fn components(signature: &[u8]) -> Vec<(&'static str, Vec<u8>)> {
         panic!("not a signature packet");
     };
     match parsed.mpis() {
-        mpi::Signature::MLDSA65_Ed25519 { eddsa, mldsa } => {
-            vec![("EdDSA", eddsa.to_vec()), ("ML-DSA", mldsa.to_vec())]
-        }
         mpi::Signature::MLDSA87_Ed448 { eddsa, mldsa } => {
             vec![("EdDSA", eddsa.to_vec()), ("ML-DSA", mldsa.to_vec())]
         }
-        mpi::Signature::SLHDSA128s { sig } => vec![("SLH-DSA", sig.to_vec())],
-        mpi::Signature::SLHDSA128f { sig } => vec![("SLH-DSA", sig.to_vec())],
         mpi::Signature::SLHDSA256s { sig } => vec![("SLH-DSA", sig.to_vec())],
         other => panic!("unexpected signature material {other:?}"),
     }
@@ -150,7 +151,7 @@ fn matrix(profile: Profile) {
     let message = b"TEST-ONLY synthetic statement\n";
     let tampered = b"TEST-ONLY synthetic statement.\n";
     let signer = fixture(profile, None);
-    let stranger = fixture(Profile::MlDsa65Ed25519, None);
+    let stranger = fixture(Profile::MlDsa87Ed448, None);
     let report = inspect_report(&signer.cert, None).expect("inspect");
     assert_eq!(report["keys"][0]["algorithmId"], profile.algorithm_id());
 
@@ -159,7 +160,10 @@ fn matrix(profile: Profile) {
         let parts = components(&signature);
         assert_eq!(
             parts.len(),
-            if profile.algorithm_id() <= 31 { 2 } else { 1 }
+            match profile {
+                Profile::MlDsa87Ed448 => 2,
+                Profile::SlhDsaShake256s => 1,
+            }
         );
         for with in IMPLEMENTATIONS {
             let case = format!("{profile:?} signed by {by:?}, verified by {with:?}");
@@ -195,23 +199,8 @@ fn matrix(profile: Profile) {
 }
 
 #[test]
-fn mldsa65_ed25519() {
-    matrix(Profile::MlDsa65Ed25519);
-}
-
-#[test]
 fn mldsa87_ed448() {
     matrix(Profile::MlDsa87Ed448);
-}
-
-#[test]
-fn slhdsa_shake128s() {
-    matrix(Profile::SlhDsaShake128s);
-}
-
-#[test]
-fn slhdsa_shake128f() {
-    matrix(Profile::SlhDsaShake128f);
 }
 
 #[test]
