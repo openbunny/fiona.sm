@@ -79,6 +79,7 @@ shell:
         exit 1
     fi
     shellcheck "${files[@]}"
+    bash scripts/test-shell-gate.sh
 
 typst-format:
     #!/usr/bin/env bash

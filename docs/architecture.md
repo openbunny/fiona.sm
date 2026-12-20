@@ -99,6 +99,19 @@ shape, not from its param count. A test that expects the template to
 disappear once there is nothing to paginate checks Next.js's behavior against
 a guess rather than the manifest it writes.
 
+## The build-output tests read only a build of this tree
+
+`bun run build:site` finishes by writing `.next/build-stamp.json`
+(`scripts/build-stamp.ts`, `lib/build/build-stamp.ts`): the SHA-256 of every
+tracked and untracked-but-unignored file the build could have read.
+`requireBuildOutput` (`tests/support/build-output.ts`) recomputes that digest
+before a build-output test opens anything, and fails when the stamp is absent
+or different. A test therefore cannot pass against an `out/` or `.next/` left
+by an earlier tree: the failure names the two digests and the command to run.
+In `bun run check` and in CI the build runs first, so a mismatch is a stale
+build rather than a reason to skip; editing any file, a test included,
+invalidates the stamp and costs a rebuild.
+
 ## No-JS content test coverage
 
 The home, `/canary` and `/blog/verify-posts` pages each keep their critical

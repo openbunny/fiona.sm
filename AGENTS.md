@@ -232,9 +232,13 @@ and deployment use. The justfile's `*_gates` variables own each gate's
 membership:
 
 - `just check` — the pre-push gate: `bun`, spelling (`typos`), Renovate
-  config validation, semgrep, `dns` and `typst-format`, side by side.
+  config validation, semgrep, `shell`, `dns` and `typst-format`, side by side.
   Offline and deterministic. `typst-format` runs `typstyle --diff` on every
-  tracked `.typ` file and fails on any formatting change. `dns` runs `dnscontrol check` on `dnsconfig.js`, which holds
+  tracked `.typ` file and fails on any formatting change. `shell` runs
+  `shellcheck` on every tracked `*.sh` and `.githooks/*`; a sourced script
+  names its shell with `# shellcheck shell=bash`. `scripts/test-shell-gate.sh`
+  proves the gate rejects an unquoted expansion and a sourced file with no
+  shell directive, and accepts a clean script and a named shell. `dns` runs `dnscontrol check` on `dnsconfig.js`, which holds
   the zone's records; the owner applies it with `dnscontrol preview` and
   `dnscontrol push`.
 - `just ci-quality` — `check` plus a lockfile OSV scan and a gitleaks
