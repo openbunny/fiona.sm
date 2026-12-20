@@ -8,7 +8,7 @@ import {
   siteOrigin,
 } from "./site-constants"
 
-import { cspDirectives, cspValue, securityHeaders } from "./security-headers"
+import { securityHeaders } from "./security-headers"
 
 const cacheControl = (
   value: string
@@ -71,15 +71,6 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
     headers: [
       { key: "Content-Type", value: "application/pgp-signature" },
       cacheControl(cacheRevalidate),
-    ],
-  },
-  {
-    source: "/cv",
-    headers: [
-      {
-        key: "Content-Security-Policy",
-        value: cspValue({ ...cspDirectives, "worker-src": ["'self'"] }),
-      },
     ],
   },
   {
@@ -248,13 +239,6 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
         value: "application/manifest+json; charset=utf-8",
       },
       cacheControl("public, max-age=86400, stale-while-revalidate=2592000"),
-    ],
-  },
-  {
-    source: "/vendor/*",
-    headers: [
-      { key: "Content-Type", value: "text/javascript; charset=utf-8" },
-      cacheControl(cacheRevalidate),
     ],
   },
   ...[

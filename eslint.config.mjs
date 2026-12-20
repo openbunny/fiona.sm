@@ -73,7 +73,6 @@ export default defineConfig([
     "playwright-report/**",
     "test-results/**",
     "node_modules/**",
-    "public/vendor/**",
     "next-env.d.ts",
     "**/*.tsbuildinfo",
     ".claude/worktrees/**",

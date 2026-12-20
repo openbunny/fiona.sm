@@ -163,14 +163,16 @@ describe("route cache policy", () => {
     )
   })
 
-  it("permits a same-origin PDF worker only on /cv", () => {
-    const cvCsp = routeHeaders
-      .find((rule) => rule.source === "/cv")
-      ?.headers.find(
+  it("sets the CSP only site-wide, so /cv carries worker-src 'none'", () => {
+    const withCsp = routeHeaders.filter((rule) =>
+      rule.headers.some((header) => header.key === "Content-Security-Policy")
+    )
+    expect(withCsp.map((rule) => rule.source)).toEqual(["/*"])
+    expect(
+      withCsp[0]?.headers.find(
         (header) => header.key === "Content-Security-Policy"
       )?.value
-    expect(cvCsp).toContain("worker-src 'self'")
-    expect(cvCsp).toContain("frame-src 'none'")
+    ).toContain("worker-src 'none'")
   })
 
   it("serves a CV page and keeps the original PDF available inline", () => {

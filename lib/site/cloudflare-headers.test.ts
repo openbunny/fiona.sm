@@ -162,7 +162,7 @@ describe("cloudflareHeaders", () => {
     ])
     expect(
       servedHeaders(headers, "/cv").get("content-security-policy")
-    ).toEqual([expect.stringContaining("worker-src 'self'")])
+    ).toEqual([expect.stringContaining("worker-src 'none'")])
   })
 
   it("sends no X-Robots-Tag on any page or file", () => {
@@ -305,7 +305,7 @@ describe("cloudflareHeaders", () => {
     }
     expect(
       servedHeaders(headers, "/cv").get("content-security-policy")?.[0]
-    ).toContain("worker-src 'self'")
+    ).toContain("worker-src 'none'")
   })
 
   it("writes no rule for a page whose only header would be its CSP", () => {

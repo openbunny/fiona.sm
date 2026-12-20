@@ -248,18 +248,17 @@ for (const route of [
   })
 }
 
-test("renders the cv pdf with no content security policy violations", async ({
+test("renders the CV page with no content security policy violations", async ({
   page,
 }) => {
   const violations = collectViolations(page)
   const response = await page.goto("/cv")
   expect(response?.headers()["content-security-policy"]).toContain(
-    "worker-src 'self'"
+    "worker-src 'none'"
   )
   expect(await response?.text()).toMatch(
     /<head[^>]*><meta charSet="utf-8"\/><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-/u
   )
-  await expect(page.locator("canvas").first()).toBeAttached()
   await expect.poll(() => violations).toEqual([])
 })
 
@@ -488,16 +487,15 @@ test("redirects resume aliases permanently to the canonical PDF URL", async ({
   }
 })
 
-test("permits a same-origin rendering worker on the CV page only", async ({
+test("permits no worker on the CV page or the home page", async ({
   request,
 }) => {
-  const cv = await request.get("/cv")
-  expect(cv.headers()["content-security-policy"]).toContain("worker-src 'self'")
-
-  const home = await request.get("/")
-  expect(home.headers()["content-security-policy"]).toContain(
-    "worker-src 'none'"
-  )
+  for (const path of ["/cv", "/"]) {
+    const response = await request.get(path)
+    expect(response.headers()["content-security-policy"]).toContain(
+      "worker-src 'none'"
+    )
+  }
 })
 
 test("opens the CV as a browser-rendered HTML page", async ({
@@ -519,79 +517,28 @@ test("opens the CV as a browser-rendered HTML page", async ({
 
   await page.goto("/cv")
   await expect(page.getByRole("heading", { name: "fiona" })).toBeVisible()
-  await expect(
-    page.getByRole("link", { name: "Download PDF", exact: true })
-  ).toBeVisible()
-  await page.getByText("preview the original pdf").click()
-  await expect(page.locator(".cv-canvas").first()).toBeVisible()
-  await expect(page.getByRole("button", { name: "save pdf" })).toBeVisible()
-  expect(await page.locator(".cv-canvas").count()).toBeGreaterThan(0)
-})
-
-test("zooms the CV with compact controls and pans while dragging", async ({
-  page,
-}) => {
-  await page.goto("/cv")
-  await page.getByText("preview the original pdf").click()
-  await expect(page.locator(".cv-canvas").first()).toBeVisible()
-  await page.getByRole("button", { name: "zoom in" }).click()
-  await expect(page.getByRole("button", { name: "reset zoom" })).toHaveText(
-    "125%"
-  )
-  await expect(page.locator(".cv-scroll")).toHaveAttribute(
-    "data-draggable",
-    "true"
-  )
-
-  const scroll = page.locator(".cv-scroll")
-  await scroll.evaluate((element) => {
-    element.scrollLeft = 50
-    element.scrollTop = 80
+  const downloads = page.getByRole("link", {
+    name: "Download PDF",
+    exact: true,
   })
-
-  await scroll.scrollIntoViewIfNeeded()
-  const bounds = await scroll.boundingBox()
-  expect(bounds).not.toBeNull()
-  const x = (bounds?.x ?? 0) + Math.min((bounds?.width ?? 0) / 2, 180)
-  const y = (bounds?.y ?? 0) + Math.min((bounds?.height ?? 0) / 2, 180)
-  await page.mouse.move(x, y)
-  await page.mouse.down()
-  await page.mouse.move(x - 35, y - 30, { steps: 5 })
-  await page.mouse.up()
-
-  await expect
-    .poll(async () => scroll.evaluate((el) => el.scrollLeft))
-    .toBeGreaterThan(50)
-  await page.getByRole("button", { name: "reset zoom" }).click()
-  await expect(scroll).toHaveAttribute("data-draggable", "false")
-  await expect(page.getByRole("button", { name: "reset zoom" })).toHaveText(
-    "100%"
-  )
+  await expect(downloads).toHaveCount(2)
+  for (const link of await downloads.all()) {
+    await expect(link).toHaveAttribute("href", "/cv.pdf")
+    await expect(link).toHaveAttribute("download", "fiona-cv.pdf")
+  }
+  await expect(page.locator("canvas")).toHaveCount(0)
 })
 
-test("downloads the original PDF from the viewer save button", async ({
+test("downloads the original PDF from the PDF version section", async ({
   page,
 }) => {
   await page.goto("/cv")
-  await page.getByText("preview the original pdf").click()
   const saved = page.waitForEvent("download")
-  await page.getByRole("button", { name: "save pdf" }).click()
+  await page
+    .locator("#pdf")
+    .getByRole("link", { name: "Download PDF", exact: true })
+    .click()
   expect((await saved).suggestedFilename()).toBe("fiona-cv.pdf")
-})
-
-test("saves the original PDF with Ctrl+S", async ({ page }) => {
-  await page.goto("/cv")
-  await expect(page.getByText("preview the original pdf")).toBeVisible()
-  const saved = page.waitForEvent("download")
-  await page.keyboard.press("Control+s")
-  expect((await saved).suggestedFilename()).toBe("fiona-cv.pdf")
-})
-
-test("serves the self-hosted PDF rendering worker", async ({ request }) => {
-  const worker = await request.get("/vendor/pdf.worker.min.mjs")
-  expect(worker.status()).toBe(200)
-  expect(worker.headers()["content-type"]).toMatch(/javascript/u)
-  expect((await worker.body()).length).toBeGreaterThan(10_000)
 })
 
 test("exposes the CV and homepage for recruitment search", async ({

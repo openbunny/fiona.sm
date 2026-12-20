@@ -2,7 +2,6 @@ import type { Metadata } from "next"
 import type { ReactElement, ReactNode } from "react"
 
 import { CommandLine } from "@/components/command-line"
-import { CvPreview } from "@/components/cv-viewer"
 import { JsonLd } from "@/components/json-ld"
 import { BandSection } from "@/components/band-section"
 import { PageHead } from "@/components/page-head"
@@ -212,14 +211,9 @@ export default function CvPage(): ReactElement {
         </div>
       </BandSection>
       <BandSection id="pdf" heading="PDF version">
-        <p className={proseClass}>
-          Prefer a printable copy?{" "}
-          <a className="link" href="/cv.pdf" download="fiona-cv.pdf">
-            Download the CV as a PDF
-          </a>
-          .
-        </p>
-        <CvPreview />
+        <a className="action self-start" href="/cv.pdf" download="fiona-cv.pdf">
+          Download PDF
+        </a>
         <p className={proseClass}>
           <a className="link" href="/cv.pdf.asc">
             <code>cv.pdf.asc</code>
