@@ -103,8 +103,8 @@ header, so no default `_headers` rule repeats the `/` rule's values, and
 
 `dnsconfig.js` declares every record except the apex, which the Worker's
 custom domain owns and the file ignores. The zone holds Proton Mail's two MX
-records, its verification TXT record, SPF,
-three DKIM CNAMEs and DMARC with `p=quarantine` and aggregate reports sent to
+records, its verification TXT record, SPF ending in `-all`,
+three DKIM CNAMEs and DMARC with `p=reject` and aggregate reports sent to
 `mail@fiona.sm` (`rua=mailto:mail@fiona.sm`, the address the zone's CAA `iodef`
 and Certificate Transparency alerts use), plus three CAA records,
 including `issuewild ";"`. For a full zone with Universal SSL, Cloudflare
@@ -116,6 +116,11 @@ records; on 2026-12-09 the DNS-over-HTTPS answers of 8.8.8.8
 still matched `dnsconfig.js`. On 2026-12-09 the owner confirmed delivery in
 both directions: a message from a non-Proton address to `mail@fiona.sm`
 arrived in Proton, and the reply from Proton arrived at the sender.
+
+The DMARC policy carries no `sp` tag, so `p=reject` also governs every
+subdomain. `news.fiona.sm` has no records: before Buttondown sends from it, the
+zone needs the DKIM records Buttondown issues for that domain, or receivers
+reject the newsletter.
 
 DNSSEC is off, and `fiona.sm` has no DS record at 101domain. The root zone
 publishes no DS record for `.sm` and the `.sm` nameservers return no DNSKEY

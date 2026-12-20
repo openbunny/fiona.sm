@@ -22,7 +22,7 @@ D(
   CNAME("www", "fiona.sm.", CF_PROXY_ON, TTL(1)),
   MX("@", 10, "mail.protonmail.ch."),
   MX("@", 20, "mailsec.protonmail.ch."),
-  TXT("_dmarc", "v=DMARC1; p=quarantine; rua=mailto:mail@fiona.sm"),
+  TXT("_dmarc", "v=DMARC1; p=reject; rua=mailto:mail@fiona.sm"),
   TXT("@", "protonmail-verification=0cc176c893da28c5abcf8070f74c15a264f6eefc"),
-  TXT("@", "v=spf1 include:_spf.protonmail.ch ~all")
+  TXT("@", "v=spf1 include:_spf.protonmail.ch -all")
 )
