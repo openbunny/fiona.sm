@@ -32,17 +32,15 @@ async function firstPixel(
 
 async function pixelAt(
   bytes: Uint8Array,
-  x: number,
-  y: number
+  fractionX: number,
+  fractionY: number
 ): Promise<Readonly<{ r: number; g: number; b: number; a: number }>> {
   const { data, info } = await sharp(bytes)
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true })
-  const cx = Math.floor(info.width / 2)
-  const cy = Math.floor(info.height / 2)
-  const px = cx + x
-  const py = cy + y
+  const px = Math.floor(info.width * fractionX)
+  const py = Math.floor(info.height * fractionY)
   const offset = (py * info.width + px) * 4
   const [r, g, b, a] = data.slice(offset, offset + 4)
   if (
@@ -112,7 +110,8 @@ describe("committed icons", () => {
     ]) {
       const bytes = readFileSync(path)
       expect(await firstPixel(bytes)).toEqual(paperRgb)
-      expect(await pixelAt(bytes, 0, 0)).toEqual(paperRgb)
+      expect(await pixelAt(bytes, 0.1, 0.1)).toEqual(paperRgb)
+      expect(await pixelAt(bytes, 0.05, 0.5)).toEqual(paperRgb)
     }
   })
 
@@ -123,7 +122,8 @@ describe("committed icons", () => {
     ]) {
       const bytes = readFileSync(path)
       expect(await firstPixel(bytes)).toEqual(paperRgb)
-      expect(await pixelAt(bytes, 0, 0)).toEqual(paperRgb)
+      expect(await pixelAt(bytes, 0.1, 0.1)).toEqual(paperRgb)
+      expect(await pixelAt(bytes, 0.05, 0.5)).toEqual(paperRgb)
     }
   })
 

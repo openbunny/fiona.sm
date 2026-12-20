@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import type { CommandStep } from "@openbunny/react"
+import type { CommandStep } from "@/lib/content-types"
 import {
   createCleartextMessage,
   generateKey,

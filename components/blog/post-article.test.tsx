@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import type { Reference } from "@openbunny/react"
+import type { Reference } from "@/lib/content-types"
 import type { ReactElement, ReactNode } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
@@ -16,7 +16,7 @@ import { postMetadata } from "@/lib/blog/post-metadata"
 import { posts } from "@/lib/blog/posts"
 import { selfCiteId } from "@/lib/blog/self-cite"
 import { canary } from "@/lib/canary/canary"
-import { formatLongDate } from "@/lib/iso-date"
+import { formatShortDate } from "@/lib/iso-date"
 import { ogCardImage } from "@/lib/images/og-cards"
 import { extractArticleText } from "@/lib/manifest/article-text"
 import {
@@ -81,7 +81,7 @@ describe("published post pages", () => {
         document.querySelector("main time")?.getAttribute("dateTime")
       ).toBe(post.date)
       expect(document.querySelector("main time")?.textContent).toBe(
-        formatLongDate(post.date)
+        formatShortDate(post.date)
       )
     }
   )
@@ -96,21 +96,13 @@ describe("published post pages", () => {
   )
 
   it.each(posts)(
-    "marks $slug current in the site bar, under a linked blog",
+    "underlines Blog on the site bar for $slug, with no path trail",
     async (post) => {
       const document = await renderPost(post.slug)
-      const bar = document.querySelector(
-        'nav[aria-label="Path and directory listing"]'
-      )
 
-      expect(bar?.querySelector('[aria-current="page"]')?.textContent).toBe(
-        post.slug
-      )
       expect(
-        [...(bar?.querySelectorAll("a") ?? [])]
-          .find((link) => link.textContent === "blog")
-          ?.getAttribute("href")
-      ).toBe("/blog")
+        document.querySelector('nav[aria-label="Path and directory listing"]')
+      ).toBeNull()
       const blogSection = document.querySelector(
         'nav[aria-label="Site"] a[href="/blog"]'
       )
@@ -161,7 +153,7 @@ describe("published post pages", () => {
   })
 
   it.each(posts)(
-    "links every citation mark in $slug to a reference that links back, with no underline",
+    "links every citation mark in $slug to a reference that links back, underlined only on hover",
     async (post) => {
       const document = await renderPost(post.slug)
       const marks = [
@@ -172,7 +164,10 @@ describe("published post pages", () => {
 
       expect(marks.length).toBeGreaterThan(0)
       for (const mark of marks) {
-        expect(mark.className).not.toMatch(/underline/u)
+        expect(mark.className).toMatch(/\bhover:underline\b/u)
+        expect(mark.className.replace(/\bhover:underline\b/u, "")).not.toMatch(
+          /underline/u
+        )
         expect(
           document
             .getElementById(mark.hash.slice(1))

@@ -63,12 +63,14 @@ function Entry({
   meta,
   dates,
   heading,
+  marker = false,
   children,
 }: {
   readonly title: string
   readonly meta?: string
   readonly dates?: CvDates
   readonly heading: "h3" | "h4"
+  readonly marker?: boolean
   readonly children: ReactNode
 }): ReactElement {
   const Heading = heading
@@ -78,10 +80,15 @@ function Entry({
         <Heading
           className={
             Heading === "h3"
-              ? "font-sc text-[0.8125rem] leading-[1.6] text-ink-deep"
-              : "text-[1.125rem] leading-[1.5] text-ink-deep italic"
+              ? "flex items-baseline gap-2 font-sc text-[0.8125rem] leading-[1.6] text-ink-deep"
+              : "flex items-baseline gap-2 text-[1.125rem] leading-[1.5] text-ink-deep italic"
           }
         >
+          {marker ? (
+            <span aria-hidden="true" className="shrink-0 text-ink-mid">
+              •
+            </span>
+          ) : null}
           {title}
         </Heading>
         {dates === undefined ? null : <Period dates={dates} />}
@@ -114,7 +121,7 @@ export default function CvPage(): ReactElement {
           <a className="link whitespace-nowrap" href={telHref(contact.phone)}>
             {contact.phone}
           </a>
-          <a className="link" href={contact.linkedin.url}>
+          <a className="link" href={contact.linkedin.url} rel="me">
             {contact.linkedin.label}
           </a>
           <span className="text-ink-mid">{contact.languages}</span>
@@ -134,59 +141,73 @@ export default function CvPage(): ReactElement {
         </p>
       </BandSection>
       <BandSection id="experience" heading={cv.experience.title}>
-        <div>
+        <div className="flex flex-col gap-10">
           {cv.experience.employers.map((employer) => (
-            <Entry
+            <div
               key={employer.name}
-              heading="h3"
-              title={employer.name}
-              meta={employer.location}
-              dates={employer.dates}
+              className="border-t border-line pt-6 first:border-t-0 first:pt-0"
             >
-              <Note text={employer.note} />
-              <div className="mt-4">
-                {employer.roles.map((job) => (
-                  <Entry
-                    key={job.title}
-                    heading="h4"
-                    title={job.title}
-                    {...(job.dates === undefined ? {} : { dates: job.dates })}
-                  >
-                    <Note text={job.note} />
-                    <Bullets items={job.bullets} />
-                  </Entry>
-                ))}
-              </div>
-            </Entry>
+              <Entry
+                heading="h3"
+                title={employer.name}
+                meta={employer.location}
+                dates={employer.dates}
+              >
+                <Note text={employer.note} />
+                <div className="mt-5 flex flex-col gap-6 border-l border-line pl-5">
+                  {employer.roles.map((job) => (
+                    <Entry
+                      key={job.title}
+                      heading="h4"
+                      title={job.title}
+                      marker
+                      {...(job.dates === undefined ? {} : { dates: job.dates })}
+                    >
+                      <Note text={job.note} />
+                      <Bullets items={job.bullets} />
+                    </Entry>
+                  ))}
+                </div>
+              </Entry>
+            </div>
           ))}
         </div>
       </BandSection>
       <BandSection id="projects" heading={cv.projects.title}>
-        <div>
+        <div className="flex flex-col gap-10">
           {cv.projects.entries.map((item) => (
-            <Entry
+            <div
               key={item.title}
-              heading="h3"
-              title={item.title}
-              dates={item.dates}
+              className="border-t border-line pt-6 first:border-t-0 first:pt-0"
             >
-              <Bullets items={item.bullets} />
-            </Entry>
+              <Entry heading="h3" title={item.title} marker dates={item.dates}>
+                <div className="flex flex-col border-l border-line pl-5">
+                  <Bullets items={item.bullets} />
+                </div>
+              </Entry>
+            </div>
           ))}
         </div>
       </BandSection>
       <BandSection id="education" heading={cv.education.title}>
-        <div>
+        <div className="flex flex-col gap-10">
           {cv.education.entries.map((item) => (
-            <Entry
+            <div
               key={item.title}
-              heading="h3"
-              title={item.title}
-              meta={`${item.org} · ${item.location}`}
-              dates={item.dates}
+              className="border-t border-line pt-6 first:border-t-0 first:pt-0"
             >
-              <Bullets items={item.bullets} />
-            </Entry>
+              <Entry
+                heading="h3"
+                title={item.title}
+                marker
+                meta={`${item.org} · ${item.location}`}
+                dates={item.dates}
+              >
+                <div className="flex flex-col border-l border-line pl-5">
+                  <Bullets items={item.bullets} />
+                </div>
+              </Entry>
+            </div>
           ))}
         </div>
       </BandSection>

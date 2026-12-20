@@ -36,31 +36,55 @@ type Engine = {
 
 let engine: Engine | undefined
 
+function loaded<T>(name: string, value: unknown): T {
+  if (value === undefined || value === null) {
+    throw new Error(
+      `MathJax module ${name} did not export the expected binding`
+    )
+  }
+  if (typeof value !== "function" && typeof value !== "object") {
+    throw new Error(`MathJax module ${name} exported a ${typeof value}`)
+  }
+  return value as T
+}
+
 function mathEngine(): Engine {
   if (engine) return engine
   const load = process
     .getBuiltinModule("node:module")
     .createRequire(`${process.cwd()}/package.json`)
-  const { mathjax } = load("@mathjax/src/js/mathjax.js") as {
-    mathjax: MathJax
-  }
-  const { TeX: TexInput } = load("@mathjax/src/js/input/tex.js") as {
-    TeX: typeof TeX
-  }
-  const { SVG: SvgOutput } = load("@mathjax/src/js/output/svg.js") as {
-    SVG: typeof SVG
-  }
-  const { liteAdaptor: createAdaptor } = load(
-    "@mathjax/src/js/adaptors/liteAdaptor.js"
-  ) as { liteAdaptor: typeof liteAdaptor }
-  const { RegisterHTMLHandler: registerHandler } = load(
-    "@mathjax/src/js/handlers/html.js"
-  ) as { RegisterHTMLHandler: typeof RegisterHTMLHandler }
+  const { mathjax } = loaded<{ mathjax: MathJax }>(
+    "@mathjax/src/js/mathjax.js",
+    load("@mathjax/src/js/mathjax.js")
+  )
+  const { TeX: TexInput } = loaded<{ TeX: typeof TeX }>(
+    "@mathjax/src/js/input/tex.js",
+    load("@mathjax/src/js/input/tex.js")
+  )
+  const { SVG: SvgOutput } = loaded<{ SVG: typeof SVG }>(
+    "@mathjax/src/js/output/svg.js",
+    load("@mathjax/src/js/output/svg.js")
+  )
+  const { liteAdaptor: createAdaptor } = loaded<{
+    liteAdaptor: typeof liteAdaptor
+  }>(
+    "@mathjax/src/js/adaptors/liteAdaptor.js",
+    load("@mathjax/src/js/adaptors/liteAdaptor.js")
+  )
+  const { RegisterHTMLHandler: registerHandler } = loaded<{
+    RegisterHTMLHandler: typeof RegisterHTMLHandler
+  }>(
+    "@mathjax/src/js/handlers/html.js",
+    load("@mathjax/src/js/handlers/html.js")
+  )
   load("@mathjax/src/js/input/tex/base/BaseConfiguration.js")
   load("@mathjax/src/js/input/tex/ams/AmsConfiguration.js")
-  const { MathJaxNewcmFont: fontData } = load(
-    "@mathjax/mathjax-newcm-font/js/svg.js"
-  ) as { MathJaxNewcmFont: typeof MathJaxNewcmFont }
+  const { MathJaxNewcmFont: fontData } = loaded<{
+    MathJaxNewcmFont: typeof MathJaxNewcmFont
+  }>(
+    "@mathjax/mathjax-newcm-font/js/svg.js",
+    load("@mathjax/mathjax-newcm-font/js/svg.js")
+  )
   mathjax.asyncLoad = (name: string): unknown => load(name)
   mathjax.asyncIsSynchronous = true
   const adaptor = createAdaptor()

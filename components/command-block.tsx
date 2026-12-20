@@ -1,11 +1,8 @@
-"use client"
-
-import type { CommandStep } from "@openbunny/react"
+import type { CommandStep } from "@/lib/content-types"
 import type { ReactElement, ReactNode } from "react"
 
 import { BandSection } from "@/components/band-section"
 import { CommandLine } from "@/components/command-line"
-import { CopyButton } from "@/components/copy-button"
 import { proseClass } from "@/components/prose"
 
 export function CommandBlock({
@@ -14,32 +11,19 @@ export function CommandBlock({
   title,
   steps,
   note,
-  copyAll = false,
   lead,
+  wide = false,
 }: {
   readonly id: string
   readonly number: string
   readonly title: string
   readonly steps: ReadonlyArray<CommandStep>
   readonly note?: string
-  readonly copyAll?: boolean
   readonly lead?: ReactNode
+  readonly wide?: boolean
 }): ReactElement {
   return (
-    <BandSection
-      id={id}
-      number={number}
-      heading={title}
-      aside={
-        copyAll ? (
-          <CopyButton
-            text={steps.map((step) => step.command).join(" &&\n")}
-            label={`Copy all ${title} commands`}
-            caption="Copy all"
-          />
-        ) : undefined
-      }
-    >
+    <BandSection id={id} number={number} heading={title} wide={wide}>
       {lead}
       <ol className="flex flex-col gap-6">
         {steps.map((step, index) => (

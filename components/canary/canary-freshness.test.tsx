@@ -4,6 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { CanaryFreshnessNotice } from "@/components/canary/canary-freshness"
+import { formatShortDate } from "@/lib/iso-date"
 
 afterEach(() => {
   cleanup()
@@ -13,7 +14,7 @@ describe("CanaryFreshnessNotice", () => {
   it("warns when the canary is expired", () => {
     render(<CanaryFreshnessNotice freshness="expired" renewBy="2026-11-25" />)
     const text = screen.getByRole("alert").textContent ?? ""
-    expect(text).toMatch(/25 November 2026/)
+    expect(text).toContain(formatShortDate("2026-11-25"))
     expect(text).toMatch(/says nothing about today/)
   })
 

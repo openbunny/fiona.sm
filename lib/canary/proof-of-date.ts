@@ -1,4 +1,4 @@
-import type { CommandStep } from "@openbunny/react"
+import type { CommandStep } from "@/lib/content-types"
 
 const node = "https://xmr-node.cakewallet.com:18081/json_rpc"
 

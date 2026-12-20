@@ -13,6 +13,7 @@ type ArmorBlockProps = {
   readonly armor: "clearsigned" | "public-key"
   readonly text: string
   readonly downloadHref?: string
+  readonly wide?: boolean
 }
 
 export async function ArmorBlock({
@@ -22,6 +23,7 @@ export async function ArmorBlock({
   armor,
   text,
   downloadHref,
+  wide = false,
 }: ArmorBlockProps): Promise<ReactElement> {
   const verified =
     armor === "clearsigned"
@@ -43,6 +45,7 @@ export async function ArmorBlock({
       id={id}
       number={number}
       heading={title}
+      wide={wide}
       aside={
         <div className="flex items-center gap-4">
           <CopyButton
@@ -71,7 +74,7 @@ export async function ArmorBlock({
           {linked.split("/").at(-1)}
         </p>
       )}
-      <pre className="overflow-x-auto border border-line bg-paper-inset p-4 font-mono text-[0.875rem] leading-[1.6] whitespace-pre-wrap">
+      <pre className="overflow-x-auto border border-line p-4 font-mono text-[0.875rem] leading-[1.6] whitespace-pre-wrap">
         {verified}
       </pre>
     </BandSection>

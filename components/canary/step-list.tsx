@@ -1,4 +1,4 @@
-import type { CommandStep } from "@openbunny/react"
+import type { CommandStep } from "@/lib/content-types"
 import type { ReactElement } from "react"
 
 import { CommandLine } from "@/components/command-line"

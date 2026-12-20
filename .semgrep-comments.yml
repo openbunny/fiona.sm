@@ -138,6 +138,52 @@ rules:
           - pattern-regex: '(?:^|[^A-Za-z0-9_/*])/\*(?!["''`])[\s\S]*?\*/'
       - pattern-not-regex: "(?i)cspell:ignore|@vitest-environment|SPDX-License-Identifier|Copyright"
 
+  - id: js-comment-not-kept
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      Comment outside the keep list -- see ts-comment-not-kept.
+    paths:
+      include:
+        - "**/*.js"
+    patterns:
+      - pattern-either:
+          - pattern-regex: '(?:^|[ \t])//(?!/)[^\n]*$'
+          - pattern-regex: '(?:^|[^A-Za-z0-9_/*])/\*(?!["''`])[\s\S]*?\*/'
+      - pattern-not-regex: "(?i)cspell:ignore|@vitest-environment|SPDX-License-Identifier|Copyright"
+
+  - id: hooks-comment-not-kept
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      # comment outside the keep list in a Git hook, which carries no
+      extension for semgrep's bash parser: no licence/SPDX header and no
+      shellcheck or nosemgrep/noqa directive carrying its reason. Cut it,
+      cite an issue or doc, or add the directive.
+    paths:
+      include:
+        - ".githooks/*"
+    patterns:
+      - pattern-regex: '(?:^[ \t]*#(?!!)[^\n]*\n){4,}'
+      - pattern-not-regex: "(?i)SPDX-License-Identifier|Copyright"
+      - pattern-not-regex: "(?i)(?:noqa|nosemgrep)\\b.*[-–—]\\s*\\S"
+      - pattern-not-regex: "shellcheck disable="
+
+  - id: nix-comment-not-kept
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      # comment block longer than three lines, with no licence/SPDX header and
+      no nosemgrep/noqa directive carrying its reason. Trim it to fit, cite an
+      issue or doc, or cut it.
+    paths:
+      include:
+        - "**/*.nix"
+    patterns:
+      - pattern-regex: '(?:^[ \t]*#(?!!)[^\n]*\n){4,}'
+      - pattern-not-regex: "(?i)SPDX-License-Identifier|Copyright"
+      - pattern-not-regex: "(?i)(?:noqa|nosemgrep)\\b.*[-–—]\\s*\\S"
+
   - id: justfile-comment-not-kept
     languages: [generic]
     severity: ERROR

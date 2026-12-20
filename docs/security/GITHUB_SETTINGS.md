@@ -357,15 +357,6 @@ are not.
 
 ## Unresolved
 
-- Whether `actions: write`, which `e2e` holds on pull requests so that
-  pushes to `main` can save the Nix cache, is required by
-  `nix-community/cache-nix-action` when it only restores. A pull-request job
-  from a branch in this repository could use that permission to cancel, rerun
-  or dispatch workflows and delete caches. A cache saved by a pull-request run
-  belongs to its merge ref and "cannot be restored by the base branch"
-  ([dependency caching](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)).
-  `release` and `verify` restore `main`'s entries, which the owner accepted
-  ([deployment](../deployment.md)).
 - Whether push rulesets and the `file_path_restriction` rule are available
   for this repository's plan and visibility.
 - Where `signature`'s walk stops. It ends at the first owner-signed ancestor,

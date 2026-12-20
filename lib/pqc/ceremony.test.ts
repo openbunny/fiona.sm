@@ -1288,6 +1288,14 @@ describe("ceremony hardening", () => {
     await expect(
       finalizeAt(staging, await scratch(), anchors, finalizeDeps())
     ).rejects.toThrow(/pin\.json\.tmp-123/u)
+    await rm(join(anchors, "pin.json.tmp-123"))
+    await writeFile(
+      join(anchors, "pin.json.123e4567-e89b-12d3-a456-426614174000.tmp"),
+      "{}"
+    )
+    await expect(
+      finalizeAt(staging, await scratch(), anchors, finalizeDeps())
+    ).rejects.toThrow(/pin\.json\.123e4567-e89b-12d3-a456-426614174000\.tmp/u)
   })
 })
 

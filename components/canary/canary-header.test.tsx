@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest"
 
 import { CanaryHeader } from "@/components/canary/canary-header"
 import { canary } from "@/lib/canary/canary"
-import { formatLongDate, formatLongDateTime } from "@/lib/iso-date"
+import { formatShortDate, formatShortDateTime } from "@/lib/iso-date"
 import { siteLastChangedAt } from "@/lib/site/commit-date"
 
 afterEach(() => {
@@ -26,24 +26,24 @@ describe("CanaryHeader", () => {
 
     const lastChangedAt = siteLastChangedAt()
     const time = screen.getByText(
-      `Site last changed ${formatLongDate(lastChangedAt.slice(0, 10))}`
+      `Site last changed ${formatShortDate(lastChangedAt.slice(0, 10))}`
     )
 
     expect(time.tagName).toBe("TIME")
     expect(time.getAttribute("datetime")).toBe(lastChangedAt)
     expect(time.parentElement?.classList.contains("label")).toBe(true)
 
-    expect(time.textContent).not.toBe(formatLongDateTime(canary.signedAt))
+    expect(time.textContent).not.toBe(formatShortDateTime(canary.signedAt))
     expect(screen.queryByText(/^Signed /i)).toBeNull()
   })
 
-  it("describes the signature arrangement and labels gpg as the classical portion", () => {
+  it("describes the statement in one tagline, not a second text block", () => {
     render(<CanaryHeader />)
-    const intro = screen.getByText(/A statement/).textContent
+    const intro = screen.getByText(/A clearsigned statement/).textContent
 
-    expect(intro).toContain("composite")
-    expect(intro).toContain("hash-based")
-    expect(intro).toContain("checks the classical signature only")
-    expect(intro).toContain("does not complete the policy")
+    expect(intro).toContain("clearsigned")
+    expect(intro).toContain("post-quantum")
+    expect(intro).toContain("Monero block")
+    expect(intro).not.toContain("gpg")
   })
 })

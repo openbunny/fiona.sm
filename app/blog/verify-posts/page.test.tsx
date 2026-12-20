@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import Page, { metadata } from "@/app/blog/verify-posts/page"
 import { postsLatestFirst } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
-import { formatLongDate } from "@/lib/iso-date"
+import { formatShortDate } from "@/lib/iso-date"
 import { readManifestLookup } from "@/lib/manifest/manifest-lookup"
 import { manifestSignedAt } from "@/lib/manifest/manifest-signed-at"
 import { manifestStatusText } from "@/lib/manifest/manifest-status-text"
@@ -52,7 +52,7 @@ describe("VerifyPage", () => {
   it("shows the site's last-changed date below the heading, not a per-page edit time", () => {
     const lastChangedAt = siteLastChangedAt()
     const time = screen.getByText(
-      `Site last changed ${formatLongDate(lastChangedAt.slice(0, 10))}`
+      `Site last changed ${formatShortDate(lastChangedAt.slice(0, 10))}`
     )
     expect(time.tagName).toBe("TIME")
     expect(time.getAttribute("datetime")).toBe(lastChangedAt)
@@ -61,7 +61,7 @@ describe("VerifyPage", () => {
 
   it("states the manifest's own signing time in the body, as a fact about the manifest", async () => {
     const signedAt = await manifestSignedAt()
-    const expectedText = `Manifest signed ${formatLongDate(signedAt.slice(0, 10))}.`
+    const expectedText = `Manifest signed ${formatShortDate(signedAt.slice(0, 10))}.`
     const paragraph = [...document.querySelectorAll("main p")].find(
       (p) => p.textContent === expectedText
     )
@@ -175,12 +175,14 @@ describe("VerifyPage", () => {
     )
   })
 
-  it("shows the site bar with blog linked in its path", () => {
+  it("shows the site bar with blog linked and no path trail", () => {
     expect(
-      within(
-        screen.getByRole("navigation", { name: "Path and directory listing" })
-      )
-        .getByRole("link", { name: "blog" })
+      screen.queryByRole("navigation", { name: "Path and directory listing" })
+    ).toBeNull()
+
+    expect(
+      within(screen.getByRole("navigation", { name: "Site" }))
+        .getByRole("link", { name: "Blog" })
         .getAttribute("href")
     ).toBe("/blog")
   })

@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import type { ReactElement } from "react"
 
-import type { Reference } from "@openbunny/react"
+import type { Reference } from "@/lib/content-types"
 
 import { Paragraph, PostArticle } from "@/components/blog/post-article"
 import { postMetadata } from "@/lib/blog/post-metadata"

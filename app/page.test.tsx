@@ -9,7 +9,7 @@ import { posts, requirePostBySlug } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { fingerprintSpoken } from "@/lib/canary/fingerprint"
 import { renewalWindowDays } from "@/lib/canary/renewal-progress"
-import { formatLongDate } from "@/lib/iso-date"
+import { formatShortDate } from "@/lib/iso-date"
 import { loadAnchor } from "@/lib/pqc/anchor"
 import { policyPath } from "@/lib/pqc/policy"
 import { signingKeys } from "@/lib/pqc/signing-keys"
@@ -32,10 +32,10 @@ describe("Page (personal home)", () => {
     expect(h1.textContent).toBe(canary.displayName)
   })
 
-  it("links the hire-me badge directly to the canonical cv URL", async () => {
+  it("links the curriculum vitae text link directly to the canonical cv URL", async () => {
     await renderPage()
 
-    const badge = screen.getByRole("link", { name: "Hire me" })
+    const badge = screen.getByRole("link", { name: "Curriculum vitae" })
     expect(badge.getAttribute("href")).toBe("/cv")
     expect(badge.className.split(" ")).toContain("action")
 
@@ -59,7 +59,7 @@ describe("Page (personal home)", () => {
       latest.href
     )
     expect(
-      screen.getByText(`· ${formatLongDate(latest.date)}`)
+      screen.getByText(`(${formatShortDate(latest.date)})`)
     ).toBeInTheDocument()
   })
 

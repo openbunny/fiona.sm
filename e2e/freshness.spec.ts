@@ -1,16 +1,20 @@
 import { expect, test } from "@playwright/test"
 
 import { canary } from "@/lib/canary/canary"
-import { addIsoDays, formatLongDate, formatLongDateTime } from "@/lib/iso-date"
+import {
+  addIsoDays,
+  formatShortDate,
+  formatShortDateTime,
+} from "@/lib/iso-date"
 
 const noonUtc = "T12:00:00Z"
 const afterRenewBy = new Date(`${addIsoDays(canary.renewBy, 1)}${noonUtc}`)
 const beforeRenewBy = new Date(`${addIsoDays(canary.renewBy, -1)}${noonUtc}`)
 const beforeSignedOn = new Date(`${addIsoDays(canary.signedOn, -1)}${noonUtc}`)
-const staticSentence = `this statement must be replaced by ${formatLongDate(
+const staticSentence = `this statement must be replaced by ${formatShortDate(
   canary.renewBy
 )}. compare that date with today.`
-const futureSentence = `${staticSentence} this statement was signed on ${formatLongDate(
+const futureSentence = `${staticSentence} this statement was signed on ${formatShortDate(
   canary.signedOn
 )}, a date this device's clock places in the future. either that clock or the signing date is wrong; compare both dates against an independent clock.`
 
@@ -24,7 +28,7 @@ test("raises an alert once the visitor clock passes renew-by", async ({
   await expect(alert).toHaveCount(1)
   await expect(alert).toBeVisible()
   await expect(alert).toContainText(/expired|out of date/i)
-  await expect(alert).toContainText(formatLongDate(canary.renewBy))
+  await expect(alert).toContainText(formatShortDate(canary.renewBy))
   await expect(alert).toContainText("says nothing about today")
   await expect(page.locator("[data-clock]")).toHaveCount(0)
 })
@@ -53,10 +57,10 @@ test("reads the visitor clock and raises no alert while the canary is current", 
   await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0)
   await expect(
     page.locator(`time[datetime='${canary.renewBy}']`).first()
-  ).toHaveText(formatLongDate(canary.renewBy))
+  ).toHaveText(formatShortDate(canary.renewBy))
   await expect(
     page.locator(`time[datetime='${canary.signedAt}']`).first()
-  ).toHaveText(formatLongDateTime(canary.signedAt))
+  ).toHaveText(formatShortDateTime(canary.signedAt))
 })
 
 test("raises an alert when an open page crosses the renew-by boundary", async ({
@@ -98,7 +102,7 @@ test.describe("with javascript off", () => {
 
     const notice = page.getByText(/with today directly/)
     await expect(notice).toBeVisible()
-    await expect(notice).toContainText(formatLongDate(canary.renewBy))
+    await expect(notice).toContainText(formatShortDate(canary.renewBy))
     await expect(notice).toContainText("says nothing about today")
     await expect(notice).not.toContainText("expired")
   })

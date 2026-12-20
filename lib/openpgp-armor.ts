@@ -10,6 +10,7 @@ import {
 import type { Key, KeyID } from "openpgp"
 
 import { toIsoInstant } from "@/lib/iso-date"
+import { classicalDigestProblem } from "@/lib/pqc/classical-profile"
 
 const clearsignedBegin = "-----BEGIN PGP SIGNED MESSAGE-----"
 const signatureBegin = "-----BEGIN PGP SIGNATURE-----"
@@ -253,6 +254,21 @@ export async function verifyClearsigned(
   armoredKey: string
 ): Promise<string> {
   const { cleartext } = await verifyClearsignedBlock(clearsigned, armoredKey)
+  return cleartext
+}
+
+export async function verifyClearsignedSha512(
+  clearsigned: string,
+  armoredKey: string
+): Promise<string> {
+  const { cleartext, hashAlgorithm } = await verifyClearsignedBlock(
+    clearsigned,
+    armoredKey
+  )
+  const problem = classicalDigestProblem("clearsigned message", hashAlgorithm)
+  if (problem !== undefined) {
+    throw new Error(problem)
+  }
   return cleartext
 }
 

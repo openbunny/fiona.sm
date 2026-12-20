@@ -1,23 +1,24 @@
 import type { ReactElement, ReactNode } from "react"
 
+import {
+  ArticleSection,
+  SectionNumbersProvider,
+  type ArticleHeading,
+} from "@/components/blog/article-section"
+
+export { ArticleSection, type ArticleHeading }
+import { Bibliography } from "@/components/blog/bibliography"
+import { CiteMarkLink } from "@/components/blog/cite-mark"
 import { CiteBlock } from "@/components/blog/cite-block"
 import { PostRelations } from "@/components/blog/post-relations"
 import { PostVerifyNote } from "@/components/blog/post-verify-note"
-import {
-  Cite,
-  CiteGroup,
-  References,
-  type BackLinkLabel,
-  type CitationRegistry,
-  type Reference,
-} from "@openbunny/react"
 import { JsonLd } from "@/components/json-ld"
+import type { Reference } from "@/lib/content-types"
 import { BandSection } from "@/components/band-section"
 import { PageHead } from "@/components/page-head"
 import { SiteFrame } from "@/components/site-frame"
 import {
   createCitationCollector,
-  type CitationMark,
   type CollectedCitations,
 } from "@/lib/blog/citation-collector"
 import { assertArticleRelations } from "@/lib/blog/post-relations"
@@ -31,7 +32,7 @@ import {
   assertDistinctReferenceIds,
   selfCiteReferences,
 } from "@/lib/blog/self-cite"
-import { formatLongDate } from "@/lib/iso-date"
+import { formatShortDate } from "@/lib/iso-date"
 import { ogCardImage } from "@/lib/images/og-cards"
 import {
   manifestEntryForSlug,
@@ -39,38 +40,9 @@ import {
 } from "@/lib/manifest/manifest-lookup"
 import { manifestSignedAt } from "@/lib/manifest/manifest-signed-at"
 import { blogPostingJsonLd } from "@/lib/site/structured-data"
-import { columnClass, proseClass } from "@/components/prose"
+import { wideColumnClass, proseClass } from "@/components/prose"
 
 export type CiteMark = (id: string, ...group: string[]) => ReactElement
-
-function markRegistry(marks: readonly CitationMark[]): CitationRegistry {
-  function mark(id: string): CitationMark {
-    const found = marks.find((candidate) => candidate.id === id)
-    if (found === undefined) {
-      throw new Error(`citation mark for "${id}" was never collected.`)
-    }
-    return found
-  }
-  return {
-    numberOf: (id) => mark(id).number,
-    recordOccurrence: (id) => mark(id).occurrence,
-    citedIds: () => marks.map(({ id }) => id),
-    occurrenceCount: (id) => mark(id).occurrence,
-  }
-}
-
-function bibliographyRegistry(cited: CollectedCitations): CitationRegistry {
-  return {
-    numberOf: cited.numberOf,
-    recordOccurrence(id) {
-      throw new Error(
-        `"${id}" was cited while the bibliography rendered. Cite while building the article body.`
-      )
-    },
-    citedIds: () => cited.order,
-    occurrenceCount: cited.occurrenceCount,
-  }
-}
 
 function assertCitationGraph(
   post: BlogPost,
@@ -98,42 +70,12 @@ function assertCitationGraph(
   }
 }
 
-const backLinkLabel: BackLinkLabel = (number, occurrence, occurrences) =>
-  occurrences > 1
-    ? `Back to citation ${String(number)}, occurrence ${String(occurrence)} of ${String(occurrences)}`
-    : `Back to citation ${String(number)}`
-
 export function Paragraph({
   children,
 }: {
   readonly children: ReactNode
 }): ReactElement {
   return <p className={proseClass}>{children}</p>
-}
-
-export type ArticleHeading = {
-  readonly id: string
-  readonly title: string
-}
-
-export function ArticleSection({
-  heading,
-  children,
-}: {
-  readonly heading: ArticleHeading
-  readonly children: ReactNode
-}): ReactElement {
-  return (
-    <section aria-labelledby={heading.id} className="flex flex-col gap-5">
-      <h2
-        id={heading.id}
-        className="mt-8 scroll-mt-6 font-sc text-[0.8125rem] leading-[1.7] text-ink-deep"
-      >
-        {heading.title}
-      </h2>
-      {children}
-    </section>
-  )
 }
 
 export function Derivation({
@@ -162,8 +104,14 @@ function ReadingGuide({
     <nav aria-label="Contents" className="border-y border-line py-6">
       <p className="label">Contents</p>
       <ol className="mt-4 flex flex-col text-[1rem] leading-[1.6]">
-        {headings.map((heading) => (
-          <li key={heading.id}>
+        {headings.map((heading, index) => (
+          <li key={heading.id} className="flex items-baseline gap-3">
+            <span
+              aria-hidden="true"
+              className="w-5 shrink-0 text-right font-display text-[0.9375rem] text-ink-mid"
+            >
+              {index + 1}.
+            </span>
             <a href={`#${heading.id}`} className="link inline-block py-0.5">
               {heading.title}
             </a>
@@ -190,52 +138,44 @@ export async function PostArticle({
   const post = requirePostBySlug(slug)
   assertArticleRelations()
   const collector = createCitationCollector(citationNumbering)
-  const article = body((id, ...group) => {
-    const marks = collector.cite([id, ...group])
-    const registry = markRegistry(marks)
-    return group.length === 0 ? (
-      <Cite id={id} registry={registry} />
-    ) : (
-      <CiteGroup ids={[id, ...group]} registry={registry} />
-    )
-  })
+  const article = body((id, ...group) => (
+    <CiteMarkLink marks={collector.cite([id, ...group])} />
+  ))
   const cited = collector.close()
   assertCitedRelations(post, cited.order)
   const selfCites = selfCiteReferences(post)
   assertDistinctReferenceIds(post, selfCites, references)
   const items = [...selfCites, ...references]
   assertCitationGraph(post, items, cited)
-  const numberedItems = items.map((item) => ({
-    ...item,
-    authors: `[${String(cited.numberOf(item.id))}] ${item.authors}`,
-  }))
   const imageUrl = (await ogCardImage(slug, post.href)).url
   const sha256 = manifestEntryForSlug(slug, readManifestLookup())?.sha256
+
+  const sectionNumbers = new Map(
+    (contents ?? []).map((heading, index) => [heading.id, index + 1])
+  )
 
   return (
     <SiteFrame route={post.href}>
       <JsonLd data={blogPostingJsonLd({ post, imageUrl, sha256 })} />
       <PageHead
-        eyebrow={<time dateTime={post.date}>{formatLongDate(post.date)}</time>}
+        eyebrow={<time dateTime={post.date}>{formatShortDate(post.date)}</time>}
         title={post.title}
+        titleSize="article"
       />
       <div
-        className={`${columnClass} flex flex-col gap-8 px-6 pb-[7vh] sm:px-8`}
+        className={`${wideColumnClass} flex flex-col gap-8 px-6 pb-[7vh] sm:px-8`}
       >
         {contents === undefined ? null : <ReadingGuide headings={contents} />}
-        <article className="flex flex-col gap-5">{article}</article>
+        <SectionNumbersProvider numbers={sectionNumbers}>
+          <article className="flex flex-col gap-5">{article}</article>
+        </SectionNumbersProvider>
         <PostRelations post={post} />
         <PostVerifyNote slug={slug} />
       </div>
-      <BandSection id="references" heading="References">
-        <References
-          items={numberedItems}
-          registry={bibliographyRegistry(cited)}
-          sourceLabel="Source"
-          backLinkLabel={backLinkLabel}
-        />
+      <BandSection id="references" heading="References" wide>
+        <Bibliography items={items} cited={cited} />
       </BandSection>
-      <div className={`${columnClass} px-6 pb-[8vh] sm:px-8`}>
+      <div className={`${wideColumnClass} px-6 pb-[8vh] sm:px-8`}>
         <CiteBlock
           id="cite"
           citation={{

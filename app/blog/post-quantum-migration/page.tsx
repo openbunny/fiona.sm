@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import type { ReactElement, ReactNode } from "react"
 
-import type { Reference } from "@openbunny/react"
+import type { Reference } from "@/lib/content-types"
 
 import { MathFormula } from "@/components/blog/math-formula"
 import { PolicyEpochChain } from "@/components/blog/policy-epoch-chain"

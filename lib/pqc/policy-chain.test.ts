@@ -44,4 +44,31 @@ describe("readPolicyChain", () => {
       await rm(dir, { recursive: true, force: true })
     }
   })
+
+  it("refuses a published copy of the pinned epoch that differs from pin.json", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "pqc-chain-"))
+    try {
+      const pinned = loadAnchor()
+      const epoch = pinned.policy.epoch
+      await copyFile(join(anchorDir, "0.json"), join(dir, "0.json"))
+      await copyFile(join(anchorDir, "pin.json"), join(dir, "pin.json"))
+      const published = join(dir, "published")
+      const { mkdir } = await import("node:fs/promises")
+      await mkdir(published, { recursive: true })
+      const original = JSON.parse(
+        await readFile(join(anchorDir, `${String(epoch)}.json`), "utf8")
+      ) as Record<string, unknown>
+      original["expires"] = "2027-03-01T00:00:00Z"
+      await writeFile(
+        join(published, `${String(epoch)}.json`),
+        `${JSON.stringify(original)}\n`
+      )
+
+      expect(() => readPolicyChain(epoch, { anchor: dir, published })).toThrow(
+        /pin\.json pins/u
+      )
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
 })

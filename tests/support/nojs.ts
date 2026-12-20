@@ -4,7 +4,7 @@ import { listCanaryArchives } from "@/lib/canary/canary-history"
 import { fingerprintRows } from "@/lib/canary/fingerprint"
 import { proofOfDateCommands } from "@/lib/canary/proof-of-date"
 import { verifyCommands } from "@/lib/canary/verify-commands"
-import { daysUntil, formatLongDate, formatLongDateTime } from "@/lib/iso-date"
+import { daysUntil, formatShortDate, formatShortDateTime } from "@/lib/iso-date"
 import { readManifestLookup } from "@/lib/manifest/manifest-lookup"
 import { manifestSignedAt } from "@/lib/manifest/manifest-signed-at"
 import { manifestStatusText } from "@/lib/manifest/manifest-status-text"
@@ -47,7 +47,7 @@ export function visibleMarkup(html: string): string {
 }
 
 export function siteLastChangedLine(): string {
-  return `Site last changed ${formatLongDate(siteLastChangedAt().slice(0, 10))}`
+  return `Site last changed ${formatShortDate(siteLastChangedAt().slice(0, 10))}`
 }
 
 export function homeNoJsCritical(): readonly string[] {
@@ -78,9 +78,9 @@ export function canaryNoJsCritical(): readonly string[] {
     ...anchor.policy.artifacts.map((artifact) => artifact.path),
     "without JavaScript the comparison does not run",
     "This page runs no verifier",
-    formatLongDateTime(canary.signedAt),
-    formatLongDate(canary.signedOn),
-    formatLongDate(canary.renewBy),
+    formatShortDateTime(canary.signedAt),
+    formatShortDate(canary.signedOn),
+    formatShortDate(canary.renewBy),
     `${String(daysUntil(canary.renewBy, canary.signedOn))}-day window`,
     canary.moneroBlockHash,
     String(canary.moneroBlockHeight),
@@ -90,7 +90,7 @@ export function canaryNoJsCritical(): readonly string[] {
     ...proofOfDateCommands(canary.moneroBlockHeight),
     ...listCanaryArchives()
       .filter((archive) => isRelativeAssetPath(archive.href))
-      .map((archive) => formatLongDate(archive.signedOn)),
+      .map((archive) => formatShortDate(archive.signedOn)),
   ]
 }
 
@@ -102,7 +102,7 @@ export async function verifyPostsNoJsCritical(): Promise<readonly string[]> {
 
   return [
     "Manifest signed",
-    formatLongDate((await manifestSignedAt()).slice(0, 10)),
+    formatShortDate((await manifestSignedAt()).slice(0, 10)),
     manifestStatusText(readManifestLookup()),
     ...manifestVerifyCommands(canary.siteOrigin, canary.fingerprint),
     ...articleTextVerifySteps(

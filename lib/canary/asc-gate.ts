@@ -3,10 +3,10 @@ import { readFile } from "node:fs/promises"
 import { basename, join } from "node:path"
 
 import type { canary as publishedCanary } from "@/lib/canary/canary"
+import { statementRenewBy } from "@/lib/canary-statement"
 import {
   type CanaryArchive,
   listCanaryArchives,
-  statementRenewBy,
   unexpectedCanaryEntries,
 } from "@/lib/canary/canary-history"
 import {
@@ -14,7 +14,7 @@ import {
   releaseAdmits,
 } from "@/lib/canary/renewal-reminder"
 import { errorMessage } from "@/lib/error-message"
-import { statementDate, statementDateTime } from "@/lib/iso-date"
+import { statementDate, statementDateTime, todayIsoUtc } from "@/lib/iso-date"
 import {
   algorithmFromPublicKey,
   asClearsignedBody,
@@ -23,8 +23,8 @@ import {
   primaryUserIdFromPublicKey,
   verifiedDetachedSignature,
   verifiedPublicKeyArmor,
-  verifyClearsigned,
   verifyClearsignedBlock,
+  verifyClearsignedSha512,
 } from "@/lib/openpgp-armor"
 import { loadAnchor } from "@/lib/pqc/anchor"
 import { subjectProblem } from "@/lib/pqc/artifact-subject"
@@ -53,6 +53,7 @@ export type AscGateInput = {
   readonly root: string
   readonly canary: AscCanary
   readonly anchorDir: string
+  readonly today?: string
 }
 
 type Fail = (message: string) => void
@@ -269,7 +270,9 @@ async function statementPrevious(
   )
   if (verification === undefined) return undefined
 
-  const { cleartext, signatureCreatedAt } = verification
+  const { cleartext, signatureCreatedAt, hashAlgorithm } = verification
+  const digest = classicalDigestProblem("public/canary.asc", hashAlgorithm)
+  if (digest !== undefined) fail(digest)
   const previous = declaredPreviousHash(fail, cleartext, "public/canary.asc")
   if (signatureCreatedAt !== canary.signedAt) {
     fail(
@@ -315,7 +318,7 @@ async function checkSecurityTxt(
   }
 
   const fields = await attempt(fail, `${source} does not verify`, () =>
-    verifyClearsigned(securityTxt, verifyingKey)
+    verifyClearsignedSha512(securityTxt, verifyingKey)
   )
   if (fields === undefined) return
 
@@ -416,7 +419,7 @@ async function archivedChain(
     const archived = await attempt(
       fail,
       `${archive.href} does not verify`,
-      () => verifyClearsigned(armored, archiveKey)
+      () => verifyClearsignedSha512(armored, archiveKey)
     )
     links.push({
       source: archive.href,
@@ -523,7 +526,7 @@ export async function canaryFailures(input: AscGateInput): Promise<string[]> {
     fail(`public/canary could not be read: ${errorMessage(cause)}`)
   }
 
-  if (!releaseAdmits(canary.renewBy)) {
+  if (!releaseAdmits(canary.renewBy, input.today ?? todayIsoUtc())) {
     fail(
       `the canary must be renewed before release: ${String(RENEWAL_WARNING_LEAD_DAYS)} or fewer days (UTC dates) remain before its renew-by date ${canary.renewBy}. Run \`bun run canary renew\` and re-sign it as docs/security/PQC_CEREMONY.md describes`
     )
@@ -568,9 +571,24 @@ export async function cvSignatureFailures(
     `${source} is not a detached signature over ${pdfSource} by ${keySource}; ${resign}`,
     () => verifiedDetachedSignature(pdf, signature, publicKey)
   )
-  const digest =
-    verified && classicalDigestProblem(source, verified.hashAlgorithm)
-  if (digest) fail(digest)
+  if (verified) {
+    const digest = classicalDigestProblem(source, verified.hashAlgorithm)
+    if (digest) fail(digest)
+    const classical = loadAnchor().policy.identities.find(
+      (identity) => identity.role === "classical"
+    )
+    const authorized = new Set(
+      [
+        verified.primaryFingerprint.toLowerCase(),
+        ...(classical?.classicalProfile?.signingKeys ?? []),
+      ].map((fingerprint) => fingerprint.toLowerCase())
+    )
+    if (!authorized.has(verified.signerFingerprint.toLowerCase())) {
+      fail(
+        `${source} is signed by ${verified.signerFingerprint}, which is neither the certificate's primary key nor a signing subkey the pinned policy authorizes; ${resign}`
+      )
+    }
+  }
   return failures
 }
 

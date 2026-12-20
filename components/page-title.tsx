@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from "react"
 
 import { PageHead } from "@/components/page-head"
-import { formatLongDate } from "@/lib/iso-date"
+import { formatShortDate } from "@/lib/iso-date"
 
 export function PageTitle({
   title,
@@ -16,7 +16,7 @@ export function PageTitle({
     <PageHead
       eyebrow={
         <time dateTime={lastChangedAt}>
-          {`Site last changed ${formatLongDate(lastChangedAt.slice(0, 10))}`}
+          {`Site last changed ${formatShortDate(lastChangedAt.slice(0, 10))}`}
         </time>
       }
       title={title}

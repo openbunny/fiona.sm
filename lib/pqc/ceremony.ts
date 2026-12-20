@@ -49,7 +49,7 @@ import type {
   Checker,
   SiteReader,
 } from "@/lib/pqc/verifier-types"
-import { signingLockName, withSigningLock } from "@/lib/renew/signing-lock"
+import { signingLockName, withSigningLock } from "@/lib/signing-lock"
 
 type NewIdentity = {
   readonly role: Exclude<IdentityRole, "classical">
@@ -683,7 +683,8 @@ function expectedFiles(
   return exact
 }
 
-const leftover = /\.(?:tmp-\d+|partial)$/u
+const leftover =
+  /\.(?:tmp-\d+|partial|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.tmp)$/u
 
 async function leftovers(dir: string): Promise<string[]> {
   let entries

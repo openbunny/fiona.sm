@@ -3,7 +3,8 @@
 import { cleanup, render } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 
-import { ShellCommand, shellTokens } from "@openbunny/react"
+import { ShellCommand } from "@/components/shell-command"
+import { shellTokens } from "@/lib/shell/shell-tokens"
 
 afterEach(() => {
   cleanup()
@@ -17,7 +18,9 @@ const kinds = (command: string): string =>
 
 describe("ShellCommand", () => {
   it("marks a flag apart from the command word it modifies", () => {
-    const { container } = render(<ShellCommand command="gpg --verify" />)
+    const { container } = render(
+      <ShellCommand tokens={shellTokens("gpg --verify")} />
+    )
     const flag = container.querySelector(".tok-flag")
     const cmd = container.querySelector(".tok-cmd")
 
@@ -27,7 +30,9 @@ describe("ShellCommand", () => {
   })
 
   it("leaves a quoted string token with no extra classes", () => {
-    const { container } = render(<ShellCommand command="two 'b c'" />)
+    const { container } = render(
+      <ShellCommand tokens={shellTokens("two 'b c'")} />
+    )
     const str = container.querySelector(".tok-str")
 
     expect(str?.className).toBe("tok-str")

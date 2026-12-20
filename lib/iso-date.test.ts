@@ -5,6 +5,8 @@ import {
   daysUntil,
   formatLongDate,
   formatLongDateTime,
+  formatShortDate,
+  formatShortDateTime,
   isoDateMidnightUtc,
   nowIsoUtc,
   parseLongDate,
@@ -28,6 +30,25 @@ describe("formatLongDate", () => {
 
   it("rejects a calendar-invalid date instead of overflowing", () => {
     expect(() => formatLongDate("2026-02-31")).toThrow(/Invalid ISO date/)
+  })
+})
+
+describe("formatShortDate", () => {
+  it("formats an ISO date as dd/mm/yyyy, UTC", () => {
+    expect(formatShortDate("2026-08-25")).toBe("25/08/2026")
+    expect(formatShortDate("2026-12-08")).toBe("08/12/2026")
+  })
+
+  it("rejects a calendar-invalid date instead of overflowing", () => {
+    expect(() => formatShortDate("2026-02-31")).toThrow(/Invalid ISO date/)
+  })
+})
+
+describe("formatShortDateTime", () => {
+  it("formats an ISO instant as dd/mm/yyyy hh:mm UTC", () => {
+    expect(formatShortDateTime("2026-08-25T17:05:22Z")).toBe(
+      "25/08/2026 17:05 UTC"
+    )
   })
 })
 

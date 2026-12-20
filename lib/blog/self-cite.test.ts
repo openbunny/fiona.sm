@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import type { Reference } from "@openbunny/react"
+import type { Reference } from "@/lib/content-types"
 import { afterEach, describe, expect, it } from "vitest"
 
 import type { BlogPost } from "@/lib/blog/posts"

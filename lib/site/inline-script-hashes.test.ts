@@ -47,6 +47,14 @@ describe("withScriptHashes", () => {
     )
   })
 
+  it("refuses a directive it cannot insert into rather than leaving unsafe-inline fail-open", () => {
+    const reordered =
+      "script-src https://b.example/x.js 'self' 'unsafe-inline'; worker-src 'none'"
+    expect(() => withScriptHashes(reordered, ["'sha256-AA=='"])).toThrow(
+      /could not insert/u
+    )
+  })
+
   it("hashes every executable script type and no data block", () => {
     const html = [
       '<script type="importmap">{"imports":{}}</script>',

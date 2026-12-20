@@ -35,7 +35,7 @@ import {
 import { fingerprintLine } from "@/lib/canary/fingerprint"
 import { renewCanary, type RenewDeps } from "@/lib/renew/canary-renew"
 import { confirmationDepth } from "@/lib/renew/monero"
-import { signingLockName } from "@/lib/renew/signing-lock"
+import { signingLockName } from "@/lib/signing-lock"
 import { addIsoDays, nowIsoUtc, todayIsoUtc } from "@/lib/iso-date"
 import { wkdKeyHref, wkdPolicyHref } from "@/lib/publish/wkd"
 

@@ -104,7 +104,9 @@ header, so no default `_headers` rule repeats the `/` rule's values, and
 `dnsconfig.js` declares every record except the apex, which the Worker's
 custom domain owns and the file ignores. The zone holds Proton Mail's two MX
 records, its verification TXT record, SPF,
-three DKIM CNAMEs and DMARC with `p=quarantine`, plus three CAA records,
+three DKIM CNAMEs and DMARC with `p=quarantine` and aggregate reports sent to
+`mail@fiona.sm` (`rua=mailto:mail@fiona.sm`, the address the zone's CAA `iodef`
+and Certificate Transparency alerts use), plus three CAA records,
 including `issuewild ";"`. For a full zone with Universal SSL, Cloudflare
 [adds CAA entries for its certificate authorities](https://developers.cloudflare.com/ssl/edge-certificates/caa-records/#caa-records-added-by-cloudflare),
 wildcard issuance included, so `issuewild ";"` is not the only wildcard policy

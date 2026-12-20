@@ -3,7 +3,7 @@ import type { ReactElement } from "react"
 import { proseClass } from "@/components/prose"
 import { blockHashPrefix } from "@/lib/canary/block-hash"
 import { formatBlockHeight } from "@/lib/canary/proof-of-date"
-import { formatLongDateTime } from "@/lib/iso-date"
+import { formatShortDateTime } from "@/lib/iso-date"
 
 const VIEW_WIDTH = 360
 
@@ -55,7 +55,7 @@ function ChainDiagram({
             className={
               index === HIGHLIGHT_INDEX
                 ? "fill-ink-wash stroke-line"
-                : "fill-paper-inset stroke-line"
+                : "fill-paper stroke-line"
             }
             strokeWidth={2}
           />
@@ -108,7 +108,7 @@ export function ProofOfDateChain({
         </dd>
         <dt className="label leading-[1.6]">Statement signed</dt>
         <dd className="font-mono text-[0.9375rem]">
-          <time dateTime={signedAt}>{formatLongDateTime(signedAt)}</time>
+          <time dateTime={signedAt}>{formatShortDateTime(signedAt)}</time>
         </dd>
       </dl>
       <p className={proseClass}>

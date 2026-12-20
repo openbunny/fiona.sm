@@ -20,7 +20,9 @@ export function SunWavesMark({
       <g fill="none" stroke="var(--ink-mid)" strokeLinecap="round">
         <circle cx={sun.cx} cy={sun.cy} r={sun.r} strokeWidth={stroke.sun} />
         <path d={rayPath(headerMark)} strokeWidth={stroke.rays} />
-        <path d={wavePath(headerMark)} strokeWidth={stroke.wave} />
+        {headerMark.waves.map((wave) => (
+          <path key={wave.y} d={wavePath(wave)} strokeWidth={stroke.wave} />
+        ))}
       </g>
     </svg>
   )

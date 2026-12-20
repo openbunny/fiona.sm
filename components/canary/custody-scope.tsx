@@ -6,7 +6,7 @@ import {
   type StatementKeyScope,
   statementKeyScope,
 } from "@/lib/canary/statement-scope"
-import { formatLongDateTime } from "@/lib/iso-date"
+import { formatShortDateTime } from "@/lib/iso-date"
 import { verifyClearsigned } from "@/lib/openpgp-armor"
 import type { ParsedPolicy } from "@/lib/pqc/policy"
 
@@ -39,9 +39,9 @@ function ScopeText({
         {Date.parse(signedAt) < Date.parse(policy.issued) ? (
           <>
             {" "}
-            The statement was signed at {formatLongDateTime(signedAt)}; epoch{" "}
+            The statement was signed at {formatShortDateTime(signedAt)}; epoch{" "}
             {String(policy.epoch)}, the policy that names all {count} keys, was
-            issued later, at {formatLongDateTime(policy.issued)}.
+            issued later, at {formatShortDateTime(policy.issued)}.
           </>
         ) : null}
       </p>

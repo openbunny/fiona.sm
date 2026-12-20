@@ -3,9 +3,12 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import { canary } from "@/lib/canary/canary"
-import { releaseAdmits } from "@/lib/canary/renewal-reminder"
+import {
+  RENEWAL_WARNING_LEAD_DAYS,
+  releaseAdmits,
+} from "@/lib/canary/renewal-reminder"
 import { fingerprintRows } from "@/lib/canary/fingerprint"
-import { daysUntil, statementDateTime } from "@/lib/iso-date"
+import { addIsoDays, daysUntil, statementDateTime } from "@/lib/iso-date"
 import { maxRenewDays } from "@/lib/renew/renew-days"
 
 describe("canary key material", () => {
@@ -55,8 +58,23 @@ describe("canary signing instant", () => {
 })
 
 describe("canary renewal window", () => {
-  it("leaves more than the release minimum before renewBy (UTC today)", () => {
-    expect(releaseAdmits(canary.renewBy)).toBe(true)
+  it("leaves more than the release minimum before renewBy on the signing date", () => {
+    expect(releaseAdmits(canary.renewBy, canary.signedOn)).toBe(true)
+  })
+
+  it("closes releases on the last open day before renewBy", () => {
+    expect(
+      releaseAdmits(
+        canary.renewBy,
+        addIsoDays(canary.renewBy, -(RENEWAL_WARNING_LEAD_DAYS + 1))
+      )
+    ).toBe(true)
+    expect(
+      releaseAdmits(
+        canary.renewBy,
+        addIsoDays(canary.renewBy, -RENEWAL_WARNING_LEAD_DAYS)
+      )
+    ).toBe(false)
   })
 
   it("spans at least one day from the signing date", () => {

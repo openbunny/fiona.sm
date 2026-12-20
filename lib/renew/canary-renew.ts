@@ -54,7 +54,7 @@ import {
 import { localSite } from "@/lib/pqc/site"
 import { sha256Hex } from "@/lib/pqc/policy"
 import { loadAnchor } from "@/lib/pqc/anchor"
-import { withSigningLock } from "@/lib/renew/signing-lock"
+import { withSigningLock } from "@/lib/signing-lock"
 import { buildSecurityTxt } from "@/lib/publish/security-txt"
 import { confirmationDepth, fetchConfirmedBlock } from "@/lib/renew/monero"
 import {

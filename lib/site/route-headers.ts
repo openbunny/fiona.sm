@@ -164,12 +164,19 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
       cacheControl(cacheFiveMinutes),
     ],
   },
-  ...["/favicon.ico", "/manifest.webmanifest"].map((source) => ({
-    source,
+  {
+    source: "/favicon.ico",
     headers: [
       cacheControl("public, max-age=86400, stale-while-revalidate=2592000"),
     ],
-  })),
+  },
+  {
+    source: "/nojs.css",
+    headers: [
+      { key: "Content-Type", value: "text/css; charset=utf-8" },
+      cacheControl(cacheFiveMinutes),
+    ],
+  },
   {
     source: "/img/:name",
     headers: [...crossOriginRead, cacheControl(cacheImmutable)],
@@ -220,16 +227,36 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
     ],
   },
   ...[
-    "/llms.txt",
-    "/llms-full.txt",
-    "/robots.txt",
-    "/sitemap.xml",
-    "/humans.txt",
-    "/security-policy.txt",
-  ].map((source) => ({
+    ["/llms.txt", plainTextType] as const,
+    ["/llms-full.txt", plainTextType] as const,
+    ["/robots.txt", plainTextType] as const,
+    [
+      "/sitemap.xml",
+      { key: "Content-Type", value: "application/xml; charset=utf-8" },
+    ] as const,
+    ["/humans.txt", plainTextType] as const,
+    ["/security-policy.txt", plainTextType] as const,
+  ].map(([source, contentType]) => ({
     source,
-    headers: crossOriginRead,
+    headers: [contentType, ...crossOriginRead],
   })),
+  {
+    source: "/manifest.webmanifest",
+    headers: [
+      {
+        key: "Content-Type",
+        value: "application/manifest+json; charset=utf-8",
+      },
+      cacheControl("public, max-age=86400, stale-while-revalidate=2592000"),
+    ],
+  },
+  {
+    source: "/vendor/*",
+    headers: [
+      { key: "Content-Type", value: "text/javascript; charset=utf-8" },
+      cacheControl(cacheRevalidate),
+    ],
+  },
   ...[
     "/opengraph-image/:digest",
     "/:route/opengraph-image/:digest",

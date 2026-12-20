@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import type { CommandStep } from "@openbunny/react"
+import type { CommandStep } from "@/lib/content-types"
 import { describe, expect, it } from "vitest"
 
 import {

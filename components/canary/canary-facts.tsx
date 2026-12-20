@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from "react"
 
 import { roleHeading } from "@/components/canary/role-heading"
 import { CopyButton } from "@/components/copy-button"
-import { formatLongDate, formatLongDateTime } from "@/lib/iso-date"
+import { formatShortDate, formatShortDateTime } from "@/lib/iso-date"
 import { loadAnchor } from "@/lib/pqc/anchor"
 import type { ParsedPolicy } from "@/lib/pqc/policy"
 import { signingKeys } from "@/lib/pqc/signing-keys"
@@ -26,7 +26,7 @@ function Fact({
 }
 
 function Instant({ value }: { readonly value: string }): ReactElement {
-  return <time dateTime={value}>{formatLongDate(value.slice(0, 10))}</time>
+  return <time dateTime={value}>{formatShortDate(value.slice(0, 10))}</time>
 }
 
 function PolicyFacts({
@@ -102,10 +102,10 @@ export function CanaryFacts({
   return (
     <dl className="mt-10 grid grid-cols-[auto_minmax(0,1fr)] gap-x-8 gap-y-3">
       <Fact label="Signed">
-        <time dateTime={signedAt}>{formatLongDateTime(signedAt)}</time>
+        <time dateTime={signedAt}>{formatShortDateTime(signedAt)}</time>
       </Fact>
       <Fact label="Renew by">
-        <time dateTime={renewBy}>{formatLongDate(renewBy)}</time>
+        <time dateTime={renewBy}>{formatShortDate(renewBy)}</time>
       </Fact>
       {anchor.policy.phase === "legacy" ? (
         <LegacyFacts anchor={anchor} />

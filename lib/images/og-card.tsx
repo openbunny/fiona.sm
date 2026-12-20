@@ -51,10 +51,13 @@ export async function ogCard({
             d={rayPath(headerMark)}
             strokeWidth={stroke.rays * markWeight}
           />
-          <path
-            d={wavePath(headerMark)}
-            strokeWidth={stroke.wave * markWeight}
-          />
+          {headerMark.waves.map((wave) => (
+            <path
+              key={wave.y}
+              d={wavePath(wave)}
+              strokeWidth={stroke.wave * markWeight}
+            />
+          ))}
         </g>
       </svg>
       <span

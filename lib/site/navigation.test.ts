@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  barSpecFor,
-  entryLabel,
-  linkLabel,
-  sectionFor,
-  siteSections,
-} from "@/lib/site/navigation"
+import { barSpecFor, sectionFor, siteSections } from "@/lib/site/navigation"
 
 describe("siteSections", () => {
   it("names the CV, the blog and the canary, in that order", () => {
@@ -37,38 +31,25 @@ describe("sectionFor", () => {
 })
 
 describe("barSpecFor", () => {
-  it("gives / a single current segment and no entries", () => {
-    const spec = barSpecFor("/")
-
-    expect(spec.segments).toEqual([{ label: "fiona.sm", href: null }])
-    expect(spec.entries).toEqual([])
+  it("gives / no entries", () => {
+    expect(barSpecFor("/")).toEqual({ entries: [] })
   })
 
-  it("links fiona.sm and marks canary current, with canary's four files", () => {
-    const spec = barSpecFor("/canary")
-
-    expect(spec.segments).toEqual([
-      { label: "fiona.sm", href: "/" },
-      { label: "canary", href: null },
-    ])
-    expect(spec.entries).toEqual([
-      { name: "canary.asc", href: "/canary.asc" },
-      { name: "fiona.asc", href: "/fiona.asc" },
-      { name: "security.txt", href: "/.well-known/security.txt" },
-      { name: "llms.txt", href: "/llms.txt" },
-    ])
+  it("lists canary's four published files", () => {
+    expect(barSpecFor("/canary")).toEqual({
+      entries: [
+        { name: "canary.asc", href: "/canary.asc" },
+        { name: "fiona.asc", href: "/fiona.asc" },
+        { name: "security.txt", href: "/.well-known/security.txt" },
+        { name: "llms.txt", href: "/llms.txt" },
+      ],
+    })
   })
 
-  it("gives /blog its segment and the verify-posts file, not its posts", () => {
-    const spec = barSpecFor("/blog")
-
-    expect(spec.segments).toEqual([
-      { label: "fiona.sm", href: "/" },
-      { label: "blog", href: null },
-    ])
-    expect(spec.entries).toEqual([
-      { name: "verify-posts", href: "/blog/verify-posts" },
-    ])
+  it("gives the blog the verify-posts page, not its posts", () => {
+    expect(barSpecFor("/blog")).toEqual({
+      entries: [{ name: "verify-posts", href: "/blog/verify-posts" }],
+    })
   })
 
   it("lists no entries on a paginated or individual post route", () => {
@@ -77,52 +58,9 @@ describe("barSpecFor", () => {
     }
   })
 
-  it("gives a blog post its ancestors", () => {
-    expect(barSpecFor("/blog/tickerbox-cli").segments).toEqual([
-      { label: "fiona.sm", href: "/" },
-      { label: "blog", href: "/blog" },
-      { label: "tickerbox-cli", href: null },
-    ])
-  })
-
-  it("folds a blog pagination route into one 'pN' segment under blog", () => {
-    expect(barSpecFor("/blog/page/2").segments).toEqual([
-      { label: "fiona.sm", href: "/" },
-      { label: "blog", href: "/blog" },
-      { label: "p2", href: null },
-    ])
-  })
-
-  it("treats an unrecognised page segment as an ordinary nested route", () => {
-    expect(barSpecFor("/blog/page/not-a-number").segments).toEqual([
-      { label: "fiona.sm", href: "/" },
-      { label: "blog", href: "/blog" },
-      { label: "page", href: "/blog/page" },
-      { label: "not-a-number", href: null },
-    ])
-  })
-})
-
-describe("linkLabel", () => {
-  it("names a nested route by its path and the root by the domain", () => {
-    expect(linkLabel("/blog")).toBe("/blog")
-    expect(linkLabel("/")).toBe("fiona.sm")
-  })
-})
-
-describe("entryLabel", () => {
-  it("labels a file entry by its name with a leading slash", () => {
-    expect(entryLabel({ name: "canary.asc", href: "/canary.asc" })).toBe(
-      "/canary.asc"
-    )
-    expect(
-      entryLabel({ name: "verify-posts", href: "/blog/verify-posts" })
-    ).toBe("/verify-posts")
-  })
-
-  it("labels security.txt by its real href, since its name alone resolves nowhere", () => {
-    expect(
-      entryLabel({ name: "security.txt", href: "/.well-known/security.txt" })
-    ).toBe("/.well-known/security.txt")
+  it("carries no path segments, so the bar never states where a page sits", () => {
+    for (const route of ["/", "/cv", "/blog/page/2", "/blog/tickerbox-cli"]) {
+      expect(barSpecFor(route)).not.toHaveProperty("segments")
+    }
   })
 })

@@ -592,6 +592,16 @@ async function verifyCorrespondence(
   }
 }
 
+export function requiresPublishedClassicalCertificate(
+  policy: TrustPolicy
+): boolean {
+  if (policy.version === 2) return true
+  const classical = policy.identities.find(
+    (identity) => identity.role === "classical"
+  )
+  return (classical?.certificateSha256 ?? null) !== null
+}
+
 async function verifyArtifacts(
   policy: TrustPolicy,
   input: EvaluationInput,
@@ -608,7 +618,7 @@ async function verifyArtifacts(
       await certifiedIdentity(identity, input, out, policy.expires)
     )
   }
-  if (policy.version === 2) {
+  if (requiresPublishedClassicalCertificate(policy)) {
     const classical = certificates.get("classical")
     const publicCertificate = await input.reader.read("/fiona.asc")
     if (

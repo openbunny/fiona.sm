@@ -161,6 +161,14 @@ describe("clearsignWithCard", () => {
     ).rejects.toThrow(/no secret key/)
     expect(gpg.calls.some((call) => call.includes("--clearsign"))).toBe(false)
   })
+
+  it("reports a broken gpg as a gpg failure, not as a missing secret key", async () => {
+    gpg.failing.add("--list-secret-keys")
+
+    await expect(
+      clearsignWithCard("statement", fingerprint, "public/canary.asc")
+    ).rejects.toThrow(/could not list the secret keys/)
+  })
 })
 
 describe("detachSignWithCard", () => {

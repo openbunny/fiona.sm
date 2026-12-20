@@ -39,7 +39,7 @@ describe("CustodyScopeNote", () => {
 
   it("dates the statement against the policy only when it predates the policy", () => {
     expect(scopeText({ kind: "unnamed" }).text).toContain(
-      "4 December 2026 13:59 UTC; epoch 1, the policy that names all 3 keys, was issued later"
+      "04/12/2026 13:59 UTC; epoch 1, the policy that names all 3 keys, was issued later"
     )
     expect(
       scopeText({ kind: "unnamed" }, "2027-01-01T00:00:00Z").text

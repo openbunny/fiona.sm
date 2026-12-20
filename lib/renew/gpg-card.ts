@@ -65,8 +65,18 @@ async function secretKeyListing(key: string): Promise<string> {
       key,
     ])
     return result.stdout
-  } catch {
-    return ""
+  } catch (error) {
+    const stderr =
+      typeof error === "object" && error !== null && "stderr" in error
+        ? String(error.stderr)
+        : ""
+    if (stderr.includes("No secret key")) {
+      return ""
+    }
+    throw new Error(
+      `gpg could not list the secret keys: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error }
+    )
   }
 }
 

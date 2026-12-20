@@ -7,7 +7,7 @@ import {
 import { readPostText } from "@/lib/blog/post-text"
 import { canary } from "@/lib/canary/canary"
 import { buildAtomFeed } from "@/lib/feed/atom"
-import { isoDateMidnightUtc, nowIsoUtc } from "@/lib/iso-date"
+import { isoDateMidnightUtc } from "@/lib/iso-date"
 import { absoluteUrl, site } from "@/lib/site/site"
 
 export const dynamic = "force-static"
@@ -35,7 +35,7 @@ export function GET(): Response {
     title: site.name,
     href: absoluteUrl("/"),
     selfHref: absoluteUrl(site.feedPath),
-    updated: latest ?? nowIsoUtc(),
+    updated: latest ?? canary.signedAt,
     authorName: site.name,
     authorEmail: canary.email,
     entries,

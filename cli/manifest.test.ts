@@ -33,7 +33,7 @@ vi.mock("@/lib/renew/signing-profile", async (importOriginal) => ({
   loadSigningContext: stubs.loadSigningContext,
 }))
 
-vi.mock("@/lib/renew/signing-lock", () => ({
+vi.mock("@/lib/signing-lock", () => ({
   async withSigningLock<T>(root: string, work: () => Promise<T>) {
     stubs.lockRoots.push(root)
     return work()

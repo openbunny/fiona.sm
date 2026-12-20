@@ -8,6 +8,7 @@ import { CanaryStatus } from "@/components/canary/canary-status"
 import { Fingerprint } from "@/components/canary/fingerprint"
 import { canary } from "@/lib/canary/canary"
 import { fingerprintRows } from "@/lib/canary/fingerprint"
+import { formatShortDate } from "@/lib/iso-date"
 
 const rows = fingerprintRows(canary.fingerprint)
 const fingerprintDescription = `OpenPGP fingerprint, in ten groups of four: ${rows.top} ${rows.bottom}`
@@ -26,7 +27,7 @@ describe("CanaryStatus", () => {
         fingerprint={<Fingerprint />}
       />
     )
-    expect(markup).toContain("23 November 2026")
+    expect(markup).toContain(formatShortDate("2026-11-23"))
     expect(markup).toContain("Compare that date with today")
     expect(markup).not.toContain("Checking")
     expect(markup).not.toContain("clock appears to be wrong")
@@ -52,7 +53,7 @@ describe("CanaryStatus", () => {
 
     const notice = markup.slice(opening, closing)
 
-    expect(notice).toContain("23 November 2026")
+    expect(notice).toContain(formatShortDate("2026-11-23"))
     expect(notice).toContain("with today directly")
     expect(notice).toContain("says nothing about today")
     expect(notice).toContain("not proof of compromise")
@@ -99,7 +100,7 @@ describe("CanaryStatus", () => {
       />
     )
     const sentence = screen.getByText(/must be replaced by/)
-    expect(sentence.textContent).toContain("1 January 2999")
+    expect(sentence.textContent).toContain(formatShortDate("2999-01-01"))
     expect(sentence.textContent).not.toContain("clock appears to be wrong")
     expect(sentence.getAttribute("data-clock")).toBe("visitor")
     expect(screen.queryByText(/read against the device clock/)).toBeNull()
@@ -114,7 +115,9 @@ describe("CanaryStatus", () => {
         fingerprint={<Fingerprint />}
       />
     )
-    expect(screen.getByRole("alert").textContent).toMatch(/1 January 2000/)
+    expect(screen.getByRole("alert").textContent).toContain(
+      formatShortDate("2000-01-01")
+    )
     expect(screen.queryByText(/Compare that date with today/)).toBeNull()
   })
 
@@ -165,7 +168,9 @@ describe("CanaryStatus", () => {
 
     await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
 
-    expect(screen.getByRole("alert").textContent).toMatch(/23 November 2026/)
+    expect(screen.getByRole("alert").textContent).toContain(
+      formatShortDate("2026-11-23")
+    )
   })
 
   it("tells a reader whose clock predates the signing date to compare dates", () => {
@@ -180,7 +185,9 @@ describe("CanaryStatus", () => {
     )
 
     const sentence = screen.getByText(/must be replaced by/)
-    expect(sentence.textContent).toContain("signed on 25 August 2026")
+    expect(sentence.textContent).toContain(
+      `signed on ${formatShortDate("2026-08-25")}`
+    )
     expect(sentence.textContent).toContain(
       "Either that clock or the signing date is wrong"
     )

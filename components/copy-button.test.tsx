@@ -27,13 +27,13 @@ afterEach(() => {
 })
 
 describe("CopyButton", () => {
-  it("turns its text ink on hover, never the background colour", () => {
+  it("keeps its text ink on hover and moves only the ground", () => {
     render(<CopyButton text="secret-block" label="Copy statement" />)
     const className = screen.getByRole("button", {
       name: "Copy statement",
     }).className
     expect(className).not.toMatch(/hover:text-background/)
-    expect(className).toMatch(/hover:text-ink\b/)
+    expect(className).toMatch(/hover:bg-paper-deep/)
   })
 
   it("does not force a 44px min height", () => {
@@ -43,12 +43,12 @@ describe("CopyButton", () => {
     ).not.toMatch(/min-h-11/)
   })
 
-  it("draws a border that clears the 3:1 non-text contrast floor", () => {
+  it("carries the one pale rule as its only boundary, and its text names it", () => {
     render(<CopyButton text="secret-block" label="Copy statement" />)
-    const className = screen.getByRole("button", {
-      name: "Copy statement",
-    }).className
-    expect(className).toMatch(/border-foreground\/(4[5-9]|[5-9]\d|100)\b/)
+    const button = screen.getByRole("button", { name: "Copy statement" })
+    expect(button.className).toMatch(/\bborder-line\b/)
+    expect(button.className).not.toMatch(/\bborder-foreground\/\d/)
+    expect(button.textContent).toBe("Copy")
   })
 
   it("takes its accessible name from context and still reads Copy", () => {

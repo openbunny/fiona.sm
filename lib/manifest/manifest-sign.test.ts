@@ -16,7 +16,7 @@ import { afterEach, describe, expect, it } from "vitest"
 
 import { canary } from "@/lib/canary/canary"
 import { loadAnchor, loadRoot } from "@/lib/pqc/anchor"
-import { signingLockName } from "@/lib/renew/signing-lock"
+import { signingLockName } from "@/lib/signing-lock"
 import type { GenerateManifestOptions } from "@/lib/manifest/manifest-generate"
 import {
   signManifest,

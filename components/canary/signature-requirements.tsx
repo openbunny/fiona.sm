@@ -138,23 +138,26 @@ export function SignatureRequirements({
         post-quantum signature counts only when both <code>sqop</code> and{" "}
         <code>rsopv</code> accept it.
       </figcaption>
-      <dl className="flex flex-col border-t border-line">
+      <dl className="flex flex-col gap-8">
         {requirements.map((requirement) => (
           <div
             key={requirement.role}
-            className="grid grid-cols-1 gap-x-6 gap-y-1 border-b border-line py-3 sm:grid-cols-[8rem_minmax(0,1fr)]"
+            className="flex flex-col gap-2 border-t border-line pt-5"
           >
-            <dt className="font-sc text-[0.8125rem] leading-[1.6] text-ink-deep">
-              {roleHeading[requirement.role]}
-            </dt>
-            <dd className="flex min-w-0 flex-col gap-1">
+            <dt className="label">{roleHeading[requirement.role]}</dt>
+            <dd className="flex min-w-0 flex-col gap-2">
               <p className="font-mono text-[0.9375rem]">
                 {requirement.algorithm}, OpenPGP algorithm{" "}
                 {String(requirement.algorithmId)}
               </p>
-              <p className="font-mono text-[0.9375rem]">
-                <span className="sr-only">Fingerprint </span>
-                {requirement.fingerprint}
+              <p
+                tabIndex={0}
+                className="min-w-0 overflow-x-auto font-mono text-[0.9375rem] whitespace-nowrap text-ink-mid"
+              >
+                <span className="sr-only">
+                  Fingerprint {requirement.fingerprint}
+                </span>
+                <span aria-hidden="true">{requirement.fingerprint}</span>
               </p>
               <p className={proseClass}>
                 {requirement.form}. Checked with{" "}

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test"
 import { canary } from "@/lib/canary/canary"
 import { fingerprintLine } from "@/lib/canary/fingerprint"
 import { iconUrls } from "@/lib/images/icon-urls"
-import { formatLongDateTime } from "@/lib/iso-date"
+import { formatShortDateTime } from "@/lib/iso-date"
 import { loadAnchor } from "@/lib/pqc/anchor"
 import { signingKeys } from "@/lib/pqc/signing-keys"
 import { site } from "@/lib/site/site"
@@ -28,7 +28,7 @@ test("serves identity, key material, and SEO landmarks", async ({ page }) => {
   await expect(page.getByText(/must be replaced by/)).toBeVisible()
   await expect(
     page.locator(`time[datetime='${canary.signedAt}']`).first()
-  ).toHaveText(formatLongDateTime(canary.signedAt))
+  ).toHaveText(formatShortDateTime(canary.signedAt))
   await expect(page.locator(`time[datetime='${canary.renewBy}']`)).toHaveCount(
     1
   )

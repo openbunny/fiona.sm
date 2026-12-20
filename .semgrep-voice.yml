@@ -373,6 +373,42 @@ rules:
     patterns:
       - pattern-regex: "(?m)^\\s*#(?:[^`\"\\n]|`[^`\\n]*`|\"[^\"\\n]*\")*?\\b(?:at a glance|under the hood|drill down|deep dive|unlock|powerful|seamless|robust|rich|intuitive|elegant|first-class|out of the box|heavy lifting|source of truth|north star|helps you|lets you|allows you to|makes it easy to|so you can|designed to|built to|simply|just|essentially|basically|actually|really|quite|fairly|generally|typically|various|appropriate|as needed|please note|of course|note that|in order to|it should be noted|right now|at the moment|we|our|let's)\\b"
 
+  - id: nix-comment-authored-voice
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Nix comment with figurative wording, a purpose verb, a hedge,
+      temporal filler or first person plural.
+    paths:
+      include:
+        - "*.nix"
+    patterns:
+      - pattern-regex: "(?m)^\\s*#(?:[^`\"\\n]|`[^`\\n]*`|\"[^\"\\n]*\")*?\\b(?:at a glance|under the hood|drill down|deep dive|unlock|powerful|seamless|robust|rich|intuitive|elegant|first-class|out of the box|heavy lifting|source of truth|north star|helps you|lets you|allows you to|makes it easy to|so you can|designed to|built to|simply|just|essentially|basically|actually|really|quite|fairly|generally|typically|various|appropriate|as needed|please note|of course|note that|in order to|it should be noted|right now|at the moment|we|our|let's)\\b"
+
+  - id: hooks-comment-authored-voice
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Git hook comment with figurative wording, a purpose verb, a hedge,
+      temporal filler or first person plural.
+    paths:
+      include:
+        - ".githooks/*"
+    patterns:
+      - pattern-regex: "(?m)^\\s*#(?:[^`\"\\n]|`[^`\\n]*`|\"[^\"\\n]*\")*?\\b(?:at a glance|under the hood|drill down|deep dive|unlock|powerful|seamless|robust|rich|intuitive|elegant|first-class|out of the box|heavy lifting|source of truth|north star|helps you|lets you|allows you to|makes it easy to|so you can|designed to|built to|simply|just|essentially|basically|actually|really|quite|fairly|generally|typically|various|appropriate|as needed|please note|of course|note that|in order to|it should be noted|right now|at the moment|we|our|let's)\\b"
+
+  - id: js-comment-authored-voice
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      .js comment with figurative wording, a purpose verb, a hedge,
+      temporal filler or first person plural.
+    paths:
+      include:
+        - "*.js"
+    patterns:
+      - pattern-regex: "(?m)^\\s*(?://|\\*)(?:[^`\"\\n]|`[^`\\n]*`|\"[^\"\\n]*\")*?\\b(?:at a glance|under the hood|drill down|deep dive|unlock|powerful|seamless|robust|rich|intuitive|elegant|first-class|out of the box|heavy lifting|source of truth|north star|helps you|lets you|allows you to|makes it easy to|so you can|designed to|built to|simply|just|essentially|basically|actually|really|quite|fairly|generally|typically|various|appropriate|as needed|please note|of course|note that|in order to|it should be noted|right now|at the moment|we|our|let's)\\b"
+
   - id: shell-message-authored-voice
     languages: [generic]
     severity: ERROR

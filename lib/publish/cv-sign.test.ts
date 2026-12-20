@@ -25,7 +25,7 @@ import { canonicalArmor, verifiedDetachedSignature } from "@/lib/openpgp-armor"
 import { loadRoot } from "@/lib/pqc/anchor"
 import { type CvStamp } from "@/lib/publish/cv-build"
 import { signCv, type SignCvDeps } from "@/lib/publish/cv-sign"
-import { signingLockName } from "@/lib/renew/signing-lock"
+import { signingLockName } from "@/lib/signing-lock"
 
 const otherFingerprint = "1111111111111111111111111111111111111111"
 const pdf = Buffer.from(

@@ -5,7 +5,7 @@ import { join } from "node:path"
 
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { signingLockName, withSigningLock } from "@/lib/renew/signing-lock"
+import { signingLockName, withSigningLock } from "@/lib/signing-lock"
 
 const roots: string[] = []
 
@@ -74,7 +74,7 @@ describe("withSigningLock", () => {
         },
       }
     })
-    const isolated = await import("@/lib/renew/signing-lock")
+    const isolated = await import("@/lib/signing-lock")
     const work = vi.fn(() => "ran")
     await expect(isolated.withSigningLock(root, work)).rejects.toThrow(
       /no space left/u

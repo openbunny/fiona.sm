@@ -4,7 +4,7 @@ import { BandSection } from "@/components/band-section"
 
 import { canary } from "@/lib/canary/canary"
 import type { CanaryArchive } from "@/lib/canary/canary-history"
-import { formatLongDate } from "@/lib/iso-date"
+import { formatShortDate } from "@/lib/iso-date"
 
 type HistoryEntry = {
   readonly signedOn: string
@@ -24,7 +24,7 @@ export function CanaryHistory({
   ]
 
   return (
-    <BandSection id="history" number={number} heading="Statement history">
+    <BandSection id="history" number={number} heading="Statement history" wide>
       <ul className="flex flex-col gap-2">
         {entries.map((entry) => (
           <li
@@ -34,14 +34,14 @@ export function CanaryHistory({
             <a href={entry.href} className="link">
               <code>
                 <time dateTime={entry.signedOn}>
-                  {formatLongDate(entry.signedOn)}
+                  {formatShortDate(entry.signedOn)}
                 </time>
               </code>
             </a>
             <a
               href={entry.href}
               download
-              aria-label={`Download the statement signed ${formatLongDate(entry.signedOn)}`}
+              aria-label={`Download the statement signed ${formatShortDate(entry.signedOn)}`}
               className="link font-sc text-[0.75rem]"
             >
               Download

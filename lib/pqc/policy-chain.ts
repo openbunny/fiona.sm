@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { anchorDir, checkoutRoot, loadRoot } from "@/lib/pqc/anchor"
+import { anchorDir, checkoutRoot, loadRoot, readPin } from "@/lib/pqc/anchor"
 import { type ParsedPolicy, parsePolicy, succeeds } from "@/lib/pqc/policy"
 
 const publishedPolicyDir = join(checkoutRoot, "public", "crypto", "policy")
@@ -10,7 +10,17 @@ function readEpoch(epoch: number, anchor: string, published: string) {
   const served = join(published, `${epoch}.json`)
   const pinned = join(anchor, `${epoch}.json`)
   const file = existsSync(served) ? served : pinned
-  return parsePolicy(readFileSync(file))
+  const parsed = parsePolicy(readFileSync(file))
+  const pinFile = join(anchor, "pin.json")
+  if (existsSync(pinFile)) {
+    const pin = readPin(anchor)
+    if (epoch === pin.epoch && parsed.sha256 !== pin.sha256) {
+      throw new Error(
+        `published policy epoch ${String(epoch)} has sha-256 ${parsed.sha256}, but lib/pqc/anchor/pin.json pins ${pin.sha256}: the published policy has been replaced under its pin`
+      )
+    }
+  }
+  return parsed
 }
 
 export function readPolicyChain(

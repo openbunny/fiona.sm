@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import { statementRenewBy } from "@/lib/canary/canary-history"
+import { statementRenewBy } from "@/lib/canary-statement"
 import { errorMessage } from "@/lib/error-message"
 import { parseIsoDate, parseLongDate } from "@/lib/iso-date"
 import {

@@ -28,7 +28,7 @@ import {
   loadSigningContext,
   type SigningOptions,
 } from "@/lib/renew/signing-profile"
-import { withSigningLock } from "@/lib/renew/signing-lock"
+import { withSigningLock } from "@/lib/signing-lock"
 
 const log = stderrLogger("manifest")
 

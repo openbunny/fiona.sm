@@ -1,4 +1,4 @@
-import type { Reference } from "@openbunny/react"
+import type { Reference } from "@/lib/content-types"
 
 import { defaultArticleTextDir } from "@/lib/manifest/manifest-paths"
 import { absoluteUrl, site } from "@/lib/site/site"

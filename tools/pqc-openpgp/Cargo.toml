@@ -27,3 +27,9 @@ tempfile = "=3.27.0"
 
 [profile.release]
 panic = "abort"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

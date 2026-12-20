@@ -3,11 +3,11 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
+import { statementRenewBy } from "@/lib/canary-statement"
 import {
   archiveKeyName,
   listCanaryArchives,
   type CanaryArchive,
-  statementRenewBy,
   unexpectedCanaryEntries,
 } from "@/lib/canary/canary-history"
 import { buildCanaryPlaintext } from "@/lib/renew/canary-text"

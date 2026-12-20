@@ -1,7 +1,7 @@
 set shell := ["bash", "-uc"]
 set lazy
 
-check_gates := "bun spelling renovate semgrep dns typst-format"
+check_gates := "bun spelling renovate semgrep shell dns typst-format"
 ci_quality_gates := check_gates + " osv secrets-history"
 quality_gates := "ci-quality mobile-layout"
 exhaustive_gates := quality_gates + " bun-e2e pqc"
@@ -69,6 +69,17 @@ semgrep:
     done
     semgrep scan "${args[@]}" --error --quiet --metrics=off .
 
+# Lint every tracked shell script and hook; a sourced file names its shell.
+shell:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    mapfile -t files < <(git ls-files '*.sh' '.githooks/*')
+    if ((${#files[@]} == 0)); then
+        printf 'shell matched no tracked shell script.\n' >&2
+        exit 1
+    fi
+    shellcheck "${files[@]}"
+
 typst-format:
     #!/usr/bin/env bash
     set -uo pipefail
@@ -90,6 +101,8 @@ osv:
 pqc:
     #!/usr/bin/env bash
     set -euo pipefail
+    cargo fmt --manifest-path tools/pqc-openpgp/Cargo.toml -- --check
+    cargo clippy --manifest-path tools/pqc-openpgp/Cargo.toml --all-targets --locked --offline -- -D warnings
     cargo test --offline --locked --manifest-path tools/pqc-openpgp/Cargo.toml
     just pqc-fixtures
 

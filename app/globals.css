@@ -1,9 +1,8 @@
 @source "../lib";
 
 @import "tailwindcss";
-@import "@openbunny/react/styles.css";
 
-@source "../node_modules/@openbunny/react/dist";
+@source "../components";
 
 /* lib/site/brand-colors.ts holds the same palette for icons, cards and the
   manifest; tests/unit/brand-colors.test.ts keeps the two equal. */
@@ -11,7 +10,6 @@
   color-scheme: light;
 
   --paper: #fdfdfa;
-  --paper-inset: #f7f9fc;
   --paper-deep: var(--ink-wash);
   --ink-deep: #12315e;
   --ink: #16355c;
@@ -19,12 +17,10 @@
   --ink-soft: #3d74c4;
   --ink-pale: #c7d8ee;
   --ink-wash: #dce9f8;
-  --foreground: var(--ink-deep);
+  --foreground: var(--ink);
   --muted: var(--ink-mid);
   --line: var(--ink-pale);
   --accent: var(--ink-soft);
-  --accent-fill: var(--ink-wash);
-  --valid: var(--accent);
   --expired: #c64900;
   --background: var(--paper);
   --border: var(--line);
@@ -34,7 +30,6 @@
 
 @theme inline {
   --color-paper: var(--paper);
-  --color-paper-inset: var(--paper-inset);
   --color-paper-deep: var(--paper-deep);
   --color-foreground: var(--foreground);
   --color-ink-deep: var(--ink-deep);
@@ -46,12 +41,11 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-accent: var(--accent);
-  --color-accent-fill: var(--accent-fill);
-  --color-valid: var(--valid);
   --color-expired: var(--expired);
   --color-background: var(--background);
   --color-border: var(--border);
   --color-ring: var(--ring);
+  --radius: 0;
   --radius-sm: 0;
   --radius-md: 0;
   --radius-lg: 0;
@@ -191,31 +185,30 @@
     font-family: var(--font-sc);
     font-size: 0.75rem;
     font-weight: 400;
-    letter-spacing: 0.24em;
+    letter-spacing: 0.21em;
     line-height: 1;
+    margin-inline-end: -0.21em;
     text-transform: uppercase;
-  }
-
-  .chip {
-    @apply inline-flex items-center px-1 py-0.5 font-sc text-[0.75rem] text-ink-mid;
   }
 
   .action {
     display: inline-block;
-    padding: 0.75rem 1.25rem;
-    border: 1px solid var(--line);
-    color: var(--ink-deep);
+    padding-block-end: 0.25rem;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
     font-family: var(--font-sc);
     font-size: 0.75rem;
-    letter-spacing: 0.24em;
+    letter-spacing: 0.21em;
     line-height: 1;
+    margin-inline-end: -0.21em;
     text-decoration: none;
     text-transform: uppercase;
   }
 
   .action:hover,
   .action:focus-visible {
-    background: var(--ink-wash);
+    border-bottom-color: var(--ink);
+    color: var(--ink-deep);
   }
 
   .cv-viewer {
@@ -247,7 +240,6 @@
     font-size: 0.75rem;
   }
 
-  .cv-zoom select,
   .cv-action {
     padding: 0.35rem 0.6rem;
     border: 1px solid var(--line);
@@ -384,21 +376,15 @@
   }
 }
 
-/* @openbunny/react sizes its literals and labels for a monospace face; at
-  Cormorant's x-height they need these sizes, and its controls take the one
-  rule colour. Delete each rule once a release fixes it. */
-[class~="text-[0.62rem]"],
-[class~="text-[0.65rem]"] {
-  font-size: 0.75rem;
+/* A command's tokens: the program, its flags and its quoted strings, each a
+  step away from the operand text. */
+.tok-cmd {
+  color: var(--ink-deep);
+  font-weight: var(--font-weight-bold);
 }
 
-[class~="text-[0.68rem]"],
-[class~="text-[0.7rem]"] {
-  font-size: 0.9375rem;
-}
-
-[class~="border-foreground/45"] {
-  border-color: var(--line);
+.tok-flag {
+  color: var(--ink-mid);
 }
 
 .tok-str {

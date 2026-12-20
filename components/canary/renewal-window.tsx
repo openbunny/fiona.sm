@@ -4,7 +4,7 @@ import type { ReactElement } from "react"
 
 import { useCanaryFreshness } from "@/hooks/use-canary-freshness"
 import { renewalProgress } from "@/lib/canary/renewal-progress"
-import { formatLongDate } from "@/lib/iso-date"
+import { formatShortDate } from "@/lib/iso-date"
 
 export function RenewalWindow({
   signedOn,
@@ -44,7 +44,7 @@ export function RenewalWindow({
         )}
       </svg>
       <figcaption className="flex flex-wrap justify-between gap-x-4 gap-y-1 font-mono text-[0.9375rem] text-ink-mid">
-        <span>{formatLongDate(signedOn)}</span>
+        <span>{formatShortDate(signedOn)}</span>
         <span className="text-center">
           {progress === undefined
             ? `${String(renewalProgress(signedOn, renewBy, signedOn).windowDays)}-day window`
@@ -52,7 +52,7 @@ export function RenewalWindow({
               ? `${String(progress.overdueDays)} days overdue`
               : `Day ${String(progress.elapsedDays)} of ${String(progress.windowDays)}`}
         </span>
-        <span>{formatLongDate(renewBy)}</span>
+        <span>{formatShortDate(renewBy)}</span>
       </figcaption>
     </figure>
   )

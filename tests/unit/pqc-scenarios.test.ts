@@ -1191,9 +1191,16 @@ describe("coverage of the remaining codes", () => {
     expect(codes(evaluation)).toContain("POLICY_CHAIN_BROKEN")
   })
 
-  it("verifies epoch 1 from the root after /fiona.asc changes", async () => {
+  it("refuses epoch 1 when /fiona.asc is not the certificate the policy pins", async () => {
     const { files } = await activatedSite()
     files.set("/fiona.asc", certificate("9".repeat(40), 22, 4))
+    const evaluation = await run(files)
+    expect(codes(evaluation)).toEqual(["CERTIFICATE_MISMATCH"])
+    expect(evaluation.status).toBe("failed")
+  })
+
+  it("verifies epoch 1 from the root while /fiona.asc is the pinned certificate", async () => {
+    const { files } = await activatedSite()
     const evaluation = await run(files)
     expect(codes(evaluation)).toEqual([])
     expect(evaluation.status).toBe("authenticated")

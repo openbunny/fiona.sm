@@ -1,7 +1,7 @@
 <!-- markdownlint-disable MD041 -->
 
 <div align="center">
-  <img src="./public/img/a58146012fce189a4b29bc741e77291adc8d5c4730db80e2091790bfe88c38ab1ca1838c7554f3b4f3eeaabd990e07f2a8450f3133cc4f53f463f00fe4d47165.svg" alt="fiona.sm" width="160" />
+  <img src="./public/img/8f149f471dccb49d39871f9a09084fe60aee70da67e565d42ab2ed29555d4ed1302274eddd757af38b71bba0020281d8325dfd008e0f3634cc6e84d42f2f6da1.svg" alt="fiona.sm" width="160" />
 
   <h1>fiona.sm</h1>
 
@@ -160,11 +160,11 @@ their text in this file.
 ### Shared libraries
 
 The site defines its palette and type in `app/globals.css`
-([design system](AGENTS.md#3-design-system)) and consumes `@openbunny/react`
-components. Marcellus and Cormorant Garamond come from pinned `@fontsource`
+([design system](AGENTS.md#3-design-system)) and its components in
+`components/`. Marcellus and Cormorant Garamond come from pinned `@fontsource`
 packages: `next/font/local` self-hosts their woff2 files for browsers, and the
-share cards read their woff files. Tailwind scans the component package
-through the `@source` entry in `app/globals.css`.
+share cards read their woff files. Tailwind scans `components/` through the
+`@source` entries in `app/globals.css`.
 
 Site adapters keep copy, dates and clipboard labels local. The print rules
 stay in the site.

@@ -1,13 +1,14 @@
-import { cn } from "@openbunny/react"
+import { cn } from "@/lib/cn"
 import type { ReactElement, ReactNode } from "react"
 
-import { columnClass } from "@/components/prose"
+import { columnClass, wideColumnClass } from "@/components/prose"
 
 export function BandSection({
   id,
   heading,
   number,
   aside,
+  wide = false,
   className,
   children,
 }: {
@@ -15,6 +16,7 @@ export function BandSection({
   readonly heading: ReactNode
   readonly number?: string
   readonly aside?: ReactNode
+  readonly wide?: boolean
   readonly className?: string
   readonly children: ReactNode
 }): ReactElement {
@@ -31,7 +33,13 @@ export function BandSection({
         </h2>
       </div>
       <div className="px-6 py-[6vh] sm:px-8 sm:py-[7vh]">
-        <div className={cn(columnClass, "flex flex-col gap-5", className)}>
+        <div
+          className={cn(
+            wide ? wideColumnClass : columnClass,
+            "flex flex-col gap-5",
+            className
+          )}
+        >
           {aside === undefined ? null : (
             <div className="flex justify-end">{aside}</div>
           )}

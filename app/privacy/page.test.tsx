@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import PrivacyPage, { metadata } from "@/app/privacy/page"
 import { SiteFooter } from "@/components/site-footer"
 import { canary } from "@/lib/canary/canary"
-import { formatLongDate } from "@/lib/iso-date"
+import { formatShortDate } from "@/lib/iso-date"
 import { siteLastChangedAt } from "@/lib/site/commit-date"
 import { site } from "@/lib/site/site"
 import { renderHtml } from "@/tests/support/render-html"
@@ -34,7 +34,7 @@ describe("PrivacyPage", () => {
 
     const lastChangedAt = siteLastChangedAt()
     const time = screen.getByText(
-      `Site last changed ${formatLongDate(lastChangedAt.slice(0, 10))}`
+      `Site last changed ${formatShortDate(lastChangedAt.slice(0, 10))}`
     )
     expect(time.tagName).toBe("TIME")
     expect(time.getAttribute("datetime")).toBe(lastChangedAt)

@@ -7,4 +7,6 @@ fi
 
 if [ -x node_modules/.bin/commitlint ]; then
     node_modules/.bin/commitlint --config commitlint.config.mjs --edit "$1"
+else
+    echo "commit-msg: node_modules/.bin/commitlint is missing, so the message was not checked; install dependencies with 'bun install --frozen-lockfile --ignore-scripts'." >&2
 fi

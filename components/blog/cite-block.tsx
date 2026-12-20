@@ -18,7 +18,7 @@ function CitationForm({
         <span className="label">{label}</span>
         <CopyButton text={text} label={`Copy ${label} citation`} />
       </div>
-      <pre className="border border-line bg-paper-inset px-4 py-2 font-mono text-[0.875rem] leading-[1.6] whitespace-pre-wrap">
+      <pre className="border border-line px-4 py-2 font-mono text-[0.875rem] leading-[1.6] whitespace-pre-wrap">
         {text}
       </pre>
     </div>

@@ -621,23 +621,29 @@ test("exposes the CV and homepage for recruitment search", async ({
   expect(structured).toContain('"jobTitle":"principal software engineer"')
 })
 
-test("centers the hire-me banner within the space to the right of the image", async ({
+test("centers the home head, its seascape and the curriculum vitae link", async ({
   page,
 }) => {
   await page.goto("/")
   const header = page.locator("header").first()
-  const image = header.locator("picture").first()
-  const badge = header.locator(".hire-me-banner")
-  const headerBounds = await header.boundingBox()
-  const imageBounds = await image.boundingBox()
-  const badgeBounds = await badge.boundingBox()
+  const badge = header.getByRole("link", { name: "Curriculum vitae" })
+  await expect(badge).toHaveAttribute("href", "/cv")
+  await expect(header.locator("svg").first()).toBeVisible()
 
-  expect(headerBounds).not.toBeNull()
-  expect(imageBounds).not.toBeNull()
-  expect(badgeBounds).not.toBeNull()
-  const rightStart = (imageBounds?.x ?? 0) + (imageBounds?.width ?? 0)
-  const rightEnd = (headerBounds?.x ?? 0) + (headerBounds?.width ?? 0)
-  const expectedCenter = (rightStart + rightEnd) / 2
-  const badgeCenter = (badgeBounds?.x ?? 0) + (badgeBounds?.width ?? 0) / 2
-  expect(Math.abs(badgeCenter - expectedCenter)).toBeLessThan(18)
+  const offsets = await header.evaluate((element) => {
+    const center = (node: Element): number => {
+      const box = node.getBoundingClientRect()
+      return box.x + box.width / 2
+    }
+    const headerCenter = center(element)
+    return {
+      seascape: center(element.querySelector("svg") ?? element) - headerCenter,
+      badge:
+        center(element.querySelector("a[href='/cv']") ?? element) -
+        headerCenter,
+    }
+  })
+
+  expect(Math.abs(offsets.seascape)).toBeLessThan(2)
+  expect(Math.abs(offsets.badge)).toBeLessThan(2)
 })

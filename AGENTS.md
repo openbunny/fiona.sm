@@ -95,9 +95,12 @@ repository: nothing is loaded from Thalassa or a shared theme package.
   formula's TeX is its SVG `<title>`, part of the signed article text. The
   SVGs carry no `style` attribute (§5).
 - Every page renders inside `SiteFrame` (`components/site-frame.tsx`): the
-  latest-post banner, the site navigation, the path listing, `main#main` and
-  `SiteFooter`, the one footer. A page opens with `PageHead`
-  (`components/page-head.tsx`) and the status pages with `Notice`.
+  latest-post banner, the site navigation, the published-files row, `main#main`
+  and `SiteFooter`, the one footer. A page opens with `PageHead`
+  (`components/page-head.tsx`) and the status pages with `Notice`. The bar
+  states no path: a page is located by its heading and the underlined section,
+  not by a breadcrumb trail, though the same route still produces the
+  machine-readable `BreadcrumbList`.
 - The mark is the sun over a wave, drawn from `lib/images/mark.ts` by
   `SunWavesMark`, the share cards and `bun run icons`. The home page draws
   `Seascape`, whose waves animate only under
@@ -111,9 +114,7 @@ repository: nothing is loaded from Thalassa or a shared theme package.
 - `just mobile-layout` (§6) measures this section's rules on every built page
   at 320 px: sideways scroll, the text floor, tap targets, a rounded corner, a
   border other than `1px var(--line)`, the accent outside `[data-state]`, and
-  an inline literal off its sentence's size or face. Where `@openbunny/react`
-  breaks a rule, `app/globals.css` overrides it in one marked block until the
-  package is fixed.
+  an inline literal off its sentence's size or face.
 - Compute every color pairing against its real ground with a WCAG 2.1
   contrast check (4.5:1 for body text, 3:1 for large text and UI outlines)
   and state the ratio in the commit or in `lib/site/brand-colors.ts`.

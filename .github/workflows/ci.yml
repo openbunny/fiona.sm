@@ -74,7 +74,7 @@ jobs:
     timeout-minutes: 35
     permissions:
       contents: read
-      actions: write # cache the runners and test suites; pull requests only restore them
+      actions: read # pull requests only restore the cache; a save on main uses the cache service token, not a write scope
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -337,10 +337,10 @@ jobs:
         run: fiona-run bash .github/scripts/unpack-export.sh "$RUNNER_TEMP/export/export.tar" "$DIGEST" out
       - run: fiona-run bun install --frozen-lockfile --ignore-scripts
       - name: Verify the released policy, artifacts and signature bytes
-        run: fiona-run timeout 6m bun run scripts/verify-release.ts
+        run: fiona-run timeout 6m bun run verify-release
       - name: Verify the published CV
         shell: bash
         run: |
           fiona-run bash .github/scripts/verify-published-cv.sh
       - name: Refuse a production header the export does not declare
-        run: fiona-run bun run scripts/verify-production-headers.ts
+        run: fiona-run bun run verify-production-headers

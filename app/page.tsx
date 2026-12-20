@@ -34,25 +34,9 @@ export default function Page(): ReactElement {
       >
         <Seascape className="mt-[clamp(44px,8vh,88px)] h-auto w-full max-w-[clamp(300px,30vw,400px)]" />
         <a href="/cv" className="action mt-10">
-          Hire me
+          Curriculum vitae
         </a>
       </PageHead>
-      <BandSection heading="Contact">
-        <dl className={rows}>
-          <Row label="Mail">
-            <MailLink />
-          </Row>
-          <Row label="LinkedIn">
-            <a
-              href="https://www.linkedin.com/in/fionapesch/"
-              className="link"
-              rel="me"
-            >
-              linkedin.com/in/fionapesch
-            </a>
-          </Row>
-        </dl>
-      </BandSection>
       <BandSection heading="Keys">
         <dl className={rows}>
           {hasPolicy ? (
@@ -102,6 +86,22 @@ export default function Page(): ReactElement {
               — a signed statement, renewed at least every{" "}
               {renewalWindowDays(canary.signedOn, canary.renewBy)} days
             </span>
+          </Row>
+        </dl>
+      </BandSection>
+      <BandSection heading="Contact">
+        <dl className={rows}>
+          <Row label="Mail">
+            <MailLink />
+          </Row>
+          <Row label="LinkedIn">
+            <a
+              href="https://www.linkedin.com/in/fionapesch/"
+              className="link"
+              rel="me"
+            >
+              linkedin.com/in/fionapesch
+            </a>
           </Row>
         </dl>
       </BandSection>

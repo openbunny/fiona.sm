@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 umask 077
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT

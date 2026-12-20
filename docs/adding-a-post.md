@@ -38,10 +38,9 @@ Create `app/blog/<slug>/` with:
   from `Paragraph` (`components/blog/post-article.tsx`); the `cite` argument
   of `body`, called as `{cite("id")}` or `{cite("a", "b")}` for one claim with
   several sources directly in the body's JSX, never inside another
-  component; `Screenshot` for an in-body image and the `Reference` type, both
-  from `@openbunny/react`; and `CommandLine`
-  (`components/command-line.tsx`, the site's wrapper) for a shell
-  command; `MathFormula` (`components/blog/math-formula.tsx`) typesets TeX
+  component; `Screenshot` (`components/blog/screenshot.tsx`) for an in-body
+  image and the `Reference` type from `lib/content-types.ts`; and
+  `CommandLine` (`components/command-line.tsx`) for a shell command; `MathFormula` (`components/blog/math-formula.tsx`) typesets TeX
   into inline SVG at build time (`AGENTS.md` §3), inline or with `display`
   between paragraphs, and refuses a formula whose SVG would carry a `style`
   attribute. End the body with `<Paragraph>-f</Paragraph>`.
@@ -80,7 +79,7 @@ bare `<img>` or `next/image`: the CSP blocks inline style attributes
 The site is a static export with `images.unoptimized: true`, so nothing
 resizes or re-encodes an image after it is committed: the file in
 `public/` is the file every reader downloads. The body column is at most
-`65ch`, so a source wider than 1440 px adds bytes and no detail on a 2x
+`76ch`, so a source wider than 1440 px adds bytes and no detail on a 2x
 display. Encode each image as WebP, at most 1440 px wide, keeping the
 source's aspect ratio, pass the encoded size as `width` and `height`, and
 rename the result with the command in step 1:
@@ -107,8 +106,8 @@ citation back-links and the archived revisions of its relations. Write
 and numbering, reference URLs, commands, in-body images and specific phrases,
 as `app/blog/worms-wmd/page.test.tsx` does. Citation numbers follow first
 appearance; a source cited twice reuses its number and gets one back-link per
-citation. Add a pattern for the card's picture to `pictures` in
-`lib/images/og-cards.test.ts`.
+citation. `lib/images/og-cards.test.ts` derives each post's share card from
+`ogCards[post.slug]`, so a new post passes there with no edit.
 
 Done when this command passes:
 

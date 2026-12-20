@@ -1,4 +1,4 @@
-import type { CommandStep } from "@openbunny/react"
+import type { CommandStep } from "@/lib/content-types"
 
 import {
   freshWorkspaceStep,

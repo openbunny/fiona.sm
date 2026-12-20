@@ -21,6 +21,8 @@ fi
 if [ -n "$staged" ]; then
     if [ -x node_modules/.bin/lint-staged ]; then
         node_modules/.bin/lint-staged --no-stash
+    else
+        echo "pre-commit: node_modules/.bin/lint-staged is missing, so formatting and lint did not run; install dependencies with 'bun install --frozen-lockfile --ignore-scripts'." >&2
     fi
 fi
 

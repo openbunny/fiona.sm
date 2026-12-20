@@ -1,7 +1,8 @@
 import type { Metadata } from "next"
 import type { ReactElement } from "react"
 
-import { Screenshot, type Reference } from "@openbunny/react"
+import { Screenshot } from "@/components/blog/screenshot"
+import type { Reference } from "@/lib/content-types"
 
 import { Paragraph, PostArticle } from "@/components/blog/post-article"
 import { CommandLine } from "@/components/command-line"

@@ -30,7 +30,7 @@ export function PostQuantumSection({
   const checksStart = filesStart + groups.files.length
 
   return (
-    <BandSection id="post-quantum" number={number} heading={title}>
+    <BandSection id="post-quantum" number={number} heading={title} wide>
       <p className={proseClass}>
         The full verifier checks the policy chain, the signing identities and
         the validity dates on your machine. Its history begins with the first

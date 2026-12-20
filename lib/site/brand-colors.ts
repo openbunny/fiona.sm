@@ -1,6 +1,5 @@
 export const brandColors = {
   paper: "#FDFDFA",
-  paperInset: "#F7F9FC",
   inkDeep: "#12315E",
   ink: "#16355C",
   inkMid: "#1D3E6E",

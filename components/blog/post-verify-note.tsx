@@ -14,7 +14,7 @@ export function PostVerifyNote({
   const entry = manifestEntryForSlug(slug, readManifestLookup())
 
   return (
-    <aside className="flex flex-col gap-2 border border-line bg-paper-inset px-5 py-4 font-mono text-[0.9375rem] leading-[1.6] text-ink-mid">
+    <aside className="flex flex-col gap-2 border border-line px-5 py-4 font-mono text-[0.9375rem] leading-[1.6] text-ink-mid">
       {entry === undefined ? (
         <p>
           Not in the manifest.{" "}

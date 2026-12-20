@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { requiresPublishedClassicalCertificate } from "@/lib/pqc/evaluate"
 import { weakenings } from "@/lib/pqc/policy-transition"
 import {
   type TrustPolicy,
@@ -103,5 +104,47 @@ describe("weakenings", () => {
         })
       )
     ).toEqual(["classical curve downgrade"])
+  })
+})
+
+describe("requiresPublishedClassicalCertificate", () => {
+  it("requires the published certificate for any version-2 policy", () => {
+    expect(
+      requiresPublishedClassicalCertificate({
+        ...current,
+        identities: current.identities.map((identity) => ({
+          ...identity,
+          certificateSha256: "9".repeat(64),
+        })),
+      })
+    ).toBe(true)
+  })
+
+  it("requires it for a version-1 policy whose classical identity is pinned", () => {
+    expect(
+      requiresPublishedClassicalCertificate({
+        ...current,
+        version: 1,
+        phase: "dual",
+        identities: current.identities.map((identity) => ({
+          ...identity,
+          certificateSha256: "9".repeat(64),
+        })),
+      })
+    ).toBe(true)
+  })
+
+  it("does not require it for a version-1 policy whose pin is absent", () => {
+    expect(
+      requiresPublishedClassicalCertificate({
+        ...current,
+        version: 1,
+        phase: "legacy",
+        identities: current.identities.map((identity) => ({
+          ...identity,
+          certificateSha256: null,
+        })),
+      })
+    ).toBe(false)
   })
 })

@@ -1,6 +1,6 @@
-import type { CommandStep } from "@openbunny/react"
+import type { CommandStep } from "@/lib/content-types"
 
-import { httpsOriginBase } from "@/lib/canary/verify-commands"
+import { httpsOriginBase } from "@/lib/publish/url"
 import type { IdentityRole, TrustPolicy } from "@/lib/pqc/policy"
 import { algorithmLabel } from "@/lib/pqc/policy"
 

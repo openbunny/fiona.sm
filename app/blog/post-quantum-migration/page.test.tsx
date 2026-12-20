@@ -125,8 +125,12 @@ describe("PostQuantumMigrationPage", () => {
     const sections = [...document.querySelectorAll("article section > h2")]
     expect(sections.map((heading) => heading.id)).toEqual(targets)
     expect(targets.length).toBeGreaterThanOrEqual(8)
-    for (const heading of sections) {
-      expect(heading.textContent).toMatch(/^[A-Z][^A-Z]*$/u)
+    for (const [index, heading] of sections.entries()) {
+      const number = heading.querySelector('[aria-hidden="true"]')
+      expect(number?.textContent).toBe(`${String(index + 1)}.`)
+      expect(heading.textContent?.slice(number?.textContent?.length)).toMatch(
+        /^[A-Z][^A-Z]*$/u
+      )
     }
   })
 

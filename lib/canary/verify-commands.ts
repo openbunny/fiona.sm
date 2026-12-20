@@ -1,6 +1,6 @@
-import type { CommandStep } from "@openbunny/react"
+import { httpsOriginBase } from "@/lib/publish/url"
 
-const v4Fingerprint = /^[0-9A-F]{40}$/
+import type { CommandStep } from "@/lib/content-types"
 
 export function independentFingerprintNote(subject: string): string {
   return `These commands only prove the ${subject} was signed by the key this page publishes. Compare the fingerprint with a source that is not this site: keys.openpgp.org serves the key for mail@fiona.sm, and keyoxide.org/hkp/mail@fiona.sm reads it back from there. The web key directory at this domain is this site, so it can only agree with itself. The warning that the key is not certified with a trusted signature is expected. --assert-signer needs GnuPG 2.4.1 or later.`
@@ -51,30 +51,6 @@ export function signedFileSteps(
 }
 
 export const verifyNote = independentFingerprintNote("statement")
-
-export function httpsOriginBase(origin: string, fingerprint: string): string {
-  let parsed: URL
-  try {
-    parsed = new URL(origin)
-  } catch {
-    throw new Error(`Invalid origin: ${origin}`)
-  }
-
-  if (
-    parsed.protocol !== "https:" ||
-    (parsed.pathname !== "" && parsed.pathname !== "/") ||
-    parsed.search !== "" ||
-    parsed.hash !== ""
-  ) {
-    throw new Error(`Invalid origin: ${origin}`)
-  }
-
-  if (!v4Fingerprint.test(fingerprint)) {
-    throw new Error(`Invalid fingerprint: ${fingerprint}`)
-  }
-
-  return parsed.origin
-}
 
 export function verifySteps(
   origin: string,

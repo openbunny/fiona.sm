@@ -21,7 +21,7 @@ import { loadAnchor } from "@/lib/pqc/anchor"
 import { proofOfDateSteps } from "@/lib/canary/proof-of-date"
 import { verifyNote, verifySteps } from "@/lib/canary/verify-commands"
 import { isRelativeAssetPath } from "@/lib/site/site"
-import { columnClass, proseClass } from "@/components/prose"
+import { proseClass, wideColumnClass } from "@/components/prose"
 
 const STATEMENT_TITLE = "Statement"
 const PUBLIC_KEY_TITLE = "Public key"
@@ -83,7 +83,7 @@ export function CanaryPage(): ReactElement {
   return (
     <SiteFrame route="/canary">
       <CanaryHeader />
-      <div className={`${columnClass} flex flex-col px-6 pb-[7vh] sm:px-8`}>
+      <div className={`${wideColumnClass} flex flex-col px-6 pb-[7vh] sm:px-8`}>
         <CanaryStatusSection />
         <section>
           <h2 className="sr-only">{ABOUT_HEADING}</h2>
@@ -103,6 +103,7 @@ export function CanaryPage(): ReactElement {
         </section>
       </div>
       <ArmorBlock
+        wide
         id="statement"
         number={number("statement")}
         title={STATEMENT_TITLE}
@@ -111,6 +112,7 @@ export function CanaryPage(): ReactElement {
         downloadHref={canary.statementHref}
       />
       <ArmorBlock
+        wide
         id="public-key"
         number={number("public-key")}
         title={hasPostQuantum ? CLASSICAL_KEY_TITLE : PUBLIC_KEY_TITLE}
@@ -119,13 +121,13 @@ export function CanaryPage(): ReactElement {
         downloadHref={canary.publicKeyHref}
       />
       <CommandBlock
+        wide
         id="verify"
         number={number("verify")}
         title={VERIFY_TITLE}
         steps={verifySteps(canary.siteOrigin, canary.fingerprint)}
         note={verifyNote}
         lead={hasPostQuantum ? <ClassicalOnlyLead /> : undefined}
-        copyAll
       />
       {hasPostQuantum ? (
         <PostQuantumSection
@@ -135,6 +137,7 @@ export function CanaryPage(): ReactElement {
         />
       ) : null}
       <CommandBlock
+        wide
         id="proof-of-date"
         number={number("proof-of-date")}
         title={PROOF_OF_DATE_TITLE}

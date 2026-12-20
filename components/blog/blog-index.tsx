@@ -1,4 +1,4 @@
-import { ChevronIcon } from "@openbunny/react"
+import { ChevronIcon } from "@/components/chevron-icon"
 import type { ReactElement } from "react"
 
 import Link from "next/link"
@@ -6,7 +6,7 @@ import Link from "next/link"
 import { PageHead } from "@/components/page-head"
 import { columnClass, proseClass } from "@/components/prose"
 import { SiteFrame } from "@/components/site-frame"
-import { formatLongDate } from "@/lib/iso-date"
+import { formatShortDate } from "@/lib/iso-date"
 import { blogPageHref, type BlogPost } from "@/lib/blog/posts"
 
 export function BlogIndex({
@@ -40,7 +40,7 @@ export function BlogIndex({
             {posts.map((post) => (
               <li key={post.slug} className="flex flex-col gap-2 py-6">
                 <time dateTime={post.date} className="label">
-                  {formatLongDate(post.date)}
+                  {formatShortDate(post.date)}
                 </time>
                 <Link
                   href={post.href}

@@ -31,12 +31,8 @@ import {
 } from "@/lib/canary/asc-gate"
 import { canary } from "@/lib/canary/canary"
 import { archiveKeyName } from "@/lib/canary/canary-history"
-import {
-  addIsoDays,
-  statementDate,
-  statementDateTime,
-  todayIsoUtc,
-} from "@/lib/iso-date"
+import { RENEWAL_WARNING_LEAD_DAYS } from "@/lib/canary/renewal-reminder"
+import { addIsoDays, statementDate, statementDateTime } from "@/lib/iso-date"
 import { canonicalArmor } from "@/lib/openpgp-armor"
 import { anchorDir, loadAnchor } from "@/lib/pqc/anchor"
 import { serializePolicy } from "@/lib/pqc/policy"
@@ -46,6 +42,10 @@ import { buildCanaryPlaintext } from "@/lib/renew/canary-text"
 
 const root = process.cwd()
 const signedOn = canary.signedOn
+const releaseOpenDay = addIsoDays(
+  canary.renewBy,
+  -(RENEWAL_WARNING_LEAD_DAYS + 1)
+)
 const securityTxtPath = "public/.well-known/security.txt"
 const fixtures: string[] = []
 
@@ -90,12 +90,14 @@ function archive(dir: string, statement: string, key?: string): void {
 function gate(
   dir: string,
   overrides: Overrides = {},
-  anchor = anchorDir
+  anchor = anchorDir,
+  today = releaseOpenDay
 ): Promise<string[]> {
   return canaryFailures({
     root: dir,
     canary: { ...canary, ...overrides },
     anchorDir: anchor,
+    today,
   })
 }
 
@@ -644,15 +646,30 @@ describe("canaryFailures", () => {
   })
 
   it("refuses a release once the renew-by date is near", async () => {
-    const renewBy = addIsoDays(todayIsoUtc(), 1)
+    const renewBy = canary.renewBy
+    const today = addIsoDays(renewBy, -RENEWAL_WARNING_LEAD_DAYS)
 
-    expect(await gate(fixtureRoot(), { renewBy })).toContainEqual(
-      expect.stringMatching(
-        new RegExp(
-          `^the canary must be renewed before release: .* renew-by date ${renewBy}\\.`
-        )
+    expect(
+      await gate(
+        withPublishedHistory(fixtureRoot()),
+        { renewBy },
+        anchorDir,
+        today
       )
-    )
+    ).toEqual([
+      `the canary must be renewed before release: ${String(RENEWAL_WARNING_LEAD_DAYS)} or fewer days (UTC dates) remain before its renew-by date ${renewBy}. Run \`bun run canary renew\` and re-sign it as docs/security/PQC_CEREMONY.md describes`,
+    ])
+  })
+
+  it("admits a release the day before the renewal warning window opens", async () => {
+    expect(
+      await gate(
+        withPublishedHistory(fixtureRoot()),
+        {},
+        anchorDir,
+        addIsoDays(canary.renewBy, -(RENEWAL_WARNING_LEAD_DAYS + 1))
+      )
+    ).toEqual([])
   })
 })
 
@@ -1296,7 +1313,9 @@ describe("cvSignatureFailures", () => {
   it("runs in ascFailures beside the canary checks", async () => {
     const dir = withPublishedHistory(fixtureRoot())
 
-    expect(await ascFailures({ root: dir, canary, anchorDir })).toEqual([
+    expect(
+      await ascFailures({ root: dir, canary, anchorDir, today: releaseOpenDay })
+    ).toEqual([
       "public/cv.pdf.asc is missing: the owner signs each CV build with `bun run cv sign`",
     ])
   })

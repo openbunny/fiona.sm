@@ -12,6 +12,9 @@ const paths = [
   "/cv.pdf",
   "/cv.pdf.asc",
   "/resume",
+  "/feed.xml",
+  "/llms.txt",
+  "/vendor/pdf.worker.min.mjs",
   "/header-check-missing-path",
 ]
 

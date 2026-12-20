@@ -178,11 +178,16 @@ describe("breadcrumbJsonLd", () => {
     })
   })
 
-  it("names a numbered blog page the way the bar shows it", () => {
+  it("names each numbered blog page by its route, since no bar shortens it", () => {
     const data = breadcrumbJsonLd("/blog/page/2")
     const items = data?.["itemListElement"] as readonly { name: string }[]
 
-    expect(items.map((item) => item.name)).toEqual(["fiona.sm", "blog", "p2"])
+    expect(items.map((item) => item.name)).toEqual([
+      "fiona.sm",
+      "blog",
+      "page",
+      "2",
+    ])
   })
 })
 

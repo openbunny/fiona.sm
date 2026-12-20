@@ -1,6 +1,6 @@
-import type { CommandStep } from "@openbunny/react"
+import type { CommandStep } from "@/lib/content-types"
+import { httpsOriginBase } from "@/lib/publish/url"
 import {
-  httpsOriginBase,
   independentFingerprintNote,
   signedFileSteps,
   signedTextName,

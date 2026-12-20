@@ -20,6 +20,9 @@ export default function RootLayout({
       data-scroll-behavior="smooth"
     >
       <body>
+        <noscript>
+          <link rel="stylesheet" href="/nojs.css" />
+        </noscript>
         <link
           rel="alternate"
           type="application/atom+xml"

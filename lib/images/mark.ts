@@ -1,14 +1,16 @@
+export interface Wave {
+  readonly x: number
+  readonly y: number
+  readonly span: number
+  readonly rise: number
+  readonly count: number
+}
+
 interface MarkGeometry {
   readonly box: readonly [number, number, number, number]
   readonly sun: { readonly cx: number; readonly cy: number; readonly r: number }
   readonly rays: { readonly from: number; readonly to: number }
-  readonly wave: {
-    readonly x: number
-    readonly y: number
-    readonly span: number
-    readonly rise: number
-    readonly count: number
-  }
+  readonly waves: readonly Wave[]
   readonly stroke: {
     readonly sun: number
     readonly rays: number
@@ -17,18 +19,24 @@ interface MarkGeometry {
 }
 
 export const headerMark: MarkGeometry = {
-  box: [0, 0, 44, 30],
+  box: [0, 0, 44, 34],
   sun: { cx: 22, cy: 11, r: 4.2 },
   rays: { from: 6.6, to: 9.2 },
-  wave: { x: 5, y: 25, span: 8.5, rise: 3, count: 4 },
+  waves: [
+    { x: 5, y: 24, span: 8.5, rise: 2.6, count: 4 },
+    { x: 5, y: 30, span: 8.5, rise: 2.6, count: 4 },
+  ],
   stroke: { sun: 0.9, rays: 0.8, wave: 1 },
 }
 
 export const iconMark: MarkGeometry = {
   box: [0, 0, 32, 32],
-  sun: { cx: 16, cy: 13.25, r: 4.6 },
+  sun: { cx: 16, cy: 12.5, r: 4.6 },
   rays: { from: 7.4, to: 10 },
-  wave: { x: 3, y: 27.25, span: 6.5, rise: 3, count: 4 },
+  waves: [
+    { x: 3, y: 24.5, span: 6.5, rise: 2.2, count: 4 },
+    { x: 3, y: 29.8, span: 6.5, rise: 2.2, count: 4 },
+  ],
   stroke: { sun: 2, rays: 1.9, wave: 2.1 },
 }
 
@@ -42,7 +50,7 @@ export function rayPath({ sun, rays }: MarkGeometry): string {
   }).join(" ")
 }
 
-export function wavePath({ wave }: MarkGeometry): string {
+export function wavePath(wave: Wave): string {
   const half = num(wave.span / 2)
   const segments = Array.from(
     { length: wave.count },
@@ -84,7 +92,10 @@ export function markSvg(
     `<g fill="none" stroke="${ink}" stroke-linecap="round">`,
     `<circle cx="${num(mark.sun.cx)}" cy="${num(mark.sun.cy)}" r="${num(mark.sun.r)}" stroke-width="${num(mark.stroke.sun * weight)}"/>`,
     `<path d="${rayPath(mark)}" stroke-width="${num(mark.stroke.rays * weight)}"/>`,
-    `<path d="${wavePath(mark)}" stroke-width="${num(mark.stroke.wave * weight)}"/>`,
+    ...mark.waves.map(
+      (wave) =>
+        `<path d="${wavePath(wave)}" stroke-width="${num(mark.stroke.wave * weight)}"/>`
+    ),
     `</g>`,
     `</svg>`,
   ].join("\n")

@@ -73,6 +73,7 @@ export default defineConfig([
     "playwright-report/**",
     "test-results/**",
     "node_modules/**",
+    "public/vendor/**",
     "next-env.d.ts",
     "**/*.tsbuildinfo",
     ".claude/worktrees/**",
@@ -366,6 +367,14 @@ export default defineConfig([
     files: ["lib/renew/gpg-card.ts"],
     rules: {
       "@typescript-eslint/no-empty-function": "off",
+    },
+  },
+
+  {
+    name: "the layout loads a no-JS stylesheet inside <noscript>; next/font cannot reach a reader without scripting, so this one manual tag is deliberate",
+    files: ["app/layout.tsx"],
+    rules: {
+      "@next/next/no-css-tags": "off",
     },
   },
 

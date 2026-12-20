@@ -45,7 +45,7 @@ export function withScriptHashes(
   csp: string,
   hashes: readonly string[]
 ): string {
-  return csp
+  const result = csp
     .split("; ")
     .map((directive) => {
       if (!directive.startsWith("script-src ")) return directive
@@ -57,4 +57,15 @@ export function withScriptHashes(
           )
     })
     .join("; ")
+
+  if (hashes.length > 0) {
+    const missing = hashes.filter((hash) => !result.includes(hash))
+    if (missing.length > 0) {
+      throw new Error(
+        `withScriptHashes could not insert ${missing.join(", ")}; script-src no longer starts with 'self'`
+      )
+    }
+  }
+
+  return result
 }

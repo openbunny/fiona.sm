@@ -1,7 +1,7 @@
 import type { ReactElement } from "react"
 
 import { canary } from "@/lib/canary/canary"
-import { cn } from "@openbunny/react"
+import { cn } from "@/lib/cn"
 
 export function MailLink({
   className,

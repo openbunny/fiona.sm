@@ -90,13 +90,13 @@ describe("BlogPage", () => {
       .map((link) => link.textContent)
     expect(titles).toEqual(["Second post", "First post"])
 
-    const times = [...document.querySelectorAll("time")]
+    const times = [...main.querySelectorAll("time")]
     expect(times).toHaveLength(2)
     expect(times[0]?.getAttribute("dateTime")).toBe("2026-06-15")
     expect(times[1]?.getAttribute("dateTime")).toBe("2026-01-05")
   })
 
-  it("shows the site bar with blog current, home linked, and only the verify-posts entry", async () => {
+  it("shows the site bar with blog current, and the verify-posts page beside it", async () => {
     await renderBlogPage()
 
     const site = within(screen.getByRole("navigation", { name: "Site" }))
@@ -105,20 +105,12 @@ describe("BlogPage", () => {
       "page"
     )
 
-    const nav = screen.getByRole("navigation", {
-      name: "Path and directory listing",
-    })
-    const current = within(nav).getByText("blog", {
-      selector: "span[aria-current]",
-    })
-    expect(current.getAttribute("aria-current")).toBe("page")
-
-    const home = within(nav).getByRole("link", { name: "fiona.sm" })
-    expect(home).toHaveAttribute("href", "/")
-    const entries = within(nav)
-      .getAllByRole("link")
-      .filter((entry) => entry !== home)
-    expect(entries.map((entry) => entry.textContent)).toEqual(["/verify-posts"])
+    const files = screen.getByRole("navigation", { name: "Published files" })
+    expect(
+      within(files)
+        .getAllByRole("link")
+        .map((entry) => [entry.textContent, entry.getAttribute("href")])
+    ).toEqual([["verify-posts", "/blog/verify-posts"]])
   })
 
   it("carries the site footer's privacy and mail links", async () => {

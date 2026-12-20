@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 
-import { parseIsoDate, parseLongDate } from "@/lib/iso-date"
+import { parseIsoDate } from "@/lib/iso-date"
 
 const archiveName = /^(\d{4}-\d{2}-\d{2})\.asc$/
 const archiveKeyPattern = /^(\d{4}-\d{2}-\d{2})\.key\.asc$/
@@ -126,18 +126,4 @@ function signedOnFromArchiveName(
 
   assertCalendarDate(signedOn, name, directory)
   return signedOn
-}
-
-const renewByLine = /freshly signed statement by (\d{1,2} [a-z]+ \d{4})/
-
-export function statementRenewBy(cleartext: string): string {
-  const matches = [...cleartext.matchAll(new RegExp(renewByLine, "g"))]
-  const longDate = matches.at(0)?.[1]
-  if (matches.length !== 1 || longDate === undefined) {
-    throw new Error(
-      `Statement names a renew-by date ${matches.length} times, expected exactly once`
-    )
-  }
-
-  return parseLongDate(longDate)
 }

@@ -18,6 +18,8 @@ const blockTags = new Set([
   "dt",
   "dd",
   "tr",
+  "td",
+  "th",
   "caption",
   "figcaption",
   "table",

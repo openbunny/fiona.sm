@@ -70,6 +70,13 @@ describe("extractArticleText", () => {
     expect(extractArticleText(html)).toBe("one\ntwo")
   })
 
+  it("separates table cells rather than concatenating them", () => {
+    const html = page(
+      "<table><tr><th>head</th></tr><tr><td>left</td><td>right</td></tr></table>"
+    )
+    expect(extractArticleText(html)).toBe("head\nleft\nright")
+  })
+
   it("separates a display equation's wrapping div from surrounding prose", () => {
     const html = page(
       '<p>before</p><div tabindex="0"><math><mrow><mi>x</mi></mrow></math></div><p>after</p>'

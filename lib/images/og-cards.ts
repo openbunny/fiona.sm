@@ -1,7 +1,7 @@
 import { type PostSlug, type PublishedPost, posts } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { cv } from "@/lib/cv/cv-content"
-import { formatLongDate } from "@/lib/iso-date"
+import { formatShortDate } from "@/lib/iso-date"
 import { ogCard, ogContentType, ogSize } from "@/lib/images/og-card"
 import { contentHash } from "@/lib/images/content-name"
 import { absoluteUrl, site } from "@/lib/site/site"
@@ -12,11 +12,11 @@ type OgCardSpec = {
   readonly alt: string
 }
 
-const canaryNote = `Signed ${formatLongDate(canary.signedOn)} · renew by ${formatLongDate(canary.renewBy)}`
+const canaryNote = `Signed ${formatShortDate(canary.signedOn)} · renew by ${formatShortDate(canary.renewBy)}`
 
 const cvTitle = `${cv.headline} CV`
 
-const mark = `${site.possessive} mark, a line-drawn sun over a wave`
+const mark = `${site.possessive} mark, a line-drawn sun over waves`
 
 function captioned(title: string): string {
   return `${mark}, above the title "${title}".`

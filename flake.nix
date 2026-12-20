@@ -153,10 +153,9 @@
         pkgs.verapdf
       ];
 
-      # nixpkgs' marksman runs on a .NET runtime that propagates a Darwin
-      # sandbox profile into the shell derivation, which Nix rejects unless
-      # sandbox is "relaxed". The upstream release binary has no such profile;
-      # the version and hash match dotden's nix/zed/project-tools.nix.
+      # nixpkgs' marksman propagates a Darwin sandbox profile Nix rejects;
+      # the upstream release binary has none. Version and hash match
+      # dotden's nix/zed/project-tools.nix.
       marksmanFor =
         pkgs:
         if pkgs.stdenv.hostPlatform.isDarwin then
@@ -335,6 +334,8 @@
                 pkgs.git
                 pkgs.taplo
                 pkgs.lychee
+                # `just shell` lints every tracked shell script.
+                pkgs.shellcheck
               ]
               ++ sourceGateTools pkgs
               ++ cvTools pkgs;

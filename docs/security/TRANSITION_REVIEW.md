@@ -31,7 +31,7 @@ On 5 December a hostname-verified IPv6 connection from the Mac to `fiona.sm` neg
 Recheck from the project shell with the public handshake diagnostic. It prints key and path information and discards TLS session output. Each connection can create normal server logs.
 
 ```bash
-nix develop .#agent -c fiona-run bash scripts/check-edge-tls.sh
+nix develop .#agent -c fiona-run bun run check-edge-tls
 ```
 
 | Surface                   | Evidence and scope                                                                                                                                                                                                                                                                                                      | Owner action, acceptance and reversal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |

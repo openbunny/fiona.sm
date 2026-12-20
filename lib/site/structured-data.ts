@@ -1,7 +1,6 @@
 import { type BlogPost, postModifiedOn, postTextHref } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { isoDateMidnightUtc } from "@/lib/iso-date"
-import { barSpecFor } from "@/lib/site/navigation"
 import { absoluteUrl, site } from "@/lib/site/site"
 
 export type JsonLdNode = Readonly<Record<string, unknown>>
@@ -144,20 +143,44 @@ export function blogPostingJsonLd({
   }
 }
 
+type Crumb = {
+  readonly label: string
+  readonly href: string | null
+}
+
+const ROOT_LABEL = "fiona.sm"
+
+function crumbsFor(route: string): readonly Crumb[] {
+  const parts = route.split("/").filter((part) => part.length > 0)
+  if (parts.length === 0) {
+    return []
+  }
+  const crumbs: Crumb[] = [{ label: ROOT_LABEL, href: "/" }]
+  let builtHref = ""
+  for (const [index, part] of parts.entries()) {
+    builtHref += `/${part}`
+    crumbs.push({
+      label: part,
+      href: index === parts.length - 1 ? null : builtHref,
+    })
+  }
+  return crumbs
+}
+
 export function breadcrumbJsonLd(route: string): JsonLdNode | null {
-  const { segments } = barSpecFor(route)
-  if (segments.length < 2) {
+  const crumbs = crumbsFor(route)
+  if (crumbs.length < 2) {
     return null
   }
 
   return {
     "@context": context,
     "@type": "BreadcrumbList",
-    itemListElement: segments.map((segment, index) => ({
+    itemListElement: crumbs.map((crumb, index) => ({
       "@type": "ListItem",
       position: index + 1,
-      name: segment.label,
-      ...(segment.href === null ? {} : { item: absoluteUrl(segment.href) }),
+      name: crumb.label,
+      ...(crumb.href === null ? {} : { item: absoluteUrl(crumb.href) }),
     })),
   }
 }

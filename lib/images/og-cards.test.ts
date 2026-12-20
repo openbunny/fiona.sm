@@ -4,7 +4,7 @@ import { describe, expect, expectTypeOf, it } from "vitest"
 
 import { posts } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
-import { formatLongDate } from "@/lib/iso-date"
+import { formatShortDate } from "@/lib/iso-date"
 import { contentHash } from "@/lib/images/content-name"
 import {
   isOgCardKey,
@@ -60,7 +60,7 @@ describe("share cards", () => {
       expect(alt).toContain(`"${title}"`)
       expect(
         alt.startsWith(
-          `${site.possessive} mark, a line-drawn sun over a wave, above the title "`
+          `${site.possessive} mark, a line-drawn sun over waves, above the title "`
         )
       ).toBe(true)
       expect(alt).toMatch(/\.$/u)
@@ -103,8 +103,8 @@ describe("share cards", () => {
   })
 
   it("states in the canary alt both dates the card draws, so a stale unfurl is visible", () => {
-    expect(ogCards.canary.alt).toContain(formatLongDate(canary.signedOn))
-    expect(ogCards.canary.alt).toContain(formatLongDate(canary.renewBy))
+    expect(ogCards.canary.alt).toContain(formatShortDate(canary.signedOn))
+    expect(ogCards.canary.alt).toContain(formatShortDate(canary.renewBy))
     expect(ogCards.canary.alt).not.toContain(canary.fingerprint)
   })
 

@@ -1,13 +1,7 @@
 /** @vitest-environment jsdom */
 
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { cleanup, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it } from "vitest"
 
 import { CommandBlock } from "@/components/command-block"
 
@@ -35,48 +29,6 @@ describe("CommandBlock", () => {
     expect(
       screen.getByRole("button", { name: "Copy command: two 'b c'" })
     ).toBeTruthy()
-  })
-
-  it("adds one control that copies every command when asked", () => {
-    render(
-      <CommandBlock
-        id="verify"
-        number="4"
-        title="Verify"
-        steps={steps}
-        copyAll
-      />
-    )
-    expect(
-      screen.getByRole("button", { name: "Copy all Verify commands" })
-    ).toHaveTextContent("Copy all")
-  })
-
-  it("chains the copied commands so a failed step stops the ones after it", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined)
-    Object.defineProperty(window.navigator, "clipboard", {
-      configurable: true,
-      value: { writeText },
-    })
-    render(
-      <CommandBlock
-        id="verify"
-        number="4"
-        title="Verify"
-        steps={steps}
-        copyAll
-      />
-    )
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "Copy all Verify commands" })
-    )
-
-    await waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith(
-        steps.map((step) => step.command).join(" &&\n")
-      )
-    })
   })
 
   it("numbers each step under the section number, hidden from the heading name", () => {
@@ -120,7 +72,7 @@ describe("CommandBlock", () => {
     const row = container.querySelectorAll("li > div")[0]
     expect(row?.className).toMatch(/\bborder\b/)
     expect(row?.className).toMatch(/\bborder-line\b/)
-    expect(row?.className).toMatch(/\bbg-paper-inset\b/)
+    expect(row?.className).not.toMatch(/\bbg-paper-inset\b/)
     expect(row?.className).not.toMatch(/\brounded-/)
   })
 

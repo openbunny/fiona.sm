@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it } from "vitest"
 
 import { SiteBar } from "@/components/site-bar"
 import { postsLatestFirst } from "@/lib/blog/posts"
-import { formatLongDate } from "@/lib/iso-date"
 
 afterEach(() => {
   cleanup()
@@ -15,10 +14,10 @@ function siteNav(): HTMLElement {
   return screen.getByRole("navigation", { name: "Site" })
 }
 
-function pathNav(): HTMLElement | null {
-  return screen.queryByRole("navigation", {
-    name: "Path and directory listing",
-  })
+function publishedFiles(): HTMLElement {
+  return within(
+    screen.getByRole("navigation", { name: "Published files" })
+  ).getByRole("list")
 }
 
 describe("SiteBar's site navigation", () => {
@@ -71,110 +70,74 @@ describe("SiteBar's site navigation", () => {
   })
 })
 
-describe("SiteBar's path listing", () => {
-  it("is absent on the home page", () => {
-    render(<SiteBar route="/" />)
-
-    expect(pathNav()).toBeNull()
-  })
-
-  it("links fiona.sm and marks canary current, with canary's four files", () => {
+describe("SiteBar's published files", () => {
+  it("names files by their name alone, never by a path", () => {
     render(<SiteBar route="/canary" />)
 
-    const nav = pathNav()
-    expect(nav).not.toBeNull()
-    if (nav === null) return
-    expect(within(nav).getByRole("link", { name: "fiona.sm" })).toHaveAttribute(
-      "href",
-      "/"
-    )
-    expect(within(nav).getByText("canary")).toHaveAttribute(
-      "aria-current",
-      "page"
-    )
     expect(
-      within(nav)
+      within(publishedFiles())
         .getAllByRole("link")
-        .slice(1)
-        .map((link) => link.getAttribute("href"))
+        .map((link) => [link.textContent, link.getAttribute("href")])
     ).toEqual([
-      "/canary.asc",
-      "/fiona.asc",
-      "/.well-known/security.txt",
-      "/llms.txt",
+      ["canary.asc", "/canary.asc"],
+      ["fiona.asc", "/fiona.asc"],
+      ["security.txt", "/.well-known/security.txt"],
+      ["llms.txt", "/llms.txt"],
     ])
   })
 
-  it("links a post's ancestors and lists no files beside it", () => {
+  it("carries no trail of where the page sits", () => {
     render(<SiteBar route="/blog/tickerbox-cli" />)
 
-    const nav = pathNav()
-    expect(nav).not.toBeNull()
-    if (nav === null) return
     expect(
-      within(nav)
-        .getAllByRole("link")
-        .map((link) => link.getAttribute("href"))
-    ).toEqual(["/", "/blog"])
-    expect(within(nav).getByText("tickerbox-cli")).toHaveAttribute(
-      "aria-current",
-      "page"
-    )
+      screen.queryByRole("navigation", { name: "Path and directory listing" })
+    ).toBeNull()
+    expect(screen.queryByText("fiona.sm/blog/tickerbox-cli")).toBeNull()
   })
 
-  it("renders the path with no whitespace between segments", () => {
-    render(<SiteBar route="/blog/page/2" />)
-
-    expect(pathNav()?.querySelector("p")?.textContent).toBe("fiona.sm/blog/p2")
-  })
-
-  it("lists only the verify-posts file on /blog, never a post", () => {
+  it("lists only verify-posts on /blog, never a post", () => {
     render(<SiteBar route="/blog" />)
 
-    const nav = pathNav()
-    if (nav === null) throw new Error("no path listing on /blog")
     expect(
-      within(nav)
+      within(publishedFiles())
         .getAllByRole("link")
         .map((link) => link.getAttribute("href"))
-    ).toEqual(["/", "/blog/verify-posts"])
+    ).toEqual(["/blog/verify-posts"])
+  })
+
+  it("lists no files where a page publishes none", () => {
+    render(<SiteBar route="/privacy" />)
+
+    expect(
+      screen.queryByRole("navigation", { name: "Published files" })
+    ).toBeNull()
   })
 })
 
-describe("SiteBar's latest-post banner", () => {
-  const [latest, second] = postsLatestFirst()
+describe("SiteBar's latest post", () => {
+  it("names the newest post with its date on every page but its own", () => {
+    render(<SiteBar route="/canary" />)
 
-  it("links the latest post by title, with its date, outside both navigations", () => {
-    if (latest === undefined) throw new Error("no posts published")
-    render(<SiteBar route="/" />)
-
-    const link = screen.getByRole("link", { name: latest.title })
-    expect(link).toHaveAttribute("href", latest.href)
-    const banner = link.closest("p")
-    expect(banner?.closest("nav")).toBeNull()
-    expect(banner?.textContent).toContain("Latest post")
-    expect(banner?.textContent).toContain(formatLongDate(latest.date))
+    const latest = postsLatestFirst()[0]
+    if (latest === undefined) throw new Error("no published post")
+    expect(screen.getByRole("link", { name: latest.title })).toHaveAttribute(
+      "href",
+      latest.href
+    )
+    expect(screen.getByText("Latest post")).toBeInTheDocument()
   })
 
-  it("shows the second latest post on the latest post's own page", () => {
+  it("shows the second-latest post while reading the latest", () => {
+    const [latest, second] = postsLatestFirst()
     if (latest === undefined || second === undefined) {
-      throw new Error("fewer than two posts published")
+      throw new Error("fewer than two published posts")
     }
     render(<SiteBar route={latest.href} />)
 
+    expect(screen.getByText("Second latest post")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: second.title })).toHaveAttribute(
       "href",
       second.href
-    )
-    expect(screen.getByText("Second latest post")).toBeTruthy()
-  })
-
-  it("sits on the wash ground between 1px rules", () => {
-    render(<SiteBar route="/" />)
-
-    const banner = screen.getByText("Latest post").closest("p")
-    expect(banner?.className.split(" ")).toEqual(
-      expect.arrayContaining(["bg-ink-wash", "border-b", "border-line"])
     )
   })
 })

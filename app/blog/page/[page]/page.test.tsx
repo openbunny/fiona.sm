@@ -103,27 +103,19 @@ describe("BlogPageByNumber with two pages", () => {
     expect(previous.textContent).not.toMatch(/[‹›]/)
   })
 
-  it("shows the site bar with the page current and blog linked", async () => {
+  it("underlines Blog on the site bar and shows no path for the page", async () => {
     mockPosts.current = makePosts(BLOG_POSTS_PER_PAGE + 1)
     await renderPage("2")
 
-    const nav = within(
-      screen.getByRole("navigation", { name: "Path and directory listing" })
-    )
-    expect(nav.getByRole("link", { name: "blog" }).getAttribute("href")).toBe(
-      "/blog"
-    )
-
-    const current = nav.getByText("p2")
-    expect(current.tagName.toLowerCase()).toBe("span")
-    expect(current.getAttribute("aria-current")).toBe("page")
-
     expect(
-      within(screen.getByRole("navigation", { name: "Site" })).getByRole(
-        "link",
-        { name: "Blog" }
-      )
-    ).not.toHaveAttribute("aria-current")
+      screen.queryByRole("navigation", { name: "Path and directory listing" })
+    ).toBeNull()
+
+    const blog = within(
+      screen.getByRole("navigation", { name: "Site" })
+    ).getByRole("link", { name: "Blog" })
+    expect(blog).not.toHaveAttribute("aria-current")
+    expect(blog.className.split(" ")).toContain("underline")
   })
 })
 

@@ -43,7 +43,6 @@ export function PostQuantumSection(props: {
         "/posts.asc",
         signers
       )}
-      copyAll
       lead={
         <>
           <p className={proseClass}>

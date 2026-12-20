@@ -11,7 +11,7 @@ import { SiteFrame } from "@/components/site-frame"
 import { postsLatestFirst } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { signedTextName } from "@/lib/canary/verify-commands"
-import { formatLongDate } from "@/lib/iso-date"
+import { formatShortDate } from "@/lib/iso-date"
 import { readManifestLookup } from "@/lib/manifest/manifest-lookup"
 import { manifestSignedAt } from "@/lib/manifest/manifest-signed-at"
 import { manifestStatusText } from "@/lib/manifest/manifest-status-text"
@@ -94,7 +94,7 @@ export default async function VerifyPage(): Promise<ReactElement> {
         <p className={proseClass}>
           {"Manifest signed "}
           <time dateTime={signedAt}>
-            {formatLongDate(signedAt.slice(0, 10))}
+            {formatShortDate(signedAt.slice(0, 10))}
           </time>
           {"."}
         </p>
@@ -111,10 +111,9 @@ export default async function VerifyPage(): Promise<ReactElement> {
       <CommandBlock
         id="verify-manifest"
         number={number("verify-manifest")}
-        title="Verify the manifest is fiona's"
+        title="Verify the manifest is Fiona's"
         steps={manifestVerifySteps(canary.siteOrigin, canary.fingerprint)}
         note={manifestVerifyNote}
-        copyAll
       />
       <PostQuantumSection
         id="verify-post-quantum"
@@ -133,7 +132,6 @@ export default async function VerifyPage(): Promise<ReactElement> {
           canary.fingerprint,
           examplePost.slug
         )}
-        copyAll
         lead={
           <>
             <p className={proseClass}>

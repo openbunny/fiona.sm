@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from "react"
 
 import { MathFormula } from "@/components/blog/math-formula"
-import { formatLongDate } from "@/lib/iso-date"
+import { formatShortDate } from "@/lib/iso-date"
 import type { AnchorPin } from "@/lib/pqc/anchor"
 import {
   type IdentityRole,
@@ -185,8 +185,8 @@ function FullValues({
                 )}
               </Field>
               <Field term="Valid">
-                {formatLongDate(policy.issued.slice(0, 10))} to{" "}
-                {formatLongDate(policy.expires.slice(0, 10))}
+                {formatShortDate(policy.issued.slice(0, 10))} to{" "}
+                {formatShortDate(policy.expires.slice(0, 10))}
               </Field>
               {policy.epoch === 0 ? null : (
                 <Field term="Served at">

@@ -16,7 +16,7 @@ import {
 } from "@/lib/manifest/manifest-text"
 import {
   fingerprintFromPublicKey,
-  verifyClearsigned,
+  verifyClearsignedSha512,
 } from "@/lib/openpgp-armor"
 
 type PostDriftState =
@@ -155,7 +155,7 @@ export async function evaluateManifestGate(
         detail: `The supplied public key has fingerprint ${keyFingerprint}, lib/canary/canary.ts declares ${options.expectedFingerprint}`,
       }
     }
-    cleartext = await verifyClearsigned(raw, options.publicKeyArmor)
+    cleartext = await verifyClearsignedSha512(raw, options.publicKeyArmor)
   } catch (error) {
     return { kind: "signatureInvalid", detail: errorMessage(error) }
   }

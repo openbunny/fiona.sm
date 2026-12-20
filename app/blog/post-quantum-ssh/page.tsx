@@ -2,7 +2,7 @@
 import type { Metadata } from "next"
 import type { ReactElement } from "react"
 
-import type { Reference } from "@openbunny/react"
+import type { Reference } from "@/lib/content-types"
 
 import {
   ArticleSection,
