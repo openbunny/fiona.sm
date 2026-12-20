@@ -1,2 +1,3 @@
-/* Loaded through the layout's <noscript> element: it must reach a browser
-  that runs no JavaScript, so it is not part of the bundled sheet. */
+.js-only {
+  display: none;
+}

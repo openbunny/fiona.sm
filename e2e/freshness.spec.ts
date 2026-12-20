@@ -95,6 +95,14 @@ test.describe("with javascript off", () => {
     await expect(status).toHaveText(staticSentence)
   })
 
+  test("hides every control that needs javascript", async ({ page }) => {
+    await page.goto("/canary")
+
+    const gated = page.locator(".js-only")
+    expect(await gated.count()).toBeGreaterThan(0)
+    for (const element of await gated.all()) await expect(element).toBeHidden()
+  })
+
   test("states the renew-by date in the register the alert uses", async ({
     page,
   }) => {
