@@ -95,7 +95,7 @@
     "eslint-plugin-unicorn": "81.0.0",
     "eslint-plugin-unused-imports": "4.4.1",
     "execa": "10.2.1",
-    "fast-check": "4.5.0",
+    "fast-check": "5.0.1",
     "globals": "17.15.0",
     "html-validate": "11.28.0",
     "jsdom": "31.0.1",
