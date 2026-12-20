@@ -15,7 +15,7 @@ async function bibliographyOf(page: Page): Promise<Bibliography> {
     .locator('article a[href^="#ref-"]')
     .evaluateAll((links) => links.map((link) => link.getAttribute("href")))
   const listed = await page
-    .locator('#references + ol > li[id^="ref-"]')
+    .locator('#references ol > li[id^="ref-"]')
     .evaluateAll((items) => items.map((item) => item.id))
   return {
     cited: new Set(hrefs.map((href) => (href ?? "").slice("#ref-".length))),
@@ -126,7 +126,7 @@ test.describe("citations with JavaScript", () => {
     await page.locator("#cite > summary").click()
     const copy = page.getByRole("button", { name: "copy plain citation" })
     await copy.click()
-    await expect(copy).toHaveText("copied")
+    await expect(copy).toHaveText("Copied")
     await page.locator("#cite > summary").click()
     expectRoundTrip(await followCitationRoundTrip(page))
   })

@@ -11,12 +11,12 @@ const noonUtc = "T12:00:00Z"
 const afterRenewBy = new Date(`${addIsoDays(canary.renewBy, 1)}${noonUtc}`)
 const beforeRenewBy = new Date(`${addIsoDays(canary.renewBy, -1)}${noonUtc}`)
 const beforeSignedOn = new Date(`${addIsoDays(canary.signedOn, -1)}${noonUtc}`)
-const staticSentence = `this statement must be replaced by ${formatShortDate(
+const staticSentence = `This statement must be replaced by ${formatShortDate(
   canary.renewBy
-)}. compare that date with today.`
-const futureSentence = `${staticSentence} this statement was signed on ${formatShortDate(
+)}. Compare that date with today.`
+const futureSentence = `${staticSentence} This statement was signed on ${formatShortDate(
   canary.signedOn
-)}, a date this device's clock places in the future. either that clock or the signing date is wrong; compare both dates against an independent clock.`
+)}, a date this device's clock places in the future. Either that clock or the signing date is wrong; compare both dates against an independent clock.`
 
 test("raises an alert once the visitor clock passes renew-by", async ({
   page,

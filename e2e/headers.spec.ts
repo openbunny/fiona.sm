@@ -302,7 +302,7 @@ async function expectHydrated(page: Page): Promise<void> {
   const button = page.getByRole("button", { name: "copy statement" })
   await expect(async () => {
     await button.click()
-    await expect(button).toHaveText("copied", { timeout: 1_000 })
+    await expect(button).toHaveText("Copied", { timeout: 1_000 })
   }).toPass()
 }
 
@@ -335,6 +335,10 @@ test("refuses an inline script injected into the served document", async ({
   const injection =
     "<script>document.documentElement.dataset.injected = 'parser'</script>"
   await page.route("**/canary", async (route) => {
+    if (route.request().resourceType() !== "document") {
+      await route.fallback()
+      return
+    }
     const response = await route.fetch()
     const html = await response.text()
     const end = html.lastIndexOf("</body>")
@@ -515,7 +519,9 @@ test("opens the CV as a browser-rendered HTML page", async ({
 
   await page.goto("/cv")
   await expect(page.getByRole("heading", { name: "fiona" })).toBeVisible()
-  await expect(page.getByRole("link", { name: /download pdf/u })).toBeVisible()
+  await expect(
+    page.getByRole("link", { name: "Download PDF", exact: true })
+  ).toBeVisible()
   await page.getByText("preview the original pdf").click()
   await expect(page.locator(".cv-canvas").first()).toBeVisible()
   await expect(page.getByRole("button", { name: "save pdf" })).toBeVisible()
@@ -618,7 +624,7 @@ test("exposes the CV and homepage for recruitment search", async ({
     await page.locator('script[type="application/ld+json"]').allTextContents()
   ).find((block) => block.includes('"@type":"ProfilePage"'))
   expect(structured).toContain('"@type":"Person"')
-  expect(structured).toContain('"jobTitle":"principal software engineer"')
+  expect(structured).toContain('"jobTitle":"Principal Software Engineer"')
 })
 
 test("centers the home head, its seascape and the curriculum vitae link", async ({
