@@ -25,6 +25,7 @@ pnpm-lock.yaml
 /certificates
 
 /public/cv.pdf
+/public/vendor/
 
 .DS_Store
 Thumbs.db

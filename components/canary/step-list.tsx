@@ -2,6 +2,7 @@ import type { CommandStep } from "@openbunny/react"
 import type { ReactElement } from "react"
 
 import { CommandLine } from "@/components/command-line"
+import { proseClass } from "@/components/prose"
 
 export function StepList({
   prefix,
@@ -13,13 +14,13 @@ export function StepList({
   readonly steps: ReadonlyArray<CommandStep>
 }): ReactElement {
   return (
-    <ol data-commands="" className="flex flex-col gap-4">
+    <ol data-commands="" className="flex flex-col gap-6">
       {steps.map((step, index) => (
-        <li key={step.command} className="flex flex-col gap-1">
-          <p className="flex items-baseline gap-3 font-display text-[0.92rem] leading-[1.6]">
+        <li key={step.command} className="flex flex-col gap-2">
+          <p className={`flex items-baseline gap-3 ${proseClass}`}>
             <span
               aria-hidden="true"
-              className="shrink-0 font-mono text-[0.72rem] whitespace-nowrap text-muted"
+              className="shrink-0 font-mono text-[0.875rem] whitespace-nowrap text-ink-mid"
             >
               {`${prefix}.${String(start + index)}`}
             </span>
@@ -43,7 +44,9 @@ export function StepGroup({
 }): ReactElement {
   return (
     <div id={id} className="mt-6 flex scroll-mt-6 flex-col gap-3">
-      <h3 className="font-sc text-[0.92rem]">{title}</h3>
+      <h3 className="font-sc text-[0.8125rem] leading-[1.6] text-ink-deep">
+        {title}
+      </h3>
       {children}
     </div>
   )

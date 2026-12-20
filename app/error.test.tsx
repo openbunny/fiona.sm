@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import ErrorPage from "@/app/error"
-import { ERROR_PLATE, HOME_PLATE, NOT_FOUND_PLATE } from "@/lib/images/plates"
 
 afterEach(() => {
   cleanup()
@@ -20,7 +19,7 @@ describe("Error", () => {
 
     render(<ErrorPage error={testError()} reset={() => undefined} />)
 
-    expect(screen.getByText(/it is not a failed signature check/)).toBeTruthy()
+    expect(screen.getByText(/It is not a failed signature check/)).toBeTruthy()
 
     vi.restoreAllMocks()
   })
@@ -30,7 +29,7 @@ describe("Error", () => {
     const reset = vi.fn()
 
     render(<ErrorPage error={testError()} reset={reset} />)
-    fireEvent.click(screen.getByRole("button", { name: "try again" }))
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
 
     expect(reset).toHaveBeenCalledOnce()
 
@@ -41,7 +40,7 @@ describe("Error", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined)
 
     render(<ErrorPage error={testError()} reset={() => undefined} />)
-    const link = screen.getByRole("link", { name: "return home" })
+    const link = screen.getByRole("link", { name: "Return home" })
 
     expect(link.getAttribute("href")).toBe("/")
 
@@ -55,26 +54,6 @@ describe("Error", () => {
     render(<ErrorPage error={error} reset={() => undefined} />)
 
     expect(spy).toHaveBeenCalledWith(error)
-
-    vi.restoreAllMocks()
-  })
-
-  it("renders the error plate, not the 404 or home plate", () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined)
-
-    const { container } = render(
-      <ErrorPage error={testError()} reset={() => undefined} />
-    )
-
-    expect(
-      container.querySelector(`img[src="${ERROR_PLATE.animatedSrc}"]`)
-    ).not.toBeNull()
-    expect(
-      container.querySelector(`img[src="${NOT_FOUND_PLATE.animatedSrc}"]`)
-    ).toBeNull()
-    expect(
-      container.querySelector(`img[src="${HOME_PLATE.animatedSrc}"]`)
-    ).toBeNull()
 
     vi.restoreAllMocks()
   })

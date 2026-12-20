@@ -12,28 +12,22 @@ afterEach(cleanup)
 
 describe("PageTitle", () => {
   it("heads the page with a level one heading", () => {
-    render(<PageTitle title="privacy" />)
+    render(<PageTitle title="Privacy" lastChangedAt={lastChangedAt} />)
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      "privacy"
+      "Privacy"
     )
   })
 
   it("states the last-changed date against a machine-readable datetime", () => {
     const { container } = render(
-      <PageTitle title="privacy" lastChangedAt={lastChangedAt} />
+      <PageTitle title="Privacy" lastChangedAt={lastChangedAt} />
     )
     const time = container.querySelector("time")
 
     expect(time?.getAttribute("datetime")).toBe(lastChangedAt)
     expect(time?.textContent).toBe(
-      `site last changed ${formatLongDate(lastChangedAt.slice(0, 10))}`
+      `Site last changed ${formatLongDate(lastChangedAt.slice(0, 10))}`
     )
-  })
-
-  it("omits the date entirely when a page carries none", () => {
-    const { container } = render(<PageTitle title="blog" />)
-
-    expect(container.querySelector("time")).toBeNull()
   })
 })

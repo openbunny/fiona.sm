@@ -10,7 +10,7 @@ import { canary } from "@/lib/canary/canary"
 import { fingerprintRows } from "@/lib/canary/fingerprint"
 
 const rows = fingerprintRows(canary.fingerprint)
-const fingerprintDescription = `openpgp fingerprint, in ten groups of four: ${rows.top} ${rows.bottom}`
+const fingerprintDescription = `OpenPGP fingerprint, in ten groups of four: ${rows.top} ${rows.bottom}`
 
 afterEach(() => {
   cleanup()
@@ -26,14 +26,14 @@ describe("CanaryStatus", () => {
         fingerprint={<Fingerprint />}
       />
     )
-    expect(markup).toContain("23 november 2026")
-    expect(markup).toContain("compare that date with today")
+    expect(markup).toContain("23 November 2026")
+    expect(markup).toContain("Compare that date with today")
     expect(markup).not.toContain("Checking")
     expect(markup).not.toContain("clock appears to be wrong")
     expect(markup).not.toContain("may not be due at all")
     expect(markup).toContain('data-clock="static"')
-    expect(markup).toContain("not compared yet")
-    expect(markup).not.toContain(">current<")
+    expect(markup).toContain("Not compared yet")
+    expect(markup).not.toContain(">Current<")
   })
 
   it("gives a reader with no javascript the date and what passing it means", () => {
@@ -52,7 +52,7 @@ describe("CanaryStatus", () => {
 
     const notice = markup.slice(opening, closing)
 
-    expect(notice).toContain("23 november 2026")
+    expect(notice).toContain("23 November 2026")
     expect(notice).toContain("with today directly")
     expect(notice).toContain("says nothing about today")
     expect(notice).toContain("not proof of compromise")
@@ -71,7 +71,7 @@ describe("CanaryStatus", () => {
       markup.indexOf("</noscript>")
     )
 
-    expect(notice).not.toContain("expired")
+    expect(notice).not.toMatch(/expired/i)
     expect(notice).not.toContain("has not been replaced,")
     expect(markup).toContain('data-clock="static"')
   })
@@ -99,7 +99,7 @@ describe("CanaryStatus", () => {
       />
     )
     const sentence = screen.getByText(/must be replaced by/)
-    expect(sentence.textContent).toContain("1 january 2999")
+    expect(sentence.textContent).toContain("1 January 2999")
     expect(sentence.textContent).not.toContain("clock appears to be wrong")
     expect(sentence.getAttribute("data-clock")).toBe("visitor")
     expect(screen.queryByText(/read against the device clock/)).toBeNull()
@@ -114,8 +114,8 @@ describe("CanaryStatus", () => {
         fingerprint={<Fingerprint />}
       />
     )
-    expect(screen.getByRole("alert").textContent).toMatch(/1 january 2000/)
-    expect(screen.queryByText(/compare that date with today/)).toBeNull()
+    expect(screen.getByRole("alert").textContent).toMatch(/1 January 2000/)
+    expect(screen.queryByText(/Compare that date with today/)).toBeNull()
   })
 
   it("hedges the expired reading against a wrong visitor clock", () => {
@@ -128,7 +128,7 @@ describe("CanaryStatus", () => {
     )
 
     const hedge = screen.getByText(/read against the device clock/)
-    expect(hedge.textContent).toContain("an incorrect device clock")
+    expect(hedge.textContent).toContain("An incorrect device clock")
     expect(hedge.textContent).toContain("incorrect due status")
     expect(hedge.textContent).toContain("against an independent clock")
   })
@@ -143,7 +143,7 @@ describe("CanaryStatus", () => {
     )
 
     const alert = screen.getByRole("alert")
-    expect(alert.textContent).toMatch(/expired/)
+    expect(alert.textContent).toMatch(/Expired/)
     expect(alert.textContent).toMatch(/says nothing about today/)
     expect(alert.textContent).toMatch(/not proof of compromise/)
     expect(alert.textContent).not.toMatch(/read against the device clock/)
@@ -165,7 +165,7 @@ describe("CanaryStatus", () => {
 
     await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
 
-    expect(screen.getByRole("alert").textContent).toMatch(/23 november 2026/)
+    expect(screen.getByRole("alert").textContent).toMatch(/23 November 2026/)
   })
 
   it("tells a reader whose clock predates the signing date to compare dates", () => {
@@ -180,9 +180,9 @@ describe("CanaryStatus", () => {
     )
 
     const sentence = screen.getByText(/must be replaced by/)
-    expect(sentence.textContent).toContain("signed on 25 august 2026")
+    expect(sentence.textContent).toContain("signed on 25 August 2026")
     expect(sentence.textContent).toContain(
-      "either that clock or the signing date is wrong"
+      "Either that clock or the signing date is wrong"
     )
     expect(sentence.textContent).toContain("against an independent clock")
     expect(sentence.textContent).not.toContain("may not be due at all")
@@ -199,7 +199,7 @@ describe("CanaryStatus", () => {
         fingerprint={<Fingerprint />}
       />
     )
-    expect(screen.getByText("current")).toBeInTheDocument()
+    expect(screen.getByText("Current")).toBeInTheDocument()
   })
 
   it("withholds the current chip when the device clock predates signing", () => {
@@ -212,7 +212,7 @@ describe("CanaryStatus", () => {
         fingerprint={<Fingerprint />}
       />
     )
-    expect(screen.queryByText("current")).toBeNull()
+    expect(screen.queryByText("Current")).toBeNull()
   })
 
   it("withholds the current chip once the canary is expired", () => {
@@ -223,7 +223,7 @@ describe("CanaryStatus", () => {
         fingerprint={<Fingerprint />}
       />
     )
-    expect(screen.queryByText("current")).toBeNull()
+    expect(screen.queryByText("Current")).toBeNull()
   })
 
   it("keeps the plain sentence on the signing date itself", () => {
@@ -250,7 +250,7 @@ describe("CanaryStatus", () => {
         fingerprint={<Fingerprint />}
       />
     )
-    expect(screen.queryByText("renew by")).toBeNull()
+    expect(screen.queryByText(/^renew by$/i)).toBeNull()
     expect(container.querySelectorAll("time")).toHaveLength(0)
   })
 
@@ -262,8 +262,8 @@ describe("CanaryStatus", () => {
         fingerprint={<Fingerprint />}
       />
     )
-    expect(screen.getByText("current")).toBeInTheDocument()
-    expect(screen.queryByText("unconfirmed")).toBeNull()
+    expect(screen.getByText("Current")).toBeInTheDocument()
+    expect(screen.queryByText("Unconfirmed")).toBeNull()
   })
 
   it("labels a canary it cannot confirm distinctly from a fresh one", () => {
@@ -276,8 +276,8 @@ describe("CanaryStatus", () => {
         fingerprint={<Fingerprint />}
       />
     )
-    expect(screen.getByText("unconfirmed")).toBeInTheDocument()
-    expect(screen.queryByText("current")).toBeNull()
+    expect(screen.getByText("Unconfirmed")).toBeInTheDocument()
+    expect(screen.queryByText("Current")).toBeNull()
   })
 
   it("never labels an expired canary as fresh or unconfirmed", () => {
@@ -288,9 +288,9 @@ describe("CanaryStatus", () => {
         fingerprint={<Fingerprint />}
       />
     )
-    expect(screen.queryByText("current")).toBeNull()
-    expect(screen.queryByText("unconfirmed")).toBeNull()
-    expect(screen.getByRole("alert").textContent).toMatch(/expired/)
+    expect(screen.queryByText("Current")).toBeNull()
+    expect(screen.queryByText("Unconfirmed")).toBeNull()
+    expect(screen.getByRole("alert").textContent).toMatch(/Expired/)
   })
 
   it("renders the complete fingerprint alongside a fresh canary", () => {

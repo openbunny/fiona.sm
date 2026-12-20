@@ -1,24 +1,17 @@
-import {
-  PageSection,
-  PageShell,
-  PlateHeader,
-  SectionHeading,
-} from "@openbunny/react"
 import type { Metadata } from "next"
+import { BandSection } from "@/components/band-section"
 import type { ReactElement, ReactNode } from "react"
 
 import { MailLink } from "@/components/mail-link"
 import { PageTitle } from "@/components/page-title"
-import { SiteBar } from "@/components/site-bar"
-import { SiteFooter } from "@/components/site-footer"
-import { PRIVACY_PLATE } from "@/lib/images/plates"
+import { SiteFrame } from "@/components/site-frame"
 import { siteLastChangedAt } from "@/lib/site/commit-date"
 import { routeMetadata } from "@/lib/site/metadata"
 import { proseClass } from "@/components/prose"
 
 export const metadata: Metadata = routeMetadata({
-  title: "privacy",
-  description: "what this site records about a visit.",
+  title: "Privacy",
+  description: "What this site records about a visit.",
   path: "/privacy",
 })
 
@@ -60,86 +53,75 @@ export default function PrivacyPage(): ReactElement {
   const lastChangedAt = siteLastChangedAt()
 
   return (
-    <>
-      <PageShell>
-        <SiteBar route="/privacy" />
-        <PlateHeader asset={PRIVACY_PLATE} plateClassName="w-[245px]" />
-        <main id="main" className="mt-8">
-          <PageTitle title="privacy" lastChangedAt={lastChangedAt} />
-          <PageSection id="tracking" className="border-t-0">
-            <SectionHeading number={number("tracking")}>
-              tracking
-            </SectionHeading>
-            <PolicyParagraph>
-              cloudflare web analytics can record page views and browser
-              performance measurements when enabled for this site. its beacon
-              loads from cloudflare and sends reports to this site. cloudflare
-              says the beacon uses no cookies or browser storage; see its{" "}
-              <VendorLink href="https://developers.cloudflare.com/speed/observatory/rum-beacon/#privacy-information">
-                beacon privacy documentation
-              </VendorLink>
-              . copy actions, citation clicks and reading progress are not
-              reported.
-            </PolicyParagraph>
-          </PageSection>
-          <PageSection id="hosting">
-            <SectionHeading number={number("hosting")}>
-              hosting and transport
-            </SectionHeading>
-            <PolicyParagraph>
-              this site is a next.js static export hosted on cloudflare.
-              responses carry a strict transport and framing policy: hsts with
-              subdomains and preload, framing denied, and a content policy that
-              loads styles and fonts from this origin. scripts come from this
-              origin except the cloudflare web analytics beacon at
-              static.cloudflareinsights.com. page scripts may connect to this
-              origin only. static artifacts carry public cache lifetimes. what
-              the platform logs about the requests it serves, and how long it
-              keeps those logs, is vendor-operated; see the{" "}
-              <VendorLink href="https://www.cloudflare.com/privacypolicy/">
-                cloudflare privacy policy
-              </VendorLink>
-              .
-            </PolicyParagraph>
-          </PageSection>
-          <PageSection id="device">
-            <SectionHeading number={number("device")}>
-              on this device
-            </SectionHeading>
-            <PolicyParagraph>
-              copy buttons place the visible text on the clipboard through the
-              browser clipboard call and keep nothing afterwards; that call runs
-              only while javascript is executing. nothing is stored in this
-              browser, and these pages are drawn in one light scheme rather than
-              following the system setting. the analytics beacon is the only
-              off-origin script; it reports to this site. the monero node and
-              block explorer named in the verification steps are addresses to
-              run commands against by hand, and this site never requests them.
-            </PolicyParagraph>
-          </PageSection>
-          <PageSection id="contact">
-            <SectionHeading number={number("contact")}>contact</SectionHeading>
-            <PolicyParagraph>
-              writing to this address opens the reader&apos;s own mail client;
-              nothing on this site sees the message. the address is:{" "}
-              <MailLink />
-            </PolicyParagraph>
-          </PageSection>
-          <PageSection id="javascript">
-            <SectionHeading number={number("javascript")}>
-              with javascript blocked
-            </SectionHeading>
-            <PolicyParagraph>
-              visitors who block javascript, such as tor browser&apos;s safest
-              mode, are served the same document as everyone else; it has no
-              separate no-script version, and renders complete without any
-              script. copy buttons and the analytics beacon require javascript
-              to run, and nothing is stored.
-            </PolicyParagraph>
-          </PageSection>
-        </main>
-        <SiteFooter />
-      </PageShell>
-    </>
+    <SiteFrame route="/privacy">
+      <PageTitle title="Privacy" lastChangedAt={lastChangedAt} />
+      <BandSection id="tracking" number={number("tracking")} heading="Tracking">
+        <PolicyParagraph>
+          Cloudflare Web Analytics can record page views and browser performance
+          measurements when enabled for this site. Its beacon loads from
+          Cloudflare and sends reports to this site. Cloudflare says the beacon
+          uses no cookies or browser storage; see its{" "}
+          <VendorLink href="https://developers.cloudflare.com/speed/observatory/rum-beacon/#privacy-information">
+            beacon privacy documentation
+          </VendorLink>
+          . Copy actions, citation clicks and reading progress are not reported.
+        </PolicyParagraph>
+      </BandSection>
+      <BandSection
+        id="hosting"
+        number={number("hosting")}
+        heading="Hosting and transport"
+      >
+        <PolicyParagraph>
+          This site is a Next.js static export hosted on Cloudflare. Responses
+          carry a strict transport and framing policy: HSTS with subdomains and
+          preload, framing denied, and a content policy that loads styles and
+          fonts from this origin. Scripts come from this origin except the
+          Cloudflare Web Analytics beacon at static.cloudflareinsights.com. Page
+          scripts may connect to this origin only. Static artifacts carry public
+          cache lifetimes. What the platform logs about the requests it serves,
+          and how long it keeps those logs, is vendor-operated; see the{" "}
+          <VendorLink href="https://www.cloudflare.com/privacypolicy/">
+            Cloudflare privacy policy
+          </VendorLink>
+          .
+        </PolicyParagraph>
+      </BandSection>
+      <BandSection
+        id="device"
+        number={number("device")}
+        heading="On this device"
+      >
+        <PolicyParagraph>
+          Copy buttons place the visible text on the clipboard through the
+          browser clipboard call and keep nothing afterwards; that call runs
+          only while JavaScript is executing. Nothing is stored in this browser,
+          and these pages are drawn in one light scheme rather than following
+          the system setting. The analytics beacon is the only off-origin
+          script; it reports to this site. The Monero node and block explorer
+          named in the verification steps are addresses to run commands against
+          by hand, and this site never requests them.
+        </PolicyParagraph>
+      </BandSection>
+      <BandSection id="contact" number={number("contact")} heading="Contact">
+        <PolicyParagraph>
+          Writing to this address opens the reader&apos;s own mail client;
+          nothing on this site sees the message. The address is: <MailLink />
+        </PolicyParagraph>
+      </BandSection>
+      <BandSection
+        id="javascript"
+        number={number("javascript")}
+        heading="With JavaScript blocked"
+      >
+        <PolicyParagraph>
+          Visitors who block JavaScript, such as Tor Browser&apos;s safest mode,
+          are served the same document as everyone else; it has no separate
+          no-script version, and renders complete without any script. Copy
+          buttons and the analytics beacon require JavaScript to run, and
+          nothing is stored.
+        </PolicyParagraph>
+      </BandSection>
+    </SiteFrame>
   )
 }

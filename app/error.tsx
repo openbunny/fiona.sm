@@ -1,11 +1,10 @@
 "use client"
 
-import { ChevronIcon, StatusPage } from "@openbunny/react"
 import Link from "next/link"
 import { useEffect } from "react"
 import type { ReactElement } from "react"
 
-import { ERROR_PLATE } from "@/lib/images/plates"
+import { Notice } from "@/components/notice"
 
 export default function Error({
   error,
@@ -19,30 +18,29 @@ export default function Error({
   }, [error])
 
   return (
-    <StatusPage
-      asset={ERROR_PLATE}
-      plateClassName="w-[250px] md:w-[500px]"
-      heading="this page failed to render"
+    <Notice
+      label="Error"
+      title="This page failed to render"
       actions={
-        <div className="flex gap-6">
+        <>
           <button
             type="button"
             onClick={() => {
               reset()
             }}
-            className="font-sc text-[0.72rem] underline-offset-4 hover:underline"
+            className="action cursor-pointer bg-transparent"
           >
-            try again
+            Try again
           </button>
-          <Link href="/" aria-label="return home" className="chip">
-            <ChevronIcon direction="left" />
+          <Link href="/" className="action">
+            Return home
           </Link>
-        </div>
+        </>
       }
     >
-      this is a bug in this page. it is not a failed signature check and does
+      This is a bug in this page. It is not a failed signature check and does
       not affect the canary&apos;s signature or freshness, which can be verified
       independently with the commands on the canary page.
-    </StatusPage>
+    </Notice>
   )
 }

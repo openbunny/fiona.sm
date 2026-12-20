@@ -16,9 +16,9 @@ export function GET(): Response {
     return [
       `## ${post.title}`,
       "",
-      `- url: ${absoluteUrl(post.href)}`,
-      `- published: ${post.date}`,
-      ...(sha256 === undefined ? [] : [`- sha-256: ${sha256}`]),
+      `- URL: ${absoluteUrl(post.href)}`,
+      `- Published: ${post.date}`,
+      ...(sha256 === undefined ? [] : [`- SHA-256: ${sha256}`]),
       "",
       readPostText(post).trimEnd(),
     ].join("\n")

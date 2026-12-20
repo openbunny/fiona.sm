@@ -1,5 +1,6 @@
 import type { ReactElement } from "react"
 
+import { proseClass } from "@/components/prose"
 import { canary } from "@/lib/canary/canary"
 import {
   type StatementKeyScope,
@@ -8,7 +9,6 @@ import {
 import { formatLongDateTime } from "@/lib/iso-date"
 import { verifyClearsigned } from "@/lib/openpgp-armor"
 import type { ParsedPolicy } from "@/lib/pqc/policy"
-import { proseClass } from "@/components/prose"
 
 function ScopeText({
   scope,
@@ -24,22 +24,22 @@ function ScopeText({
   if (scope.kind === "unrecognised") {
     return (
       <p className={proseClass} data-scope="unrecognised">
-        this page cannot tell which keys clauses 1 and 2 of the statement refer
-        to: {scope.reason}. read those clauses in the statement itself.
+        This page cannot tell which keys clauses 1 and 2 of the statement refer
+        to: {scope.reason}. Read those clauses in the statement itself.
       </p>
     )
   }
   if (scope.kind === "unnamed") {
     return (
       <p className={proseClass} data-scope="unnamed">
-        clause 1 speaks of &ldquo;the private key matching the fingerprint
-        published on this page&rdquo;: one key, named by no fingerprint. this
+        Clause 1 speaks of &ldquo;the private key matching the fingerprint
+        published on this page&rdquo;: one key, named by no fingerprint. This
         page lists {count} signing keys, and the clause does not say which one
         it means, so it is not a custody statement about all {count}.
         {Date.parse(signedAt) < Date.parse(policy.issued) ? (
           <>
             {" "}
-            the statement was signed at {formatLongDateTime(signedAt)}; epoch{" "}
+            The statement was signed at {formatLongDateTime(signedAt)}; epoch{" "}
             {String(policy.epoch)}, the policy that names all {count} keys, was
             issued later, at {formatLongDateTime(policy.issued)}.
           </>
@@ -57,11 +57,11 @@ function ScopeText({
     scope.keys.every((key) => listed.get(key.role) === key.fingerprint)
   return (
     <p className={proseClass} data-scope="named">
-      clauses 1 and 2 cover{" "}
+      Clauses 1 and 2 cover{" "}
       {scope.custody === "classical"
         ? "the classical key the statement lists"
         : `every key the statement lists (${String(scope.keys.length)})`}
-      . the list names trust policy epoch {String(scope.policyEpoch)}, sha-256{" "}
+      . The list names trust policy epoch {String(scope.policyEpoch)}, SHA-256{" "}
       <code>{scope.policySha256}</code>, which{" "}
       {matches
         ? "is the policy this page shows"
@@ -84,7 +84,7 @@ export function CustodyScopeNote({
     <div className="mt-6 flex flex-col gap-3">
       <ScopeText scope={scope} parsed={parsed} signedAt={signedAt} />
       <p className={proseClass}>
-        a valid signature shows that its key signed those bytes. it says nothing
+        A valid signature shows that its key signed those bytes. It says nothing
         about who holds the key: only the statement&apos;s clauses make that
         claim, and only for the keys they name.
       </p>

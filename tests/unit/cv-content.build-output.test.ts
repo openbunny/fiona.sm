@@ -72,14 +72,12 @@ async function pdfText(pdf: Uint8Array): Promise<string> {
 const strings = cvStrings(cv)
 
 describe("cv content", () => {
-  it("renders every string of cv/cv.json into /cv, lowercased", () => {
+  it("renders every string of cv/cv.json into /cv as written", () => {
     const page =
       new JSDOM(readBuildOutput("out/cv.html")).window.document.querySelector(
         "main"
       )?.textContent ?? ""
-    expect(
-      strings.filter((text) => !page.includes(text.toLowerCase()))
-    ).toEqual([])
+    expect(strings.filter((text) => !page.includes(text))).toEqual([])
   })
 
   it("renders every string of cv/cv.json into the PDF", async () => {

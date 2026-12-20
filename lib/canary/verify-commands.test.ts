@@ -72,7 +72,7 @@ describe("verifyNote", () => {
   })
 
   it("names the gnupg version that understands --assert-signer", () => {
-    expect(verifyNote).toMatch(/gnupg 2\.4\.1 or later/)
+    expect(verifyNote).toMatch(/GnuPG 2\.4\.1 or later/)
   })
 })
 

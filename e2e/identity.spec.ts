@@ -13,11 +13,11 @@ test("serves identity, key material, and SEO landmarks", async ({ page }) => {
   expect(response?.ok()).toBe(true)
 
   await expect(page).toHaveTitle(`${site.possessive} canary`)
-  await expect(page.locator("h1")).toHaveText("key canary")
+  await expect(page.locator("h1")).toHaveText("Key canary")
   await expect(page.getByText(canary.email).first()).toBeVisible()
   const line = fingerprintLine(canary.fingerprint)
   await expect(
-    page.getByText(`openpgp fingerprint, in ten groups of four: ${line}`)
+    page.getByText(`OpenPGP fingerprint, in ten groups of four: ${line}`)
   ).toBeAttached()
   await expect(page.getByText(line, { exact: true })).toBeVisible()
   for (const key of signingKeys(loadAnchor().policy)) {
@@ -68,7 +68,9 @@ test("serves identity, key material, and SEO landmarks", async ({ page }) => {
   )
 })
 
-test("preloads the two woff2 faces as real head links", async ({ page }) => {
+test("preloads the four latin woff2 faces as real head links", async ({
+  page,
+}) => {
   await page.goto("/")
 
   const fontPreloads = page.locator('head link[rel="preload"][as="font"]')
@@ -77,13 +79,15 @@ test("preloads the two woff2 faces as real head links", async ({ page }) => {
   const hrefs: string[] = []
   for (const preload of await fontPreloads.all()) {
     await expect(preload).toHaveAttribute("type", "font/woff2")
-    await expect(preload).toHaveAttribute("crossorigin", "anonymous")
+    await expect(preload).toHaveAttribute("crossorigin", "")
     hrefs.push((await preload.getAttribute("href")) ?? "")
   }
 
   const faces = [
-    "courier-prime-latin-400-normal",
-    "jetbrains-mono-latin-400-normal",
+    "cormorant_garamond_latin_400_italic",
+    "cormorant_garamond_latin_400_normal",
+    "cormorant_garamond_latin_700_normal",
+    "marcellus_latin_400_normal",
   ]
   const distinct = [...new Set(hrefs)]
   expect(distinct).toHaveLength(faces.length)

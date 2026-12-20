@@ -35,7 +35,7 @@ describe("TickerboxCliPage", () => {
   })
 
   it("lists every cited reference once, in first-appearance order", () => {
-    const items = screen.getAllByRole("listitem")
+    const items = [...document.querySelectorAll("#references li")]
     expect(items).toHaveLength(4)
     expect(items.map((item) => item.id)).toEqual([
       "ref-tickerbox",
@@ -60,7 +60,7 @@ describe("TickerboxCliPage", () => {
         throw new Error(`${refId} not found`)
       }
       return within(ref)
-        .getByRole("link", { name: "source" })
+        .getByRole("link", { name: "Source" })
         .getAttribute("href")
     }
 
@@ -75,19 +75,19 @@ describe("TickerboxCliPage", () => {
     if (ref === null) {
       throw new Error("ref-feed not found")
     }
-    const feedLink = within(ref).getByRole("link", { name: "source" })
+    const feedLink = within(ref).getByRole("link", { name: "Source" })
     expect(feedLink).toHaveAttribute("href", `${site.url}${site.feedPath}`)
   })
 
   it("renders the install commands in copyable command boxes", () => {
     expect(
       screen.getByRole("button", {
-        name: "copy command: brew install oa/tap/tickerbox-cli",
+        name: "Copy command: brew install oa/tap/tickerbox-cli",
       })
     ).toBeTruthy()
     expect(
       screen.getByRole("button", {
-        name: "copy command: go install github.com/openbunny/tickerbox-cli@latest",
+        name: "Copy command: go install github.com/openbunny/tickerbox-cli@latest",
       })
     ).toBeTruthy()
   })

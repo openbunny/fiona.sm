@@ -1,6 +1,6 @@
-import { PageSection, SectionHeading } from "@openbunny/react"
 import type { ReactElement } from "react"
 
+import { BandSection } from "@/components/band-section"
 import { CopyButton } from "@/components/copy-button"
 import { canary } from "@/lib/canary/canary"
 import { verifyClearsigned, verifiedPublicKeyArmor } from "@/lib/openpgp-armor"
@@ -34,41 +34,46 @@ export async function ArmorBlock({
       : undefined
 
   const downloadLabel =
-    armor === "clearsigned" ? "download signed statement" : `download ${title}`
+    armor === "clearsigned"
+      ? "Download signed statement"
+      : `Download ${title.toLowerCase()}`
 
   return (
-    <PageSection id={id}>
-      <div className="flex items-baseline justify-between gap-4">
-        <SectionHeading number={number}>{title}</SectionHeading>
-        <div className="flex items-center gap-3">
+    <BandSection
+      id={id}
+      number={number}
+      heading={title}
+      aside={
+        <div className="flex items-center gap-4">
           <CopyButton
             text={verified}
-            label={`copy ${title}`}
-            failureHint="use the download link beside this button."
+            label={`Copy ${title.toLowerCase()}`}
+            failureHint="Use the download link beside this button."
           />
           {linked === undefined ? null : (
             <a
               href={linked}
               download
               aria-label={downloadLabel}
-              className="link font-sc text-[0.72rem]"
+              className="link font-sc text-[0.75rem]"
             >
-              {armor === "clearsigned" ? "download signed file" : "download"}
+              {armor === "clearsigned" ? "Download signed file" : "Download"}
             </a>
           )}
         </div>
-      </div>
+      }
+    >
       {linked === undefined ? null : (
         <p
           aria-hidden="true"
-          className="-mb-2 font-mono text-[0.72rem] text-muted"
+          className="-mb-2 font-mono text-[0.9375rem] text-ink-mid"
         >
           {linked.split("/").at(-1)}
         </p>
       )}
-      <pre className="border border-line bg-paper-inset p-4 font-mono text-[0.72rem] leading-[1.65] whitespace-pre-wrap">
+      <pre className="overflow-x-auto border border-line bg-paper-inset p-4 font-mono text-[0.875rem] leading-[1.6] whitespace-pre-wrap">
         {verified}
       </pre>
-    </PageSection>
+    </BandSection>
   )
 }

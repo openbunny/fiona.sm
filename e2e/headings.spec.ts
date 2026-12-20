@@ -88,24 +88,24 @@ test("bounds every h2's scope with the section it heads", async ({ page }) => {
   }
 })
 
-test("files the fingerprints under key fingerprints and nothing else", async ({
+test("files the fingerprints under Key fingerprints and nothing else", async ({
   page,
 }) => {
   await page.goto("/canary")
 
   const headings = await outlineOf(page)
   const fingerprint = headings.find(
-    (heading) => heading.text === "key fingerprints"
+    (heading) => heading.text === "Key fingerprints"
   )
 
   expect(fingerprint).toBeDefined()
   expect(fingerprint?.scopeText).toContain(
-    "openpgp fingerprint, in ten groups of four"
+    "OpenPGP fingerprint, in ten groups of four"
   )
   expect(fingerprint?.scopeText).not.toContain(
-    "this page is a cryptographic canary"
+    "This page is a cryptographic canary"
   )
-  expect(fingerprint?.scopeText).not.toContain("renew by")
+  expect(fingerprint?.scopeText).not.toContain("Renew by")
 })
 
 test("gives the canary explanation a heading a reader can reach", async ({
@@ -115,7 +115,7 @@ test("gives the canary explanation a heading a reader can reach", async ({
 
   const headings = await outlineOf(page)
   const explanation = headings.find((heading) =>
-    heading.scopeText.includes("this page is a cryptographic canary")
+    heading.scopeText.includes("This page is a cryptographic canary")
   )
 
   expect(
@@ -123,6 +123,6 @@ test("gives the canary explanation a heading a reader can reach", async ({
     "no heading leads to the page's own explanation of itself"
   ).toBeDefined()
   expect(explanation?.level).toBe(2)
-  expect(explanation?.text).toBe("about this canary")
-  expect(explanation?.scopeText).toContain("renew by")
+  expect(explanation?.text).toBe("About this canary")
+  expect(explanation?.scopeText).toContain("Renew by")
 })

@@ -12,7 +12,7 @@ afterEach(() => {
 describe("SkipLink", () => {
   it("targets the main content and leaves the flow until focused", () => {
     render(<SkipLink />)
-    const link = screen.getByRole("link", { name: "skip to content" })
+    const link = screen.getByRole("link", { name: "Skip to content" })
 
     expect(link).toHaveAttribute("href", "#main")
     expect(link.className).toMatch(/\bsr-only\b/)

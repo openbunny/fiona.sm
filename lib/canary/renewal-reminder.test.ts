@@ -88,7 +88,7 @@ describe("policyExpiryMessage", () => {
       expires,
       addIsoDays("2027-12-04", -60)
     )
-    expect(message).toContain("epoch 1 expires 4 december 2027 (60 day(s))")
+    expect(message).toContain("epoch 1 expires 4 December 2027 (60 day(s))")
     expect(message).toContain("PQC_CEREMONY.md")
   })
 
@@ -130,7 +130,7 @@ describe("canaryRenewalMessage", () => {
     )
     expect(message).toContain("canary renewal current")
     expect(message).toContain("119 day(s)")
-    expect(message).toContain("29 december 2026")
+    expect(message).toContain("29 December 2026")
     expect(message).not.toContain("EXPIRED")
   })
 

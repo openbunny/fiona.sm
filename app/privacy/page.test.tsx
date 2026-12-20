@@ -25,7 +25,7 @@ describe("PrivacyPage", () => {
     await renderPrivacyPage()
 
     expect(
-      screen.getByRole("heading", { level: 1, name: "privacy" })
+      screen.getByRole("heading", { level: 1, name: "Privacy" })
     ).toBeTruthy()
   })
 
@@ -34,7 +34,7 @@ describe("PrivacyPage", () => {
 
     const lastChangedAt = siteLastChangedAt()
     const time = screen.getByText(
-      `site last changed ${formatLongDate(lastChangedAt.slice(0, 10))}`
+      `Site last changed ${formatLongDate(lastChangedAt.slice(0, 10))}`
     )
     expect(time.tagName).toBe("TIME")
     expect(time.getAttribute("datetime")).toBe(lastChangedAt)
@@ -45,18 +45,18 @@ describe("PrivacyPage", () => {
     await renderPrivacyPage()
 
     for (const name of [
-      "tracking",
-      "hosting and transport",
-      "on this device",
-      "contact",
-      "with javascript blocked",
+      "Tracking",
+      "Hosting and transport",
+      "On this device",
+      "Contact",
+      "With JavaScript blocked",
     ]) {
       const heading = screen.getByRole("heading", { level: 2, name })
 
       expect(
-        heading.parentElement?.tagName.toLowerCase(),
+        heading.closest("section")?.querySelector("h2"),
         `the h2 "${name}" does not head a section`
-      ).toBe("section")
+      ).toBe(heading)
     }
   })
 
@@ -70,7 +70,7 @@ describe("PrivacyPage", () => {
   it("links the footer to the policy route as a path", () => {
     render(<SiteFooter />)
 
-    const privacy = screen.getByRole("link", { name: "/privacy" })
+    const privacy = screen.getByRole("link", { name: "Privacy" })
 
     expect(privacy.getAttribute("href")).toBe("/privacy")
   })
@@ -91,7 +91,7 @@ describe("PrivacyPage", () => {
       screen.getByText(/it has no separate no-script version/)
     ).toBeTruthy()
     expect(
-      screen.getByText(/require javascript to run, and\s+nothing is\s+stored/)
+      screen.getByText(/require JavaScript to run, and\s+nothing is\s+stored/)
     ).toBeTruthy()
   })
 
@@ -107,11 +107,11 @@ describe("PrivacyPage", () => {
   it("states the beacon storage policy and excludes custom events", async () => {
     await renderPrivacyPage()
 
-    expect(screen.getByText(/nothing is stored in this\s+browser/)).toBeTruthy()
+    expect(screen.getByText(/Nothing is stored in this\s+browser/)).toBeTruthy()
     expect(screen.queryByText(/fiona-theme/)).toBeNull()
     expect(
       screen.getByText(
-        /copy actions, citation clicks and reading progress are not\s+reported/
+        /Copy actions, citation clicks and reading progress are not\s+reported/
       )
     ).toBeTruthy()
     expect(
@@ -121,7 +121,7 @@ describe("PrivacyPage", () => {
 
   it("links the hosting provider's privacy policy", async () => {
     await renderPrivacyPage()
-    const link = screen.getByRole("link", { name: "cloudflare privacy policy" })
+    const link = screen.getByRole("link", { name: "Cloudflare privacy policy" })
     expect(link.getAttribute("href")).toBe(
       "https://www.cloudflare.com/privacypolicy/"
     )
@@ -144,14 +144,14 @@ describe("PrivacyPage", () => {
 
 describe("privacy metadata", () => {
   it("takes the site template, so its title link names whose policy it is", () => {
-    expect(metadata.title).toBe("privacy")
+    expect(metadata.title).toBe("Privacy")
   })
 
   it("previews as its own page, not the site root", () => {
     expect(metadata.openGraph).toMatchObject({
       type: "website",
       url: `${site.url}/privacy`,
-      title: "privacy",
+      title: "Privacy",
     })
   })
 

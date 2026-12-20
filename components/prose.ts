@@ -1,2 +1,4 @@
 export const proseClass =
-  "font-display text-[0.92rem] leading-[1.7] text-pretty"
+  "font-display text-[1rem] leading-[1.85] text-pretty sm:text-[1.125rem]"
+
+export const columnClass = "mx-auto w-full max-w-[62ch] min-w-0"

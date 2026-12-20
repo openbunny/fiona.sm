@@ -35,26 +35,26 @@ describe("Page (personal home)", () => {
   it("links the hire-me badge directly to the canonical cv URL", async () => {
     await renderPage()
 
-    const badge = screen.getByRole("link", { name: "hire me" })
+    const badge = screen.getByRole("link", { name: "Hire me" })
     expect(badge.getAttribute("href")).toBe("/cv")
-    expect(badge.className.split(" ")).toContain("hire-me-banner")
+    expect(badge.className.split(" ")).toContain("action")
 
-    const animatedPlate = document.querySelector("header picture")
-    expect(animatedPlate).not.toBeNull()
-    expect(badge.closest("header")).toBe(animatedPlate?.closest("header"))
+    const h1 = screen.getByRole("heading", { level: 1 })
+    expect(h1.closest("main")).not.toBeNull()
+    expect(badge.closest("header")).toBe(h1.closest("header"))
   })
 
   it("links the latest post in a top banner, with its date alongside", async () => {
     await renderPage()
 
-    expect(screen.getByText("latest post")).toBeInTheDocument()
+    expect(screen.getByText("Latest post")).toBeInTheDocument()
 
-    expect(screen.getByRole("link", { name: "blog" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Blog" })).toHaveAttribute(
       "href",
       "/blog"
     )
     const latest = requirePostBySlug(posts[0]?.slug ?? "")
-    expect(screen.getByRole("link", { name: latest.slug })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: latest.title })).toHaveAttribute(
       "href",
       latest.href
     )
@@ -76,25 +76,17 @@ describe("Page (personal home)", () => {
     expect(link).toHaveAttribute("rel", "me")
   })
 
-  it("links to the canary route as a path, with its description alongside", async () => {
+  it("links to the canary route, with its description alongside", async () => {
     await renderPage()
 
     const main = within(screen.getByRole("main"))
-    const link = main.getByRole("link", { name: "/canary" })
+    const link = main.getByRole("link", { name: "Key canary" })
     expect(link.getAttribute("href")).toBe("/canary")
     expect(
       main.getByText(
-        `— signed statement, renewed at least every ${String(renewalWindowDays(canary.signedOn, canary.renewBy))} days`
+        `— a signed statement, renewed at least every ${String(renewalWindowDays(canary.signedOn, canary.renewBy))} days`
       )
     ).toBeInTheDocument()
-  })
-
-  it("renders the directory listing's path link without an underline", async () => {
-    await renderPage()
-
-    const main = within(screen.getByRole("main"))
-    const link = main.getByRole("link", { name: "/canary" })
-    expect(link.className.split(" ")).toContain("no-underline")
   })
 
   it("publishes the fingerprint in full, in groups of four", async () => {
@@ -112,16 +104,20 @@ describe("Page (personal home)", () => {
     const terms = [...document.querySelectorAll("main dt")].map(
       (term) => term.textContent
     )
-    expect(terms).toEqual(expect.arrayContaining(keys.map((key) => key.role)))
+    expect(terms).toEqual(
+      expect.arrayContaining(keys.map((key) => capitalized(key.role)))
+    )
     for (const key of keys) {
       expect(
-        main.getByText(`fingerprint ${fingerprintSpoken(key.fingerprint)}`)
+        main.getByText(`Fingerprint ${fingerprintSpoken(key.fingerprint)}`)
       ).toBeInTheDocument()
       expect(
         main.getByText(key.algorithmName, { exact: false })
       ).toBeInTheDocument()
       const name =
-        key.role === "classical" ? "fiona.asc" : `${key.role} certificate`
+        key.role === "classical"
+          ? "fiona.asc"
+          : `${capitalized(key.role)} certificate`
       expect(main.getByRole("link", { name })).toHaveAttribute(
         "href",
         key.role === "classical" ? canary.publicKeyHref : key.certificate
@@ -152,7 +148,7 @@ describe("Page (personal home)", () => {
 
     const footer = within(screen.getByRole("contentinfo"))
     expect(
-      footer.getByRole("link", { name: "/privacy" }).getAttribute("href")
+      footer.getByRole("link", { name: "Privacy" }).getAttribute("href")
     ).toBe("/privacy")
     expect(
       footer.getByRole("link", { name: canary.email }).getAttribute("href")
@@ -162,23 +158,28 @@ describe("Page (personal home)", () => {
   it("shows the site bar with the home entry current and cv, blog, canary listed", async () => {
     await renderPage()
 
-    const home = screen.getByText("fiona.sm")
-    expect(home.tagName.toLowerCase()).toBe("span")
-    expect(home.getAttribute("aria-current")).toBe("page")
-
-    const nav = within(
-      screen.getByRole("navigation", { name: "path and directory listing" })
-    )
+    const nav = within(screen.getByRole("navigation", { name: "Site" }))
     const entries = nav.getAllByRole("link")
     expect(entries.map((entry) => entry.textContent)).toEqual([
+      canary.displayName,
+      "CV",
+      "Blog",
+      "Canary",
+    ])
+    expect(entries.map((entry) => entry.getAttribute("href"))).toEqual([
+      "/",
       "/cv",
       "/blog",
       "/canary",
     ])
-    expect(entries[0]).toHaveAttribute("href", "/cv")
-    expect(entries[1]).toHaveAttribute("href", "/blog")
-    expect(entries[2]).toHaveAttribute("href", "/canary")
-    expect(entries).toHaveLength(3)
+    expect(entries[0]).toHaveAttribute("aria-current", "page")
+    for (const entry of entries.slice(1)) {
+      expect(entry).not.toHaveAttribute("aria-current")
+    }
+
+    expect(
+      screen.queryByRole("navigation", { name: "Path and directory listing" })
+    ).toBeNull()
   })
 
   it("describes the site and its owner in one structured data block", async () => {
@@ -201,3 +202,7 @@ describe("Page (personal home)", () => {
     }
   })
 })
+
+function capitalized(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}

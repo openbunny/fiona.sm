@@ -34,10 +34,10 @@ describe("app/canary/page.tsx thinly wraps the shared canary composition", () =>
     const routeSource = source(ROUTE_FILE)
 
     for (const title of [
-      "statement",
-      "public key",
-      "verify",
-      "proof of date",
+      "Statement",
+      "Public key",
+      "Verify",
+      "Proof of date",
     ]) {
       const literal = `"${title}"`
       const escapedLiteral = literal.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&")

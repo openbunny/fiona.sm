@@ -64,7 +64,7 @@ describe("OpenbunnyBulkReleasePage", () => {
   })
 
   it("lists every cited reference once, in first-appearance order", () => {
-    const items = screen.getAllByRole("listitem")
+    const items = [...document.querySelectorAll("#references li")]
     expect(items).toHaveLength(REFERENCE_IDS.length)
     expect(items.map((item) => item.id)).toEqual(
       REFERENCE_IDS.map((id) => `ref-${id}`)
@@ -86,7 +86,7 @@ describe("OpenbunnyBulkReleasePage", () => {
         throw new Error(`${refId} not found`)
       }
       return within(ref)
-        .getByRole("link", { name: "source" })
+        .getByRole("link", { name: "Source" })
         .getAttribute("href")
     }
 
@@ -106,7 +106,7 @@ describe("OpenbunnyBulkReleasePage", () => {
         throw new Error(`${refId} not found`)
       }
       return within(ref)
-        .getByRole("link", { name: "source" })
+        .getByRole("link", { name: "Source" })
         .getAttribute("href")
     }
 
@@ -138,13 +138,13 @@ describe("OpenbunnyBulkReleasePage", () => {
       paragraph.textContent?.includes("exceptional continued support")
     )
     expect(thanksParagraph?.textContent?.trim()).toBe(
-      "i want to thank my boyfriend john and my best friend sasha for their exceptional continued support!"
+      "I want to thank my boyfriend John and my best friend Sasha for their exceptional continued support!"
     )
     expect(
       Array.from(thanksParagraph?.querySelectorAll("strong") ?? []).map(
         (name) => name.textContent
       )
-    ).toEqual(["john", "sasha"])
+    ).toEqual(["John", "Sasha"])
 
     expect(thanksParagraph?.previousElementSibling).toBe(heartParagraph)
     expect(thanksParagraph?.firstElementChild?.tagName).not.toBe("IMG")

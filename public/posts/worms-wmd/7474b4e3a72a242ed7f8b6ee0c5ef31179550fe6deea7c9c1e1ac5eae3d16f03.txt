@@ -1,0 +1,8 @@
+When trying to drop into a game of Worms WMD [1] on my MacBook, I ran into issues running the game, since all that was produced was a black screen.
+Some googling later, I learned about the issue being Apples legacy OpenGL framework, AGL, which isnt shipped by macOS 26 and 27 [2].
+Based on an existing fix [3], which I found to be rather clunky and unstable in execution, but fully functional as a concept, I tasked a few agents to write a CLI tool [4] to apply the fixes brought to you by the authors of the original project [3], in a more stable and secure manner.
+You can install it via Homebrew and play Worms on your ARM Mac too!
+brew install oa/tap/wormswmd
+Finally, nothing stood between my friends and I blasting each other off the island!
+Old screenshot, I didnt win this time
+-f

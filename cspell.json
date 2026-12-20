@@ -234,9 +234,10 @@
     "monerospace",
     "Moody",
     "mpis",
+    "MSIS",
     "MTC",
-    "MTCs",
     "mtcs",
+    "MTCs",
     "NCSC",
     "newcm",
     "niibe",
@@ -286,6 +287,7 @@
     "prerenders",
     "Prince",
     "protonmail",
+    "PSMT",
     "pubin",
     "pubring",
     "qejnbu",
@@ -308,8 +310,8 @@
     "RustCrypto",
     "RUSTFLAGS",
     "rustfmt",
-    "rustsec",
     "RUSTSEC",
+    "rustsec",
     "scdaemon",
     "Schwabe",
     "scrollmark",
@@ -323,9 +325,9 @@
     "sequoia",
     "Sequoia",
     "serde",
-    "Shake",
     "SHAKE",
     "shake",
+    "Shake",
     "Shkreli",
     "showcerts",
     "sidh",
@@ -356,6 +358,7 @@
     "taplo",
     "tbinom",
     "textmode",
+    "Thalassa",
     "theyre",
     "tickerbox",
     "tickerboxcli",
@@ -409,9 +412,18 @@
     "Zindros",
     "zizmor"
   ],
-  "dictionaryDefinitions": [{ "name": "cv", "path": "./cv/words.txt" }],
+  "dictionaryDefinitions": [
+    {
+      "name": "cv",
+      "path": "./cv/words.txt"
+    }
+  ],
   "overrides": [
-    { "filename": "cv/**", "language": "en-US", "dictionaries": ["cv"] }
+    {
+      "filename": "cv/**",
+      "language": "en-US",
+      "dictionaries": ["cv"]
+    }
   ],
   "useGitignore": true,
   "files": ["**"]

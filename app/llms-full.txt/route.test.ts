@@ -18,7 +18,7 @@ describe("/llms-full.txt", () => {
       "text/plain; charset=utf-8"
     )
     for (const post of posts) {
-      expect(text).toContain(`- url: ${absoluteUrl(post.href)}`)
+      expect(text).toContain(`- URL: ${absoluteUrl(post.href)}`)
       expect(text).toContain(readPostText(post).trimEnd())
     }
   })

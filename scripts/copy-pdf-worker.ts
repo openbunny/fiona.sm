@@ -8,7 +8,7 @@ const source = join(
   "build",
   "pdf.worker.min.mjs"
 )
-const targetDir = join("out", "vendor")
+const targetDir = join(process.argv[2] ?? "out", "vendor")
 const target = join(targetDir, "pdf.worker.min.mjs")
 
 const { size } = statSync(source)

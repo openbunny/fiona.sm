@@ -15,167 +15,108 @@ stop an agent.
   and every post-quantum key generation, signature and
   `bun run pqc ceremony finalize` (§11). An agent produces at most the
   `--dry-run` output of `canary renew`, `manifest sign` or `cv sign`.
-- Confirm with the owner before a tree-wide lowercase sweep (§1).
+- Confirm with the owner before a tree-wide change of case (§1).
 - Never weaken a gate to get to green (§6).
 - An exception to the CSP is a reviewed security change to `cspDirectives`,
   never a workaround in a component (§5).
 - CV content changes only on the owner's request, and only the owner signs
   the PDF the build compiles from it (§13).
+- Take the strongest security option. A weaker one needs a recorded
+  constraint, and a downgrade the owner's explicit decision (§14).
 
-## 1. Lowercase
+## 1. Capitalization
 
-All visitor-facing text is lowercase. Exceptions, and only these:
+Visitor-facing text uses proper capitalization: sentence case for prose,
+headings and labels, and each name, acronym and standard in its established
+form (OpenPGP, SHA-256, ML-DSA-87+Ed448, GitHub). The owner reversed the
+earlier all-lowercase rule on 16 December 2026; the rule has changed before,
+so confirm with the owner before a tree-wide change of case. Marcellus labels
+and headings render in capitals through CSS (`.font-sc`, `.label`); their
+source text stays in sentence case, which assistive technology reads.
+
+Case does not change where it is behaviour or signed:
 
 - Text inside signed or armored material (`public/fiona.asc`,
-  `public/canary.asc`, anything clearsigned) — changing its case breaks
-  signature verification.
-- Anything where case is behaviour: code identifiers, paths, package and
-  command names, env var names, flags, object keys, strings the code
-  compares against a fixed value.
-- Real people's surnames in a bibliography.
-- Mathematical notation.
-- The CV (§13).
+  `public/canary.asc`, anything clearsigned). The canary statement spells
+  dates in lowercase through `statementDate` and `statementDateTime` in
+  `lib/iso-date.ts`; `formatLongDate` is the display form.
+- Code identifiers, paths, URLs, package and command names, env var names,
+  flags, object keys and strings the code compares against a fixed value.
+- A name its owner styles in lowercase (openbunny, tickerbox, gpg).
 
-A string that fails none of the above and still has a capital letter in it
-violates the rule.
+A post's article text is signed through `public/posts.asc` (§7), so a case
+change in a post needs the owner's `bun run manifest sign`.
 
-This rule has been reverted and reinstated more than once in this project's
-history. Before running a tree-wide lowercase sweep, confirm with the owner
-that it is still current rather than assuming this file is up to date — a
-rule this document states can still have been superseded by an instruction
-you have not seen.
+## 2. The display name is "Fiona"
 
-## 2. The display name is "fiona"
+`canary.displayName` in `lib/canary/canary.ts` is `"Fiona"`, the value pages,
+metadata and structured data render. The heading of `/cv` shows the CV's full
+name from `cv/cv.json` (§13).
 
-No surname, no initial, lowercase. `canary.displayName` in
-`lib/canary/canary.ts` carries this and is the value pages render. The one
-exception is the heading of `/cv`, which shows the CV's full name from
-`cv/cv.json`, lowercased (§13); the page's structured data still names the
-person `"fiona"`.
-
-`canary.userId` in the same file joins `canary.name`, also `"fiona"`, and
-`canary.email` into `"fiona <mail@fiona.sm>"`, which must equal
-`public/fiona.asc`'s primary user id: `ascFailures` in
-`lib/canary/asc-gate.ts` fails `verify-asc` (§4) on any difference.
-
-The CV (§13) is the exception: it carries the full name.
+`canary.userId` joins `canary.name`, `"fiona"`, and `canary.email` into
+`"fiona <mail@fiona.sm>"`, which must equal `public/fiona.asc`'s primary user
+id: `ascFailures` in `lib/canary/asc-gate.ts` fails `verify-asc` (§4) on any
+difference. Changing it needs a new key binding.
 
 ## 3. Design system
 
-- Light mode only. `:root` sets `color-scheme: light` explicitly in
-  `@openbunny/theme/css/tokens.css`, which `app/globals.css` imports. There
-  is no dark variant to keep in sync.
-- Every radius token (`--radius-sm` through `--radius-4xl`, defined in
-  `@openbunny/theme/css/tokens.css`) is `0`. A rounded corner anywhere on the
-  page is a regression, not a style choice.
-- One border width: `1px`, always `var(--line)`. Do not introduce a second
-  border color or weight; a heavier or lighter rule reads as a second
-  system next to the first.
-- At most two sections on a page carry card chrome (a filled ground,
-  distinct from `--paper`, wrapping a block of content). A page that
-  needs a third has confused emphasis with decoration; cut back to two
-  before adding container styling to a third section. A post page's two
-  are the manifest note and the cite block. The count covers page
-  sections, not blocks inside a post's body: a `CommandLine` or a
-  `Screenshot` carries the same `bg-paper-inset` ground and does not
-  count toward it. Site chrome does not count either: the latest-post
-  banner that `SiteBar` renders above every page's path bar carries the
-  hire-me banner's `--sprout-fill` ground and `1px var(--line)` border.
-  It shows the latest post, or the second latest on the latest post's
-  own page (`bannerPostFor` in `lib/blog/posts.ts`). Text on that ground
-  is `--foreground` (10.17:1) or `--ink` (5.44:1); `--muted` is 3.73:1
-  there and fails body-text contrast.
-- One accent, `var(--sprout)`, used structurally — state (valid/signed),
-  a rail, a rare emphasis mark. It is not a decoration color; if a use
-  does not mark a state or a structural role, it does not qualify.
-- Two type families, both loaded from self-hosted `@openbunny/theme` assets
-  (no remote font host — the CSP forbids one; see §5): Courier Prime is
-  the voice (`--font-display`, `--font-sc`, body copy, headings, prose)
-  and JetBrains Mono is the machine (`--font-mono`, code, commands,
-  fingerprints, anything quoting a literal value).
-  A literal inside Courier Prime text is a `<code>` element with no size
-  class, and a mono link wraps its text in one: `app/globals.css` gives
-  `code` its sentence's size and, through `font-size-adjust`, Courier
-  Prime's x-height (`--font-display-ex`). At equal size JetBrains Mono's
-  x-height is 22% taller, so a digest set otherwise reads larger than the
-  words around it.
-  Formulas use neither family and no web font: `MathFormula`
-  (`components/blog/math-formula.tsx`) typesets TeX with MathJax at build
-  time into inline SVG paths in New Computer Modern, so they render the
-  same in every engine, including Safari in Lockdown Mode, which blocks
-  web fonts and MathML. Each formula's TeX is its SVG `<title>`, so it is
-  part of the signed article text. Glyph paths are defined once per page
-  and referenced with `<use>`; the SVGs carry no `style` attribute (§5).
-- `PageShell` from `@openbunny/react` fixes the content measure at
-  `max-w-[65ch]`. Build new pages inside it rather than setting a
-  competing max-width.
-- `Plate` from `@openbunny/react` renders a page's masthead artwork: an
-  animated lossless WebP that a `<picture>` swaps for a static
-  first-frame PNG under `prefers-reduced-motion`, both named by a
-  `PlateAsset` constant (`animatedSrc`, `staticSrc`) in
-  `lib/images/plates.ts`. The browser fetches only the one it shows, and
-  React emits no preload for an image inside `<picture>`. Keep a plate's
-  animation and static PNG updated together — a new mark or a motion
-  change to one needs the other changed in the same commit. `Logo` (`components/logo.tsx`) is
-  `Plate` fixed to `HOME_PLATE` and is the brand identity shown on the home
-  page and on any route added without a plate of its own. A blog post is
-  the exception: it carries its own artwork or none, never `Logo`, so a
-  post never shows two pieces of artwork at once. The blog index
-  (`/blog` and `/blog/page/N`), `/canary`, `/blog/verify-posts`, and
-  `/privacy` each carry their own plate instead (`BLOG_PLATE`, `CANARY_PLATE`,
-  `VERIFY_PLATE`, `PRIVACY_PLATE`),
-  and the three status pages
-  (`app/not-found.tsx`, `app/error.tsx`, `app/global-error.tsx`) each carry
-  their own as well (`NOT_FOUND_PLATE`, `ERROR_PLATE`,
-  `GLOBAL_ERROR_PLATE`). A page's plate is a one-line change: swap which
-  constant it passes to `Plate`, in `lib/images/plates.ts` or at the call
-  site, not a hardcoded path.
-- A blog post may declare its own artwork, shown on that post's own page
-  only — never on the blog index, which keeps `BLOG_PLATE` regardless.
-  Declare it as a `PlateAsset` constant in `lib/images/plates.ts` and set
-  `artwork` to that constant on the post's entry in `lib/blog/posts.ts`; a
-  post with no `artwork` field renders nothing in that position, not a
-  fallback plate and not an empty placeholder. Its files live in
-  `public/img/` under content names (§10), never `public/blog/`, which
-  would collide with the `/blog` route itself.
-  `BlogPost["artwork"]` is a `PlateAsset`, so a post cannot declare an
-  animation without its static PNG; the type makes that incomplete
-  declaration unrepresentable, not merely discouraged. An animation must
-  loop forever (WebP loop count 0) — one that does not plays once and then
-  freezes on the page. `docs/adding-a-post.md` step 2 has the conversion
-  from GIF, which keeps every frame pixel-exact and the GIF's timing. Every plate's
-  integer-scale and `image-rendering: pixelated` rules in `@openbunny/react/styles.css`
-  apply here too; choose the display width once the real asset's native
-  size is known, the same way `BLOG_PLATE` and `CANARY_PLATE` did.
-- No page scrolls sideways at 320 px. `body` sets `overflow-wrap: anywhere`
-  in `app/globals.css`, so a digest, url or fingerprint wider than its box
-  breaks inside itself without a per-component class. Content that cannot
-  wrap, such as a typeset formula or a `whitespace-nowrap` line, scrolls
-  inside its own `overflow-x-auto` box, as `MathFormula` does.
+The site carries the look of the owner's Thalassa site, defined in this
+repository: nothing is loaded from Thalassa or a shared theme package.
+
+- Light mode only. `app/globals.css` declares the palette as custom properties
+  in `:root` and maps them into Tailwind in `@theme inline`;
+  `lib/site/brand-colors.ts` holds the same values for icons, share cards and
+  the manifest, and `tests/unit/brand-colors.test.ts` keeps the two equal.
+  Paper `--paper`, a navy ink scale (`--ink-deep`, `--ink`, `--ink-mid`),
+  `--ink-pale` for rules and `--ink-wash` for washed grounds.
+- Every radius token is `0`. A rounded corner is a regression.
+- One border: `1px var(--line)` (`--ink-pale`). A rule is decorative; a
+  control is named by its text, so the pale rule is its only boundary.
+- A page section is a `BandSection` (`components/band-section.tsx`): its
+  heading on a full-width `--ink-deep` band (`--ink-wash` text, 10.48:1), its
+  content in the 62ch text column (`columnClass` in `components/prose.ts`).
+  The band carries a heading, not content, and is not card chrome. At most two
+  sections on a page wrap content in a filled ground distinct from `--paper`;
+  a post page's two are the manifest note and the cite block. A
+  `CommandLine`, a `Screenshot` and the latest-post banner in `SiteBar` do not
+  count.
+- One accent, `--accent` (`--ink-soft`, 4.59:1 on paper), marks state only:
+  valid, current, signed. An element that shows it carries `data-state`.
+  `--expired` marks the expired state.
+- Two type families, both self-hosted from `@fontsource` through
+  `next/font/local` in `app/fonts.ts` (§5 forbids a remote font host):
+  Marcellus (`font-sc`, `.label`) sets tracked capitals for labels, navigation
+  and page titles; Cormorant Garamond (`font-display`, `font-mono`) sets
+  prose and every literal. Literals, digests and fingerprints use lining
+  tabular figures; an inline `code` takes its sentence's size and face.
+  Formulas use `MathFormula` (`components/blog/math-formula.tsx`), which
+  typesets TeX at build time into inline SVG paths in New Computer Modern,
+  so they render in every engine, including Safari in Lockdown Mode. Each
+  formula's TeX is its SVG `<title>`, part of the signed article text. The
+  SVGs carry no `style` attribute (§5).
+- Every page renders inside `SiteFrame` (`components/site-frame.tsx`): the
+  latest-post banner, the site navigation, the path listing, `main#main` and
+  `SiteFooter`, the one footer. A page opens with `PageHead`
+  (`components/page-head.tsx`) and the status pages with `Notice`.
+- The mark is the sun over a wave, drawn from `lib/images/mark.ts` by
+  `SunWavesMark`, the share cards and `bun run icons`. The home page draws
+  `Seascape`, whose waves animate only under
+  `prefers-reduced-motion: no-preference`. The site has no raster artwork;
+  an image a post shows is content, named by its digest (§10).
+- No page scrolls sideways at 320 px. `body` sets `overflow-wrap: anywhere`;
+  content that cannot wrap scrolls inside its own `overflow-x-auto` box.
 - No visible text is smaller than `0.72rem` (11.5 px), and every link or
   control outside a sentence meets WCAG 2.2 SC 2.5.8: 24 × 24 px, or 24 px
   clear of its neighbours.
-- `just mobile-layout` (§6) measures this section's rules on every built
-  page at 320 px: sideways scroll, the text floor, tap targets, a rounded
-  corner, a border other than `1px var(--line)`, the accent on an
-  element outside `[data-state]`, and inline mono text in Courier Prime
-  text off that text's size or x-height. An element that shows a state in the
-  accent carries `data-state` naming it, so the gate can tell state from
-  decoration. Where `@openbunny/react` breaks a rule, `app/globals.css`
-  overrides it in one marked block until the package is fixed.
-- `SiteFooter` (`components/site-footer.tsx`) is the one footer, rendered on
-  every route. A page needing different footer content changes `SiteFooter`
-  itself; it does not get its own footer component.
-- Every color pairing in `app/globals.css` is computed against its real
-  ground, not chosen by eye — two muted swatches that look alike can
-  differ widely in contrast, and that failure is silent until a reader
-  with low vision hits it. Verify a new or changed pairing with a WCAG
-  2.1 contrast-ratio check (4.5:1 for body text, 3:1 for large text,
-  borders, and UI outlines) against the actual background it will sit
-  on, not against white or a placeholder ground. This repo has no
-  checker script committed; run the check by hand before landing a
-  color change and state the ratio in the commit or PR, since nothing
-  else records it.
+- `just mobile-layout` (§6) measures this section's rules on every built page
+  at 320 px: sideways scroll, the text floor, tap targets, a rounded corner, a
+  border other than `1px var(--line)`, the accent outside `[data-state]`, and
+  an inline literal off its sentence's size or face. Where `@openbunny/react`
+  breaks a rule, `app/globals.css` overrides it in one marked block until the
+  package is fixed.
+- Compute every color pairing against its real ground with a WCAG 2.1
+  contrast check (4.5:1 for body text, 3:1 for large text and UI outlines)
+  and state the ratio in the commit or in `lib/site/brand-colors.ts`.
 
 ## 4. The canary must verify, or the build must fail
 
@@ -533,9 +474,8 @@ the 404 Worker answers it with `max-age=0`
 
 Three sources produce names, and none is hand-typed:
 
-- Committed artwork and in-body images: name the file with
-  `shasum -a 512 <file>` and reference the resulting `/img/...` path from
-  a constant (`lib/images/plates.ts`) or the page that shows it.
+- In-body images: name the file with `shasum -a 512 <file>` and reference
+  the resulting `/img/...` path from the page that shows it.
 - Icons: `bun run icons` (`scripts/build-favicons.ts`) writes them to
   `public/img/` and regenerates `lib/images/icon-urls.ts`, which
   `lib/site/metadata.ts` and `app/manifest.ts` read. Do not edit
@@ -648,7 +588,7 @@ is frozen. `cv/cv.json` holds every fact the CV states: name, contacts,
 correspondence fingerprint, summary, roles, projects and education, in the
 PDF's sentence case. Two renderers read it and add no content of their own:
 `cv/cv.typ` lays it out with `cv/template.typ` and `cv/dates.typ` into the
-PDF, and `app/cv/page.tsx` renders it lowercased at `/cv` through
+PDF, and `app/cv/page.tsx` renders it as written at `/cv` through
 `lib/cv/cv-content.ts`, which parses it with a strict schema. A content
 change is an edit to `cv/cv.json` alone; it reaches both, and the PDF needs
 a new signature (below). `tests/unit/cv-content.build-output.test.ts` fails
@@ -669,7 +609,7 @@ changes `cv/`, the owner signs the new build with `bun run cv sign`
 `cv/` ([CV PDF publication](docs/deployment.md#cv-pdf-publication)); an
 agent stops at `bun run cv sign --dry-run`, which does not read the card.
 
-§1, §2 and §12 do not apply to `cv/`: it uses sentence case and the full
+§2 and §12 do not apply to `cv/`: it uses resume conventions and the full
 name. `cv/words.txt` is its spelling dictionary, applied to `cv/**` only.
 Typst files carry no comments (`typst-comment-not-kept` in
 `.semgrep-comments.yml`) and are formatted by `typstyle -i`
@@ -682,6 +622,38 @@ Typst files carry no comments (`typst-comment-not-kept` in
   template asserts the page limit and the build the absence of links.
 - Verify a template change by rendering: run `just cv` and inspect the
   page.
+
+## 14. Maximum security
+
+Owner's standing instruction, 10 December 2026: where a security choice
+admits several strengths, take the strongest. The rule covers
+cryptographic algorithms, parameter sets, key sizes, digests, key-exchange
+and protocol preferences, and security settings in configuration, response
+headers and the zone.
+
+- Rank options by security level: the NIST category for a post-quantum
+  algorithm, the classical security strength in bits for any other.
+- Signature or key size, signing and verification time, build time and
+  convenience are not grounds for a weaker option.
+- A weaker option stands only while a named constraint excludes every
+  stronger one: the governing standard defines none, a required verifier,
+  device or service does not support it, or another section of this file
+  forbids it. Record the constraint and its evidence beside the choice:
+  in `docs/security/CRYPTO_BOM.md` for a cryptographic use, otherwise in
+  the document that owns the setting. A choice with no recorded constraint
+  is a finding.
+- Re-make the choice when its constraint lifts
+  ([re-evaluation triggers](docs/security/CRYPTO_BOM.md#re-evaluation-triggers)).
+- Replacing an algorithm, parameter or setting with a weaker one needs the
+  owner's explicit decision, whatever the reason.
+- The rule selects among options and grants no authority. Key generation,
+  signing, policy changes and zone settings stay the owner's (§4, §7, §11,
+  §13).
+
+The pinned policy applies it: ML-DSA-87+Ed448 (ID 31) and
+SLH-DSA-SHAKE-256s (ID 34) are the highest parameter sets RFC 9980 defines
+for a composite and for SLH-DSA, and every classical signature and binding
+uses SHA-512 (§11).
 
 <!-- BEGIN:nextjs-agent-upgrade -->
 

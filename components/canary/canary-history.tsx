@@ -1,5 +1,6 @@
-import { PageSection, SectionHeading } from "@openbunny/react"
 import type { ReactElement } from "react"
+
+import { BandSection } from "@/components/band-section"
 
 import { canary } from "@/lib/canary/canary"
 import type { CanaryArchive } from "@/lib/canary/canary-history"
@@ -23,8 +24,7 @@ export function CanaryHistory({
   ]
 
   return (
-    <PageSection id="history">
-      <SectionHeading number={number}>statement history</SectionHeading>
+    <BandSection id="history" number={number} heading="Statement history">
       <ul className="flex flex-col gap-2">
         {entries.map((entry) => (
           <li
@@ -41,14 +41,14 @@ export function CanaryHistory({
             <a
               href={entry.href}
               download
-              aria-label={`download the statement signed ${formatLongDate(entry.signedOn)}`}
-              className="link font-sc text-[0.72rem]"
+              aria-label={`Download the statement signed ${formatLongDate(entry.signedOn)}`}
+              className="link font-sc text-[0.75rem]"
             >
-              download
+              Download
             </a>
           </li>
         ))}
       </ul>
-    </PageSection>
+    </BandSection>
   )
 }

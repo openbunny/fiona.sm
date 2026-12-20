@@ -13,12 +13,14 @@ import {
 describe("postQuantumSummary", () => {
   it("states plainly that the pinned legacy policy is not activated", () => {
     const summary = postQuantumSummary(loadRoot().policy, loadRoot().sha256)
-    expect(summary.state).toBe("not activated")
+    expect(summary.state).toBe("Not activated")
     expect(summary.note).toContain(
       "nothing on this page is post-quantum authenticated"
     )
     expect(summary.policyHref).toBeUndefined()
-    expect(summary.note).toBe(summary.note.toLowerCase())
+    expect(summary.note).toContain(
+      "RFC 9980: ML-DSA-87+Ed448 and SLH-DSA-SHAKE-256s"
+    )
   })
 
   it("names the algorithms and the same-origin limit once activated", () => {
@@ -44,16 +46,16 @@ describe("postQuantumSummary", () => {
       ],
     } as TrustPolicy
     const summary = postQuantumSummary(policy, "f".repeat(64))
-    expect(summary.state).toBe("dual policy, epoch 1")
+    expect(summary.state).toBe("Epoch 1, dual phase")
     expect(summary.note).toContain(
-      "ml-dsa-87+ed448 (composite) and slh-dsa-shake-256s (hash-based)"
+      "ML-DSA-87+Ed448 (composite) and SLH-DSA-SHAKE-256s (hash-based)"
     )
     expect(summary.note).toContain("requires a classical signature")
     expect(summary.note).not.toMatch(/\bcarries\b|\bverified\b|quantum-safe/)
     expect(summary.note).toContain("prove nothing on their own")
     expect(summary.policyHref).toBe("/crypto/policy/1.json")
     expect(summary.policySha256).toBe("f".repeat(64))
-    expect(summary.note).toContain("policy sha-256 above")
+    expect(summary.note).toContain("policy SHA-256 above")
     expect(summary.note).toContain("authenticated independently of this site")
     expect(summary.note).not.toMatch(/outside this site|every email/)
   })
@@ -67,17 +69,17 @@ describe("trust-anchor wording", () => {
       "a channel whose binding to fiona you already trust independently"
     )
     expect(trustAnchorRequirement).toContain(
-      "a digest copied from an unverified email, this website, its repository or a keyserver does not establish that trust by itself"
+      "A digest copied from an unverified email, this website, its repository or a keyserver does not establish that trust by itself"
     )
   })
 
   it("separates distributing the digest from authenticating it", () => {
     expect(trustAnchorDistribution).toContain("distributes the digest")
     expect(trustAnchorDistribution).toContain(
-      "another origin controlled by the same accounts adds nothing"
+      "Another origin controlled by the same accounts adds nothing"
     )
     expect(trustAnchorDistribution).toContain(
-      "a policy you pinned earlier still helps while the way you first authenticated it holds"
+      "A policy you pinned earlier still helps while the way you first authenticated it holds"
     )
   })
 
@@ -87,7 +89,7 @@ describe("trust-anchor wording", () => {
 
   it("never says any channel outside the site suffices", () => {
     for (const text of all) {
-      expect(text).toBe(text.toLowerCase())
+      expect(text).toMatch(/^[A-Z]/u)
       expect(text).not.toMatch(/any other channel|will do|every email/)
     }
   })

@@ -1,7 +1,7 @@
 <!-- markdownlint-disable MD041 -->
 
 <div align="center">
-  <img src="./public/img/bd0a1c582aa64034a09953f1571e2782fdae0b481ffc42371b836b1fc92611e7f02ec73b31412729aae840b832052051b5db404ecf532a3a38219451eb273c34.webp" alt="fiona.sm" width="400" />
+  <img src="./public/img/a58146012fce189a4b29bc741e77291adc8d5c4730db80e2091790bfe88c38ab1ca1838c7554f3b4f3eeaabd990e07f2a8450f3133cc4f53f463f00fe4d47165.svg" alt="fiona.sm" width="160" />
 
   <h1>fiona.sm</h1>
 
@@ -12,7 +12,7 @@
 
 <!-- markdownlint-enable MD041 -->
 
-[![renew by 6 january 2027](https://img.shields.io/badge/renew%20by-6%20january%202027-000000)](https://fiona.sm/canary.asc)
+[![Renew by 6 January 2027](https://img.shields.io/badge/Renew%20by-6%20January%202027-12315E)](https://fiona.sm/canary.asc)
 
 ## Abstract
 
@@ -159,15 +159,15 @@ their text in this file.
 
 ### Shared libraries
 
-The site consumes published `@openbunny/theme` tokens, self-hosted fonts, and
-`@openbunny/react` components. `package.json` pins both packages; `bun.lock`
-pins their resolved files. Tailwind scans the component package through the
-`@source` entry in `app/globals.css`.
+The site defines its palette and type in `app/globals.css`
+([design system](AGENTS.md#3-design-system)) and consumes `@openbunny/react`
+components. Marcellus and Cormorant Garamond come from pinned `@fontsource`
+packages: `next/font/local` self-hosts their woff2 files for browsers, and the
+share cards read their woff files. Tailwind scans the component package
+through the `@source` entry in `app/globals.css`.
 
-Site adapters keep lowercase copy, dates, and clipboard actions local.
-Command blocks use the shared components with those adapters. The theme supplies
-woff fonts for social images and woff2 fonts for browsers. Artwork and print
-rules stay in the site.
+Site adapters keep copy, dates and clipboard labels local. The print rules
+stay in the site.
 
 ### Post-quantum trust policy
 

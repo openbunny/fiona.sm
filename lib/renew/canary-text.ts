@@ -7,7 +7,7 @@ import {
   unchangedClauses,
   unnamedCustodyClauses,
 } from "@/lib/canary/statement-scope"
-import { formatLongDate, formatLongDateTime } from "@/lib/iso-date"
+import { statementDate, statementDateTime } from "@/lib/iso-date"
 import type { ParsedPolicy } from "@/lib/pqc/policy"
 
 const moneroBlockHashPattern = /^[0-9a-f]{64}$/
@@ -107,8 +107,8 @@ export function buildCanaryPlaintext(input: CanaryPlaintextInput): string {
   const text = statementText({
     name: input.name,
     email: input.email,
-    asOf: formatLongDateTime(input.signedAt),
-    renewBy: formatLongDate(input.renewBy),
+    asOf: statementDateTime(input.signedAt),
+    renewBy: statementDate(input.renewBy),
     moneroBlockHeight: String(input.moneroBlockHeight),
     moneroBlockHash: input.moneroBlockHash,
     previousStatementHash: input.previousStatementHash,

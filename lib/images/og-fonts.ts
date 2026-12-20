@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises"
 import { fontFiles } from "@/lib/images/font-files"
 
 export const ogFontFamily = {
-  display: "Courier Prime",
-  mono: "JetBrains Mono",
+  display: "Marcellus",
+  text: "Cormorant Garamond",
 } as const
 
 type OgFont = {
@@ -24,21 +24,21 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
 }
 
 export async function loadOgFonts(): Promise<OgFont[]> {
-  const [courierPrime, jetbrainsMono] = await Promise.all([
-    readFile(fontFiles.courierPrime),
-    readFile(fontFiles.jetbrainsMono),
+  const [marcellus, cormorant] = await Promise.all([
+    readFile(fontFiles.marcellus),
+    readFile(fontFiles.cormorant),
   ])
 
   return [
     {
       name: ogFontFamily.display,
-      data: toArrayBuffer(courierPrime),
+      data: toArrayBuffer(marcellus),
       weight: 400,
       style: "normal",
     },
     {
-      name: ogFontFamily.mono,
-      data: toArrayBuffer(jetbrainsMono),
+      name: ogFontFamily.text,
+      data: toArrayBuffer(cormorant),
       weight: 400,
       style: "normal",
     },

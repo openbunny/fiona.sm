@@ -30,7 +30,7 @@ import {
 } from "@/lib/renew/gpg-card"
 import {
   addIsoDays,
-  formatLongDateTime,
+  statementDateTime,
   MS_PER_DAY,
   nowIsoUtc,
 } from "@/lib/iso-date"
@@ -432,8 +432,8 @@ Enter the reviewed SHA-256 to request this signature: `
     await signAndVerify(statement.plaintext, "public/canary.asc")
   const recordedSignedAt = statementVerification.signatureCreatedAt
   if (
-    formatLongDateTime(recordedSignedAt) !==
-    formatLongDateTime(statement.signedAt)
+    statementDateTime(recordedSignedAt) !==
+    statementDateTime(statement.signedAt)
   ) {
     throw new Error(
       [

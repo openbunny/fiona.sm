@@ -54,14 +54,14 @@ describe("PostRelations", () => {
 
   it("states follows and supersedes, each pinned to its archive", () => {
     const nav = render(later, source).querySelector(
-      'nav[aria-label="related posts"]'
+      'nav[aria-label="Related posts"]'
     )
 
     expect(nav?.textContent).toContain(
-      `follows earlier title at sha-256 ${sha256}`
+      `Follows earlier title at SHA-256 ${sha256}`
     )
     expect(nav?.textContent).toContain(
-      `supersedes other title at sha-256 ${otherSha}`
+      `Supersedes other title at SHA-256 ${otherSha}`
     )
     expect(nav?.querySelector("a[href='/blog/earlier']")).not.toBeNull()
     expect(
@@ -71,11 +71,11 @@ describe("PostRelations", () => {
 
   it("states an inbound follow-up on the earlier post", () => {
     const nav = render(earlier, source).querySelector(
-      'nav[aria-label="related posts"]'
+      'nav[aria-label="Related posts"]'
     )
 
     expect(nav?.textContent).toContain(
-      `later title follows this post at sha-256 ${sha256}`
+      `later title follows this post at SHA-256 ${sha256}`
     )
     expect(nav?.querySelector("a[href='/blog/later']")).not.toBeNull()
     expect(

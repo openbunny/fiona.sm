@@ -42,7 +42,7 @@ describe("homeJsonLd", () => {
     expect(graph.map((node) => node["@type"])).toEqual(["WebSite", "Person"])
     expect(graph[0]).toMatchObject({
       url: "https://fiona.sm/",
-      name: "fiona",
+      name: "Fiona",
       alternateName: ["fiona.sm"],
       inLanguage: "en",
       publisher: { "@id": personId },
@@ -50,7 +50,7 @@ describe("homeJsonLd", () => {
     expect(graph[1]).toEqual({
       "@type": "Person",
       "@id": "https://fiona.sm/#person",
-      name: "fiona",
+      name: "Fiona",
       url: "https://fiona.sm/cv",
       email: `mailto:${canary.email}`,
       sameAs: personSameAs,
@@ -61,10 +61,10 @@ describe("homeJsonLd", () => {
 describe("profilePageJsonLd", () => {
   it("makes the person the page's main entity, adding what the cv states", () => {
     const data = profilePageJsonLd({
-      name: "principal software engineer cv",
-      description: "a cv.",
-      jobTitle: "principal software engineer",
-      knowsAbout: ["go"],
+      name: "Principal Software Engineer CV",
+      description: "A CV.",
+      jobTitle: "Principal Software Engineer",
+      knowsAbout: ["Go"],
     })
 
     expect(data).toMatchObject({
@@ -73,9 +73,9 @@ describe("profilePageJsonLd", () => {
       mainEntity: {
         "@type": "Person",
         "@id": personId,
-        name: "fiona",
-        jobTitle: "principal software engineer",
-        knowsAbout: ["go"],
+        name: "Fiona",
+        jobTitle: "Principal Software Engineer",
+        knowsAbout: ["Go"],
       },
     })
   })
@@ -123,7 +123,7 @@ describe("blogPostingJsonLd", () => {
       author: {
         "@type": "Person",
         "@id": personId,
-        name: "fiona",
+        name: "Fiona",
         url: "https://fiona.sm/cv",
       },
       image: "https://fiona.sm/blog/edited/opengraph-image/abc",
@@ -164,7 +164,7 @@ describe("breadcrumbJsonLd", () => {
         {
           "@type": "ListItem",
           position: 1,
-          name: "~/fiona.sm",
+          name: "fiona.sm",
           item: "https://fiona.sm/",
         },
         {
@@ -182,7 +182,7 @@ describe("breadcrumbJsonLd", () => {
     const data = breadcrumbJsonLd("/blog/page/2")
     const items = data?.["itemListElement"] as readonly { name: string }[]
 
-    expect(items.map((item) => item.name)).toEqual(["~/fiona.sm", "blog", "p2"])
+    expect(items.map((item) => item.name)).toEqual(["fiona.sm", "blog", "p2"])
   })
 })
 

@@ -1,15 +1,13 @@
-import { ChevronIcon, PageShell, PlateHeader } from "@openbunny/react"
+import { ChevronIcon } from "@openbunny/react"
 import type { ReactElement } from "react"
 
 import Link from "next/link"
 
-import { proseClass } from "@/components/prose"
-import { SiteBar } from "@/components/site-bar"
-import { SiteFooter } from "@/components/site-footer"
+import { PageHead } from "@/components/page-head"
+import { columnClass, proseClass } from "@/components/prose"
+import { SiteFrame } from "@/components/site-frame"
 import { formatLongDate } from "@/lib/iso-date"
 import { blogPageHref, type BlogPost } from "@/lib/blog/posts"
-import { BLOG_PLATE } from "@/lib/images/plates"
-import { linkLabel } from "@/lib/site/navigation"
 
 export function BlogIndex({
   page,
@@ -25,67 +23,65 @@ export function BlogIndex({
   const hasNext = page < pageCount
 
   return (
-    <PageShell>
-      <SiteBar route={blogPageHref(page)} />
-      <PlateHeader asset={BLOG_PLATE} plateClassName="w-[250px]" />
-      <main id="main" className="mt-8 flex flex-col gap-8">
-        <h1 className="font-display text-[1.4rem] leading-none">blog</h1>
+    <SiteFrame route={blogPageHref(page)}>
+      <PageHead
+        eyebrow={
+          hasPager ? `Page ${String(page)} of ${String(pageCount)}` : "Posts"
+        }
+        title="Blog"
+      />
+      <div
+        className={`${columnClass} flex flex-col gap-10 px-6 pb-[8vh] sm:px-8`}
+      >
         {posts.length === 0 ? (
-          <p className={proseClass}>nothing published yet.</p>
+          <p className={proseClass}>Nothing published yet.</p>
         ) : (
-          <ul className="flex flex-col gap-4">
+          <ul className="divide-y divide-line border-y border-line">
             {posts.map((post) => (
-              <li key={post.slug} className="flex flex-col gap-1">
-                <Link
-                  href={post.href}
-                  className="link font-display text-[0.98rem]"
-                >
-                  {linkLabel(`/${post.slug}`)}
-                </Link>
-                <time
-                  dateTime={post.date}
-                  className="font-mono text-[0.75rem] text-muted"
-                >
+              <li key={post.slug} className="flex flex-col gap-2 py-6">
+                <time dateTime={post.date} className="label">
                   {formatLongDate(post.date)}
                 </time>
+                <Link
+                  href={post.href}
+                  className="link text-[1.1875rem] leading-[1.5] sm:text-[1.3125rem]"
+                >
+                  {post.title}
+                </Link>
               </li>
             ))}
           </ul>
         )}
         {hasPager ? (
           <nav
-            aria-label="blog pagination"
-            className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 font-mono text-[0.72rem] text-muted"
+            aria-label="Blog pagination"
+            className="flex justify-between gap-6"
           >
-            <p>
-              page {page}/{pageCount}
-            </p>
-            <p className="flex gap-4">
-              {hasPrevious ? (
-                <Link
-                  href={blogPageHref(page - 1)}
-                  aria-label={`previous page ${page - 1}`}
-                  className="inline-flex items-center gap-1 hover:text-ink"
-                >
-                  <ChevronIcon direction="left" />
-                  {`p${page - 1}`}
-                </Link>
-              ) : null}
-              {hasNext ? (
-                <Link
-                  href={blogPageHref(page + 1)}
-                  aria-label={`next page ${page + 1}`}
-                  className="inline-flex items-center gap-1 hover:text-ink"
-                >
-                  {`p${page + 1}`}
-                  <ChevronIcon direction="right" />
-                </Link>
-              ) : null}
-            </p>
+            {hasPrevious ? (
+              <Link
+                href={blogPageHref(page - 1)}
+                aria-label={`Previous page, ${String(page - 1)}`}
+                className="action inline-flex items-center gap-2"
+              >
+                <ChevronIcon direction="left" />
+                Newer
+              </Link>
+            ) : (
+              <span />
+            )}
+            {hasNext ? (
+              <Link
+                href={blogPageHref(page + 1)}
+                aria-label={`Next page, ${String(page + 1)}`}
+                className="action inline-flex items-center gap-2"
+              >
+                Older
+                <ChevronIcon direction="right" />
+              </Link>
+            ) : null}
           </nav>
         ) : null}
-      </main>
-      <SiteFooter />
-    </PageShell>
+      </div>
+    </SiteFrame>
   )
 }

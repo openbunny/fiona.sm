@@ -27,27 +27,27 @@ function terms(container: HTMLElement, index: number): string[] {
 describe("TrustSummary", () => {
   it("separates the five claims a reader might conflate", () => {
     expect(terms(renderSummary(), 0)).toEqual([
-      "published requirements",
-      "cryptographic verification",
-      "date currentness",
-      "observation history",
-      "signed scope",
+      "Published requirements",
+      "Cryptographic verification",
+      "Date currentness",
+      "Observation history",
+      "Signed scope",
     ])
   })
 
   it("names website signing, email encryption, tls and ssh as separate systems", () => {
     expect(terms(renderSummary(), 1)).toEqual([
-      "website signing",
-      "email encryption",
-      "tls",
-      "ssh",
+      "Website signing",
+      "Email encryption",
+      "TLS",
+      "SSH",
     ])
   })
 
   it("lists the signed files and the signed policy from the policy, not from a copy", () => {
     const container = renderSummary()
     const signedScope = [...container.querySelectorAll("dl div")].find(
-      (row) => row.querySelector("dt")?.textContent === "signed scope"
+      (row) => row.querySelector("dt")?.textContent === "Signed scope"
     )
     expect(
       [...(signedScope?.querySelectorAll("code") ?? [])].map(
@@ -62,21 +62,21 @@ describe("TrustSummary", () => {
   it("points to the signed renew-by date and states the acceptance rule without claiming a result", () => {
     const text = renderSummary().textContent
     expect(text).toContain(
-      "the signed renew-by date is the one in canary.asc.signed.txt"
+      "The signed renew-by date is the one in canary.asc.signed.txt"
     )
     expect(text).toContain("which no signature covers")
-    expect(text).toContain("without javascript the comparison does not run")
-    expect(text).toContain("this page runs no verifier")
+    expect(text).toContain("without JavaScript the comparison does not run")
+    expect(text).toContain("This page runs no verifier")
     expect(text).toContain("does not authenticate the copy you receive")
-    expect(text).not.toMatch(/\bsecure\b|\bis current\b|\bverified\b/)
+    expect(text).not.toMatch(/\bsecure\b|\bis current\b|\bverified\b/i)
   })
 
   it("keeps assessed changes apart from the deployed policy", () => {
     const container = renderSummary()
     const note = container.querySelector('[data-deployment="not-deployed"]')
-    expect(note?.textContent).toContain("assessed, not deployed")
+    expect(note?.textContent).toContain("Assessed, not deployed")
     expect(note?.textContent).toContain(
-      "the policy above still names eddsalegacy (ed25519)"
+      "The policy above still names EdDSALegacy (Ed25519)"
     )
     expect(note?.closest("dl")).toBeNull()
   })
@@ -100,7 +100,7 @@ describe("TrustSummary", () => {
 
   it("puts no accent on any element", () => {
     expect(
-      renderSummary().querySelectorAll(".bg-sprout, .text-sprout")
+      renderSummary().querySelectorAll(".bg-accent, .text-accent")
     ).toHaveLength(0)
   })
 })

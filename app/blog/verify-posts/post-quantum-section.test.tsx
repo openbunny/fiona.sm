@@ -57,7 +57,7 @@ describe("PostQuantumSection", () => {
       )
       expect(labels).toEqual(
         expect.arrayContaining(
-          steps.map((step) => `copy command: ${step.command}`)
+          steps.map((step) => `Copy command: ${step.command}`)
         )
       )
       expect(
@@ -71,12 +71,13 @@ describe("PostQuantumSection", () => {
     }
   )
 
-  it("keeps its prose lowercase apart from quoted tool output", async () => {
+  it("writes algorithm and digest names in their established case", async () => {
     await render(loadAnchor().policy)
 
     for (const paragraph of document.querySelectorAll("p")) {
-      const text = (paragraph.textContent ?? "").replaceAll(": OK.", "")
-      expect(text).toBe(text.toLowerCase())
+      expect(paragraph.textContent ?? "").not.toMatch(
+        /\b(?:sha-256|ed25519|ml-dsa|slh-dsa|openpgp)\b/u
+      )
     }
   })
 })

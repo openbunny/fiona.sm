@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test"
 
 import { canary } from "@/lib/canary/canary"
 import { iconUrls } from "@/lib/images/icon-urls"
-import * as allPlates from "@/lib/images/plates"
 import { wkdKeyHref, wkdPolicyHref } from "@/lib/publish/wkd"
 
 test("exposes robots, key, and security files, and the recruitment sitemap", async ({
@@ -83,28 +82,6 @@ test("serves favicon, apple, manifest, and safari mask icons", async ({
   expect(await manifest.text()).toContain("maskable")
 })
 
-test("serves every masthead plate's animation and static png", async ({
-  request,
-}) => {
-  const plates = Object.values(allPlates).flatMap((plate) => [
-    plate.animatedSrc,
-    plate.staticSrc,
-  ])
-
-  expect(
-    plates.length,
-    "no plate was discovered, so this test would pass having checked nothing"
-  ).toBeGreaterThanOrEqual(16)
-
-  for (const name of plates) {
-    const response = await request.get(name)
-    expect(response.ok(), `${name} did not respond ok`).toBe(true)
-    expect(response.headers()["cache-control"]).toBe(
-      "public, max-age=31536000, immutable"
-    )
-  }
-})
-
 test("never caches a missing /img path as immutable", async ({ request }) => {
   const response = await request.get(`/img/${"0".repeat(128)}.png`)
   expect(response.status()).toBe(404)
@@ -137,29 +114,17 @@ test("serves the web key directory for fiona's contact address", async ({
   expect(await policy.text()).toContain("fiona.sm")
 })
 
-for (const [motion, expected] of [
-  ["no-preference", allPlates.HOME_PLATE.animatedSrc],
-  ["reduce", allPlates.HOME_PLATE.staticSrc],
+for (const [motion, animation] of [
+  ["no-preference", "fig-draw"],
+  ["reduce", "none"],
 ] as const) {
-  test(`shows and fetches only the ${motion === "reduce" ? "still" : "animated"} home plate when motion is ${motion}`, async ({
+  test(`draws the home seascape's waves only when motion is ${motion}`, async ({
     page,
   }) => {
-    const plateFiles: readonly string[] = [
-      allPlates.HOME_PLATE.animatedSrc,
-      allPlates.HOME_PLATE.staticSrc,
-    ]
-    const fetched: string[] = []
-    page.on("request", (request) => {
-      const { pathname } = new URL(request.url())
-      if (plateFiles.includes(pathname)) fetched.push(pathname)
-    })
     await page.emulateMedia({ reducedMotion: motion })
     await page.goto("/")
 
-    const plate = page.locator("picture > img").first()
-    await expect
-      .poll(() => plate.evaluate((image: HTMLImageElement) => image.currentSrc))
-      .toContain(expected)
-    expect(fetched).toEqual([expected])
+    const wave = page.locator("header svg path.fig-draw").first()
+    await expect(wave).toHaveCSS("animation-name", animation)
   })
 }

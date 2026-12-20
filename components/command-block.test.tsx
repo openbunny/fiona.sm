@@ -30,10 +30,10 @@ describe("CommandBlock", () => {
   it("names every copy control after the command it copies", () => {
     render(<CommandBlock id="verify" number="4" title="Verify" steps={steps} />)
     expect(
-      screen.getByRole("button", { name: "copy command: one --a" })
+      screen.getByRole("button", { name: "Copy command: one --a" })
     ).toBeTruthy()
     expect(
-      screen.getByRole("button", { name: "copy command: two 'b c'" })
+      screen.getByRole("button", { name: "Copy command: two 'b c'" })
     ).toBeTruthy()
   })
 
@@ -48,8 +48,8 @@ describe("CommandBlock", () => {
       />
     )
     expect(
-      screen.getByRole("button", { name: "copy all Verify commands" })
-    ).toHaveTextContent("copy all")
+      screen.getByRole("button", { name: "Copy all Verify commands" })
+    ).toHaveTextContent("Copy all")
   })
 
   it("chains the copied commands so a failed step stops the ones after it", async () => {
@@ -69,7 +69,7 @@ describe("CommandBlock", () => {
     )
 
     fireEvent.click(
-      screen.getByRole("button", { name: "copy all Verify commands" })
+      screen.getByRole("button", { name: "Copy all Verify commands" })
     )
 
     await waitFor(() => {
@@ -137,10 +137,10 @@ describe("CommandBlock", () => {
         number="4"
         title="Verify"
         steps={steps}
-        note="compare the fingerprint elsewhere."
+        note="Compare the fingerprint elsewhere."
       />
     )
-    expect(screen.getByText("compare the fingerprint elsewhere.")).toBeTruthy()
+    expect(screen.getByText("Compare the fingerprint elsewhere.")).toBeTruthy()
   })
 
   it("renders nothing beyond the step sentences without a note", () => {

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest"
 
 import { icoPath, ink, paper } from "@/lib/images/icon-files"
 import { iconUrls } from "@/lib/images/icon-urls"
+import { site } from "@/lib/site/site"
 
 async function firstPixel(
   bytes: Uint8Array
@@ -76,16 +77,16 @@ describe("committed icons", () => {
     }
   })
 
-  it("stores the bunny ears, not a live font, in the svg favicon", () => {
+  it("stores the sun-waves mark, not a live font, in the svg favicon", () => {
     const svg = readFileSync(`public${iconUrls.svg}`, "utf8")
+    expect(svg).toContain("<circle ")
     expect(svg).toContain("<path ")
     expect(svg).not.toContain("font-family")
     expect(svg).not.toContain("<text")
     expect(svg).toContain("<rect")
     expect(svg).toContain(`fill="${paper}"`)
-    expect(svg).toContain("#d299ab")
-    expect(svg).toContain("#f9b7cf")
-    expect(svg).toContain("#fbf1f5")
+    expect(svg).toContain(`stroke="${ink}"`)
+    expect(svg).toContain(`<title id="t">${site.name}</title>`)
   })
 
   it("stores apple and manifest pngs at the required sizes", async () => {
@@ -103,14 +104,14 @@ describe("committed icons", () => {
     expect(png512.width).toBe(512)
   })
 
-  it("keeps rounded-corner pngs transparent at the corner and opaque paper in the field", async () => {
+  it("keeps square-cornered pngs opaque paper from the corner to the field", async () => {
     for (const path of [
       `public${iconUrls.apple}`,
       `public${iconUrls.png192}`,
       `public${iconUrls.png512}`,
     ]) {
       const bytes = readFileSync(path)
-      expect(await firstPixel(bytes)).toEqual({ r: 0, g: 0, b: 0, a: 0 })
+      expect(await firstPixel(bytes)).toEqual(paperRgb)
       expect(await pixelAt(bytes, 0, 0)).toEqual(paperRgb)
     }
   })
@@ -130,6 +131,7 @@ describe("committed icons", () => {
     const safari = readFileSync(`public${iconUrls.safari}`, "utf8")
     expect(safari).toContain("<path ")
     expect(safari).not.toContain("<rect")
-    expect(safari).toContain(ink)
+    expect(safari).toContain('stroke="#000"')
+    expect(safari).not.toContain(paper)
   })
 })

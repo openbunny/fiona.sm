@@ -1,21 +1,20 @@
 import type { ReactElement, ReactNode } from "react"
 
 import { CiteBlock } from "@/components/blog/cite-block"
-import { PostPlate } from "@/components/blog/post-plate"
 import { PostRelations } from "@/components/blog/post-relations"
 import { PostVerifyNote } from "@/components/blog/post-verify-note"
 import {
   Cite,
   CiteGroup,
-  PageShell,
   References,
   type BackLinkLabel,
   type CitationRegistry,
   type Reference,
 } from "@openbunny/react"
 import { JsonLd } from "@/components/json-ld"
-import { SiteBar } from "@/components/site-bar"
-import { SiteFooter } from "@/components/site-footer"
+import { BandSection } from "@/components/band-section"
+import { PageHead } from "@/components/page-head"
+import { SiteFrame } from "@/components/site-frame"
 import {
   createCitationCollector,
   type CitationMark,
@@ -40,7 +39,7 @@ import {
 } from "@/lib/manifest/manifest-lookup"
 import { manifestSignedAt } from "@/lib/manifest/manifest-signed-at"
 import { blogPostingJsonLd } from "@/lib/site/structured-data"
-import { proseClass } from "@/components/prose"
+import { columnClass, proseClass } from "@/components/prose"
 
 export type CiteMark = (id: string, ...group: string[]) => ReactElement
 
@@ -101,8 +100,8 @@ function assertCitationGraph(
 
 const backLinkLabel: BackLinkLabel = (number, occurrence, occurrences) =>
   occurrences > 1
-    ? `back to citation ${String(number)}, occurrence ${String(occurrence)} of ${String(occurrences)}`
-    : `back to citation ${String(number)}`
+    ? `Back to citation ${String(number)}, occurrence ${String(occurrence)} of ${String(occurrences)}`
+    : `Back to citation ${String(number)}`
 
 export function Paragraph({
   children,
@@ -128,7 +127,7 @@ export function ArticleSection({
     <section aria-labelledby={heading.id} className="flex flex-col gap-5">
       <h2
         id={heading.id}
-        className="mt-6 scroll-mt-6 font-display text-[1.05rem] leading-snug text-ink-deep"
+        className="mt-8 scroll-mt-6 font-sc text-[0.8125rem] leading-[1.7] text-ink-deep"
       >
         {heading.title}
       </h2>
@@ -146,8 +145,8 @@ export function Derivation({
 }): ReactElement {
   return (
     <details className="border-l border-line pl-4">
-      <summary className="cursor-pointer py-1 font-display text-[0.85rem] leading-[1.6] text-ink-deep">
-        derivation: {question}
+      <summary className="cursor-pointer py-1 text-[1rem] leading-[1.6] text-ink-deep italic">
+        Derivation: {question}
       </summary>
       <div className="mt-3 flex flex-col gap-5">{children}</div>
     </details>
@@ -160,9 +159,9 @@ function ReadingGuide({
   readonly headings: readonly ArticleHeading[]
 }): ReactElement {
   return (
-    <nav aria-label="contents" className="mt-8">
-      <p className="font-sc text-[0.75rem] text-muted">contents</p>
-      <ol className="mt-2 flex flex-col font-display text-[0.85rem] leading-[1.6]">
+    <nav aria-label="Contents" className="border-y border-line py-6">
+      <p className="label">Contents</p>
+      <ol className="mt-4 flex flex-col text-[1rem] leading-[1.6]">
         {headings.map((heading) => (
           <li key={heading.id}>
             <a href={`#${heading.id}`} className="link inline-block py-0.5">
@@ -214,38 +213,29 @@ export async function PostArticle({
   const sha256 = manifestEntryForSlug(slug, readManifestLookup())?.sha256
 
   return (
-    <PageShell>
+    <SiteFrame route={post.href}>
       <JsonLd data={blogPostingJsonLd({ post, imageUrl, sha256 })} />
-      <SiteBar route={post.href} />
-      <main id="main" className="mt-8">
-        <div>
-          <h1 className="font-display text-[1.4rem] leading-none">
-            {post.title}
-          </h1>
-          <time
-            dateTime={post.date}
-            className="mt-3 block font-mono text-[0.75rem] text-muted"
-          >
-            {formatLongDate(post.date)}
-          </time>
-        </div>
-        <PostPlate artwork={post.artwork} />
+      <PageHead
+        eyebrow={<time dateTime={post.date}>{formatLongDate(post.date)}</time>}
+        title={post.title}
+      />
+      <div
+        className={`${columnClass} flex flex-col gap-8 px-6 pb-[7vh] sm:px-8`}
+      >
         {contents === undefined ? null : <ReadingGuide headings={contents} />}
-        <article className="mt-8 flex flex-col gap-5">{article}</article>
+        <article className="flex flex-col gap-5">{article}</article>
         <PostRelations post={post} />
         <PostVerifyNote slug={slug} />
-        <h2
-          id="references"
-          className="mt-14 border-t border-line pt-6 font-display text-[1.05rem] leading-none"
-        >
-          references
-        </h2>
+      </div>
+      <BandSection id="references" heading="References">
         <References
           items={numberedItems}
           registry={bibliographyRegistry(cited)}
-          sourceLabel="source"
+          sourceLabel="Source"
           backLinkLabel={backLinkLabel}
         />
+      </BandSection>
+      <div className={`${columnClass} px-6 pb-[8vh] sm:px-8`}>
         <CiteBlock
           id="cite"
           citation={{
@@ -254,8 +244,7 @@ export async function PostArticle({
             manifestSignedOn: (await manifestSignedAt()).slice(0, 10),
           }}
         />
-      </main>
-      <SiteFooter />
-    </PageShell>
+      </div>
+    </SiteFrame>
   )
 }

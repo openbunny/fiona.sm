@@ -14,7 +14,7 @@ import {
   releaseAdmits,
 } from "@/lib/canary/renewal-reminder"
 import { errorMessage } from "@/lib/error-message"
-import { formatLongDate, formatLongDateTime } from "@/lib/iso-date"
+import { statementDate, statementDateTime } from "@/lib/iso-date"
 import {
   algorithmFromPublicKey,
   asClearsignedBody,
@@ -280,7 +280,7 @@ async function statementPrevious(
   assertAsOfOnce(
     fail,
     cleartext,
-    `as of ${formatLongDateTime(canary.signedAt)}:`,
+    `as of ${statementDateTime(canary.signedAt)}:`,
     "public/canary.asc"
   )
   assertRenewByOnce(fail, canary, cleartext, "public/canary.asc")
@@ -430,7 +430,7 @@ async function archivedChain(
       assertAsserts(
         fail,
         archived,
-        `as of ${formatLongDate(archive.signedOn)}`,
+        `as of ${statementDate(archive.signedOn)}`,
         archive.href
       )
     }

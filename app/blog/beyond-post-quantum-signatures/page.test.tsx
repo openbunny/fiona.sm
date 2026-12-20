@@ -43,7 +43,7 @@ describe("the december 2026 review post", () => {
       "cites post-quantum-migration",
       "cites what-a-key-transition-preserves",
     ])
-    expect(article).toContain("8 december 2026 at 19:52 utc")
+    expect(article).toContain("8 December 2026 at 19:52 UTC")
     expect(article).toContain("X25519MLKEM768")
   })
 

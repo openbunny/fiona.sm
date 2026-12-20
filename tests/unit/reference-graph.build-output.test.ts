@@ -33,7 +33,7 @@ describe("exported citation graph", () => {
     ({ slug }) => {
       const document = exportedPost(slug)
       const article = document.querySelector("article")
-      const bibliography = document.querySelector("#references + ol")
+      const bibliography = document.querySelector("section#references ol")
       if (article === null || bibliography === null) {
         throw new Error(`${slug} has no article or no reference list`)
       }
@@ -79,8 +79,8 @@ describe("exported citation graph", () => {
           const label = link.querySelector(".sr-only")?.textContent ?? ""
           expect(label).toBe(
             backLinks.length > 1
-              ? `back to citation ${String(entryIds.indexOf(id) + 1)}, occurrence ${String(index + 1)} of ${String(backLinks.length)}`
-              : `back to citation ${String(entryIds.indexOf(id) + 1)}`
+              ? `Back to citation ${String(entryIds.indexOf(id) + 1)}, occurrence ${String(index + 1)} of ${String(backLinks.length)}`
+              : `Back to citation ${String(entryIds.indexOf(id) + 1)}`
           )
         })
       }

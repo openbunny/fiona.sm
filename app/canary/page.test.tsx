@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it } from "vitest"
 import Page, { metadata } from "@/app/canary/page"
 import { canary } from "@/lib/canary/canary"
 import { site } from "@/lib/site/site"
-import { BLOG_PLATE, CANARY_PLATE, HOME_PLATE } from "@/lib/images/plates"
 import { renderHtml } from "@/tests/support/render-html"
 
 afterEach(() => {
@@ -30,26 +29,12 @@ async function renderPage(): Promise<void> {
 }
 
 describe("Page (minimal)", () => {
-  it("carries the canary plate masthead, not the home or blog one", async () => {
-    await renderPage()
-
-    expect(
-      document.querySelector(`img[src="${CANARY_PLATE.animatedSrc}"]`)
-    ).not.toBeNull()
-    expect(
-      document.querySelector(`img[src="${HOME_PLATE.animatedSrc}"]`)
-    ).toBeNull()
-    expect(
-      document.querySelector(`img[src="${BLOG_PLATE.animatedSrc}"]`)
-    ).toBeNull()
-  })
-
   it("gives the fingerprint a heading that only assistive technology reads", async () => {
     await renderPage()
 
     const fingerprint = screen.getByRole("heading", {
       level: 2,
-      name: "key fingerprints",
+      name: "Key fingerprints",
     })
 
     expect(fingerprint.className).toMatch(/\bsr-only\b/)
@@ -66,19 +51,19 @@ describe("Page (minimal)", () => {
       )
 
     expect(outline.slice(0, 6)).toEqual([
-      "h1 key canary",
-      "h2 canary status",
-      "h2 key fingerprints",
-      "h2 about this canary",
-      "h2 statement",
-      "h2 classical public key",
+      "h1 Key canary",
+      "h2 Canary status",
+      "h2 Key fingerprints",
+      "h2 About this canary",
+      "h2 Statement",
+      "h2 Classical public key",
     ])
   })
 
   it("heads a section with each of the two hidden headings", async () => {
     await renderPage()
 
-    for (const name of ["key fingerprints", "about this canary"]) {
+    for (const name of ["Key fingerprints", "About this canary"]) {
       const heading = screen.getByRole("heading", { level: 2, name })
 
       expect(heading.className).toMatch(/\bsr-only\b/)
@@ -133,7 +118,7 @@ describe("canary metadata", () => {
     expect(metadata.openGraph).toMatchObject({
       type: "website",
       url: `${site.url}/canary`,
-      title: "canary",
+      title: "Canary",
     })
   })
 

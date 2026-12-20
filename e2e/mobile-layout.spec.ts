@@ -20,7 +20,7 @@ type Violations = {
   readonly borders: string[]
   readonly accent: string[]
   readonly targets: string[]
-  readonly monoInText: string[]
+  readonly literalInText: string[]
 }
 
 function measure(): Violations {
@@ -36,12 +36,7 @@ function measure(): Violations {
     return color
   }
   const line = resolve("var(--line)")
-  const displayExHeight = Number.parseFloat(
-    getComputedStyle(document.documentElement).getPropertyValue(
-      "--font-display-ex"
-    )
-  )
-  const sprout = resolve("var(--sprout)")
+  const accentColor = resolve("var(--accent)")
 
   const shown = (element: Element): boolean => {
     if (element.closest("details:not([open]) > :not(summary)")) return false
@@ -78,23 +73,19 @@ function measure(): Violations {
     }
   }
 
-  const monoInText: string[] = []
-  for (const element of document.body.querySelectorAll("*")) {
+  const literalInText: string[] = []
+  for (const element of document.body.querySelectorAll("code, kbd, samp")) {
     const parent = element.parentElement
     if (parent === null || !shown(element)) continue
     const style = getComputedStyle(element)
     const outer = getComputedStyle(parent)
+    if (style.display !== "inline" || parent.closest("pre") !== null) continue
     if (
-      style.display !== "inline" ||
-      !style.fontFamily.includes("JetBrains Mono") ||
-      !outer.fontFamily.includes("Courier Prime")
+      style.fontSize !== outer.fontSize ||
+      style.fontFamily !== outer.fontFamily
     ) {
-      continue
-    }
-    const adjust = Number.parseFloat(style.fontSizeAdjust)
-    if (style.fontSize !== outer.fontSize || adjust !== displayExHeight) {
-      monoInText.push(
-        `${style.fontSize} adjusted ${style.fontSizeAdjust} in ${outer.fontSize} ${label(element)}`
+      literalInText.push(
+        `${style.fontSize} ${style.fontFamily} in ${outer.fontSize} ${outer.fontFamily} ${label(element)}`
       )
     }
   }
@@ -125,11 +116,11 @@ function measure(): Violations {
       }
     }
     const usesAccent =
-      style.color === sprout ||
-      style.backgroundColor === sprout ||
+      style.color === accentColor ||
+      style.backgroundColor === accentColor ||
       (["Top", "Right", "Bottom", "Left"] as const).some(
         (side) =>
-          style[`border${side}Color`] === sprout &&
+          style[`border${side}Color`] === accentColor &&
           Number.parseFloat(style[`border${side}Width`]) > 0
       )
     if (usesAccent && element.closest("[data-state]") === null) {
@@ -195,7 +186,7 @@ function measure(): Violations {
     borders,
     accent,
     targets: small,
-    monoInText,
+    literalInText,
   }
 }
 
@@ -225,8 +216,8 @@ for (const route of routes) {
       .toEqual([])
     expect
       .soft(
-        found.monoInText,
-        "inline mono text not at its sentence's size and x-height"
+        found.literalInText,
+        "an inline literal off its sentence's size or face"
       )
       .toEqual([])
   })

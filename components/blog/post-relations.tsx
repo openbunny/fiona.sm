@@ -43,15 +43,19 @@ function RelationLine({
     <p>
       {inbound ? (
         <>
-          {subject} {verb} this post at sha-256 {digest}.
+          {subject} {verb} this post at SHA-256 {digest}.
         </>
       ) : (
         <>
-          {verb} {subject} at sha-256 {digest}.
+          {capitalized(verb)} {subject} at SHA-256 {digest}.
         </>
       )}
     </p>
   )
+}
+
+function capitalized(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 function targetOf(
@@ -81,8 +85,8 @@ export function PostRelations({
 
   return (
     <nav
-      aria-label="related posts"
-      className="mt-8 font-display text-[0.85rem] leading-[1.6]"
+      aria-label="Related posts"
+      className="text-[1rem] leading-[1.7] text-ink-mid"
     >
       <div className="flex flex-col">
         {outbound.map((relation) => {

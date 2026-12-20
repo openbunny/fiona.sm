@@ -52,7 +52,7 @@ describe("postQuantumSigners", () => {
     expect(postQuantumSigners(dual, "/posts.asc")).toEqual([
       {
         role: "composite",
-        algorithm: "ml-dsa-87+ed448",
+        algorithm: "ML-DSA-87+Ed448",
         fingerprint: "b".repeat(64),
         certificate: `/crypto/keys/${"b".repeat(64)}/${"1".repeat(64)}.asc`,
         certificateSha256: "1".repeat(64),
@@ -60,7 +60,7 @@ describe("postQuantumSigners", () => {
       },
       {
         role: "hash-based",
-        algorithm: "slh-dsa-shake-256s",
+        algorithm: "SLH-DSA-SHAKE-256s",
         fingerprint: "c".repeat(64),
         certificate: `/crypto/keys/${"c".repeat(64)}/${"2".repeat(64)}.asc`,
         certificateSha256: "2".repeat(64),

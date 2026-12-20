@@ -1,15 +1,3 @@
-import {
-  BEYOND_POST_QUANTUM_SIGNATURES_PLATE,
-  HOMEBREW_TAP_PLATE,
-  OPENBUNNY_BULK_RELEASE_PLATE,
-  type PlateAsset,
-  POST_QUANTUM_MIGRATION_PLATE,
-  POST_QUANTUM_SSH_PLATE,
-  TICKERBOX_CLI_PLATE,
-  TRANSITION_PLATE,
-  WORMS_WMD_PLATE,
-} from "../images/plates"
-
 export const articleRelationRoles = ["follows", "supersedes", "cites"] as const
 
 export type ArticleRelationRole = (typeof articleRelationRoles)[number]
@@ -27,19 +15,17 @@ export type BlogPost = {
   readonly date: string
   readonly updated?: string
   readonly href: string
-  readonly artwork?: PlateAsset
   readonly relations?: readonly ArticleRelation[]
 }
 
 const published = [
   {
     slug: "beyond-post-quantum-signatures",
-    title: "beyond post-quantum signatures",
+    title: "Beyond post-quantum signatures",
     description:
-      "what the december 2026 cryptography statements do and do not establish, a first measurement of this site's tls key exchange, what dual verification covers, and why a valid signature is not a current one.",
+      "What the December 2026 cryptography statements do and do not establish, a first measurement of this site's TLS key exchange, what dual verification covers, and why a valid signature is not a current one.",
     date: "2026-12-08",
     href: "/blog/beyond-post-quantum-signatures",
-    artwork: BEYOND_POST_QUANTUM_SIGNATURES_PLATE,
     relations: [
       {
         role: "follows",
@@ -63,12 +49,11 @@ const published = [
   },
   {
     slug: "post-quantum-ssh",
-    title: "post-quantum ssh, and three corrections",
+    title: "Post-quantum SSH, and three corrections",
     description:
-      "which ssh controls openssh 10.6 makes post-quantum, what github's key exchange leaves classical, why this site's openpgp signing policy stays as it is, and three corrections to the migration post.",
+      "Which SSH controls OpenSSH 10.6 makes post-quantum, what GitHub's key exchange leaves classical, why this site's OpenPGP signing policy stays as it is, and three corrections to the migration post.",
     date: "2026-12-06",
     href: "/blog/post-quantum-ssh",
-    artwork: POST_QUANTUM_SSH_PLATE,
     relations: [
       {
         role: "follows",
@@ -86,12 +71,11 @@ const published = [
   },
   {
     slug: "what-a-key-transition-preserves",
-    title: "what a key transition preserves",
+    title: "What a key transition preserves",
     description:
-      "which bytes a successor key must authenticate, what a spare can recover, and why the mail key and the browser certificate need separate decisions.",
+      "Which bytes a successor key must authenticate, what a spare can recover, and why the mail key and the browser certificate need separate decisions.",
     date: "2026-12-05",
     href: "/blog/what-a-key-transition-preserves",
-    artwork: TRANSITION_PLATE,
     relations: [
       {
         role: "follows",
@@ -103,47 +87,42 @@ const published = [
   },
   {
     slug: "post-quantum-migration",
-    title: "moving fiona.sm toward post-quantum security",
+    title: "Moving fiona.sm toward post-quantum security",
     description:
-      "how fiona.sm's canary, post manifest and security.txt gained ml-dsa-87+ed448 and slh-dsa-shake-256s signatures under an rfc 9980 trust policy, checked by two independent openpgp implementations.",
+      "How fiona.sm's canary, post manifest and security.txt gained ML-DSA-87+Ed448 and SLH-DSA-SHAKE-256s signatures under an RFC 9980 trust policy, checked by two independent OpenPGP implementations.",
     date: "2026-12-05",
     href: "/blog/post-quantum-migration",
-    artwork: POST_QUANTUM_MIGRATION_PLATE,
   },
   {
     slug: "worms-wmd",
-    title: "playing worms on my macbook",
+    title: "Playing Worms on my MacBook",
     description:
-      "getting worms wmd past a black screen on macos 26 and later with a cli tool.",
+      "Getting Worms W.M.D past a black screen on macOS 26 and later with a CLI tool.",
     date: "2026-10-06",
     href: "/blog/worms-wmd",
-    artwork: WORMS_WMD_PLATE,
   },
   {
     slug: "openbunny-bulk-release",
-    title: "safari extensions, component libraries and this site's source",
+    title: "Safari extensions, component libraries and this site's source",
     description:
-      "seven repositories published under the openbunny organisation.",
+      "Seven repositories published under the openbunny organisation.",
     date: "2026-10-02",
     href: "/blog/openbunny-bulk-release",
-    artwork: OPENBUNNY_BULK_RELEASE_PLATE,
   },
   {
     slug: "homebrew-tap",
-    title: "custom homebrew tap",
-    description: "a curated homebrew tap for tools the default taps omit.",
+    title: "Custom Homebrew tap",
+    description: "A curated Homebrew tap for tools the default taps omit.",
     date: "2026-10-02",
     href: "/blog/homebrew-tap",
-    artwork: HOMEBREW_TAP_PLATE,
   },
   {
     slug: "tickerbox-cli",
     title: "tickerbox-cli",
     description:
-      "a go cli for linux and macos that drives a tickerbox display from the terminal, installed with homebrew.",
+      "A Go CLI for Linux and macOS that drives a tickerbox display from the terminal, installed with Homebrew.",
     date: "2026-10-01",
     href: "/blog/tickerbox-cli",
-    artwork: TICKERBOX_CLI_PLATE,
   },
 ] as const satisfies readonly BlogPost[]
 
@@ -160,7 +139,7 @@ export function postsLatestFirst(
 }
 
 export type BannerPost = {
-  readonly label: "latest post" | "second latest post"
+  readonly label: "Latest post" | "Second latest post"
   readonly post: BlogPost
 }
 
@@ -173,11 +152,11 @@ export function bannerPostFor(
     return undefined
   }
   if (latest.href !== route) {
-    return { label: "latest post", post: latest }
+    return { label: "Latest post", post: latest }
   }
   return secondLatest === undefined
     ? undefined
-    : { label: "second latest post", post: secondLatest }
+    : { label: "Second latest post", post: secondLatest }
 }
 
 export function postModifiedOn(post: BlogPost): string {
@@ -192,7 +171,7 @@ export function requirePostBySlug(slug: string): BlogPost {
   const found = postBySlug(slug)
   if (found === undefined) {
     throw new Error(
-      `lib/blog/posts.ts publishes no post with the slug "${slug}", so a route that names it has no date, artwork or citation to render. Add it to posts, or delete that route.`
+      `lib/blog/posts.ts publishes no post with the slug "${slug}", so a route that names it has no date or citation to render. Add it to posts, or delete that route.`
     )
   }
 
@@ -207,7 +186,7 @@ export function postBySlug(
 }
 
 export const blogDescription =
-  "fiona's notes on platform engineering, openpgp, post-quantum signatures and macos tooling, latest first."
+  "Fiona's notes on platform engineering, OpenPGP, post-quantum signatures and macOS tooling, latest first."
 
 export const BLOG_POSTS_PER_PAGE = 15
 

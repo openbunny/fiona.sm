@@ -8,6 +8,8 @@ import {
   isoDateMidnightUtc,
   nowIsoUtc,
   parseLongDate,
+  statementDate,
+  statementDateTime,
   toIsoInstant,
 } from "@/lib/iso-date"
 
@@ -17,7 +19,7 @@ afterEach(() => {
 
 describe("formatLongDate", () => {
   it("formats an ISO date in English, UTC", () => {
-    expect(formatLongDate("2026-08-25")).toBe("25 august 2026")
+    expect(formatLongDate("2026-08-25")).toBe("25 August 2026")
   })
 
   it("rejects a string that is not YYYY-MM-DD", () => {
@@ -107,16 +109,25 @@ describe("nowIsoUtc", () => {
   })
 })
 
+describe("statementDate and statementDateTime", () => {
+  it("spell dates as signed statements do, lowercased", () => {
+    expect(statementDate("2026-08-25")).toBe("25 august 2026")
+    expect(statementDateTime("2026-08-25T17:05:22Z")).toBe(
+      "25 august 2026 17:05 utc"
+    )
+  })
+})
+
 describe("formatLongDateTime", () => {
   it("formats an ISO instant in English, UTC, to the minute", () => {
     expect(formatLongDateTime("2026-08-25T17:05:22Z")).toBe(
-      "25 august 2026 17:05 utc"
+      "25 August 2026 17:05 UTC"
     )
   })
 
   it("keeps midnight in a 24-hour clock", () => {
     expect(formatLongDateTime("2026-01-01T00:00:00Z")).toBe(
-      "1 january 2026 00:00 utc"
+      "1 January 2026 00:00 UTC"
     )
   })
 
@@ -143,9 +154,9 @@ describe("formatLongDateTime", () => {
 })
 
 describe("parseLongDate", () => {
-  it("reads back what formatLongDate writes", () => {
-    expect(parseLongDate(formatLongDate("2026-11-23"))).toBe("2026-11-23")
-    expect(parseLongDate(formatLongDate("2026-12-02"))).toBe("2026-12-02")
+  it("reads back what statementDate writes", () => {
+    expect(parseLongDate(statementDate("2026-11-23"))).toBe("2026-11-23")
+    expect(parseLongDate(statementDate("2026-12-02"))).toBe("2026-12-02")
   })
 
   it.each([

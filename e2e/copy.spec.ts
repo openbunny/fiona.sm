@@ -33,12 +33,12 @@ function statementStatus(page: Page): Locator {
 }
 
 const failureCaption =
-  "copy statement failed. use the download link beside this button."
+  "Copy statement failed. Use the download link beside this button."
 
 const MINIMUM_COPY_CONTROLS = 6
 
 async function copyControlCountOf(page: Page): Promise<number> {
-  const count = await page.getByRole("button", { name: /^copy/ }).count()
+  const count = await page.getByRole("button", { name: /^Copy/ }).count()
   expect(
     count,
     "the canary page rendered too few copy controls to be the page under test"
@@ -49,11 +49,11 @@ async function copyControlCountOf(page: Page): Promise<number> {
 test("copies the signed statement", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"])
   await page.goto("/canary")
-  const button = page.getByRole("button", { name: "copy statement" })
+  const button = page.getByRole("button", { name: "Copy statement" })
   await button.click()
-  await expect(button).toHaveText("copied")
+  await expect(button).toHaveText("Copied")
   await expect(statementStatus(page)).toHaveText("")
-  await expect(button).toHaveText("copy")
+  await expect(button).toHaveText("Copy")
   const clip = await page.evaluate(() => navigator.clipboard.readText())
   const { cleartext } = await verifyClearsignedBlock(
     canary.signedStatement,
@@ -73,14 +73,14 @@ test("never renames the copy control, in any state", async ({
   await context.grantPermissions(["clipboard-read", "clipboard-write"])
   await page.goto("/canary")
 
-  const button = copyControlUnder(page, "statement")
+  const button = copyControlUnder(page, "Statement")
   const names: Array<string | null> = []
 
   names.push(await button.getAttribute("aria-label"))
   await button.click()
-  await expect(button).toHaveText("copied")
+  await expect(button).toHaveText("Copied")
   names.push(await button.getAttribute("aria-label"))
-  await expect(button).toHaveText("copy")
+  await expect(button).toHaveText("Copy")
   names.push(await button.getAttribute("aria-label"))
 
   await page.addInitScript(() => {
@@ -92,30 +92,30 @@ test("never renames the copy control, in any state", async ({
     })
   })
   await page.goto("/canary")
-  const denied = copyControlUnder(page, "statement")
+  const denied = copyControlUnder(page, "Statement")
   await denied.click()
   await expect(statementStatus(page)).toHaveText(failureCaption)
   names.push(await denied.getAttribute("aria-label"))
 
   expect(names).toEqual([
-    "copy statement",
-    "copy statement",
-    "copy statement",
-    "copy statement",
+    "Copy statement",
+    "Copy statement",
+    "Copy statement",
+    "Copy statement",
   ])
 })
 
 test("offers one copy field per verify command", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"])
   await page.goto("/canary")
-  const commands = commandsUnder(page, "verify")
+  const commands = commandsUnder(page, "Verify")
   await expect(commands).toHaveCount(6)
 
   const download =
     "curl -fsS --fail-early -O https://fiona.sm/fiona.asc -O https://fiona.sm/canary.asc"
   await commands
     .nth(1)
-    .getByRole("button", { name: `copy command: ${download}` })
+    .getByRole("button", { name: `Copy command: ${download}` })
     .click()
   const clip = await page.evaluate(() => navigator.clipboard.readText())
   expect(clip).toBe(download)
@@ -131,11 +131,11 @@ test("offers the proof-of-date request as one copyable command", async ({
 
   const request = firstProofOfDateCommand()
 
-  const commands = commandsUnder(page, "proof of date")
+  const commands = commandsUnder(page, "Proof of date")
   await expect(commands).toHaveCount(1)
 
   await commands
-    .getByRole("button", { name: `copy command: ${request}` })
+    .getByRole("button", { name: `Copy command: ${request}` })
     .click()
 
   const clip = await page.evaluate(() => navigator.clipboard.readText())
@@ -148,18 +148,18 @@ test("confirms the copy visibly, and silently", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"])
   await page.goto("/canary")
 
-  const button = page.getByRole("button", { name: "copy statement" })
-  await expect(button).toHaveText("copy")
+  const button = page.getByRole("button", { name: "Copy statement" })
+  await expect(button).toHaveText("Copy")
 
   await button.click()
-  await expect(button).toHaveText("copied")
-  await expect(button).toHaveAccessibleName("copy statement")
+  await expect(button).toHaveText("Copied")
+  await expect(button).toHaveAccessibleName("Copy statement")
   await expect(page.getByRole("status")).toHaveCount(
     await copyControlCountOf(page)
   )
   await expect(statementStatus(page)).toHaveText("")
 
-  await expect(button).toHaveText("copy")
+  await expect(button).toHaveText("Copy")
 })
 
 test("shows a useful fallback when clipboard access fails", async ({
@@ -183,10 +183,10 @@ test("shows a useful fallback when clipboard access fails", async ({
   await expect(statuses).toHaveCount(silence.length + 1)
   await expect(statuses).toHaveText(["", ...silence])
 
-  await page.getByRole("button", { name: "copy statement" }).click()
+  await page.getByRole("button", { name: "Copy statement" }).click()
 
-  await expect(page.getByRole("button", { name: "copy statement" })).toHaveText(
-    "copy"
+  await expect(page.getByRole("button", { name: "Copy statement" })).toHaveText(
+    "Copy"
   )
   await expect(statementStatus(page)).toBeVisible()
   await expect(statementStatus(page)).toHaveText(failureCaption)

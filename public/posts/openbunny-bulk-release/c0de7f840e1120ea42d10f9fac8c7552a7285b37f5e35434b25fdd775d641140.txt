@@ -1,0 +1,6 @@
+Today I released a couple of projects that I had been developing privately to the openbunny organisation [1].
+glyphmark [2] is the Apple native version of the commonly used Material Design icons [3] for Git frontends.
+scrollmark [4] lets you pick off where you left scrolling on someones Twitter page instead of having to scroll down all the way. It was only tested with the Control Panel for Twitter Safari extension [5].
+The other releases are merely for ease of development [6], centralized component and style libraries [7, 8] and the source code of this site [9].
+I want to thank my boyfriend John and my best friend Sasha for their exceptional continued support!
+-f

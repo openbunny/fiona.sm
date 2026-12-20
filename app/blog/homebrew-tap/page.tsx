@@ -24,15 +24,15 @@ const references: readonly Reference[] = [
     id: "vencord",
     authors: "Vencord",
     year: 2026,
-    title: "vencord installer",
+    title: "Vencord Installer",
     venue: "github.com/Vencord/Installer",
     url: "https://github.com/Vencord/Installer",
   },
   {
     id: "blacksmith",
-    authors: "blacksmith",
+    authors: "Blacksmith",
     year: 2026,
-    title: "blacksmith",
+    title: "Blacksmith",
     venue: "blacksmith.sh",
     url: "https://www.blacksmith.sh",
   },
@@ -46,25 +46,25 @@ const references: readonly Reference[] = [
   },
   {
     id: "buskill",
-    authors: "buskill",
+    authors: "BusKill",
     year: 2026,
-    title: "buskill",
+    title: "BusKill",
     venue: "buskill.in",
     url: "https://www.buskill.in",
   },
   {
     id: "kraken-desktop",
-    authors: "kraken",
+    authors: "Kraken",
     year: 2026,
-    title: "kraken desktop",
+    title: "Kraken Desktop",
     venue: "kraken.com/desktop",
     url: "https://www.kraken.com/desktop",
   },
   {
     id: "homebrew",
-    authors: "homebrew",
+    authors: "Homebrew",
     year: 2026,
-    title: "homebrew",
+    title: "Homebrew",
     venue: "brew.sh",
     url: "https://brew.sh/",
   },
@@ -77,23 +77,23 @@ export default async function HomebrewTapPage(): Promise<ReactElement> {
     body: (cite) => (
       <>
         <Paragraph>
-          if you use cli tools like the proton-cli {cite("proton-cli")}, vencord{" "}
-          {cite("vencord")}, blacksmith {cite("blacksmith")}, pgrun{" "}
-          {cite("pgrun")}, or desktop applications like buskill{" "}
-          {cite("buskill")} or kraken desktop {cite("kraken-desktop")}, you may
-          have noticed that theyre not available via the default homebrew{" "}
+          If you use CLI tools like the proton-cli {cite("proton-cli")}, Vencord{" "}
+          {cite("vencord")}, Blacksmith {cite("blacksmith")}, pgrun{" "}
+          {cite("pgrun")}, or desktop applications like BusKill{" "}
+          {cite("buskill")} or Kraken Desktop {cite("kraken-desktop")}, you may
+          have noticed that theyre not available via the default Homebrew{" "}
           {cite("homebrew")} taps.
         </Paragraph>
         <Paragraph>
-          for this purpose, i have created a curated and maintained homebrew tap
+          For this purpose, I have created a curated and maintained Homebrew tap
           for these and more applications to allow for cleaner declarative
           management of dependencies by reducing the volume of applications not
-          managed by homebrew.
+          managed by Homebrew.
         </Paragraph>
-        <Paragraph>to use the tap, you have to tap it.</Paragraph>
+        <Paragraph>To use the tap, you have to tap it.</Paragraph>
         <CommandLine command="brew tap oa/tap" />
         <Paragraph>
-          then, you can install the applications you need from the tap.
+          Then, you can install the applications you need from the tap.
         </Paragraph>
         <CommandLine command="brew install oa/tap/tickerbox-cli" />
         <Paragraph>-f</Paragraph>

@@ -1,41 +1,41 @@
-/* team */
-Name: fiona
+/* TEAM */
+Name: Fiona
 Contact: mail@fiona.sm
 Site: https://fiona.sm
-classical signing certificate: /fiona.asc
-trust policy and verification: /canary#post-quantum
+Classical signing certificate: /fiona.asc
+Trust policy and verification: /canary#post-quantum
 
-/* canary */
-the canary at /canary.asc records the statements fiona signed and the
-renew-by date. read its authenticated text to see what it claims. after
+/* CANARY */
+The canary at /canary.asc records the statements Fiona signed and the
+renew-by date. Read its authenticated text to see what it claims. After
 that date a valid signature remains evidence of the earlier statement.
 
-the canary, the post manifest at /posts.asc and the contact file at
+The canary, the post manifest at /posts.asc and the contact file at
 /.well-known/security.txt each require three signatures under the active
-policy. verify the classical signature and both post-quantum sidecars.
-compare the policy digest with a copy authenticated over a channel whose
-binding to fiona you already trust independently of this site. a digest
+policy. Verify the classical signature and both post-quantum sidecars.
+Compare the policy digest with a copy authenticated over a channel whose
+binding to Fiona you already trust independently of this site. A digest
 copied from an unverified email, this site, its repository or a keyserver
-does not establish that by itself. retain the last verified observation
+does not establish that by itself. Retain the last verified observation
 to compare later signatures and policies.
 
-the signed contact file names the certificate for encrypted mail in its
-Encryption fields. the web key directory serves that certificate.
+The signed contact file names the certificate for encrypted mail in its
+Encryption fields. The Web Key Directory serves that certificate.
 
 Disclosure policy: /security-policy.txt
 Signed contact: /.well-known/security.txt
 Machine-readable: /llms.txt
 Web Key Directory: gpg --locate-keys mail@fiona.sm
 
-/* site */
-Standards: HTML5, openpgp, RFC 9116
+/* SITE */
+Standards: HTML5, OpenPGP, RFC 9116
 Language: English
 Doctype: HTML5
 Components: Next.js, Bun
-Type: Courier Prime, JetBrains Mono, self-hosted
+Type: Marcellus, Cormorant Garamond, self-hosted
 Colour: see app/globals.css
 Host: Cloudflare
-Analytics: cloudflare web analytics, beacon script from static.cloudflareinsights.com, no cookies
+Analytics: Cloudflare Web Analytics, beacon script from static.cloudflareinsights.com, no cookies
 
-/* note */
-this unsigned directory links to the files that carry the claims.
+/* NOTE */
+This unsigned directory links to the files that carry the claims.

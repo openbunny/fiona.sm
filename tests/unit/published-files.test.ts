@@ -12,7 +12,7 @@ import {
 } from "@/lib/publish/email-signature"
 import { loadAnchor } from "@/lib/pqc/anchor"
 import { fingerprintRows } from "@/lib/canary/fingerprint"
-import { formatLongDateTime } from "@/lib/iso-date"
+import { statementDateTime } from "@/lib/iso-date"
 import {
   binaryFromPublicKey,
   verifyClearsigned,
@@ -65,7 +65,7 @@ describe("published files track lib/canary/canary.ts", () => {
       `${canary.signedAt.slice(0, 19)}.000Z`
     )
     expect(canary.signedOn).toBe(canary.signedAt.slice(0, 10))
-    expect(asOfLines(served)).toEqual([formatLongDateTime(canary.signedAt)])
+    expect(asOfLines(served)).toEqual([statementDateTime(canary.signedAt)])
   })
 
   it("canary.asc signature packet matches the exact instant it claims", async () => {
@@ -129,7 +129,7 @@ describe("published files track lib/canary/canary.ts", () => {
     expect(served).toContain(`Contact: ${canary.email}`)
     expect(served).toContain(`Site: ${canary.siteOrigin}`)
     expect(served).toContain(
-      `classical signing certificate: ${canary.publicKeyHref}`
+      `Classical signing certificate: ${canary.publicKeyHref}`
     )
     expect(served).toContain("/canary#post-quantum")
     expect(served).toContain("/posts.asc")

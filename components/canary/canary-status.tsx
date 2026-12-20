@@ -3,11 +3,11 @@
 import type { ReactElement } from "react"
 
 import { CanaryFreshnessNotice } from "@/components/canary/canary-freshness"
+import { proseClass } from "@/components/prose"
 import { useCanaryFreshness } from "@/hooks/use-canary-freshness"
 import { formatLongDate } from "@/lib/iso-date"
-import { proseClass } from "@/components/prose"
 
-const FINGERPRINT_HEADING = "key fingerprints"
+const FINGERPRINT_HEADING = "Key fingerprints"
 
 function FingerprintSection({
   fingerprint,
@@ -43,7 +43,7 @@ export function CanaryStatus({
       <div className="mb-10 flex flex-col gap-6">
         <CanaryFreshnessNotice freshness={freshness} renewBy={dueBy} />
         <p className={`${proseClass} text-muted`}>
-          that date is read against the device clock. an incorrect device clock
+          That date is read against the device clock. An incorrect device clock
           produces an incorrect due status, so compare the two dates against an
           independent clock.
         </p>
@@ -55,24 +55,24 @@ export function CanaryStatus({
   return (
     <div className="mb-10 flex flex-col gap-6">
       <noscript>
-        <div className="flex flex-col gap-3 bg-ink px-4 py-5 text-paper">
-          <p className="font-sc text-[0.72rem]">
-            renew by {formatLongDate(dueBy)}
+        <div className="flex flex-col gap-3 bg-ink-deep px-4 py-5 text-paper">
+          <p className="font-sc text-[0.8125rem] leading-[1.6]">
+            Renew by {formatLongDate(dueBy)}
           </p>
           <p className={proseClass}>
-            this page compares that date against the device clock in javascript,
-            which is not running, so the comparison does not run here. compare{" "}
-            {formatLongDate(dueBy)} with today directly. if today is past{" "}
+            This page compares that date against the device clock in JavaScript,
+            which is not running, so the comparison does not run here. Compare{" "}
+            {formatLongDate(dueBy)} with today directly. If today is past{" "}
             {formatLongDate(dueBy)}, this statement has not been replaced on
-            time. it then says nothing about today and should not be read as
-            current assurance. a missed renewal is not proof of compromise, and
+            time. It then says nothing about today and should not be read as
+            current assurance. A missed renewal is not proof of compromise, and
             it is not reassurance either.
           </p>
         </div>
       </noscript>
       <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-8 gap-y-3">
-        <dt className="js-only font-mono text-[0.72rem] text-muted">status</dt>
-        <dd className="js-only font-mono text-[0.8rem]">
+        <dt className="js-only label">Status</dt>
+        <dd className="js-only font-mono text-[0.9375rem]">
           <span
             className="inline-flex items-center gap-2"
             data-state={freshness}
@@ -81,20 +81,20 @@ export function CanaryStatus({
               aria-hidden="true"
               className={
                 freshness === "valid"
-                  ? "inline-block size-2 bg-sprout"
+                  ? "inline-block size-2 bg-accent"
                   : "inline-block size-2 bg-line"
               }
             />
             <span
               className={
-                freshness === "valid" ? "font-bold text-sprout" : "text-ink"
+                freshness === "valid" ? "font-bold text-accent" : "text-ink"
               }
             >
               {freshness === "valid"
-                ? "current"
+                ? "Current"
                 : freshness === "unchecked"
-                  ? "not compared yet"
-                  : "unconfirmed"}
+                  ? "Not compared yet"
+                  : "Unconfirmed"}
             </span>
           </span>
         </dd>
@@ -103,13 +103,13 @@ export function CanaryStatus({
         data-clock={today === "" ? "static" : "visitor"}
         className={`${proseClass} text-muted`}
       >
-        this statement must be replaced by {formatLongDate(dueBy)}. compare that
+        This statement must be replaced by {formatLongDate(dueBy)}. Compare that
         date with today.
         {freshness === "future" ? (
           <>
             {" "}
-            this statement was signed on {formatLongDate(statedOn)}, a date this
-            device&apos;s clock places in the future. either that clock or the
+            This statement was signed on {formatLongDate(statedOn)}, a date this
+            device&apos;s clock places in the future. Either that clock or the
             signing date is wrong; compare both dates against an independent
             clock.
           </>

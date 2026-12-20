@@ -1,4 +1,3 @@
-import { posts } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 
 export type PathSegment = {
@@ -9,27 +8,35 @@ export type PathSegment = {
 type BarEntry = {
   readonly name: string
   readonly href: string
-  readonly kind: "dir" | "file"
 }
 
 export type BarSpec = {
   readonly segments: readonly PathSegment[]
   readonly entries: readonly BarEntry[]
-  readonly parentHref: string | null
 }
 
-const ROOT_LABEL = "~/fiona.sm"
+const ROOT_LABEL = "fiona.sm"
 
 export function linkLabel(route: string): string {
   return route === "/" ? ROOT_LABEL : route
 }
 
+export const siteSections = [
+  { href: "/cv", label: "CV" },
+  { href: "/blog", label: "Blog" },
+  { href: "/canary", label: "Canary" },
+] as const
+
+export function sectionFor(route: string): string | null {
+  const found = siteSections.find(
+    ({ href }) => route === href || route.startsWith(`${href}/`)
+  )
+  return found === undefined ? null : found.href
+}
+
 const securityTxtHref = "/.well-known/security.txt"
 
 export function entryLabel(entry: BarEntry): string {
-  if (entry.kind === "dir") {
-    return linkLabel(entry.href)
-  }
   return entry.href === securityTxtHref
     ? securityTxtHref
     : linkLabel(`/${entry.name}`)
@@ -78,44 +85,19 @@ function segmentsFor(route: string): readonly PathSegment[] {
   return segments
 }
 
-function parentHrefFor(route: string): string | null {
-  const parts = routeParts(route)
-  if (blogPageNumberFromParts(parts) !== null) {
-    return "/blog"
-  }
-  if (parts.length === 0) {
-    return null
-  }
-
-  const parentParts = parts.slice(0, -1)
-  return parentParts.length === 0 ? "/" : `/${parentParts.join("/")}`
-}
-
 function entriesFor(route: string): readonly BarEntry[] {
   switch (route) {
-    case "/": {
-      const rootEntries: BarEntry[] = []
-      rootEntries.push({ name: "cv", href: "/cv", kind: "dir" })
-      if (posts.length > 0) {
-        rootEntries.push({ name: "blog", href: "/blog", kind: "dir" })
-      }
-      rootEntries.push({ name: "canary", href: "/canary", kind: "dir" })
-      return rootEntries
-    }
     case "/blog":
-      return [
-        { name: "verify-posts", href: "/blog/verify-posts", kind: "file" },
-      ]
+      return [{ name: "verify-posts", href: "/blog/verify-posts" }]
     case "/canary":
       return [
-        { name: "canary.asc", href: canary.statementHref, kind: "file" },
-        { name: "fiona.asc", href: canary.publicKeyHref, kind: "file" },
+        { name: "canary.asc", href: canary.statementHref },
+        { name: "fiona.asc", href: canary.publicKeyHref },
         {
           name: "security.txt",
           href: securityTxtHref,
-          kind: "file",
         },
-        { name: "llms.txt", href: "/llms.txt", kind: "file" },
+        { name: "llms.txt", href: "/llms.txt" },
       ]
     default:
       return []
@@ -126,6 +108,5 @@ export function barSpecFor(route: string): BarSpec {
   return {
     segments: segmentsFor(route),
     entries: entriesFor(route),
-    parentHref: parentHrefFor(route),
   }
 }

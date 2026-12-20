@@ -26,13 +26,12 @@ describe("HomebrewTapPage", () => {
     ).toEqual(["[1]", "[2]", "[3]", "[4]", "[5]", "[6]", "[7]"])
   })
 
-  it("labels the reference links in lowercase, not the package defaults", async () => {
+  it("labels each reference's source link and its link back to the citation", async () => {
     await renderPost()
 
-    expect(screen.getAllByRole("link", { name: "source" })).toHaveLength(7)
-    expect(screen.queryByRole("link", { name: "Source" })).toBeNull()
+    expect(screen.getAllByRole("link", { name: "Source" })).toHaveLength(7)
     expect(
-      screen.getByRole("link", { name: "back to citation 1" })
+      screen.getByRole("link", { name: "Back to citation 1" })
     ).toHaveAttribute("href", "#cite-proton-cli-1")
   })
 
@@ -40,7 +39,7 @@ describe("HomebrewTapPage", () => {
     await renderPost()
 
     expect(
-      screen.getByRole("button", { name: "copy command: brew tap oa/tap" })
+      screen.getByRole("button", { name: "Copy command: brew tap oa/tap" })
     ).toBeTruthy()
   })
 })

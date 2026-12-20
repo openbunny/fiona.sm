@@ -3,7 +3,6 @@
 import { describe, expect, it } from "vitest"
 
 import NotFound, { metadata } from "@/app/not-found"
-import { HOME_PLATE, NOT_FOUND_PLATE } from "@/lib/images/plates"
 import { site } from "@/lib/site/site"
 import { renderHtml } from "@/tests/support/render-html"
 
@@ -18,19 +17,9 @@ describe("NotFound structured data", () => {
   })
 })
 
-describe("NotFound artwork", () => {
-  it("renders the 404 plate, swapping to its still frame under reduced motion", async () => {
-    const html = await renderHtml(<NotFound />)
-
-    expect(html).toContain(`src="${NOT_FOUND_PLATE.animatedSrc}"`)
-    expect(html).toContain(`srcSet="${NOT_FOUND_PLATE.staticSrc}"`)
-    expect(html).not.toContain(`src="${HOME_PLATE.animatedSrc}"`)
-  })
-})
-
 describe("not found metadata", () => {
   it("titles itself rather than inheriting the site title", () => {
-    expect(metadata.title).toBe("not found")
+    expect(metadata.title).toBe("Not found")
     expect(metadata.title).not.toBe(site.name)
   })
 
@@ -49,7 +38,7 @@ describe("not found metadata", () => {
   })
 
   it("describes the missing path rather than the site", () => {
-    expect(metadata.description).toBe("that path does not exist on this site.")
+    expect(metadata.description).toBe("That path does not exist on this site.")
     expect(metadata.description).not.toBe(site.description)
   })
 

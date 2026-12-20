@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { posts } from "@/lib/blog/posts"
-import * as plates from "@/lib/images/plates"
+import { iconUrls } from "@/lib/images/icon-urls"
 import { htmlDocumentRoutes, routeHeaders } from "@/lib/site/route-headers"
 import { site } from "@/lib/site/site"
 
@@ -199,18 +199,15 @@ describe("route cache policy", () => {
     expect(contentTypeOf("/posts/:slug.txt")).toBe("text/plain; charset=utf-8")
   })
 
-  it("caches every plate immutably, since each file name is the digest of its content", () => {
-    const files = Object.values(plates).flatMap((plate) => [
-      plate.animatedSrc,
-      plate.staticSrc,
-    ])
+  it("caches every icon immutably, since each file name is the digest of its content", () => {
+    const files = Object.values(iconUrls)
     expect(
       files.length,
-      "no plate was discovered, so this test would pass having checked nothing"
-    ).toBeGreaterThanOrEqual(16)
+      "no icon was discovered, so this test would pass having checked nothing"
+    ).toBeGreaterThanOrEqual(7)
 
     for (const file of files) {
-      expect(file).toMatch(/^\/img\/[0-9a-f]{128}\.(webp|png)$/u)
+      expect(file).toMatch(/^\/img\/[0-9a-f]{128}\.(svg|png)$/u)
     }
     expect(cacheControlOf("/img/:name")).toBe(
       "public, max-age=31536000, immutable"

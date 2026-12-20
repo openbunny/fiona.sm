@@ -14,10 +14,6 @@ export function StateCursor({
   const { freshness } = useCanaryFreshness(signedOn, renewBy)
 
   return (
-    <span
-      aria-hidden="true"
-      data-freshness={freshness}
-      className="state-cursor"
-    />
+    <span aria-hidden="true" data-state={freshness} className="state-cursor" />
   )
 }

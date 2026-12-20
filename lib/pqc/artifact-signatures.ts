@@ -68,23 +68,23 @@ export function postQuantumVerifySteps(
     }) => [
       {
         command: `curl -fsS -o ${role}.sig ${base}${signature}`,
-        comment: `fetch the ${algorithm} signature over ${artifact}.`,
+        comment: `Fetch the ${algorithm} signature over ${artifact}.`,
       },
       {
         command: `curl -fsS -o ${role}.asc ${base}${certificate}`,
-        comment: `fetch the ${algorithm} certificate.`,
+        comment: `Fetch the ${algorithm} certificate.`,
       },
       {
         command: `echo "${certificateSha256}  ${role}.asc" | shasum -a 256 -c`,
-        comment: `check the certificate against the sha-256 the policy pins. the line to look for is ${role}.asc: OK.`,
+        comment: `Check the certificate against the SHA-256 the policy pins. The line to look for is ${role}.asc: OK.`,
       },
       {
         command: `sqop verify ${role}.sig ${role}.asc < ${artifact}`,
-        comment: `verify with sequoia-sop. the one line it prints must carry ${fingerprint} and mode:binary; sqop prints the fingerprint in capitals.`,
+        comment: `Verify with sequoia-sop. The one line it prints must carry ${fingerprint} and mode:binary; sqop prints the fingerprint in capitals.`,
       },
       {
         command: `rsopv verify ${role}.sig ${role}.asc < ${artifact}`,
-        comment: `verify again with rpgpie-sop, an independent implementation. it must print the same fingerprint and mode:binary.`,
+        comment: `Verify again with rpgpie-sop, an independent implementation. It must print the same fingerprint and mode:binary.`,
       },
     ]
   )

@@ -1,16 +1,14 @@
 import { join } from "node:path"
 
-const themeFonts = "node_modules/@openbunny/theme/fonts"
+const fontsource = join(process.cwd(), "node_modules/@fontsource")
 
 export const fontFiles = {
-  courierPrime: join(
-    process.cwd(),
-    themeFonts,
-    "courier-prime-latin-400-normal.woff"
+  marcellus: join(
+    fontsource,
+    "marcellus/files/marcellus-latin-400-normal.woff"
   ),
-  jetbrainsMono: join(
-    process.cwd(),
-    themeFonts,
-    "jetbrains-mono-latin-400-normal.woff"
+  cormorant: join(
+    fontsource,
+    "cormorant-garamond/files/cormorant-garamond-latin-400-normal.woff"
   ),
 } as const

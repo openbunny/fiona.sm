@@ -21,8 +21,6 @@ import { policyPath } from "@/lib/pqc/policy"
 
 const { policy } = loadAnchor()
 
-const literals = ["OK", "certificateSha256", "POLICY_SHA256"]
-
 function postQuantumSteps(subject: TrustPolicy): ReadonlyArray<CommandStep> {
   const groups = postQuantumStepGroups(subject)
   return [...groups.policy, ...groups.files, ...groups.checks, groups.state]
@@ -194,18 +192,18 @@ describe("postQuantumSteps for a legacy policy", () => {
 })
 
 describe("post-quantum prose", () => {
-  it("is lowercase apart from literal tool output and policy keys", () => {
-    const prose = [
-      postQuantumTools,
+  it("names digests, implementations and standards in their established case", () => {
+    const sentences = [
       postQuantumNote,
       ...postQuantumSteps(policy).map((step) => step.comment),
     ]
-    for (const text of prose) {
-      const stripped = literals.reduce(
-        (rest, literal) => rest.replaceAll(literal, ""),
-        text
+    for (const text of [postQuantumTools, ...sentences]) {
+      expect(text, text).not.toMatch(
+        /(?<!-)\b(?:sha-256|openpgp|gnupg|openssl|rpgp|sequoia)\b(?!-)/u
       )
-      expect(stripped, text).not.toMatch(/[A-Z]/)
+    }
+    for (const text of sentences) {
+      expect(text, text).toMatch(/^[A-Z]/u)
     }
   })
 
@@ -227,9 +225,9 @@ describe("post-quantum prose", () => {
     }
     const [rsopv, sqop] = sopTools()
     if (!rsopv || !sqop) throw new Error("the checker lacks a sop tool")
-    const rpgp = stated("rpgp")
-    const sequoia = stated("sequoia")
-    const openssl = stated("openssl")
+    const rpgp = stated("rPGP")
+    const sequoia = stated("Sequoia")
+    const openssl = stated("OpenSSL")
     expect(unmetBackend(rsopv, `rpgp ${rpgp.at}\n- pqc: yes`)).toBeUndefined()
     expect(
       unmetBackend(sqop, `OpenSSL ${openssl.at}\nSequoia ${sequoia.at}`)

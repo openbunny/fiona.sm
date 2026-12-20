@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { buildLlmsTxt } from "@/lib/publish/llms-txt"
 
 const input = {
-  name: "fiona",
+  name: "Fiona",
   email: "mail@fiona.sm",
   fingerprint: "4820FA938BA2573DE08E4FAD45B4B5460D72A034",
   algorithm: "Ed25519",
@@ -30,7 +30,7 @@ const input = {
 }
 
 function pages(text: string): string {
-  const start = text.indexOf("## pages")
+  const start = text.indexOf("## Pages")
   return text.slice(start)
 }
 
@@ -80,7 +80,7 @@ describe("buildLlmsTxt", () => {
       archiveHrefs: ["/canary/2026-05-27.asc"],
     })
 
-    expect(listed).toContain("## previous statements")
+    expect(listed).toContain("## Previous statements")
     expect(listed).toContain(
       "- [2026-05-27](https://fiona.sm/canary/2026-05-27.asc): statement signed on 2026-05-27"
     )
@@ -94,54 +94,54 @@ describe("buildLlmsTxt", () => {
 
   it("lists the cv beside the other pages", () => {
     expect(pages(buildLlmsTxt(input))).toContain(
-      "- [cv](https://fiona.sm/cv): "
+      "- [CV](https://fiona.sm/cv): "
     )
   })
 
-  it("lowercases the identity labels and keeps the fingerprint value as published", () => {
+  it("capitalizes the identity labels and keeps the fingerprint value as published", () => {
     const listed = buildLlmsTxt(input)
 
     expect(listed).toContain(
-      "- fingerprint: 4820FA938BA2573DE08E4FAD45B4B5460D72A034"
+      "- Fingerprint: 4820FA938BA2573DE08E4FAD45B4B5460D72A034"
     )
-    expect(listed).toContain("- name: fiona")
-    expect(listed).toContain("- email: mail@fiona.sm")
-    expect(listed).toContain("- key: Ed25519")
-    expect(listed).not.toMatch(/^- (?:Name|Email|Fingerprint|Key):/m)
+    expect(listed).toContain("- Name: Fiona")
+    expect(listed).toContain("- Email: mail@fiona.sm")
+    expect(listed).toContain("- Key: Ed25519")
+    expect(listed).not.toMatch(/^- (?:name|email|fingerprint|key):/m)
   })
 
   it("lists each signing key with its algorithm, fingerprint and certificate", () => {
     const composite = {
       role: "composite" as const,
       algorithm: 31,
-      algorithmName: "ml-dsa-87+ed448",
+      algorithmName: "ML-DSA-87+Ed448",
       fingerprint: "e".repeat(64),
       certificate: `/crypto/keys/${"e".repeat(64)}/${"1".repeat(64)}.asc`,
     }
     const listed = buildLlmsTxt({ ...input, signingKeys: [composite] })
 
     expect(listed).toContain(
-      `- composite key: ml-dsa-87+ed448, openpgp algorithm 31, fingerprint ${"e".repeat(64)}, certificate https://fiona.sm${composite.certificate}\n`
+      `- Composite key: ML-DSA-87+Ed448, OpenPGP algorithm 31, fingerprint ${"e".repeat(64)}, certificate https://fiona.sm${composite.certificate}\n`
     )
-    expect(buildLlmsTxt(input)).not.toContain("composite key")
+    expect(buildLlmsTxt(input)).not.toContain("Composite key")
   })
 
   it("lists each post latest first, with its description, date and plain text", () => {
     const listed = buildLlmsTxt(input)
-    const section = listed.slice(listed.indexOf("## posts"))
+    const section = listed.slice(listed.indexOf("## Posts"))
 
     expect(
       section.split("\n").filter((line) => line.startsWith("- ["))
     ).toEqual([
-      "- [the newer post](https://fiona.sm/blog/newer): what the newer post covers. published 2026-09-30; plain text at https://fiona.sm/posts/newer.txt",
-      "- [the older post](https://fiona.sm/blog/older): what the older post covers. published 2026-08-01; plain text at https://fiona.sm/posts/older.txt",
+      "- [the newer post](https://fiona.sm/blog/newer): what the newer post covers. Published 2026-09-30; plain text at https://fiona.sm/posts/newer.txt",
+      "- [the older post](https://fiona.sm/blog/older): what the older post covers. Published 2026-08-01; plain text at https://fiona.sm/posts/older.txt",
     ])
   })
 
   it("omits the posts section and every post link when nothing is published", () => {
     const listed = buildLlmsTxt({ ...input, posts: [] })
 
-    expect(listed).not.toContain("## posts")
+    expect(listed).not.toContain("## Posts")
     expect(listed).not.toContain("/posts.asc")
     expect(listed).not.toContain("/feed.xml")
   })
@@ -165,7 +165,7 @@ describe("buildLlmsTxt", () => {
     })
 
     expect(listed).toContain(
-      `plain text at https://fiona.sm/posts/newer.txt; sha-256 ${sha256}, archived revision at https://fiona.sm/posts/newer/${sha256}.txt`
+      `plain text at https://fiona.sm/posts/newer.txt; SHA-256 ${sha256}, archived revision at https://fiona.sm/posts/newer/${sha256}.txt`
     )
     expect(listed).toContain("plain text at https://fiona.sm/posts/older.txt\n")
   })
@@ -185,10 +185,10 @@ describe("buildLlmsTxt", () => {
       correspondence: { fingerprint, certificate },
     })
     expect(listed).toContain(
-      `[correspondence certificate](https://fiona.sm${certificate}): encryption for mail@fiona.sm, primary fingerprint ${fingerprint}`
+      `[Correspondence certificate](https://fiona.sm${certificate}): encryption for mail@fiona.sm, primary fingerprint ${fingerprint}`
     )
     expect(listed).toContain(
-      "[public key](https://fiona.sm/fiona.asc): classical site-signing certificate"
+      "[Public key](https://fiona.sm/fiona.asc): classical site-signing certificate"
     )
     expect(listed).toContain("correspondence certificate in binary form")
   })

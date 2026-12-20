@@ -85,7 +85,7 @@ describe("CanaryPage with an activated post-quantum policy", () => {
     const firstCommand = section?.querySelector("[data-commands]")
 
     expect(first?.textContent).toContain(
-      "authenticate the policy sha-256 independently of this site"
+      "Authenticate the policy SHA-256 independently of this site"
     )
     expect(first?.textContent).toContain(trustAnchorRequirement)
     expect(first?.textContent).toContain(trustAnchorDistribution)
@@ -158,12 +158,12 @@ describe("CanaryPage with an activated post-quantum policy", () => {
 
     const about = [...document.querySelectorAll("main section")].find(
       (section) =>
-        section.querySelector("h2")?.textContent === "about this canary"
+        section.querySelector("h2")?.textContent === "About this canary"
     )
     const text = about?.textContent ?? ""
-    expect(text).toContain("this page runs no verifier")
-    expect(text).toContain("without javascript the comparison does not run")
-    expect(text).not.toMatch(/\bsecure\b|\bcurrent\b|\bvalid signature from\b/)
-    expect(about?.querySelectorAll(".bg-sprout, .text-sprout")).toHaveLength(0)
+    expect(text).toContain("This page runs no verifier")
+    expect(text).toContain("without JavaScript the comparison does not run")
+    expect(text).not.toMatch(/\bsecure\b|\bcurrent\b|\bvalid signature from\b/i)
+    expect(about?.querySelectorAll(".bg-accent, .text-accent")).toHaveLength(0)
   })
 })

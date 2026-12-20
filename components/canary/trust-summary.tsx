@@ -18,7 +18,9 @@ function Row({
 }): ReactElement {
   return (
     <div className="grid grid-cols-1 gap-x-6 gap-y-1 border-b border-line py-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
-      <dt className="font-sc text-[0.92rem] text-ink-deep">{term}</dt>
+      <dt className="font-sc text-[0.8125rem] leading-[1.6] text-ink-deep">
+        {term}
+      </dt>
       <dd className={`${proseClass} min-w-0`}>{children}</dd>
     </div>
   )
@@ -52,44 +54,44 @@ export function TrustSummary({
     <>
       <figure className="mt-10 flex flex-col gap-4">
         <figcaption className={proseClass}>
-          five separate questions, each answered by a different check.
+          Five separate questions, each answered by a different check.
         </figcaption>
         <dl className="flex flex-col border-t border-line">
-          <Row term="published requirements">
-            the policy for epoch {String(summary.epoch)} names the keys and the
-            files each must sign. this site publishes it and this page restates
+          <Row term="Published requirements">
+            The policy for epoch {String(summary.epoch)} names the keys and the
+            files each must sign. This site publishes it and this page restates
             it; whether it is fiona&apos;s policy rests on the digest check in
             the post-quantum section.
           </Row>
-          <Row term="cryptographic verification">
-            this page runs no verifier. a file is accepted only when every
+          <Row term="Cryptographic verification">
+            This page runs no verifier. A file is accepted only when every
             required signature verifies on your machine, with the commands
-            below. the deploy build applied the same rule with its own
-            verifiers, openpgp.js for the classical signature and rsopv and sqop
+            below. The deploy build applied the same rule with its own
+            verifiers, OpenPGP.js for the classical signature and rsopv and sqop
             for the post-quantum ones, before publishing these files; that
             result covers the builder&apos;s copy at build time and does not
             authenticate the copy you receive.
           </Row>
-          <Row term="date currentness">
-            the signed renew-by date is the one in{" "}
+          <Row term="Date currentness">
+            The signed renew-by date is the one in{" "}
             <code>{signedTextName("canary.asc")}</code>, which the verify
-            commands below save only when the statement verifies. the facts
-            above restate it from this page, which no signature covers. only
-            your clock knows whether that date has passed. the status above
-            compares the page&apos;s copy with your clock in javascript; without
-            javascript the comparison does not run.
+            commands below save only when the statement verifies. The facts
+            above restate it from this page, which no signature covers. Only
+            your clock knows whether that date has passed. The status above
+            compares the page&apos;s copy with your clock in JavaScript; without
+            JavaScript the comparison does not run.
           </Row>
-          <Row term="observation history">
-            a first check cannot detect a rollback to an older policy or a
-            replayed older statement. that needs an earlier observation you
+          <Row term="Observation history">
+            A first check cannot detect a rollback to an older policy or a
+            replayed older statement. That needs an earlier observation you
             kept: <code>pqc verify --state</code> records one, and{" "}
             <code>--require-existing-state</code> refuses to run without it.
           </Row>
-          <Row term="signed scope">
-            the signatures cover the exact bytes of <Files paths={paths} />, and
+          <Row term="Signed scope">
+            The signatures cover the exact bytes of <Files paths={paths} />, and
             the policy file <code>{summary.policyHref}</code> carries its own
-            detached signatures, which the chain check verifies. nothing else is
-            signed: not this page and not the rest of the site. a valid
+            detached signatures, which the chain check verifies. Nothing else is
+            signed: not this page and not the rest of the site. A valid
             signature shows which key signed those bytes, not that the
             statement&apos;s clauses are true.
           </Row>
@@ -97,44 +99,44 @@ export function TrustSummary({
       </figure>
       <figure className="mt-10 flex flex-col gap-4">
         <figcaption className={proseClass}>
-          four separate systems. a control in one does not cover another.
+          Four separate systems. A control in one does not cover another.
         </figcaption>
         <dl className="flex flex-col border-t border-line">
-          <Row term="website signing">
-            the {String(summary.roles.length)} keys of epoch{" "}
+          <Row term="Website signing">
+            The {String(summary.roles.length)} keys of epoch{" "}
             {String(summary.epoch)} sign <Files paths={paths} />; the policy
             file carries detached signatures of its own.
           </Row>
-          <Row term="email encryption">
-            mail to {email} is encrypted to the certificate that security.txt
-            names in its encryption fields and the web key directory serves. the
+          <Row term="Email encryption">
+            Mail to {email} is encrypted to the certificate that security.txt
+            names in its encryption fields and the web key directory serves. The
             post-quantum keys above only sign.
           </Row>
-          <Row term="tls">
-            https authenticates the connection to the server answering for this
-            origin, with that server&apos;s certificate. it does not
+          <Row term="TLS">
+            HTTPS authenticates the connection to the server answering for this
+            origin, with that server&apos;s certificate. It does not
             authenticate the signed files, and they do not authenticate the
             connection.
           </Row>
-          <Row term="ssh">
-            keys for repository and host access over ssh are separate. this
+          <Row term="SSH">
+            Keys for repository and host access over SSH are separate. This
             policy names none of them, and nothing on this page attests to them.
           </Row>
         </dl>
       </figure>
       {classical === undefined || classical.algorithm === ecdsa ? null : (
         <p className={`${proseClass} mt-6`} data-deployment="not-deployed">
-          <strong>assessed, not deployed:</strong> a classical signer on p-521
-          with sha-512, and post-quantum mail encryption, have been tried with
-          disposable fixture keys only. the policy above still names{" "}
+          <strong>Assessed, not deployed:</strong> a classical signer on P-521
+          with SHA-512, and post-quantum mail encryption, have been tried with
+          disposable fixture keys only. The policy above still names{" "}
           {classical.algorithmName} for the classical role, and the mail
-          certificate is unchanged. neither takes effect until a new policy
+          certificate is unchanged. Neither takes effect until a new policy
           epoch is published and pinned.{" "}
           <Link
             href="/blog/what-a-key-transition-preserves"
             className="link inline-flex min-h-6 items-center"
           >
-            what a key transition preserves
+            What a key transition preserves
           </Link>
         </p>
       )}

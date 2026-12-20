@@ -65,5 +65,9 @@
     "gpgconf",
     "lychee",
     "taplo"
+  ],
+  "ignoreDependencies": [
+    "@fontsource/cormorant-garamond",
+    "@fontsource/marcellus"
   ]
 }

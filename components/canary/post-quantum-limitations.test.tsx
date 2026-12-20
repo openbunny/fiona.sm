@@ -28,7 +28,7 @@ describe("postQuantumLimitations", () => {
       "diverse verification is not independent key generation",
       "key generation",
     ],
-    ["only the named files are signed", "nothing signs this page"],
+    ["only the named files are signed", "Nothing signs this page"],
     ["no witness or transparency log", "transparency log"],
   ])("states that %s", (_, phrase) => {
     expect(items).toContain(phrase)

@@ -105,7 +105,7 @@ describe("ProofOfDateChain", () => {
     expect(rects).toHaveLength(5)
 
     const highlighted = [...rects].filter((rect) =>
-      rect.getAttribute("class")?.includes("fill-sprout-fill")
+      rect.getAttribute("class")?.includes("fill-ink-wash")
     )
     expect(highlighted).toHaveLength(1)
   })
@@ -122,7 +122,7 @@ describe("ProofOfDateChain", () => {
     const labels = [...container.querySelectorAll("span, p")].map(
       (node) => node.textContent
     )
-    expect(labels).toContain("block #3,754,559")
+    expect(labels).toContain("Block #3,754,559")
     expect(labels).toContain(`${blockHash.slice(0, 8)}…`)
   })
 

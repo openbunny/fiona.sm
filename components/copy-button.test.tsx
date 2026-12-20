@@ -28,61 +28,61 @@ afterEach(() => {
 
 describe("CopyButton", () => {
   it("turns its text ink on hover, never the background colour", () => {
-    render(<CopyButton text="secret-block" label="copy statement" />)
+    render(<CopyButton text="secret-block" label="Copy statement" />)
     const className = screen.getByRole("button", {
-      name: "copy statement",
+      name: "Copy statement",
     }).className
     expect(className).not.toMatch(/hover:text-background/)
     expect(className).toMatch(/hover:text-ink\b/)
   })
 
   it("does not force a 44px min height", () => {
-    render(<CopyButton text="secret-block" label="copy statement" />)
+    render(<CopyButton text="secret-block" label="Copy statement" />)
     expect(
-      screen.getByRole("button", { name: "copy statement" }).className
+      screen.getByRole("button", { name: "Copy statement" }).className
     ).not.toMatch(/min-h-11/)
   })
 
   it("draws a border that clears the 3:1 non-text contrast floor", () => {
-    render(<CopyButton text="secret-block" label="copy statement" />)
+    render(<CopyButton text="secret-block" label="Copy statement" />)
     const className = screen.getByRole("button", {
-      name: "copy statement",
+      name: "Copy statement",
     }).className
     expect(className).toMatch(/border-foreground\/(4[5-9]|[5-9]\d|100)\b/)
   })
 
   it("takes its accessible name from context and still reads Copy", () => {
-    render(<CopyButton text="secret-block" label="copy public key" />)
-    const button = screen.getByRole("button", { name: "copy public key" })
-    expect(button.textContent).toBe("copy")
+    render(<CopyButton text="secret-block" label="Copy public key" />)
+    const button = screen.getByRole("button", { name: "Copy public key" })
+    expect(button.textContent).toBe("Copy")
   })
 
   it("keeps a status region beside the button from first render", () => {
-    render(<CopyButton text="secret-block" label="copy statement" />)
+    render(<CopyButton text="secret-block" label="Copy statement" />)
     const status = screen.getByRole("status")
     expect(status.className).toMatch(/sr-only/)
     expect(status.textContent).toBe("")
     expect(
       screen
-        .getByRole("button", { name: "copy statement" })
+        .getByRole("button", { name: "Copy statement" })
         .getAttribute("aria-live")
     ).toBeNull()
   })
 
   it("copies text without renaming itself", async () => {
     writeText.mockResolvedValue(undefined)
-    render(<CopyButton text="secret-block" label="copy statement" />)
+    render(<CopyButton text="secret-block" label="Copy statement" />)
 
-    const button = screen.getByRole("button", { name: "copy statement" })
+    const button = screen.getByRole("button", { name: "Copy statement" })
     fireEvent.click(button)
 
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith("secret-block")
     })
     await waitFor(() => {
-      expect(button.textContent).toBe("copied")
+      expect(button.textContent).toBe("Copied")
     })
-    expect(button.getAttribute("aria-label")).toBe("copy statement")
+    expect(button.getAttribute("aria-label")).toBe("Copy statement")
   })
 
   it("keeps one accessible name across idle, copied and failed", async () => {
@@ -90,20 +90,20 @@ describe("CopyButton", () => {
 
     writeText.mockResolvedValue(undefined)
     const copied = render(
-      <CopyButton text="secret-block" label="copy statement" />
+      <CopyButton text="secret-block" label="Copy statement" />
     )
     const succeeding = screen.getByRole("button")
     names.push(succeeding.getAttribute("aria-label"))
     fireEvent.click(succeeding)
     await waitFor(() => {
-      expect(succeeding.textContent).toBe("copied")
+      expect(succeeding.textContent).toBe("Copied")
     })
     names.push(succeeding.getAttribute("aria-label"))
     copied.unmount()
 
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined)
     writeText.mockRejectedValue(new Error("denied"))
-    render(<CopyButton text="secret-block" label="copy statement" />)
+    render(<CopyButton text="secret-block" label="Copy statement" />)
     const failing = screen.getByRole("button")
     fireEvent.click(failing)
     await waitFor(() => {
@@ -113,21 +113,21 @@ describe("CopyButton", () => {
     error.mockRestore()
 
     expect(names).toEqual([
-      "copy statement",
-      "copy statement",
-      "copy statement",
+      "Copy statement",
+      "Copy statement",
+      "Copy statement",
     ])
   })
 
   it("says copied in the control itself, announcing nothing on success", async () => {
     writeText.mockResolvedValue(undefined)
-    render(<CopyButton text="secret-block" label="copy statement" />)
+    render(<CopyButton text="secret-block" label="Copy statement" />)
 
-    const button = screen.getByRole("button", { name: "copy statement" })
+    const button = screen.getByRole("button", { name: "Copy statement" })
     fireEvent.click(button)
 
     await waitFor(() => {
-      expect(button.textContent).toBe("copied")
+      expect(button.textContent).toBe("Copied")
     })
     expect(screen.getAllByRole("status")).toHaveLength(1)
     expect(screen.getByRole("status").textContent).toBe("")
@@ -135,39 +135,39 @@ describe("CopyButton", () => {
 
   it("hides its own text from assistive technology, so the name never shifts", async () => {
     writeText.mockResolvedValue(undefined)
-    render(<CopyButton text="secret-block" label="copy statement" />)
+    render(<CopyButton text="secret-block" label="Copy statement" />)
 
-    const button = screen.getByRole("button", { name: "copy statement" })
+    const button = screen.getByRole("button", { name: "Copy statement" })
     expect(button.firstElementChild?.getAttribute("aria-hidden")).toBe("true")
 
     fireEvent.click(button)
     await waitFor(() => {
-      expect(button.textContent).toBe("copied")
+      expect(button.textContent).toBe("Copied")
     })
 
     expect(button.firstElementChild?.getAttribute("aria-hidden")).toBe("true")
     expect(
-      screen.getByRole("button", { name: "copy statement" })
+      screen.getByRole("button", { name: "Copy statement" })
     ).toBeInTheDocument()
   })
 
   it("returns to its caption after the window, under the same name", async () => {
     vi.useFakeTimers()
     writeText.mockResolvedValue(undefined)
-    render(<CopyButton text="secret-block" label="copy statement" />)
+    render(<CopyButton text="secret-block" label="Copy statement" />)
 
-    const button = screen.getByRole("button", { name: "copy statement" })
+    const button = screen.getByRole("button", { name: "Copy statement" })
     fireEvent.click(button)
     await vi.waitFor(() => {
-      expect(button.textContent).toBe("copied")
+      expect(button.textContent).toBe("Copied")
     })
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(450)
     })
 
-    expect(button.textContent).toBe("copy")
-    expect(button.getAttribute("aria-label")).toBe("copy statement")
+    expect(button.textContent).toBe("Copy")
+    expect(button.getAttribute("aria-label")).toBe("Copy statement")
     vi.useRealTimers()
   })
 
@@ -178,25 +178,25 @@ describe("CopyButton", () => {
     render(
       <CopyButton
         text="secret-block"
-        label="copy statement"
-        failureHint="use the download link above this block."
+        label="Copy statement"
+        failureHint="Use the download link above this block."
       />
     )
 
-    fireEvent.click(screen.getByRole("button", { name: "copy statement" }))
+    fireEvent.click(screen.getByRole("button", { name: "Copy statement" }))
     await vi.waitFor(() => {
       expect(screen.getByRole("status").textContent).toBe(
-        "copy statement failed. use the download link above this block."
+        "Copy statement failed. Use the download link above this block."
       )
     })
     expect(screen.getByRole("status").className).not.toMatch(/sr-only/)
 
     await vi.advanceTimersByTimeAsync(5000)
     expect(screen.getByRole("status").textContent).toBe(
-      "copy statement failed. use the download link above this block."
+      "Copy statement failed. Use the download link above this block."
     )
-    const button = screen.getByRole("button", { name: "copy statement" })
-    expect(button.textContent).toBe("copy")
+    const button = screen.getByRole("button", { name: "Copy statement" })
+    expect(button.textContent).toBe("Copy")
     expect(button.getAttribute("aria-label")).toContain(button.textContent)
     expect(error).toHaveBeenCalled()
     error.mockRestore()

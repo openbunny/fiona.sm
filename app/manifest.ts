@@ -1,4 +1,4 @@
-import { color } from "@openbunny/theme/tokens"
+import { brandColors } from "@/lib/site/brand-colors"
 import type { MetadataRoute } from "next"
 
 import { iconUrls } from "@/lib/images/icon-urls"
@@ -13,8 +13,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: site.description,
     start_url: "/",
     display: "browser",
-    background_color: color.paper.toUpperCase(),
-    theme_color: color.paper.toUpperCase(),
+    background_color: brandColors.paper,
+    theme_color: brandColors.paper,
     lang: site.language,
     icons: [
       {

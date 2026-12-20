@@ -27,10 +27,10 @@ describe("/llms.txt", () => {
     expect(response.headers.get("content-type")).toBe(
       "text/plain; charset=utf-8"
     )
-    expect(text).toContain(`- fingerprint: ${canary.fingerprint}`)
+    expect(text).toContain(`- Fingerprint: ${canary.fingerprint}`)
     for (const key of signingKeys(loadAnchor().policy)) {
       expect(text).toContain(
-        `- ${key.role} key: ${key.algorithmName}, openpgp algorithm ${String(key.algorithm)}, fingerprint ${key.fingerprint}, certificate ${absoluteUrl(key.certificate)}`
+        `- ${key.role.charAt(0).toUpperCase()}${key.role.slice(1)} key: ${key.algorithmName}, OpenPGP algorithm ${String(key.algorithm)}, fingerprint ${key.fingerprint}, certificate ${absoluteUrl(key.certificate)}`
       )
     }
     for (const post of posts) {

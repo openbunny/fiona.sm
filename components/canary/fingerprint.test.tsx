@@ -52,7 +52,9 @@ describe("Fingerprint", () => {
 
     for (const key of keys) {
       const name =
-        key.role === "classical" ? "fiona.asc" : `${key.role} certificate`
+        key.role === "classical"
+          ? "fiona.asc"
+          : `Certificate of the ${key.role} key`
       expect(screen.getByRole("link", { name })).toHaveAttribute(
         "href",
         key.role === "classical" ? canary.publicKeyHref : key.certificate
@@ -71,7 +73,7 @@ describe("Fingerprint", () => {
       expect(paragraph.getAttribute("aria-label")).toBeNull()
       expect(
         within(paragraph).getByText(
-          `openpgp fingerprint, ${fingerprintSpoken(key.fingerprint)}`
+          `OpenPGP fingerprint, ${fingerprintSpoken(key.fingerprint)}`
         ).className
       ).toMatch(/sr-only/)
     }

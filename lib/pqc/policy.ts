@@ -37,7 +37,7 @@ export function algorithmLabel(id: number): string {
       `the policy names openpgp algorithm ${String(id)}, which has no known name`
     )
   }
-  return name.toLowerCase()
+  return name
 }
 
 const requiredSigners: Record<Phase, readonly IdentityRole[]> = {

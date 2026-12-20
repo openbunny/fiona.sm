@@ -11,7 +11,6 @@ import BlogPageByNumber, {
   generateMetadata,
   generateStaticParams,
 } from "./page"
-import { BLOG_PLATE } from "@/lib/images/plates"
 import { renderHtml } from "@/tests/support/render-html"
 
 const NOT_FOUND_DIGEST = "NEXT_HTTP_ERROR_FALLBACK;404"
@@ -58,16 +57,6 @@ async function renderPage(page: string): Promise<void> {
 }
 
 describe("BlogPageByNumber with two pages", () => {
-  it("carries the blog plate masthead, the same one /blog uses", async () => {
-    mockPosts.current = makePosts(BLOG_POSTS_PER_PAGE + 1)
-    await renderPage("2")
-
-    expect(screen.queryByRole("img")).toBeNull()
-    expect(
-      document.querySelector(`img[src="${BLOG_PLATE.animatedSrc}"]`)
-    ).not.toBeNull()
-  })
-
   it("renders the leftover post on the last page", async () => {
     mockPosts.current = makePosts(BLOG_POSTS_PER_PAGE + 1)
     await renderPage("2")
@@ -80,19 +69,21 @@ describe("BlogPageByNumber with two pages", () => {
     mockPosts.current = makePosts(BLOG_POSTS_PER_PAGE + 1)
     await renderPage("2")
 
+    expect(
+      screen.getByText("Page 2 of 2", { selector: "header p" })
+    ).toBeTruthy()
     const pagination = screen.getByRole("navigation", {
-      name: "blog pagination",
+      name: "Blog pagination",
     })
-    expect(within(pagination).getByText("page 2/2")).toBeTruthy()
 
     const previous = within(pagination).getByRole("link", {
-      name: /^previous/,
+      name: /^Previous/,
     })
     expect(previous).toHaveAttribute("href", "/blog")
-    expect(previous).toHaveAttribute("aria-label", "previous page 1")
-    expect(previous.textContent).toBe("p1")
+    expect(previous).toHaveAttribute("aria-label", "Previous page, 1")
+    expect(previous.textContent).toBe("Newer")
 
-    expect(within(pagination).queryByRole("link", { name: /^next/ })).toBeNull()
+    expect(within(pagination).queryByRole("link", { name: /^Next/ })).toBeNull()
   })
 
   it("gives the previous link a chevron svg with no bare glyph text", async () => {
@@ -100,10 +91,10 @@ describe("BlogPageByNumber with two pages", () => {
     await renderPage("2")
 
     const pagination = screen.getByRole("navigation", {
-      name: "blog pagination",
+      name: "Blog pagination",
     })
     const previous = within(pagination).getByRole("link", {
-      name: /^previous/,
+      name: /^Previous/,
     })
     const svg = previous.querySelector("svg")
     expect(svg).not.toBeNull()
@@ -116,20 +107,23 @@ describe("BlogPageByNumber with two pages", () => {
     mockPosts.current = makePosts(BLOG_POSTS_PER_PAGE + 1)
     await renderPage("2")
 
-    expect(
-      within(
-        screen.getByRole("navigation", { name: "path and directory listing" })
-      )
-        .getByRole("link", { name: "blog" })
-        .getAttribute("href")
-    ).toBe("/blog")
+    const nav = within(
+      screen.getByRole("navigation", { name: "Path and directory listing" })
+    )
+    expect(nav.getByRole("link", { name: "blog" }).getAttribute("href")).toBe(
+      "/blog"
+    )
 
-    const current = screen.getByText("p2")
+    const current = nav.getByText("p2")
     expect(current.tagName.toLowerCase()).toBe("span")
     expect(current.getAttribute("aria-current")).toBe("page")
 
-    const back = screen.getByRole("link", { name: /^up to / })
-    expect(back).toHaveAttribute("href", "/blog")
+    expect(
+      within(screen.getByRole("navigation", { name: "Site" })).getByRole(
+        "link",
+        { name: "Blog" }
+      )
+    ).not.toHaveAttribute("aria-current")
   })
 })
 
@@ -180,7 +174,7 @@ describe("generateMetadata", () => {
       params: Promise.resolve({ page: "2" }),
     })
 
-    expect(metadata.title).toEqual({ absolute: "fiona's blog — page 2" })
+    expect(metadata.title).toEqual({ absolute: "Fiona's blog, page 2" })
     expect(metadata.alternates).toMatchObject({ canonical: "/blog/page/2" })
   })
 

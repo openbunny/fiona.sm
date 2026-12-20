@@ -372,9 +372,9 @@ describe("parsePolicy after review", () => {
 })
 
 describe("algorithmLabel", () => {
-  it("lowercases the registered name", () => {
-    expect(algorithmLabel(31)).toBe("ml-dsa-87+ed448")
-    expect(algorithmLabel(22)).toBe("eddsalegacy (ed25519)")
+  it("returns the registered name in its established case", () => {
+    expect(algorithmLabel(31)).toBe("ML-DSA-87+Ed448")
+    expect(algorithmLabel(22)).toBe("EdDSALegacy (Ed25519)")
   })
 
   it("refuses an algorithm it has no name for instead of guessing", () => {

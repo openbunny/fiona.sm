@@ -37,16 +37,16 @@ describe("CanaryFacts", () => {
 
   it("sets each label back from its value rather than boxing it", () => {
     render(<CanaryFacts signedAt="2024-01-02T03:04:05Z" renewBy="2024-04-02" />)
-    const label = screen.getByText("classical key")
+    const label = screen.getByText("Classical key")
 
-    expect(label.className).toMatch(/text-muted/)
+    expect(label.className).toMatch(/\blabel\b/)
     expect(label.className).not.toMatch(/\bbg-/)
   })
 
   it("names the classical key by the algorithm the policy pins", () => {
     render(<CanaryFacts signedAt="2024-01-02T03:04:05Z" renewBy="2024-04-02" />)
     expect(
-      screen.getByText("eddsalegacy (ed25519), openpgp algorithm 22")
+      screen.getByText("EdDSALegacy (Ed25519), OpenPGP algorithm 22")
     ).toBeDefined()
   })
 
@@ -64,7 +64,7 @@ describe("CanaryFacts", () => {
         (_, element) =>
           element?.tagName === "DD" &&
           (element.textContent ?? "").startsWith(
-            `epoch ${String(policy.epoch)}, ${policy.phase} phase, valid`
+            `Epoch ${String(policy.epoch)}, ${policy.phase} phase, valid`
           )
       )
     ).toBeDefined()
@@ -76,14 +76,14 @@ describe("CanaryFacts", () => {
     )
     expect(screen.getByText(sha256)).toBeDefined()
     expect(
-      screen.getByRole("button", { name: "copy policy sha-256" })
+      screen.getByRole("button", { name: "Copy policy SHA-256" })
     ).toBeDefined()
     expect(
       [...container.querySelectorAll("dd ul a")].map((a) =>
         a.getAttribute("href")
       )
     ).toEqual(policy.artifacts.map((artifact) => artifact.path))
-    expect(container.textContent).not.toMatch(/\bcurrent\b|\bverified\b/)
+    expect(container.textContent).not.toMatch(/\bcurrent\b|\bverified\b/i)
   })
 
   it("refuses to name an algorithm the model does not know", () => {

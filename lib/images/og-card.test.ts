@@ -29,26 +29,20 @@ describe("the shared og card", () => {
     expect(source).not.toMatch(/italic/)
   })
 
+  it("draws the site's mark from the shared geometry", () => {
+    expect(source).toContain("headerMark")
+  })
+
   it("fetches nothing off-origin at generation time", () => {
     expect(source).not.toMatch(/fetch\(/)
     expect(source).not.toMatch(/https?:\/\//)
-  })
-
-  it("never scales artwork past its own resolution", () => {
-    expect(source).toContain("Math.min")
-    expect(source).toMatch(/artBox\.width \/ art\.width,\s*1\s*\)/)
   })
 })
 
 describe("rendering a card", () => {
   it("returns a png response at the declared size", async () => {
     const { ogCard } = await import("@/lib/images/og-card")
-    const { ogArtFiles } = await import("@/lib/images/og-art")
-
-    const response = await ogCard({
-      artwork: ogArtFiles.home,
-      title: "fiona's website",
-    })
+    const response = await ogCard({ title: "Fiona's website" })
 
     expect(response.status).toBe(200)
     expect(response.headers.get("content-type")).toBe("image/png")
@@ -56,22 +50,11 @@ describe("rendering a card", () => {
 
   it("renders a card carrying a note as well as one without", async () => {
     const { ogCard } = await import("@/lib/images/og-card")
-    const { ogArtFiles } = await import("@/lib/images/og-art")
-
     const noted = await ogCard({
-      artwork: ogArtFiles.canary,
-      title: "key canary",
-      note: "signed 30 september 2026",
+      title: "Key canary",
+      note: "Signed 30 September 2026",
     })
 
     expect(noted.status).toBe(200)
-  })
-
-  it("refuses artwork that is not a png, rather than rendering a broken card", async () => {
-    const { ogCard } = await import("@/lib/images/og-card")
-
-    await expect(
-      ogCard({ artwork: "package.json", title: "whatever" })
-    ).rejects.toThrow(/is not a png/)
   })
 })

@@ -148,7 +148,7 @@
 
 #let role(title, note: none, body) = {
   v(_above-title)
-  heading(depth: 2, title)
+  heading(depth: 2, "• " + title)
   if note != none {
     v(_title-to-note)
     text(size: 8pt, note)

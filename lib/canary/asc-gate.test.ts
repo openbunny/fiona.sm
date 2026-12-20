@@ -33,8 +33,8 @@ import { canary } from "@/lib/canary/canary"
 import { archiveKeyName } from "@/lib/canary/canary-history"
 import {
   addIsoDays,
-  formatLongDate,
-  formatLongDateTime,
+  statementDate,
+  statementDateTime,
   todayIsoUtc,
 } from "@/lib/iso-date"
 import { canonicalArmor } from "@/lib/openpgp-armor"
@@ -139,7 +139,7 @@ async function foreignStatement() {
     "",
     "This is a PGP key canary.",
     "",
-    `As of ${formatLongDate(signedOn)} 12:00 UTC:`,
+    `As of ${statementDate(signedOn)} 12:00 UTC:`,
     "",
     "1. I have sole control of the private key.",
     "",
@@ -422,7 +422,7 @@ describe("canaryFailures", () => {
 
   it("rejects a statement whose as-of time is not signedAt", async () => {
     const dir = fixtureRoot()
-    const expected = `as of ${formatLongDateTime(canary.signedAt)}:`
+    const expected = `as of ${statementDateTime(canary.signedAt)}:`
     const overrides = await headStatementWith(dir, (text) =>
       text.replace(expected, "as of 1 january 2030 00:00 utc:")
     )
@@ -449,10 +449,7 @@ describe("canaryFailures", () => {
   it("rejects a statement whose renew-by date is not canary.renewBy", async () => {
     const dir = fixtureRoot()
     const overrides = await headStatementWith(dir, (text) =>
-      text.replace(
-        `by ${formatLongDate(canary.renewBy)},`,
-        "by 1 january 2030,"
-      )
+      text.replace(`by ${statementDate(canary.renewBy)},`, "by 1 january 2030,")
     )
 
     expect(await gate(dir, overrides)).toContainEqual(
@@ -584,7 +581,7 @@ describe("canaryFailures", () => {
     writeFileSync(archivePath(dir, "2020-01-01"), canary.signedStatement)
 
     expect(await gate(dir)).toContain(
-      `/canary/2020-01-01.asc does not assert: as of ${formatLongDate("2020-01-01")}`
+      `/canary/2020-01-01.asc does not assert: as of ${statementDate("2020-01-01")}`
     )
   })
 

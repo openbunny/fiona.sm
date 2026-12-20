@@ -15,10 +15,10 @@ function CitationForm({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-4">
-        <span className="font-sc text-[0.72rem] text-muted">{label}</span>
-        <CopyButton text={text} label={`copy ${label} citation`} />
+        <span className="label">{label}</span>
+        <CopyButton text={text} label={`Copy ${label} citation`} />
       </div>
-      <pre className="border border-line bg-paper-inset px-4 py-2 font-mono text-[0.72rem] leading-[1.65] whitespace-pre-wrap">
+      <pre className="border border-line bg-paper-inset px-4 py-2 font-mono text-[0.875rem] leading-[1.6] whitespace-pre-wrap">
         {text}
       </pre>
     </div>
@@ -33,21 +33,21 @@ export function CiteBlock({
   readonly citation: Citation
 }): ReactElement {
   return (
-    <details id={id} className="mt-14 border-t border-line pt-6">
-      <summary className="cursor-pointer font-display text-[1.05rem] leading-none">
-        cite this post
+    <details id={id} className="border-y border-line py-6">
+      <summary className="label cursor-pointer py-1 text-ink-deep">
+        Cite this post
       </summary>
       <div className="mt-6 flex flex-col gap-3">
         <p className={proseClass}>
-          each form carries the sha-256 above and the date the manifest holding
-          it was signed. every revision stays published at{" "}
+          Each form carries the SHA-256 above and the date the manifest holding
+          it was signed. Every revision stays published at{" "}
           <code>/posts/{citation.post.slug}/&lt;sha-256&gt;.txt</code>, named by
           its own digest, so a citation keeps resolving after the post is
           revised and the reader can confirm the file is the text that was cited
           by hashing it.
         </p>
-        <CitationForm label="plain" text={plainCitation(citation)} />
-        <CitationForm label="bibtex" text={bibtexCitation(citation)} />
+        <CitationForm label="Plain" text={plainCitation(citation)} />
+        <CitationForm label="BibTeX" text={bibtexCitation(citation)} />
       </div>
     </details>
   )

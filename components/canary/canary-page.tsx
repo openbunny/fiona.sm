@@ -14,24 +14,23 @@ import { RenewalWindow } from "@/components/canary/renewal-window"
 import { SignatureRequirements } from "@/components/canary/signature-requirements"
 import { TrustSummary } from "@/components/canary/trust-summary"
 import { CommandBlock } from "@/components/command-block"
-import { PageShell } from "@openbunny/react"
-import { SiteFooter } from "@/components/site-footer"
+import { SiteFrame } from "@/components/site-frame"
 import { canary } from "@/lib/canary/canary"
 import { listCanaryArchives } from "@/lib/canary/canary-history"
 import { loadAnchor } from "@/lib/pqc/anchor"
 import { proofOfDateSteps } from "@/lib/canary/proof-of-date"
 import { verifyNote, verifySteps } from "@/lib/canary/verify-commands"
 import { isRelativeAssetPath } from "@/lib/site/site"
-import { proseClass } from "@/components/prose"
+import { columnClass, proseClass } from "@/components/prose"
 
-const STATEMENT_TITLE = "statement"
-const PUBLIC_KEY_TITLE = "public key"
-const CLASSICAL_KEY_TITLE = "classical public key"
-const VERIFY_TITLE = "verify"
-const POST_QUANTUM_TITLE = "post-quantum"
-const PROOF_OF_DATE_TITLE = "proof of date"
-const STATUS_HEADING = "canary status"
-const ABOUT_HEADING = "about this canary"
+const STATEMENT_TITLE = "Statement"
+const PUBLIC_KEY_TITLE = "Public key"
+const CLASSICAL_KEY_TITLE = "Classical public key"
+const VERIFY_TITLE = "Verify"
+const POST_QUANTUM_TITLE = "Post-quantum"
+const PROOF_OF_DATE_TITLE = "Proof of date"
+const STATUS_HEADING = "Canary status"
+const ABOUT_HEADING = "About this canary"
 
 function CanaryStatusSection(): ReactElement {
   return (
@@ -49,7 +48,7 @@ function CanaryStatusSection(): ReactElement {
 function ClassicalOnlyLead(): ReactElement {
   return (
     <p className={proseClass}>
-      these commands check the classical signature only. that is one of the
+      These commands check the classical signature only. That is one of the
       three signatures the signing policy requires, so passing them does not
       complete the policy; the post-quantum section checks the rest.
     </p>
@@ -82,9 +81,9 @@ export function CanaryPage(): ReactElement {
   const number = (id: string): string => String(ids.indexOf(id) + 1)
 
   return (
-    <PageShell>
+    <SiteFrame route="/canary">
       <CanaryHeader />
-      <main id="main" className="mt-10">
+      <div className={`${columnClass} flex flex-col px-6 pb-[7vh] sm:px-8`}>
         <CanaryStatusSection />
         <section>
           <h2 className="sr-only">{ABOUT_HEADING}</h2>
@@ -102,56 +101,55 @@ export function CanaryPage(): ReactElement {
             </>
           ) : null}
         </section>
-        <ArmorBlock
-          id="statement"
-          number={number("statement")}
-          title={STATEMENT_TITLE}
-          armor="clearsigned"
-          text={canary.signedStatement}
-          downloadHref={canary.statementHref}
+      </div>
+      <ArmorBlock
+        id="statement"
+        number={number("statement")}
+        title={STATEMENT_TITLE}
+        armor="clearsigned"
+        text={canary.signedStatement}
+        downloadHref={canary.statementHref}
+      />
+      <ArmorBlock
+        id="public-key"
+        number={number("public-key")}
+        title={hasPostQuantum ? CLASSICAL_KEY_TITLE : PUBLIC_KEY_TITLE}
+        armor="public-key"
+        text={canary.publicKey}
+        downloadHref={canary.publicKeyHref}
+      />
+      <CommandBlock
+        id="verify"
+        number={number("verify")}
+        title={VERIFY_TITLE}
+        steps={verifySteps(canary.siteOrigin, canary.fingerprint)}
+        note={verifyNote}
+        lead={hasPostQuantum ? <ClassicalOnlyLead /> : undefined}
+        copyAll
+      />
+      {hasPostQuantum ? (
+        <PostQuantumSection
+          number={number("post-quantum")}
+          title={POST_QUANTUM_TITLE}
+          policy={policy}
         />
-        <ArmorBlock
-          id="public-key"
-          number={number("public-key")}
-          title={hasPostQuantum ? CLASSICAL_KEY_TITLE : PUBLIC_KEY_TITLE}
-          armor="public-key"
-          text={canary.publicKey}
-          downloadHref={canary.publicKeyHref}
-        />
-        <CommandBlock
-          id="verify"
-          number={number("verify")}
-          title={VERIFY_TITLE}
-          steps={verifySteps(canary.siteOrigin, canary.fingerprint)}
-          note={verifyNote}
-          lead={hasPostQuantum ? <ClassicalOnlyLead /> : undefined}
-          copyAll
-        />
-        {hasPostQuantum ? (
-          <PostQuantumSection
-            number={number("post-quantum")}
-            title={POST_QUANTUM_TITLE}
-            policy={policy}
+      ) : null}
+      <CommandBlock
+        id="proof-of-date"
+        number={number("proof-of-date")}
+        title={PROOF_OF_DATE_TITLE}
+        steps={proofOfDateSteps(canary.moneroBlockHeight)}
+        lead={
+          <ProofOfDateChain
+            blockHeight={canary.moneroBlockHeight}
+            blockHash={canary.moneroBlockHash}
+            signedAt={canary.signedAt}
           />
-        ) : null}
-        <CommandBlock
-          id="proof-of-date"
-          number={number("proof-of-date")}
-          title={PROOF_OF_DATE_TITLE}
-          steps={proofOfDateSteps(canary.moneroBlockHeight)}
-          lead={
-            <ProofOfDateChain
-              blockHeight={canary.moneroBlockHeight}
-              blockHash={canary.moneroBlockHash}
-              signedAt={canary.signedAt}
-            />
-          }
-        />
-        {hasHistory ? (
-          <CanaryHistory number={number("history")} archives={archives} />
-        ) : null}
-      </main>
-      <SiteFooter />
-    </PageShell>
+        }
+      />
+      {hasHistory ? (
+        <CanaryHistory number={number("history")} archives={archives} />
+      ) : null}
+    </SiteFrame>
   )
 }

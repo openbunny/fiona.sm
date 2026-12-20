@@ -1,4 +1,4 @@
-import { color } from "@openbunny/theme/tokens"
+import { brandColors } from "@/lib/site/brand-colors"
 import type { Metadata, Viewport } from "next"
 
 import { canary } from "@/lib/canary/canary"
@@ -118,12 +118,12 @@ export const metadata: Metadata = {
   publisher: site.name,
   keywords: [
     site.name,
-    "principal software engineer",
-    "platform engineer",
-    "distributed systems",
-    "go",
-    "rust",
-    "kubernetes",
+    "Principal software engineer",
+    "Platform engineer",
+    "Distributed systems",
+    "Go",
+    "Rust",
+    "Kubernetes",
   ],
   referrer: "no-referrer",
   formatDetection: {
@@ -159,7 +159,7 @@ export const metadata: Metadata = {
     siteName: site.name,
     title: site.homeTitle,
     description: site.description,
-    firstName: "fiona",
+    firstName: site.name,
     lastName: "",
     emails: [canary.email],
   },
@@ -185,7 +185,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: color.paper.toUpperCase(),
+  themeColor: brandColors.paper,
   colorScheme: "light",
   width: "device-width",
   initialScale: 1,

@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react"
 
+import { roleHeading } from "@/components/canary/role-heading"
 import { CopyButton } from "@/components/copy-button"
 import { formatLongDate, formatLongDateTime } from "@/lib/iso-date"
 import { loadAnchor } from "@/lib/pqc/anchor"
@@ -18,8 +19,8 @@ function Fact({
 }): ReactElement {
   return (
     <>
-      <dt className="font-mono text-[0.72rem] text-muted">{label}</dt>
-      <dd className="min-w-0 font-mono text-[0.8rem]">{children}</dd>
+      <dt className="label leading-[1.6]">{label}</dt>
+      <dd className="min-w-0 font-mono text-[0.9375rem]">{children}</dd>
     </>
   )
 }
@@ -36,27 +37,27 @@ function PolicyFacts({
   const summary = securitySummary(anchor)
   return (
     <>
-      <Fact label="trust policy">
-        epoch {String(summary.epoch)}, {summary.phase} phase, valid{" "}
+      <Fact label="Trust policy">
+        Epoch {String(summary.epoch)}, {summary.phase} phase, valid{" "}
         <Instant value={summary.issued} /> to{" "}
         <Instant value={summary.expires} />
       </Fact>
-      <Fact label="policy file">
+      <Fact label="Policy file">
         <a href={summary.policyHref} className={linkClass}>
           {summary.policyHref}
         </a>
       </Fact>
-      <Fact label="policy sha-256">
+      <Fact label="Policy SHA-256">
         <span className="flex flex-wrap items-baseline gap-x-3">
           <span>{summary.policySha256}</span>
           <CopyButton
             text={summary.policySha256}
-            label="copy policy sha-256"
-            failureHint="select the digest and copy it by hand."
+            label="Copy policy SHA-256"
+            failureHint="Select the digest and copy it by hand."
           />
         </span>
       </Fact>
-      <Fact label="signed files">
+      <Fact label="Signed files">
         <ul className="flex flex-col">
           {summary.artifacts.map((artifact) => (
             <li key={artifact.path}>
@@ -79,11 +80,11 @@ function LegacyFacts({
   return (
     <>
       {signingKeys(policy).map((key) => (
-        <Fact key={key.role} label={`${key.role} key`}>
-          {`${key.algorithmName}, openpgp algorithm ${String(key.algorithm)}`}
+        <Fact key={key.role} label={`${roleHeading[key.role]} key`}>
+          {`${key.algorithmName}, OpenPGP algorithm ${String(key.algorithm)}`}
         </Fact>
       ))}
-      <Fact label="post-quantum">
+      <Fact label="Post-quantum">
         {postQuantumSummary(policy, sha256).state}
       </Fact>
     </>
@@ -100,10 +101,10 @@ export function CanaryFacts({
   const anchor = loadAnchor()
   return (
     <dl className="mt-10 grid grid-cols-[auto_minmax(0,1fr)] gap-x-8 gap-y-3">
-      <Fact label="signed">
+      <Fact label="Signed">
         <time dateTime={signedAt}>{formatLongDateTime(signedAt)}</time>
       </Fact>
-      <Fact label="renew by">
+      <Fact label="Renew by">
         <time dateTime={renewBy}>{formatLongDate(renewBy)}</time>
       </Fact>
       {anchor.policy.phase === "legacy" ? (

@@ -1,77 +1,45 @@
 import { type PostSlug, type PublishedPost, posts } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
+import { cv } from "@/lib/cv/cv-content"
 import { formatLongDate } from "@/lib/iso-date"
-import { ogArtFiles, publicFile } from "@/lib/images/og-art"
 import { ogCard, ogContentType, ogSize } from "@/lib/images/og-card"
 import { contentHash } from "@/lib/images/content-name"
 import { absoluteUrl, site } from "@/lib/site/site"
 
 type OgCardSpec = {
-  readonly artwork: string
   readonly title: string
   readonly note?: string
   readonly alt: string
 }
 
-const canaryNote = `signed ${formatLongDate(canary.signedOn)} · renew by ${formatLongDate(canary.renewBy)}`
+const canaryNote = `Signed ${formatLongDate(canary.signedOn)} · renew by ${formatLongDate(canary.renewBy)}`
+
+const cvTitle = `${cv.headline} CV`
+
+const mark = `${site.possessive} mark, a line-drawn sun over a wave`
+
+function captioned(title: string): string {
+  return `${mark}, above the title "${title}".`
+}
 
 const pageCards = {
-  home: {
-    artwork: ogArtFiles.home,
-    title: site.homeTitle,
-    alt: 'a white rabbit with its ears flopped over its eyes, captioned "fiona\'s website".',
-  },
-  blog: {
-    artwork: ogArtFiles.blog,
-    title: "blog",
-    alt: 'a white cat dozing under a pink heart, captioned "blog".',
-  },
-  cv: {
-    artwork: ogArtFiles.home,
-    title: "principal software engineer cv",
-    alt: 'a white rabbit with its ears flopped over its eyes, captioned "principal software engineer cv".',
-  },
-  privacy: {
-    artwork: ogArtFiles.privacy,
-    title: "privacy",
-    alt: 'a white rabbit lying flat with its eyes closed, captioned "privacy".',
-  },
+  home: { title: site.homeTitle, alt: captioned(site.homeTitle) },
+  blog: { title: "Blog", alt: captioned("Blog") },
+  cv: { title: cvTitle, alt: captioned(cvTitle) },
+  privacy: { title: "Privacy", alt: captioned("Privacy") },
   "verify-posts": {
-    artwork: ogArtFiles.verifyPosts,
-    title: "verify blog posts",
-    alt: 'a line-drawn rabbit with small wings, laughing with its eyes shut, captioned "verify blog posts".',
+    title: "Verify blog posts",
+    alt: captioned("Verify blog posts"),
   },
   canary: {
-    artwork: ogArtFiles.canary,
-    title: "key canary",
+    title: "Key canary",
     note: canaryNote,
-    alt: `a white cat stretched out asleep, captioned "key canary", above the line "${canaryNote}".`,
+    alt: `${mark}, above the title "Key canary" and the line "${canaryNote}".`,
   },
 } as const satisfies Record<string, OgCardSpec>
 
-const postPictures: Readonly<Record<PostSlug, string>> = {
-  "worms-wmd": "a red and white pixel-art rocket with a blue exhaust flame",
-  "openbunny-bulk-release": "a puppy swimming happily",
-  "homebrew-tap": "a pixel-art cat",
-  "tickerbox-cli": "a brown lop-eared rabbit lying flat",
-  "post-quantum-migration":
-    "a pixel-art teal handheld game console with a smiling face on its screen, waving",
-  "what-a-key-transition-preserves":
-    "a black and white halftone close-up of an eye",
-  "beyond-post-quantum-signatures":
-    "a pixel-art house on stilts over still water at dusk, a huge orange sun setting behind it",
-  "post-quantum-ssh": "a pixel-art detective in a hat and tie shining a torch",
-}
-
 function postCard(post: PublishedPost): OgCardSpec {
-  return {
-    artwork:
-      post.artwork === undefined
-        ? ogArtFiles.blog
-        : publicFile(post.artwork.staticSrc),
-    title: post.title,
-    alt: `${postPictures[post.slug]}, captioned "${post.title}".`,
-  }
+  return { title: post.title, alt: captioned(post.title) }
 }
 
 export const ogCards: typeof pageCards & Readonly<Record<string, OgCardSpec>> =

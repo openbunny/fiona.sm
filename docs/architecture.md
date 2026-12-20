@@ -59,7 +59,7 @@ signed bytes. A pinned list must name exactly the cited ids.
 
 The numbers are inside the signed `<article>` text; the bibliography, its
 titles, urls and back-links are not ([post manifest](post-manifest.md)).
-`PostArticle` passes the lowercase `sourceLabel` and `backLinkLabel`. Each
+`PostArticle` passes the site's `sourceLabel` and `backLinkLabel`. Each
 back-link's screen-reader text names its citation and, for a repeated source,
 the occurrence: a bare `^` glyph would be indistinguishable from every other
 back-link on the page.
@@ -168,8 +168,9 @@ this same bar.
 
 Blog content renders on the server. `components/copy-button.tsx`,
 `components/command-block.tsx` and `components/command-line.tsx` are client
-components: each wraps its `@openbunny/react` counterpart with the site's
-lowercase labels from `lib/copy-text.ts`. The shared copy
+components: the copy button and command line wrap their `@openbunny/react`
+counterparts with the site's labels from `lib/copy-text.ts`, and the command
+block renders the shared command lines inside a `BandSection`. The shared copy
 control carries the `js-only` class, which `@openbunny/react/styles.css`
 hides under `@media (scripting: none)`.
 

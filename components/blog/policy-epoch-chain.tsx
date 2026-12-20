@@ -19,7 +19,7 @@ const listed = (words: readonly string[]): string =>
     : `${words.slice(0, -1).join(", ")} and ${words.at(-1) ?? ""}`
 
 function Literal({ children }: { readonly children: ReactNode }): ReactElement {
-  return <code className="font-mono text-[0.75rem] break-all">{children}</code>
+  return <code className="font-mono break-all">{children}</code>
 }
 
 function Field({
@@ -31,7 +31,7 @@ function Field({
 }): ReactElement {
   return (
     <>
-      <dt className="text-muted">{term}</dt>
+      <dt className="label leading-[1.6]">{term}</dt>
       <dd className="mb-2 min-w-0 sm:mb-0">{children}</dd>
     </>
   )
@@ -39,7 +39,7 @@ function Field({
 
 function Fields({ children }: { readonly children: ReactNode }): ReactElement {
   return (
-    <dl className="font-display text-[0.85rem] leading-[1.6] sm:grid sm:grid-cols-[9rem_1fr] sm:gap-x-4 sm:gap-y-1">
+    <dl className="font-display text-[1rem] leading-[1.6] sm:grid sm:grid-cols-[10rem_1fr] sm:gap-x-4 sm:gap-y-1">
       {children}
     </dl>
   )
@@ -56,14 +56,14 @@ function Epoch({
   const n = String(policy.epoch)
   return (
     <div className="flex flex-col gap-3 border border-line p-4">
-      <p className="font-display text-[0.92rem] font-bold text-ink-deep">
-        epoch {n}, {policy.phase} phase
+      <p className="font-display text-[1.0625rem] font-bold text-ink-deep">
+        Epoch {n}, {policy.phase} phase
       </p>
       <Fields>
         <Field
           term={
             <>
-              keys, <MathFormula tex={`K_{${n}}`} />
+              Keys, <MathFormula tex={`K_{${n}}`} />
             </>
           }
         >
@@ -78,7 +78,7 @@ function Epoch({
         <Field
           term={
             <>
-              policy signers, <MathFormula tex={`S_{${n}}`} />
+              Policy signers, <MathFormula tex={`S_{${n}}`} />
             </>
           }
         >
@@ -86,9 +86,9 @@ function Epoch({
         </Field>
       </Fields>
       {pin === undefined ? null : (
-        <p className="border-t border-line pt-3 font-display text-[0.85rem] leading-[1.6]">
-          <span className="font-sc text-muted">repository build pin:</span>{" "}
-          <code>{PIN_FILE}</code> names this policy by its sha-256. it is a
+        <p className="border-t border-line pt-3 font-display text-[1rem] leading-[1.6]">
+          <span className="label">Repository build pin:</span>{" "}
+          <code>{PIN_FILE}</code> names this policy by its SHA-256. It is a
           reference to epoch {n}, not a further epoch.
         </p>
       )}
@@ -117,13 +117,13 @@ function Transition({
   return (
     <div className="flex gap-3 pl-6">
       <div aria-hidden="true" className="w-px shrink-0 bg-line" />
-      <div className="flex flex-col gap-1 py-3 font-display text-[0.85rem] leading-[1.6]">
+      <div className="flex flex-col gap-1 py-3 font-display text-[1rem] leading-[1.6]">
         <p className="text-ink-deep">
-          authenticated transition: epoch {b} is accepted only if
+          Authenticated transition: epoch {b} is accepted only if
         </p>
         <ul className="list-disc pl-5 text-ink">
           <li>
-            it names epoch {a} by its sha-256,{" "}
+            it names epoch {a} by its SHA-256,{" "}
             <MathFormula
               tex={`\\mathrm{pred}(P_{${b}}) = \\bigl(${a}, \\mathrm{SHA256}(P_{${a}})\\bigr)`}
               after=";"
@@ -157,43 +157,43 @@ function FullValues({
 }): ReactElement {
   return (
     <details>
-      <summary className="cursor-pointer py-1 font-display text-[0.85rem] text-ink-deep">
-        full values: digests, validity, keys and paths
+      <summary className="cursor-pointer py-1 font-display text-[1rem] text-ink-deep">
+        Full values: digests, validity, keys and paths
       </summary>
       <div className="mt-3 flex flex-col gap-4">
         {chain.map(({ policy, sha256 }) => (
           <section
             key={sha256}
-            aria-label={`epoch ${String(policy.epoch)}`}
+            aria-label={`Epoch ${String(policy.epoch)}`}
             className="flex flex-col gap-1"
           >
-            <p className="font-display text-[0.85rem] font-bold text-ink-deep">
-              epoch {String(policy.epoch)}
+            <p className="font-display text-[1rem] font-bold text-ink-deep">
+              Epoch {String(policy.epoch)}
             </p>
             <Fields>
-              <Field term="sha-256">
+              <Field term="SHA-256">
                 <Literal>{sha256}</Literal>
               </Field>
-              <Field term="predecessor">
+              <Field term="Predecessor">
                 {policy.predecessor === null ? (
-                  "none"
+                  "None"
                 ) : (
                   <>
-                    epoch {String(policy.predecessor.epoch)},{" "}
+                    Epoch {String(policy.predecessor.epoch)},{" "}
                     <Literal>{policy.predecessor.sha256}</Literal>
                   </>
                 )}
               </Field>
-              <Field term="valid">
+              <Field term="Valid">
                 {formatLongDate(policy.issued.slice(0, 10))} to{" "}
                 {formatLongDate(policy.expires.slice(0, 10))}
               </Field>
               {policy.epoch === 0 ? null : (
-                <Field term="served at">
+                <Field term="Served at">
                   <Literal>{policyPath(policy.epoch)}</Literal>
                 </Field>
               )}
-              <Field term="keys">
+              <Field term="Keys">
                 <ul>
                   {policy.identities.map((identity) => (
                     <li key={identity.fingerprint}>
@@ -207,18 +207,18 @@ function FullValues({
           </section>
         ))}
         <section
-          aria-label="repository build pin"
+          aria-label="Repository build pin"
           className="flex flex-col gap-1"
         >
-          <p className="font-display text-[0.85rem] font-bold text-ink-deep">
-            repository build pin
+          <p className="font-display text-[1rem] font-bold text-ink-deep">
+            Repository build pin
           </p>
           <Fields>
-            <Field term="file">
+            <Field term="File">
               <Literal>{PIN_FILE}</Literal>
             </Field>
-            <Field term="epoch">{String(pin.epoch)}</Field>
-            <Field term="sha-256">
+            <Field term="Epoch">{String(pin.epoch)}</Field>
+            <Field term="SHA-256">
               <Literal>{pin.sha256}</Literal>
             </Field>
           </Fields>
@@ -259,26 +259,27 @@ export function PolicyEpochChain({
           )
         })}
       </ol>
-      <div className="flex flex-col gap-2 font-display text-[0.85rem] leading-[1.6]">
+      <div className="flex flex-col gap-2 font-display text-[1rem] leading-[1.6]">
         {pinned === undefined ? (
           <p>
-            the repository build pin has since moved to epoch{" "}
+            The repository build pin has since moved to epoch{" "}
             {String(pin.epoch)}; this figure shows the activation.
           </p>
         ) : null}
         <p>
-          the pin anchors the build, not a reader. the build gate, and pqc
-          verify unless given another anchor, start from the pinned digest, walk
-          the chain forward from epoch 0, and fail unless it ends there. a
-          reader&apos;s independent anchor is a policy digest obtained outside
-          this site, passed to pqc verify with --trust-anchor-sha256; a digest
-          copied from this site or its repository comes from the same origin as
-          the policy and is not an independent trust anchor.
+          The pin anchors the build, not a reader. The build gate, and{" "}
+          <code>pqc verify</code> unless given another anchor, start from the
+          pinned digest, walk the chain forward from epoch 0, and fail unless it
+          ends there. A reader&apos;s independent anchor is a policy digest
+          obtained outside this site, passed to <code>pqc verify</code> with{" "}
+          <code>--trust-anchor-sha256</code>; a digest copied from this site or
+          its repository comes from the same origin as the policy and is not an
+          independent trust anchor.
         </p>
       </div>
       <FullValues chain={chain} pin={pin} />
-      <figcaption className="font-display text-[0.78rem] leading-[1.6] text-muted">
-        each epoch names its predecessor&apos;s sha-256 and is signed by the old
+      <figcaption className="font-display text-[0.9375rem] leading-[1.6] text-ink-mid">
+        Each epoch names its predecessor&apos;s SHA-256 and is signed by the old
         policy signers and every new key.
       </figcaption>
     </figure>

@@ -15,13 +15,13 @@ export type PostQuantumSummary = {
 }
 
 export const trustAnchorRequirement =
-  "obtain the full policy sha-256 through a channel whose binding to fiona you already trust independently of this site, such as direct confirmation over an authenticated contact channel you established earlier. a digest copied from an unverified email, this website, its repository or a keyserver does not establish that trust by itself."
+  "Obtain the full policy SHA-256 through a channel whose binding to fiona you already trust independently of this site, such as direct confirmation over an authenticated contact channel you established earlier. A digest copied from an unverified email, this website, its repository or a keyserver does not establish that trust by itself."
 
 export const trustAnchorDistribution =
-  "an email signature, a profile on another service or this page can each carry the digest. carrying it distributes the digest; it authenticates the digest only if you have already authenticated the sender. another origin controlled by the same accounts adds nothing once those accounts are compromised, and a signature that rests only on the algorithm in question cannot vouch for that algorithm. a policy you pinned earlier still helps while the way you first authenticated it holds and every later epoch chains to it."
+  "An email signature, a profile on another service or this page can each carry the digest. Carrying it distributes the digest; it authenticates the digest only if you have already authenticated the sender. Another origin controlled by the same accounts adds nothing once those accounts are compromised, and a signature that rests only on the algorithm in question cannot vouch for that algorithm. A policy you pinned earlier still helps while the way you first authenticated it holds and every later epoch chains to it."
 
 export const sameOriginLimit =
-  "the digest this page shows comes from the same origin as the policy, the certificates and the signatures, so a match against that copy shows only that this site agrees with itself."
+  "The digest this page shows comes from the same origin as the policy, the certificates and the signatures, so a match against that copy shows only that this site agrees with itself."
 
 export function postQuantumSummary(
   policy: TrustPolicy,
@@ -29,8 +29,8 @@ export function postQuantumSummary(
 ): PostQuantumSummary {
   if (policy.phase === "legacy") {
     return {
-      state: "not activated",
-      note: "this statement carries one classical ed25519 signature and nothing else. post-quantum signatures (rfc 9980: ml-dsa-87+ed448 and slh-dsa-shake-256s) are planned, but no post-quantum key exists yet, so nothing on this page is post-quantum authenticated.",
+      state: "Not activated",
+      note: "This statement carries one classical Ed25519 signature and nothing else. Post-quantum signatures (RFC 9980: ML-DSA-87+Ed448 and SLH-DSA-SHAKE-256s) are planned, but no post-quantum key exists yet, so nothing on this page is post-quantum authenticated.",
       policyHref: undefined,
       policySha256: undefined,
     }
@@ -42,8 +42,8 @@ export function postQuantumSummary(
     )
     .join(" and ")
   return {
-    state: `${policy.phase} policy, epoch ${String(policy.epoch)}`,
-    note: `the published signing policy requires a classical signature and ${algorithms} signatures on this statement. the policy, its keys and the signatures are all served by this site and prove nothing on their own: compare the policy sha-256 above with a copy whose link to fiona you have authenticated independently of this site before trusting any of them.`,
+    state: `Epoch ${String(policy.epoch)}, ${policy.phase} phase`,
+    note: `The published signing policy requires a classical signature and ${algorithms} signatures on this statement. The policy, its keys and the signatures are all served by this site and prove nothing on their own: compare the policy SHA-256 above with a copy whose link to fiona you have authenticated independently of this site before trusting any of them.`,
     policyHref: policyPath(policy.epoch),
     policySha256: sha256,
   }

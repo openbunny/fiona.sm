@@ -66,7 +66,7 @@ describe("the post-quantum ssh follow-up", () => {
       "follows what-a-key-transition-preserves",
       "cites post-quantum-migration",
     ])
-    expect(article).toContain("between 12:32 and 15:34 utc")
+    expect(article).toContain("between 12:32 and 15:34 UTC")
     expect(article).toContain("not yet enabled by default")
   })
 

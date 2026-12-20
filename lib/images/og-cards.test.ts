@@ -1,5 +1,3 @@
-import { existsSync } from "node:fs"
-
 import type { Metadata } from "next"
 
 import { describe, expect, expectTypeOf, it } from "vitest"
@@ -22,23 +20,6 @@ import { site } from "@/lib/site/site"
 
 const keys = Object.keys(ogCards).filter(isOgCardKey)
 
-const pictures: Readonly<Record<string, RegExp>> = {
-  home: /rabbit/,
-  blog: /cat/,
-  canary: /cat/,
-  cv: /rabbit/,
-  privacy: /rabbit/,
-  "verify-posts": /rabbit with small wings/,
-  "worms-wmd": /rocket/,
-  "openbunny-bulk-release": /puppy swimming happily/,
-  "homebrew-tap": /cat/,
-  "tickerbox-cli": /rabbit/,
-  "post-quantum-migration": /handheld game console/,
-  "what-a-key-transition-preserves": /halftone close-up of an eye/,
-  "post-quantum-ssh": /detective in a hat and tie shining a torch/,
-  "beyond-post-quantum-signatures": /house on stilts over still water/,
-}
-
 describe("share cards", () => {
   it("declares a card for every page and every post", () => {
     expect(keys).toEqual(
@@ -54,34 +35,9 @@ describe("share cards", () => {
     )
   })
 
-  it.each(keys)("draws %s from artwork the site publishes", (key) => {
-    expect(existsSync(ogCards[key]?.artwork ?? "")).toBe(true)
-  })
-
-  it.each(posts)(
-    "captions $slug's card with the post's own title, drawn from its own plate",
-    (post) => {
-      expect(ogCards[post.slug]?.title).toBe(post.title)
-      expect(ogCards[post.slug]?.artwork).toMatch(
-        post.artwork === undefined
-          ? ogCards.blog.artwork
-          : post.artwork.staticSrc.slice(1)
-      )
-    }
-  )
-
-  it("draws every post that declares artwork from a picture no other card uses", () => {
-    const postArt = posts
-      .filter((post) => post.artwork !== undefined)
-      .map((post) => ogCards[post.slug]?.artwork)
-    const pageArt = new Set(
-      ["home", "blog", "canary", "cv", "privacy", "verify-posts"].map(
-        (key) => ogCards[key]?.artwork
-      )
-    )
-
-    expect(new Set(postArt).size).toBe(postArt.length)
-    expect(postArt.filter((art) => pageArt.has(art))).toEqual([])
+  it.each(posts)("captions $slug's card with the post's own title", (post) => {
+    expect(ogCards[post.slug]?.title).toBe(post.title)
+    expect(ogCards[post.slug]?.alt).toContain(`"${post.title}"`)
   })
 
   it("refuses a key that names neither a page nor a published post", () => {
@@ -98,13 +54,16 @@ describe("share cards", () => {
   })
 
   it.each(keys)(
-    "names in the %s alt the caption the card draws, beside the picture",
+    "names in the %s alt the caption the card draws, beside the mark",
     (key) => {
       const { alt, title } = ogCards[key] ?? { alt: "", title: "" }
       expect(alt).toContain(`"${title}"`)
-      expect(pictures).toHaveProperty([key])
-      expect(alt).toMatch(pictures[key] ?? /^$/u)
-      expect(alt).toBe(alt.toLowerCase())
+      expect(
+        alt.startsWith(
+          `${site.possessive} mark, a line-drawn sun over a wave, above the title "`
+        )
+      ).toBe(true)
+      expect(alt).toMatch(/\.$/u)
     }
   )
 

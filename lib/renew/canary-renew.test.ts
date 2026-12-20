@@ -65,7 +65,7 @@ const stateSource = serializeCanaryState(outgoingState)
 
 const readmeSource = `# fiona.sm
 
-[![renew by 1 April 1999](https://img.shields.io/badge/x)](https://fiona.sm/canary.asc)
+[![Renew by 1 April 1999](https://img.shields.io/badge/x)](https://fiona.sm/canary.asc)
 
 ### Check the proof of date
 
@@ -615,7 +615,7 @@ describe("renewCanary", () => {
     expect(read(root, "public/canary.asc")).toContain(
       "previous statement: sha256:"
     )
-    expect(read(root, "README.md")).toContain("[![renew by ")
+    expect(read(root, "README.md")).toContain("[![Renew by ")
     expect(read(root, "README.md")).not.toContain("1 April 1999")
     expect(read(root, "README.md")).toContain(
       `proof of date: monero block ${renewedHeight}`
@@ -1082,7 +1082,7 @@ describe("renewCanary", () => {
   it("spends no touch when the readme badge line is unterminated", async () => {
     const root = fixtureRoot(
       stateSource,
-      "# fiona.sm\n\n[![renew by 1 April 1999](https://img.shields.io/badge/x)](https://fiona.sm/canary.asc)"
+      "# fiona.sm\n\n[![Renew by 1 April 1999](https://img.shields.io/badge/x)](https://fiona.sm/canary.asc)"
     )
     const { deps, signed } = stubDeps(root)
 

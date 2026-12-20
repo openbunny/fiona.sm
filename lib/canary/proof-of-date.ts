@@ -21,6 +21,6 @@ export function proofOfDateCommands(height: number): ReadonlyArray<string> {
 export function proofOfDateSteps(height: number): ReadonlyArray<CommandStep> {
   return proofOfDateCommands(height).map((command) => ({
     command,
-    comment: `ask a public monero node for the header of block ${height.toLocaleString("en-GB")}. its block_header.hash must equal the hash above, and its block_header.timestamp (unix seconds, utc) must fall at or before the signing time. https://xmrchain.net/block/${String(height)} answers from a second source.`,
+    comment: `Ask a public Monero node for the header of block ${height.toLocaleString("en-GB")}. Its block_header.hash must equal the hash above, and its block_header.timestamp (Unix seconds, UTC) must fall at or before the signing time. https://xmrchain.net/block/${String(height)} answers from a second source.`,
   }))
 }

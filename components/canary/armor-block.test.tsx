@@ -56,7 +56,7 @@ describe("ArmorBlock", () => {
     expect(armor?.className).toMatch(/border-line/)
     expect(armor?.className).not.toMatch(/\brounded-|\bshadow-/)
     expect(
-      screen.getByRole("link", { name: "download signed statement" })
+      screen.getByRole("link", { name: "Download signed statement" })
     ).toHaveAttribute("href", statementHref)
   })
 
@@ -84,19 +84,19 @@ describe("ArmorBlock", () => {
 
     expect(
       within(statement.container).getByRole("button", {
-        name: "copy statement",
+        name: "Copy statement",
       })
     ).toBeInTheDocument()
     expect(
       within(statement.container).getByRole("link", {
-        name: "download signed statement",
+        name: "Download signed statement",
       })
     ).toBeInTheDocument()
     expect(
-      within(key.container).getByRole("button", { name: "copy public key" })
+      within(key.container).getByRole("button", { name: "Copy public key" })
     ).toBeInTheDocument()
     expect(
-      within(key.container).getByRole("link", { name: "download public key" })
+      within(key.container).getByRole("link", { name: "Download public key" })
     ).toBeInTheDocument()
   })
 
@@ -116,7 +116,7 @@ describe("ArmorBlock", () => {
     expect(armor?.textContent).toContain("-----BEGIN PGP PUBLIC KEY BLOCK-----")
     expect(armor?.textContent).toContain("-----END PGP PUBLIC KEY BLOCK-----")
     expect(
-      screen.getByRole("link", { name: "download public key" })
+      screen.getByRole("link", { name: "Download public key" })
     ).toHaveAttribute("href", publicKeyHref)
   })
 

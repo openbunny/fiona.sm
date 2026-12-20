@@ -36,4 +36,6 @@ theyre = "theyre"
 # PDF filter and stream-dictionary names (ISO 32000-2 §7.4), FlateDecode and
 # DecodeParms, quoted verbatim in lib/publish/pdf-active-content*.ts.
 flate = "flate"
+# The SelfTargetMSIS problem that FIPS 204 cites, quoted in a post.
+MSIS = "MSIS"
 parms = "parms"

@@ -29,9 +29,9 @@ const references: readonly Reference[] = [
   },
   {
     id: "material-icons",
-    authors: "material extensions",
+    authors: "Material Extensions",
     year: 2026,
-    title: "material icons browser extension",
+    title: "Material Icons Browser Extension",
     venue: "github.com/material-extensions/material-icons-browser-extension",
     url: "https://github.com/material-extensions/material-icons-browser-extension",
   },
@@ -45,10 +45,10 @@ const references: readonly Reference[] = [
   },
   {
     id: "control-panel-for-twitter",
-    authors: "j buchanan & l.j buchanan",
+    authors: "J Buchanan & L.J Buchanan",
     year: 2026,
-    title: "control panel for twitter",
-    venue: "mac app store",
+    title: "Control Panel for Twitter",
+    venue: "Mac App Store",
     url: "https://apps.apple.com/us/app/control-panel-for-twitter/id1668516167",
   },
   {
@@ -92,22 +92,22 @@ export default async function OpenbunnyBulkReleasePage(): Promise<ReactElement> 
     body: (cite) => (
       <>
         <Paragraph>
-          today i released a couple of projects that i had been developing
+          Today I released a couple of projects that I had been developing
           privately to the openbunny organisation {cite("openbunny")}.
         </Paragraph>
         <Paragraph>
-          glyphmark {cite("glyphmark")} is the apple native version of the
-          commonly used material design icons {cite("material-icons")} for git
+          glyphmark {cite("glyphmark")} is the Apple native version of the
+          commonly used Material Design icons {cite("material-icons")} for Git
           frontends.
         </Paragraph>
         <Paragraph>
           scrollmark {cite("scrollmark")} lets you pick off where you left
-          scrolling on someones twitter page instead of having to scroll down
-          all the way. it was only tested with the control panel for twitter
-          safari extension {cite("control-panel-for-twitter")}.
+          scrolling on someones Twitter page instead of having to scroll down
+          all the way. It was only tested with the Control Panel for Twitter
+          Safari extension {cite("control-panel-for-twitter")}.
         </Paragraph>
         <Paragraph>
-          the other releases are merely for ease of development{" "}
+          The other releases are merely for ease of development{" "}
           {cite("dotgithub")}, centralized component and style libraries{" "}
           {cite("react", "theme")} and the source code of this site{" "}
           {cite("fiona-sm")}.
@@ -121,8 +121,8 @@ export default async function OpenbunnyBulkReleasePage(): Promise<ReactElement> 
           />
         </Paragraph>
         <Paragraph>
-          i want to thank my boyfriend <strong>john</strong> and my best friend{" "}
-          <strong>sasha</strong> for their exceptional continued support!
+          I want to thank my boyfriend <strong>John</strong> and my best friend{" "}
+          <strong>Sasha</strong> for their exceptional continued support!
         </Paragraph>
         <Paragraph>-f</Paragraph>
       </>

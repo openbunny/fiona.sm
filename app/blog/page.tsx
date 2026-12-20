@@ -14,7 +14,7 @@ import { site } from "@/lib/site/site"
 import { blogJsonLd } from "@/lib/site/structured-data"
 
 export const metadata: Metadata = routeMetadata({
-  title: "blog",
+  title: "Blog",
   absoluteTitle: `${site.possessive} blog`,
   description: blogDescription,
   path: "/blog",

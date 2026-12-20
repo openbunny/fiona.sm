@@ -47,7 +47,7 @@ export function visibleMarkup(html: string): string {
 }
 
 export function siteLastChangedLine(): string {
-  return `site last changed ${formatLongDate(siteLastChangedAt().slice(0, 10))}`
+  return `Site last changed ${formatLongDate(siteLastChangedAt().slice(0, 10))}`
 }
 
 export function homeNoJsCritical(): readonly string[] {
@@ -66,7 +66,7 @@ export function canaryNoJsCritical(): readonly string[] {
   return [
     canary.displayName,
     canary.email,
-    canary.algorithm.toLowerCase(),
+    canary.algorithm,
     canary.fingerprint,
     rows.top,
     rows.bottom,
@@ -76,8 +76,8 @@ export function canaryNoJsCritical(): readonly string[] {
     }),
     anchor.sha256,
     ...anchor.policy.artifacts.map((artifact) => artifact.path),
-    "without javascript the comparison does not run",
-    "this page runs no verifier",
+    "without JavaScript the comparison does not run",
+    "This page runs no verifier",
     formatLongDateTime(canary.signedAt),
     formatLongDate(canary.signedOn),
     formatLongDate(canary.renewBy),
@@ -101,7 +101,7 @@ export async function verifyPostsNoJsCritical(): Promise<readonly string[]> {
   }
 
   return [
-    "manifest signed",
+    "Manifest signed",
     formatLongDate((await manifestSignedAt()).slice(0, 10)),
     manifestStatusText(readManifestLookup()),
     ...manifestVerifyCommands(canary.siteOrigin, canary.fingerprint),

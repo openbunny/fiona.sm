@@ -13,7 +13,7 @@ const input = {
 }
 
 const badgeDate = formatLongDate(input.renewBy)
-const badge = `[![renew by ${badgeDate}](https://img.shields.io/badge/renew%20by-${encodeURIComponent(badgeDate)}-000000)](https://fiona.sm/canary.asc)`
+const badge = `[![Renew by ${badgeDate}](https://img.shields.io/badge/Renew%20by-${encodeURIComponent(badgeDate)}-12315E)](https://fiona.sm/canary.asc)`
 
 describe("buildRenewByBadge", () => {
   it("states the renew-by date in long form and links the signed statement", () => {
@@ -27,9 +27,9 @@ describe("buildRenewByBadge", () => {
     const [, altText, image, href] =
       /^\[!\[([^\]]*)\]\(([^)]*)\)\]\(([^)]*)\)$/.exec(built) ?? []
 
-    expect(altText).toBe(`renew by ${date}`)
+    expect(altText).toBe(`Renew by ${date}`)
     expect(image).toBe(
-      `https://img.shields.io/badge/renew%20by-${encodeURIComponent(date)}-000000`
+      `https://img.shields.io/badge/Renew%20by-${encodeURIComponent(date)}-12315E`
     )
     expect(href).toBe(`${input.siteOrigin}${input.statementHref}`)
   })
@@ -63,7 +63,7 @@ describe("patchReadmeBadge", () => {
     )
 
     expect(next).toContain(
-      `renew%20by-${encodeURIComponent(formatLongDate(nextRenewBy))}`
+      `Renew%20by-${encodeURIComponent(formatLongDate(nextRenewBy))}`
     )
     expect(next).not.toContain(encodeURIComponent(badgeDate))
     expect(next).toContain("[![ci](https://ci)](https://ci)")

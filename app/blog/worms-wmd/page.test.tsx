@@ -27,7 +27,7 @@ function sourceHref(refId: string): string | null {
   if (ref === null) {
     throw new Error(`${refId} not found`)
   }
-  return within(ref).getByRole("link", { name: "source" }).getAttribute("href")
+  return within(ref).getByRole("link", { name: "Source" }).getAttribute("href")
 }
 
 describe("WormsWmdPage", () => {
@@ -43,7 +43,9 @@ describe("WormsWmdPage", () => {
   })
 
   it("lists every cited reference once, in first-appearance order", () => {
-    expect(screen.getAllByRole("listitem").map((item) => item.id)).toEqual([
+    expect(
+      [...document.querySelectorAll("#references li")].map((item) => item.id)
+    ).toEqual([
       "ref-worms-wmd",
       "ref-macos-26-release-notes",
       "ref-wormswmd-macos-fix",
@@ -83,6 +85,6 @@ describe("WormsWmdPage", () => {
     expect(shot.closest("article")).not.toBeNull()
     expect(
       shot.closest("figure")?.querySelector("figcaption")
-    ).toHaveTextContent("old screenshot, i didnt win this time")
+    ).toHaveTextContent("Old screenshot, I didnt win this time")
   })
 })

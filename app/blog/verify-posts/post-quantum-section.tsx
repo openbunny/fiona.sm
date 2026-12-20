@@ -1,15 +1,14 @@
-import { PageSection, SectionHeading } from "@openbunny/react"
+import Link from "next/link"
 import type { ReactElement } from "react"
 
-import Link from "next/link"
-
+import { BandSection } from "@/components/band-section"
 import { CommandBlock } from "@/components/command-block"
+import { proseClass } from "@/components/prose"
 import {
   postQuantumSigners,
   postQuantumVerifySteps,
 } from "@/lib/pqc/artifact-signatures"
 import { policyPath, type TrustPolicy } from "@/lib/pqc/policy"
-import { proseClass } from "@/components/prose"
 
 export function PostQuantumSection(props: {
   readonly id: string
@@ -23,14 +22,13 @@ export function PostQuantumSection(props: {
   const signers = postQuantumSigners(policy, "/posts.asc")
   if (signers.length === 0) {
     return (
-      <PageSection id={id}>
-        <SectionHeading number={number}>post-quantum signatures</SectionHeading>
+      <BandSection id={id} number={number} heading="Post-quantum signatures">
         <p className={proseClass}>
-          the pinned trust policy is in its {policy.phase} phase: /posts.asc
-          carries only its classical ed25519 signature, and no post-quantum key
-          signs it.
+          The pinned trust policy is in its {policy.phase} phase:{" "}
+          <code>/posts.asc</code> carries only its classical Ed25519 signature,
+          and no post-quantum key signs it.
         </p>
-      </PageSection>
+      </BandSection>
     )
   }
   const policyHref = policyPath(policy.epoch)
@@ -38,7 +36,7 @@ export function PostQuantumSection(props: {
     <CommandBlock
       id={id}
       number={number}
-      title="verify the post-quantum signatures"
+      title="Verify the post-quantum signatures"
       steps={postQuantumVerifySteps(
         props.origin,
         props.classicalFingerprint,
@@ -49,25 +47,25 @@ export function PostQuantumSection(props: {
       lead={
         <>
           <p className={proseClass}>
-            two post-quantum keys also sign /posts.asc, each with a detached
-            signature over its exact bytes, clearsign wrapper included:{" "}
+            Two post-quantum keys also sign <code>/posts.asc</code>, each with a
+            detached signature over its exact bytes, clearsign wrapper included:{" "}
             {signers.map((signer) => signer.algorithm).join(" and ")}, as the{" "}
             <Link href={policyHref} className="link">
               trust policy
             </Link>{" "}
-            for epoch {policy.epoch} ({policy.phase} phase) requires. for a
+            for epoch {policy.epoch} ({policy.phase} phase) requires. For a
             verifier that requires both, as the policy does, they stay
-            unforgeable if a quantum computer breaks ed25519, as long as ml-dsa
-            or slh-dsa holds; checking the ed25519 signature alone gains nothing
-            from them. they add to step {manifestStep}&apos;s classical check
-            and do not replace it. run these commands in the directory where
-            step {manifestStep} saved posts.asc.
+            unforgeable if a quantum computer breaks Ed25519, as long as ML-DSA
+            or SLH-DSA holds; checking the Ed25519 signature alone gains nothing
+            from them. They add to step {manifestStep}&apos;s classical check
+            and do not replace it. Run these commands in the directory where
+            step {manifestStep} saved <code>posts.asc</code>.
           </p>
           <p className={proseClass}>
-            the keys, signatures, and policy are served by this site, the same
+            The keys, signatures, and policy are served by this site, the same
             origin as the manifest, so whoever controls the site can replace
-            them together. the sha-256 check below proves only that a
-            certificate matches this site&apos;s policy. to check the policy
+            them together. The SHA-256 check below proves only that a
+            certificate matches this site&apos;s policy. To check the policy
             itself against a digest you authenticated independently of this
             site, follow the trust-policy check on{" "}
             <Link href="/canary#post-quantum" className="link">

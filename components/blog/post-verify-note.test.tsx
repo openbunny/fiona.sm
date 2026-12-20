@@ -58,7 +58,7 @@ describe("PostVerifyNote", () => {
     render(<PostVerifyNote slug="tickerbox-cli" />)
 
     expect(screen.queryByText(/^[0-9a-f]{64}$/)).toBeNull()
-    expect(screen.getByText(/not in the manifest/)).toBeTruthy()
+    expect(screen.getByText(/Not in the manifest/)).toBeTruthy()
   })
 
   it("shows no hash when the manifest itself is absent", () => {

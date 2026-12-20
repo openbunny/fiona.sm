@@ -16,7 +16,7 @@ export function citationYear(post: BlogPost): string {
 }
 
 export function citationKey(post: BlogPost): string {
-  return `${site.name}${citationYear(post)}${post.slug.replaceAll(/[^a-z0-9]/g, "")}`
+  return `${site.name.toLowerCase()}${citationYear(post)}${post.slug.replaceAll(/[^a-z0-9]/g, "")}`
 }
 
 function integrityNote(citation: Citation): string | undefined {

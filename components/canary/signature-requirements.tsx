@@ -1,8 +1,9 @@
 import type { ReactElement, ReactNode } from "react"
 
+import { roleHeading } from "@/components/canary/role-heading"
+import { proseClass } from "@/components/prose"
 import type { IdentityRole, ParsedPolicy } from "@/lib/pqc/policy"
 import { type SignatureForm, securitySummary } from "@/lib/pqc/summary"
-import { proseClass } from "@/components/prose"
 
 type Requirement = {
   readonly role: IdentityRole
@@ -20,10 +21,10 @@ const linkClass = "link inline-flex min-h-6 items-center"
 
 function form(signature: SignatureForm, algorithm: string): string {
   if (signature === "clearsignature")
-    return "the clearsignature inside the file"
+    return "The clearsignature inside the file"
   const parts = algorithm.split("+")
-  if (parts.length === 1) return "one detached signature"
-  return `one detached signature with ${String(parts.length)} parts, ${parts.join(" and ")}; every part must verify`
+  if (parts.length === 1) return "One detached signature"
+  return `One detached signature with ${String(parts.length)} parts, ${parts.join(" and ")}; every part must verify`
 }
 
 export function signatureRequirements(
@@ -69,30 +70,30 @@ function Covers({
   if (requirement.signature === "clearsignature") {
     return (
       <p className={proseClass}>
-        it covers the statement text between the armor headers and{" "}
+        It covers the statement text between the armor headers and{" "}
         <code>-----BEGIN PGP SIGNATURE-----</code>, after the canonicalisation
         of{" "}
         <a
           href="https://www.rfc-editor.org/rfc/rfc9580.html#section-7"
           className="link"
         >
-          rfc 9580 §7
+          RFC 9580 §7
         </a>
         : dash-escapes removed, trailing whitespace dropped, line endings
-        normalised. the armor headers are not signed.
+        normalised. The armor headers are not signed.
       </p>
     )
   }
   return (
     <p className={proseClass}>
-      it covers every byte of <code>{file}</code> as published, from{" "}
+      It covers every byte of <code>{file}</code> as published, from{" "}
       <code>-----BEGIN PGP SIGNED MESSAGE-----</code> to{" "}
       <code>-----END PGP SIGNATURE-----</code>, the classical signature
       included.{" "}
       {requirement.signaturePath === undefined ? null : (
         <a href={requirement.signaturePath} className={linkClass}>
-          <span className="sr-only">{requirement.role}&nbsp;</span>signature
-          file
+          Signature file{" "}
+          <span className="sr-only">of the {requirement.role} key</span>
         </a>
       )}
     </p>
@@ -129,12 +130,13 @@ export function SignatureRequirements({
   return (
     <figure className="mt-10 flex flex-col gap-4">
       <figcaption className={proseClass}>
-        under the {policy.policy.phase} policy, epoch{" "}
+        Under the {policy.policy.phase} policy, epoch{" "}
         {String(policy.policy.epoch)}, <code>{file}</code> needs{" "}
         <strong>{String(requirements.length)} signatures</strong>, checked in{" "}
-        <strong>{String(runs)} verifier runs</strong>. every run must succeed:
-        this is not a threshold, and one failure rejects the file. a
-        post-quantum signature counts only when both sqop and rsopv accept it.
+        <strong>{String(runs)} verifier runs</strong>. Every run must succeed:
+        this is not a threshold, and one failure rejects the file. A
+        post-quantum signature counts only when both <code>sqop</code> and{" "}
+        <code>rsopv</code> accept it.
       </figcaption>
       <dl className="flex flex-col border-t border-line">
         {requirements.map((requirement) => (
@@ -142,27 +144,27 @@ export function SignatureRequirements({
             key={requirement.role}
             className="grid grid-cols-1 gap-x-6 gap-y-1 border-b border-line py-3 sm:grid-cols-[8rem_minmax(0,1fr)]"
           >
-            <dt className="font-sc text-[0.92rem] text-ink-deep">
-              {requirement.role}
+            <dt className="font-sc text-[0.8125rem] leading-[1.6] text-ink-deep">
+              {roleHeading[requirement.role]}
             </dt>
             <dd className="flex min-w-0 flex-col gap-1">
-              <p className="font-mono text-[0.8rem]">
-                {requirement.algorithm}, openpgp algorithm{" "}
+              <p className="font-mono text-[0.9375rem]">
+                {requirement.algorithm}, OpenPGP algorithm{" "}
                 {String(requirement.algorithmId)}
               </p>
-              <p className="font-mono text-[0.8rem]">
-                <span className="sr-only">fingerprint </span>
+              <p className="font-mono text-[0.9375rem]">
+                <span className="sr-only">Fingerprint </span>
                 {requirement.fingerprint}
               </p>
               <p className={proseClass}>
-                {requirement.form}. checked with{" "}
+                {requirement.form}. Checked with{" "}
                 <Verifiers names={requirement.verifiers} />.
               </p>
               <Covers requirement={requirement} file={file} />
-              <p className="font-mono text-[0.72rem]">
+              <p className="font-mono text-[0.9375rem]">
                 <a href={requirement.certificate} className={linkClass}>
-                  <span className="sr-only">{requirement.role}&nbsp;</span>
-                  certificate
+                  Certificate{" "}
+                  <span className="sr-only">of the {requirement.role} key</span>
                 </a>
               </p>
             </dd>
@@ -170,18 +172,18 @@ export function SignatureRequirements({
         ))}
       </dl>
       <p className={`${proseClass} text-muted`}>
-        these are not independent checks. the post-quantum signatures cover the
+        These are not independent checks. The post-quantum signatures cover the
         whole published file, classical signature included, and every one of
         them rests on this site&apos;s origin until you compare the policy
-        sha-256 with a copy you authenticated independently, as the post-quantum
+        SHA-256 with a copy you authenticated independently, as the post-quantum
         section describes.
       </p>
-      <p className="flex flex-wrap gap-x-6 font-mono text-[0.72rem]">
+      <p className="flex flex-wrap gap-x-6 font-mono text-[0.9375rem]">
         <a href="#verify" className={linkClass}>
-          classical check
+          Classical check
         </a>
         <a href="#post-quantum" className={linkClass}>
-          post-quantum check
+          Post-quantum check
         </a>
       </p>
     </figure>

@@ -1,49 +1,61 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 
-import { barSpecFor, entryLabel, linkLabel } from "@/lib/site/navigation"
+import {
+  barSpecFor,
+  entryLabel,
+  linkLabel,
+  sectionFor,
+  siteSections,
+} from "@/lib/site/navigation"
 
-describe("barSpecFor", () => {
-  it("gives / a single current segment, its three sections, and no parent", () => {
-    const spec = barSpecFor("/")
-
-    expect(spec.segments).toEqual([{ label: "~/fiona.sm", href: null }])
-    expect(spec.entries).toEqual([
-      { name: "cv", href: "/cv", kind: "dir" },
-      { name: "blog", href: "/blog", kind: "dir" },
-      { name: "canary", href: "/canary", kind: "dir" },
+describe("siteSections", () => {
+  it("names the CV, the blog and the canary, in that order", () => {
+    expect(siteSections).toEqual([
+      { href: "/cv", label: "CV" },
+      { href: "/blog", label: "Blog" },
+      { href: "/canary", label: "Canary" },
     ])
-    expect(spec.parentHref).toBeNull()
+  })
+})
+
+describe("sectionFor", () => {
+  it("places a route under the section whose path it starts with", () => {
+    expect(sectionFor("/blog")).toBe("/blog")
+    expect(sectionFor("/blog/tickerbox-cli")).toBe("/blog")
+    expect(sectionFor("/blog/page/2")).toBe("/blog")
+    expect(sectionFor("/canary")).toBe("/canary")
   })
 
-  it("links ~/fiona.sm and marks canary current, with canary's four files", () => {
+  it("places the home page and the privacy notice in no section", () => {
+    expect(sectionFor("/")).toBeNull()
+    expect(sectionFor("/privacy")).toBeNull()
+  })
+
+  it("does not take a shared prefix for a section", () => {
+    expect(sectionFor("/blogroll")).toBeNull()
+  })
+})
+
+describe("barSpecFor", () => {
+  it("gives / a single current segment and no entries", () => {
+    const spec = barSpecFor("/")
+
+    expect(spec.segments).toEqual([{ label: "fiona.sm", href: null }])
+    expect(spec.entries).toEqual([])
+  })
+
+  it("links fiona.sm and marks canary current, with canary's four files", () => {
     const spec = barSpecFor("/canary")
 
     expect(spec.segments).toEqual([
-      { label: "~/fiona.sm", href: "/" },
+      { label: "fiona.sm", href: "/" },
       { label: "canary", href: null },
     ])
-    expect(spec.entries.map((entry) => entry.name)).toEqual([
-      "canary.asc",
-      "fiona.asc",
-      "security.txt",
-      "llms.txt",
-    ])
-    expect(spec.entries.every((entry) => entry.kind === "file")).toBe(true)
-    expect(spec.parentHref).toBe("/")
-  })
-
-  it("sources the canary entries' hrefs from the canary module and literal paths", () => {
-    const spec = barSpecFor("/canary")
-
     expect(spec.entries).toEqual([
-      { name: "canary.asc", href: "/canary.asc", kind: "file" },
-      { name: "fiona.asc", href: "/fiona.asc", kind: "file" },
-      {
-        name: "security.txt",
-        href: "/.well-known/security.txt",
-        kind: "file",
-      },
-      { name: "llms.txt", href: "/llms.txt", kind: "file" },
+      { name: "canary.asc", href: "/canary.asc" },
+      { name: "fiona.asc", href: "/fiona.asc" },
+      { name: "security.txt", href: "/.well-known/security.txt" },
+      { name: "llms.txt", href: "/llms.txt" },
     ])
   })
 
@@ -51,165 +63,66 @@ describe("barSpecFor", () => {
     const spec = barSpecFor("/blog")
 
     expect(spec.segments).toEqual([
-      { label: "~/fiona.sm", href: "/" },
+      { label: "fiona.sm", href: "/" },
       { label: "blog", href: null },
     ])
     expect(spec.entries).toEqual([
-      { name: "verify-posts", href: "/blog/verify-posts", kind: "file" },
+      { name: "verify-posts", href: "/blog/verify-posts" },
     ])
-    expect(spec.parentHref).toBe("/")
   })
 
-  it("lists no entries on a paginated or individual post route, unlike /blog itself", () => {
-    for (const route of ["/blog/page/2", "/blog/tickerbox-cli"]) {
+  it("lists no entries on a paginated or individual post route", () => {
+    for (const route of ["/blog/page/2", "/blog/tickerbox-cli", "/privacy"]) {
       expect(barSpecFor(route).entries).toEqual([])
     }
-    expect(barSpecFor("/blog").entries).toEqual([
-      { name: "verify-posts", href: "/blog/verify-posts", kind: "file" },
-    ])
-    expect(barSpecFor("/canary").entries.length).toBeGreaterThan(0)
   })
 
-  it("gives /privacy no entries and a parent of /", () => {
-    const spec = barSpecFor("/privacy")
-
-    expect(spec.segments).toEqual([
-      { label: "~/fiona.sm", href: "/" },
-      { label: "privacy", href: null },
-    ])
-    expect(spec.entries).toEqual([])
-    expect(spec.parentHref).toBe("/")
-  })
-
-  it("gives a blog post its ancestors, no entries, and a parent of /blog", () => {
-    const spec = barSpecFor("/blog/tickerbox-cli")
-
-    expect(spec.segments).toEqual([
-      { label: "~/fiona.sm", href: "/" },
+  it("gives a blog post its ancestors", () => {
+    expect(barSpecFor("/blog/tickerbox-cli").segments).toEqual([
+      { label: "fiona.sm", href: "/" },
       { label: "blog", href: "/blog" },
       { label: "tickerbox-cli", href: null },
     ])
-    expect(spec.entries).toEqual([])
-    expect(spec.parentHref).toBe("/blog")
   })
 
   it("folds a blog pagination route into one 'pN' segment under blog", () => {
-    const spec = barSpecFor("/blog/page/2")
-
-    expect(spec.segments).toEqual([
-      { label: "~/fiona.sm", href: "/" },
+    expect(barSpecFor("/blog/page/2").segments).toEqual([
+      { label: "fiona.sm", href: "/" },
       { label: "blog", href: "/blog" },
       { label: "p2", href: null },
     ])
-    expect(spec.entries).toEqual([])
-    expect(spec.parentHref).toBe("/blog")
-  })
-
-  it("renders the chip text for a paginated blog route with no separating whitespace", () => {
-    const spec = barSpecFor("/blog/page/2")
-
-    const chipText = spec.segments.map((segment) => segment.label).join("/")
-    expect(chipText).toBe("~/fiona.sm/blog/p2")
-    expect(chipText).not.toMatch(/\s/)
   })
 
   it("treats an unrecognised page segment as an ordinary nested route", () => {
-    const spec = barSpecFor("/blog/page/not-a-number")
-
-    expect(spec.segments).toEqual([
-      { label: "~/fiona.sm", href: "/" },
+    expect(barSpecFor("/blog/page/not-a-number").segments).toEqual([
+      { label: "fiona.sm", href: "/" },
       { label: "blog", href: "/blog" },
       { label: "page", href: "/blog/page" },
       { label: "not-a-number", href: null },
     ])
-    expect(spec.parentHref).toBe("/blog/page")
-  })
-})
-
-describe("barSpecFor / with an empty post list", () => {
-  afterEach(() => {
-    vi.doUnmock("@/lib/blog/posts")
-    vi.resetModules()
-  })
-
-  it("omits blog from the root entries", async () => {
-    vi.resetModules()
-    vi.doMock("@/lib/blog/posts", () => ({
-      posts: [],
-      postsLatestFirst: () => [],
-    }))
-
-    const { barSpecFor: barSpecForEmptyBlog } =
-      await import("@/lib/site/navigation")
-    const spec = barSpecForEmptyBlog("/")
-
-    expect(spec.entries).toEqual([
-      { name: "cv", href: "/cv", kind: "dir" },
-      { name: "canary", href: "/canary", kind: "dir" },
-    ])
-  })
-
-  it("still renders the /blog route itself, listing only verify-posts", async () => {
-    vi.resetModules()
-    vi.doMock("@/lib/blog/posts", () => ({
-      posts: [],
-      postsLatestFirst: () => [],
-    }))
-
-    const { barSpecFor: barSpecForEmptyBlog } =
-      await import("@/lib/site/navigation")
-    const spec = barSpecForEmptyBlog("/blog")
-
-    expect(spec.segments).toEqual([
-      { label: "~/fiona.sm", href: "/" },
-      { label: "blog", href: null },
-    ])
-    expect(spec.entries).toEqual([
-      { name: "verify-posts", href: "/blog/verify-posts", kind: "file" },
-    ])
-    expect(spec.parentHref).toBe("/")
   })
 })
 
 describe("linkLabel", () => {
-  it("names a nested route with a leading slash", () => {
+  it("names a nested route by its path and the root by the domain", () => {
     expect(linkLabel("/blog")).toBe("/blog")
-    expect(linkLabel("/canary")).toBe("/canary")
-    expect(linkLabel("/privacy")).toBe("/privacy")
-  })
-
-  it("names the root ~/fiona.sm, the one exception to the leading-slash rule", () => {
-    expect(linkLabel("/")).toBe("~/fiona.sm")
+    expect(linkLabel("/")).toBe("fiona.sm")
   })
 })
 
 describe("entryLabel", () => {
-  it("labels a directory entry by its href", () => {
-    expect(entryLabel({ name: "blog", href: "/blog", kind: "dir" })).toBe(
-      "/blog"
-    )
-  })
-
   it("labels a file entry by its name with a leading slash", () => {
+    expect(entryLabel({ name: "canary.asc", href: "/canary.asc" })).toBe(
+      "/canary.asc"
+    )
     expect(
-      entryLabel({ name: "canary.asc", href: "/canary.asc", kind: "file" })
-    ).toBe("/canary.asc")
-    expect(
-      entryLabel({
-        name: "verify-posts",
-        href: "/blog/verify-posts",
-        kind: "file",
-      })
+      entryLabel({ name: "verify-posts", href: "/blog/verify-posts" })
     ).toBe("/verify-posts")
   })
 
   it("labels security.txt by its real href, since its name alone resolves nowhere", () => {
     expect(
-      entryLabel({
-        name: "security.txt",
-        href: "/.well-known/security.txt",
-        kind: "file",
-      })
+      entryLabel({ name: "security.txt", href: "/.well-known/security.txt" })
     ).toBe("/.well-known/security.txt")
   })
 })

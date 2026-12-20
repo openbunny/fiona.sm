@@ -199,9 +199,9 @@ describe("pqc status", () => {
       activated: true,
       policySha256: activated.sha256,
       identities: [
-        { role: "classical", algorithm: "eddsalegacy (ed25519)" },
-        { role: "composite", algorithm: "ml-dsa-87+ed448" },
-        { role: "hash-based", algorithm: "slh-dsa-shake-256s" },
+        { role: "classical", algorithm: "EdDSALegacy (Ed25519)" },
+        { role: "composite", algorithm: "ML-DSA-87+Ed448" },
+        { role: "hash-based", algorithm: "SLH-DSA-SHAKE-256s" },
       ],
     })
     stubs.siteRead.mockResolvedValue(new Uint8Array([1]))

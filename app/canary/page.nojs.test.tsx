@@ -23,7 +23,7 @@ describe("Page without JavaScript", () => {
   it("renders no freshness verdict before the visitor clock is read", async () => {
     const html = unescapeHtml(stripForNoScript(await renderHtml(<Page />)))
 
-    expect(html).toContain("not compared yet")
+    expect(html).toContain("Not compared yet")
     expect(html).not.toMatch(/data-state="(valid|expired|future)"/)
   })
 

@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { canary } from "@/lib/canary/canary"
 import { BLOG_POSTS_PER_PAGE, type BlogPost } from "@/lib/blog/posts"
 import type * as blogPosts from "@/lib/blog/posts"
-import { BLOG_PLATE } from "@/lib/images/plates"
 import { renderHtml } from "@/tests/support/render-html"
 
 const mockPosts = vi.hoisted(() => ({ current: [] as BlogPost[] }))
@@ -52,14 +51,14 @@ describe("BlogPage", () => {
   it("opens with a blog heading", async () => {
     await renderBlogPage()
 
-    expect(screen.getByRole("heading", { level: 1, name: "blog" })).toBeTruthy()
+    expect(screen.getByRole("heading", { level: 1, name: "Blog" })).toBeTruthy()
   })
 
   it("states plainly that nothing is published when the list is empty", async () => {
     await renderBlogPage()
 
-    expect(screen.getByText("nothing published yet.")).toBeTruthy()
-    expect(screen.queryByRole("list")).toBeNull()
+    expect(screen.getByText("Nothing published yet.")).toBeTruthy()
+    expect(within(screen.getByRole("main")).queryByRole("list")).toBeNull()
   })
 
   it("renders one entry per post, latest first, with a machine-readable date", async () => {
@@ -89,7 +88,7 @@ describe("BlogPage", () => {
     const titles = within(main)
       .getAllByRole("link")
       .map((link) => link.textContent)
-    expect(titles).toEqual(["/second", "/first"])
+    expect(titles).toEqual(["Second post", "First post"])
 
     const times = [...document.querySelectorAll("time")]
     expect(times).toHaveLength(2)
@@ -97,40 +96,28 @@ describe("BlogPage", () => {
     expect(times[1]?.getAttribute("dateTime")).toBe("2026-01-05")
   })
 
-  it("carries the blog plate masthead above the heading", async () => {
-    await renderBlogPage()
-
-    const plate = document.querySelector(`img[src="${BLOG_PLATE.animatedSrc}"]`)
-    expect(plate).not.toBeNull()
-
-    const heading = screen.getByRole("heading", { level: 1, name: "blog" })
-    expect(
-      plate?.compareDocumentPosition(heading) ??
-        Node.DOCUMENT_POSITION_DISCONNECTED
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-  })
-
   it("shows the site bar with blog current, home linked, and only the verify-posts entry", async () => {
     await renderBlogPage()
 
-    const current = screen.getByText("blog", {
+    const site = within(screen.getByRole("navigation", { name: "Site" }))
+    expect(site.getByRole("link", { name: "Blog" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    )
+
+    const nav = screen.getByRole("navigation", {
+      name: "Path and directory listing",
+    })
+    const current = within(nav).getByText("blog", {
       selector: "span[aria-current]",
     })
     expect(current.getAttribute("aria-current")).toBe("page")
 
-    expect(
-      screen.getByRole("link", { name: "fiona.sm" }).getAttribute("href")
-    ).toBe("/")
-
-    const nav = screen.getByRole("navigation", {
-      name: "path and directory listing",
-    })
-    const back = within(nav).getByRole("link", { name: /^up to / })
-    expect(back).toHaveAttribute("href", "/")
+    const home = within(nav).getByRole("link", { name: "fiona.sm" })
+    expect(home).toHaveAttribute("href", "/")
     const entries = within(nav)
       .getAllByRole("link")
-      .filter((entry) => entry !== back)
-      .filter((entry) => entry.closest(".chip") === null)
+      .filter((entry) => entry !== home)
     expect(entries.map((entry) => entry.textContent)).toEqual(["/verify-posts"])
   })
 
@@ -138,7 +125,7 @@ describe("BlogPage", () => {
     await renderBlogPage()
 
     expect(
-      screen.getByRole("link", { name: "/privacy" }).getAttribute("href")
+      screen.getByRole("link", { name: "Privacy" }).getAttribute("href")
     ).toBe("/privacy")
     expect(
       screen.getByRole("link", { name: canary.email }).getAttribute("href")
@@ -151,7 +138,7 @@ describe("BlogPage", () => {
     await renderBlogPage()
 
     expect(
-      screen.queryByRole("navigation", { name: "blog pagination" })
+      screen.queryByRole("navigation", { name: "Blog pagination" })
     ).toBeNull()
   })
 
@@ -160,17 +147,19 @@ describe("BlogPage", () => {
 
     await renderBlogPage()
 
-    const pagination = screen.getByRole("navigation", {
-      name: "blog pagination",
-    })
-    expect(within(pagination).getByText("page 1/2")).toBeTruthy()
     expect(
-      within(pagination).queryByRole("link", { name: /^previous/ })
+      screen.getByText("Page 1 of 2", { selector: "header p" })
+    ).toBeTruthy()
+    const pagination = screen.getByRole("navigation", {
+      name: "Blog pagination",
+    })
+    expect(
+      within(pagination).queryByRole("link", { name: /^Previous/ })
     ).toBeNull()
-    const next = within(pagination).getByRole("link", { name: /^next/ })
+    const next = within(pagination).getByRole("link", { name: /^Next/ })
     expect(next).toHaveAttribute("href", "/blog/page/2")
-    expect(next).toHaveAttribute("aria-label", "next page 2")
-    expect(next.textContent).toBe("p2")
+    expect(next).toHaveAttribute("aria-label", "Next page, 2")
+    expect(next.textContent).toBe("Older")
   })
 
   it("gives the next link a chevron svg with no bare glyph text", async () => {
@@ -179,9 +168,9 @@ describe("BlogPage", () => {
     await renderBlogPage()
 
     const pagination = screen.getByRole("navigation", {
-      name: "blog pagination",
+      name: "Blog pagination",
     })
-    const next = within(pagination).getByRole("link", { name: /^next/ })
+    const next = within(pagination).getByRole("link", { name: /^Next/ })
     const svg = next.querySelector("svg")
     expect(svg).not.toBeNull()
     expect(svg).toHaveAttribute("aria-hidden", "true")

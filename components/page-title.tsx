@@ -1,17 +1,26 @@
-import { PageTitle as SharedPageTitle } from "@openbunny/react"
-import type { ReactElement } from "react"
+import type { ReactElement, ReactNode } from "react"
 
+import { PageHead } from "@/components/page-head"
 import { formatLongDate } from "@/lib/iso-date"
 
-export function PageTitle(props: {
+export function PageTitle({
+  title,
+  lastChangedAt,
+  lead,
+}: {
   readonly title: string
-  readonly lastChangedAt?: string
+  readonly lastChangedAt: string
+  readonly lead?: ReactNode
 }): ReactElement {
   return (
-    <SharedPageTitle
-      {...props}
-      changedLabel="site last changed"
-      formatDate={formatLongDate}
+    <PageHead
+      eyebrow={
+        <time dateTime={lastChangedAt}>
+          {`Site last changed ${formatLongDate(lastChangedAt.slice(0, 10))}`}
+        </time>
+      }
+      title={title}
+      lead={lead}
     />
   )
 }

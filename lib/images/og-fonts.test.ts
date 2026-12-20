@@ -10,18 +10,19 @@ afterEach(() => {
 })
 
 describe("fontFiles", () => {
-  it("resolves theme package fonts for image rendering", () => {
-    expect(fontFiles.courierPrime).toContain("@openbunny/theme/fonts")
-    expect(fontFiles.jetbrainsMono).toContain("@openbunny/theme/fonts")
-    expect(fontFiles.courierPrime.endsWith(".woff")).toBe(true)
-    expect(fontFiles.jetbrainsMono.endsWith(".woff")).toBe(true)
-    expect(existsSync(fontFiles.courierPrime)).toBe(true)
-    expect(existsSync(fontFiles.jetbrainsMono)).toBe(true)
+  it("resolves the Fontsource WOFF files for image rendering", () => {
+    for (const file of Object.values(fontFiles)) {
+      expect(file).toContain("@fontsource/")
+      expect(file.endsWith(".woff")).toBe(true)
+      expect(existsSync(file)).toBe(true)
+    }
   })
 
-  it("keeps app fonts self-hosted through the theme package", () => {
+  it("keeps app fonts self-hosted from the same packages", () => {
     const source = readFileSync("app/fonts.ts", "utf8")
-    expect(source).toContain("@openbunny/theme/css/fonts.css")
+    expect(source).toContain("next/font/local")
+    expect(source).toContain("@fontsource/marcellus")
+    expect(source).toContain("@fontsource/cormorant-garamond")
     expect(source).not.toContain("next/font/google")
   })
 })
@@ -42,7 +43,7 @@ describe("loadOgFonts", () => {
     )
   })
 
-  it("loads courier prime 400 and jetbrains mono 400 from packages", async () => {
+  it("loads Marcellus 400 and Cormorant Garamond 400 from packages", async () => {
     const fonts = await loadOgFonts()
     expect(fonts).toEqual([
       {
@@ -52,7 +53,7 @@ describe("loadOgFonts", () => {
         style: "normal",
       },
       {
-        name: ogFontFamily.mono,
+        name: ogFontFamily.text,
         data: fonts[1]?.data,
         weight: 400,
         style: "normal",

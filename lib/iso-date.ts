@@ -52,9 +52,7 @@ export function formatLongDate(isoDate: string): string {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
-  })
-    .format(parseIsoDate(isoDate))
-    .toLowerCase()
+  }).format(parseIsoDate(isoDate))
 }
 
 export function formatLongDateTime(isoInstant: string): string {
@@ -66,7 +64,15 @@ export function formatLongDateTime(isoInstant: string): string {
     timeZone: "UTC",
   }).format(instant)
 
-  return `${formatLongDate(isoInstant.slice(0, 10))} ${time} utc`
+  return `${formatLongDate(isoInstant.slice(0, 10))} ${time} UTC`
+}
+
+export function statementDate(isoDate: string): string {
+  return formatLongDate(isoDate).toLowerCase()
+}
+
+export function statementDateTime(isoInstant: string): string {
+  return formatLongDateTime(isoInstant).toLowerCase()
 }
 
 export function daysUntil(isoDate: string, today = todayIsoUtc()): number {
@@ -115,7 +121,7 @@ export function parseLongDate(longDate: string): string {
   }
 
   const isoDate = `${year ?? ""}-${String(month + 1).padStart(2, "0")}-${(day ?? "").padStart(2, "0")}`
-  if (formatLongDate(isoDate) !== longDate) {
+  if (statementDate(isoDate) !== longDate) {
     throw new Error(`Invalid long date: ${longDate}`)
   }
 

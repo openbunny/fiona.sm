@@ -41,7 +41,7 @@ const references: readonly Reference[] = [
     id: "feed",
     authors: site.name,
     year: 2026,
-    title: "blog feed",
+    title: "Blog feed",
     venue: new URL(site.url).host,
     url: absoluteUrl(site.feedPath),
   },
@@ -54,35 +54,35 @@ export default async function TickerboxCliPage(): Promise<ReactElement> {
     body: (cite) => (
       <>
         <Paragraph>
-          ive been personally using a tickerbox {cite("tickerbox")} in my office
-          for a while now. for most of the time, it has been connected to the
-          logic of my investment operation to show current portfolio (or
+          I&apos;ve been personally using a tickerbox {cite("tickerbox")} in my
+          office for a while now. For most of the time, it has been connected to
+          the logic of my investment operation to show current portfolio (or
           underlying) assets.
         </Paragraph>
         <Paragraph>
-          now, while introducing a friend to the device, and setting it up to
-          run in her office, i needed an easier way to interact with it and
-          bypass its limits to her needs so i developed a cli tool for
+          Now, while introducing a friend to the device, and setting it up to
+          run in her office, I needed an easier way to interact with it and
+          bypass its limits to her needs so I developed a CLI tool for
           interaction with the box. {cite("tickerbox-cli")}
         </Paragraph>
         <Paragraph>
-          its open source and compatible with linux and macos, both arm and x86
-          thanks to golang.
+          Its open source and compatible with Linux and macOS, both ARM and x86
+          thanks to Golang.
         </Paragraph>
-        <Paragraph>you can install it via homebrew</Paragraph>
+        <Paragraph>You can install it via Homebrew</Paragraph>
         <CommandLine command="brew install oa/tap/tickerbox-cli" />
-        <Paragraph>or golang directly</Paragraph>
+        <Paragraph>Or Golang directly</Paragraph>
         <CommandLine command="go install github.com/openbunny/tickerbox-cli@latest" />
-        <Paragraph>feedback, bug reports and pull requests welcome.</Paragraph>
+        <Paragraph>Feedback, bug reports and pull requests welcome.</Paragraph>
         <Paragraph>
-          i am also in the process of building a fully open source version of
+          I am also in the process of building a fully open source version of
           the device with better hardware, broader data source and asset class
-          support, a fully open source firmware and cli as well as an extension
+          support, a fully open source firmware and CLI as well as an extension
           system.
         </Paragraph>
         <Paragraph>
-          keep an eye on the openbunny github organization {cite("openbunny")}{" "}
-          or subscribe to the atom feed of this blog {cite("feed")} to stay up
+          Keep an eye on the openbunny GitHub organization {cite("openbunny")}{" "}
+          or subscribe to the Atom feed of this blog {cite("feed")} to stay up
           to date.
         </Paragraph>
         <Paragraph>-f</Paragraph>

@@ -14,7 +14,6 @@ import {
   type BlogPost,
 } from "@/lib/blog/posts"
 import { parseIsoDate } from "@/lib/iso-date"
-import { TICKERBOX_CLI_PLATE } from "@/lib/images/plates"
 
 function makePosts(count: number): readonly BlogPost[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -32,20 +31,18 @@ describe("posts", () => {
       slug: "tickerbox-cli",
       title: "tickerbox-cli",
       description:
-        "a go cli for linux and macos that drives a tickerbox display from the terminal, installed with homebrew.",
+        "A Go CLI for Linux and macOS that drives a tickerbox display from the terminal, installed with Homebrew.",
       date: "2026-10-01",
       href: "/blog/tickerbox-cli",
-      artwork: TICKERBOX_CLI_PLATE,
     })
   })
 })
 
 describe("post entries", () => {
   it.each(posts)(
-    "gives $slug a lowercase one-sentence description",
+    "gives $slug a one-sentence description in sentence case",
     ({ description }) => {
-      expect(description).toMatch(/^\S.*\.$/)
-      expect(description).toBe(description.toLowerCase())
+      expect(description).toMatch(/^\p{Lu}.*\.$/u)
     }
   )
 
@@ -63,18 +60,18 @@ describe("bannerPostFor", () => {
 
   it("shows the latest post on any route other than its own", () => {
     expect(bannerPostFor("/", makePosts(2))).toEqual({
-      label: "latest post",
+      label: "Latest post",
       post: latest,
     })
     expect(bannerPostFor("/blog/post-0", makePosts(2))).toEqual({
-      label: "latest post",
+      label: "Latest post",
       post: latest,
     })
   })
 
   it("shows the second latest post on the latest post's own page", () => {
     expect(bannerPostFor("/blog/post-1", makePosts(2))).toEqual({
-      label: "second latest post",
+      label: "Second latest post",
       post: older,
     })
   })
@@ -133,7 +130,6 @@ describe("postBySlug", () => {
     description: "a fixture post.",
     date: "2026-02-01",
     href: "/blog/second",
-    artwork: TICKERBOX_CLI_PLATE,
   }
   const source = [first, second]
 

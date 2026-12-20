@@ -93,11 +93,11 @@ describe("PostQuantumMigrationPage", () => {
 
   it("names the verifier floors at activation", () => {
     const text = articleText().replaceAll(/\s+/gu, " ")
-    expect(text).toContain("rpgp 0.21.1")
-    expect(text).toContain("sequoia 2.5.1")
+    expect(text).toContain("rPGP 0.21.1")
+    expect(text).toContain("Sequoia 2.5.1")
   })
 
-  it("typesets its mathematics as svg named by its tex and keeps the prose lowercase", () => {
+  it("typesets its mathematics as svg named by its tex and starts each paragraph outside a sentence in capitals", () => {
     const article = document.querySelector("article")
     const formulas = article?.querySelectorAll(".math") ?? []
     expect(formulas.length).toBeGreaterThan(40)
@@ -108,12 +108,15 @@ describe("PostQuantumMigrationPage", () => {
       expect(formula.querySelector("svg > title")?.textContent).toBeTruthy()
     }
     expect(article?.querySelector("math")).toBeNull()
-    const text = articleText()
-    expect(text).toBe(text.toLowerCase())
+    for (const paragraph of document.querySelectorAll(
+      "article > p, article section > p:first-of-type"
+    )) {
+      expect(paragraph.textContent?.trimStart()).not.toMatch(/^[a-z]/u)
+    }
   })
 
   it("links a reading guide outside the signed article to each section in order", () => {
-    const guide = document.querySelector('nav[aria-label="contents"]')
+    const guide = document.querySelector('nav[aria-label="Contents"]')
     expect(guide).not.toBeNull()
     expect(guide?.closest("article")).toBeNull()
     const targets = [...(guide?.querySelectorAll("a") ?? [])].map((link) =>
@@ -123,7 +126,7 @@ describe("PostQuantumMigrationPage", () => {
     expect(sections.map((heading) => heading.id)).toEqual(targets)
     expect(targets.length).toBeGreaterThanOrEqual(8)
     for (const heading of sections) {
-      expect(heading.textContent).toBe(heading.textContent?.toLowerCase())
+      expect(heading.textContent).toMatch(/^[A-Z][^A-Z]*$/u)
     }
   })
 
@@ -133,8 +136,8 @@ describe("PostQuantumMigrationPage", () => {
     for (const artifact of readPolicyChain(1)[1]?.policy.artifacts ?? []) {
       expect(text).toContain(artifact.path)
     }
-    expect(text).toContain("ml-dsa-87+ed448 (algorithm 31)")
-    expect(text).toContain("slh-dsa-shake-256s (algorithm 34)")
+    expect(text).toContain("ML-DSA-87+Ed448 (algorithm 31)")
+    expect(text).toContain("SLH-DSA-SHAKE-256s (algorithm 34)")
     expect(lead?.querySelector(".math")).toBeNull()
   })
 
@@ -144,7 +147,7 @@ describe("PostQuantumMigrationPage", () => {
     ].filter((details) =>
       details
         .querySelector(":scope > summary")
-        ?.textContent?.startsWith("derivation: ")
+        ?.textContent?.startsWith("Derivation: ")
     )
     expect(derivations).toHaveLength(4)
     for (const details of derivations) {
@@ -153,7 +156,7 @@ describe("PostQuantumMigrationPage", () => {
     }
     const visible = articleText().replaceAll(/\s+/gu, " ")
     expect(visible).toContain(
-      "fips 204 and fips 205 state these categories as claims, not proofs."
+      "FIPS 204 and FIPS 205 state these categories as claims, not proofs."
     )
     expect(visible).toContain("so a stolen key can still backdate")
   })
@@ -161,11 +164,11 @@ describe("PostQuantumMigrationPage", () => {
   it("keeps the material limitations outside every disclosure", () => {
     for (const phrase of [
       "state these categories as claims, not proofs",
-      "a missing tool, a version below rpgp",
-      "my interop suite takes a real ml-dsa-87+ed448 signature",
-      "rpgp 0.21.1, the newest release, still requires",
+      "A missing tool, a version below rPGP",
+      "My interop suite takes a real ML-DSA-87+Ed448 signature",
+      "rPGP 0.21.1, the newest release, still requires",
       "so an old signature replayed",
-      "some limits remain",
+      "Some limits remain",
     ]) {
       const holder = [...document.querySelectorAll("article p")].find((p) =>
         p.textContent?.replaceAll(/\s+/gu, " ").includes(phrase)
@@ -178,7 +181,7 @@ describe("PostQuantumMigrationPage", () => {
   it("calls a composite one signature with two components, not two independent signatures", () => {
     const text = articleText().replaceAll(/\s+/gu, " ")
     expect(text).toContain(
-      "a composite signature is one openpgp signature that carries two component signatures"
+      "A composite signature is one OpenPGP signature that carries two component signatures"
     )
     expect(text).not.toContain("two independent signatures")
   })
@@ -191,7 +194,7 @@ describe("PostQuantumMigrationPage", () => {
       expect(figure.querySelector('[class*="sprout"]')).toBeNull()
     }
     expect(articleText()).toContain(
-      "what epoch 1 requires of each protected file"
+      "What epoch 1 requires of each protected file"
     )
   })
 })

@@ -48,7 +48,7 @@ describe("signatureRequirements", () => {
       (requirement) => requirement.role === "composite"
     )
     expect(composite?.form).toBe(
-      "one detached signature with 2 parts, ml-dsa-87 and ed448; every part must verify"
+      "One detached signature with 2 parts, ML-DSA-87 and Ed448; every part must verify"
     )
   })
 
@@ -69,8 +69,8 @@ describe("SignatureRequirements", () => {
     expect(text).toContain("5 verifier runs")
     expect(text).toContain("this is not a threshold")
     expect(text).toContain("both sqop and rsopv accept it")
-    expect(text).toContain("these are not independent checks")
-    expect(text).not.toMatch(/three independent checks|quantum-safe|verified/)
+    expect(text).toContain("These are not independent checks")
+    expect(text).not.toMatch(/three independent checks|quantum-safe|verified/i)
   })
 
   it("shows every full fingerprint and names the bytes each signature covers", () => {
@@ -81,9 +81,9 @@ describe("SignatureRequirements", () => {
     for (const identity of policy.identities) {
       expect(text).toContain(identity.fingerprint)
     }
-    expect(text).toContain("the armor headers are not signed")
+    expect(text).toContain("The armor headers are not signed")
     expect(
-      text.split("it covers every byte of canary.asc as published")
+      text.split("It covers every byte of canary.asc as published")
     ).toHaveLength(3)
   })
 

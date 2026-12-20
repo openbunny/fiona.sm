@@ -58,7 +58,7 @@ describe("no-JS content of /blog/tickerbox-cli", () => {
   it("gates every copy control behind js-only", () => {
     const html = readBuildOutput(BLOG_POST_HTML)
 
-    const copyControls = html.match(/aria-label="copy command/g)?.length ?? 0
+    const copyControls = html.match(/aria-label="Copy command/g)?.length ?? 0
     const gated = html.match(/\bjs-only\b/g)?.length ?? 0
 
     expect(

@@ -1,10 +1,10 @@
 import { formatLongDate } from "@/lib/iso-date"
 import { joinOrigin } from "@/lib/publish/url"
 
-const label = "renew by"
+const label = "Renew by"
 const badgeMarker = `[![${label} `
 const shieldsBadge = "https://img.shields.io/badge"
-const colour = "000000"
+const colour = "12315E"
 
 export type RenewByBadgeInput = {
   readonly renewBy: string

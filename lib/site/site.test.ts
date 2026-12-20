@@ -35,9 +35,9 @@ describe("site", () => {
     expect(site.name).toBe(canary.displayName)
   })
 
-  it("gives the home route its own title, lowercase, distinct from the site name", () => {
-    expect(site.homeTitle).toBe("fiona's website")
+  it("gives the home route its own title, in sentence case, distinct from the site name", () => {
+    expect(site.homeTitle).toBe("Fiona's website")
     expect(site.homeTitle).not.toBe(site.name)
-    expect(site.homeTitle).toBe(site.homeTitle.toLowerCase())
+    expect(site.homeTitle.slice(1)).toBe(site.homeTitle.slice(1).toLowerCase())
   })
 })

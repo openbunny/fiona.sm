@@ -18,7 +18,6 @@ import { selfCiteId } from "@/lib/blog/self-cite"
 import { canary } from "@/lib/canary/canary"
 import { formatLongDate } from "@/lib/iso-date"
 import { ogCardImage } from "@/lib/images/og-cards"
-import { HOME_PLATE } from "@/lib/images/plates"
 import { extractArticleText } from "@/lib/manifest/article-text"
 import {
   manifestEntryForSlug,
@@ -97,39 +96,11 @@ describe("published post pages", () => {
   )
 
   it.each(posts)(
-    "shows $slug's declared artwork, or none, and never the home plate",
-    async (post) => {
-      const document = await renderPost(post.slug)
-      const plate = document.querySelector("main picture")
-
-      if (post.artwork === undefined) {
-        expect(plate).toBeNull()
-      } else {
-        expect(plate?.querySelector("img")?.getAttribute("src")).toBe(
-          post.artwork.animatedSrc
-        )
-        expect(
-          plate
-            ?.querySelector('source[media="(prefers-reduced-motion: reduce)"]')
-            ?.getAttribute("srcset")
-        ).toBe(post.artwork.staticSrc)
-      }
-      expect(document.querySelector("article picture")).toBeNull()
-      expect(
-        document.querySelector(`img[src="${HOME_PLATE.animatedSrc}"]`)
-      ).toBeNull()
-      expect(
-        document.querySelector(`source[srcset="${HOME_PLATE.staticSrc}"]`)
-      ).toBeNull()
-    }
-  )
-
-  it.each(posts)(
     "marks $slug current in the site bar, under a linked blog",
     async (post) => {
       const document = await renderPost(post.slug)
       const bar = document.querySelector(
-        'nav[aria-label="path and directory listing"]'
+        'nav[aria-label="Path and directory listing"]'
       )
 
       expect(bar?.querySelector('[aria-current="page"]')?.textContent).toBe(
@@ -140,9 +111,12 @@ describe("published post pages", () => {
           .find((link) => link.textContent === "blog")
           ?.getAttribute("href")
       ).toBe("/blog")
-      expect(
-        document.querySelector('a[aria-label^="up to "]')?.getAttribute("href")
-      ).toBe("/blog")
+      const blogSection = document.querySelector(
+        'nav[aria-label="Site"] a[href="/blog"]'
+      )
+      expect(blogSection?.textContent).toBe("Blog")
+      expect(blogSection?.hasAttribute("aria-current")).toBe(false)
+      expect(blogSection?.className.split(" ")).toContain("underline")
     }
   )
 
@@ -169,7 +143,7 @@ describe("published post pages", () => {
 
       expect(note).toBeDefined()
       if (entry === undefined) {
-        expect(note?.textContent).toContain("not in the manifest.")
+        expect(note?.textContent).toContain("Not in the manifest.")
         expect(note?.querySelector('a[href="/posts.asc"]')).toBeNull()
       } else {
         expect(note?.textContent).toContain(entry.sha256)
@@ -247,12 +221,11 @@ describe("PostArticle structured data", () => {
 
       expect(blocks).toHaveLength(2)
       expect(document.querySelector("article script")).toBeNull()
-      expect(JSON.parse(blocks[1]?.textContent ?? "")).toMatchObject({
+      expect(JSON.parse(blocks[0]?.textContent ?? "")).toMatchObject({
         "@type": "BreadcrumbList",
       })
-      expect(blocks[0]?.closest("article")).toBeNull()
-      expect(document.querySelector("article script")).toBeNull()
-      expect(JSON.parse(blocks[0]?.textContent ?? "")).toEqual(
+      expect(blocks[1]?.closest("article")).toBeNull()
+      expect(JSON.parse(blocks[1]?.textContent ?? "")).toEqual(
         blogPostingJsonLd({
           post,
           imageUrl: (await ogCardImage(post.slug, post.href)).url,
@@ -268,7 +241,7 @@ describe("PostArticle reading guide", () => {
     "links to the declared sections of $slug when it has a reading guide",
     async (post) => {
       const document = await renderPost(post.slug)
-      const guide = document.querySelector('nav[aria-label="contents"]')
+      const guide = document.querySelector('nav[aria-label="Contents"]')
       if (
         [
           "beyond-post-quantum-signatures",
@@ -335,8 +308,8 @@ describe("PostArticle citations", () => {
         (link) => link.textContent
       )
     ).toEqual([
-      "back to citation 2, occurrence 1 of 2^1",
-      "back to citation 2, occurrence 2 of 2^2",
+      "Back to citation 2, occurrence 1 of 2^1",
+      "Back to citation 2, occurrence 2 of 2^2",
     ])
   })
 
@@ -401,7 +374,7 @@ describe("Derivation", () => {
       .querySelector("details")
     expect(details?.hasAttribute("open")).toBe(false)
     expect(details?.querySelector("summary")?.textContent).toBe(
-      "derivation: why?"
+      "Derivation: why?"
     )
     expect(details?.textContent).toContain("because")
   })

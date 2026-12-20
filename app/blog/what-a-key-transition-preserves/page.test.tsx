@@ -27,7 +27,7 @@ describe("the key transition follow-up", () => {
     ).toBeTruthy()
     const article = extractArticleText(html)
     expect(article).toContain(digest)
-    expect(article).toContain("which bytes each signer receives")
+    expect(article).toContain("Which bytes each signer receives")
     expect(article).toContain(String.raw`\bigwedge_{k\in\{31,34\}}`)
     expect(doc.querySelector("figure figcaption")?.id).toBe(
       "manifest-signatures"

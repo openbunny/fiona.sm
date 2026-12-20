@@ -30,11 +30,11 @@ describe("RenewalWindow", () => {
     vi.setSystemTime(new Date("2026-09-18T12:00:00Z"))
     const { container } = render(<RenewalWindow {...props} />)
 
-    expect(screen.getByText("day 15 of 90")).toBeInTheDocument()
+    expect(screen.getByText("Day 15 of 90")).toBeInTheDocument()
     expect(filled(container)?.getAttribute("width")).toBe(
       String((15 / 90) * 100)
     )
-    expect(filled(container)?.getAttribute("class")).toContain("fill-sprout")
+    expect(filled(container)?.getAttribute("class")).toContain("fill-accent")
     expect(filled(container)?.getAttribute("rx")).toBeNull()
   })
 

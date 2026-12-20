@@ -29,10 +29,10 @@ describe("CiteBlock", () => {
     )
 
     expect(
-      screen.getByRole("button", { name: "copy plain citation" })
+      screen.getByRole("button", { name: "Copy Plain citation" })
     ).toBeDefined()
     expect(
-      screen.getByRole("button", { name: "copy bibtex citation" })
+      screen.getByRole("button", { name: "Copy BibTeX citation" })
     ).toBeDefined()
   })
 
@@ -65,7 +65,7 @@ describe("CiteBlock disclosure", () => {
     expect(details).not.toBeNull()
     expect(details?.hasAttribute("open")).toBe(false)
     expect(details?.querySelector("summary")?.textContent).toBe(
-      "cite this post"
+      "Cite this post"
     )
   })
 

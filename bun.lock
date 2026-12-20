@@ -6,10 +6,11 @@
       "name": "fiona.sm",
       "dependencies": {
         "@base-ui/react": "1.9.0",
+        "@fontsource/cormorant-garamond": "5.3.1",
+        "@fontsource/marcellus": "5.3.1",
         "@mathjax/mathjax-newcm-font": "4.1.3",
         "@mathjax/src": "4.1.3",
         "@openbunny/react": "0.3.1",
-        "@openbunny/theme": "0.1.1",
         "canonicalize": "5.1.0",
         "next": "16.5.1",
         "openpgp": "6.3.3",
@@ -416,6 +417,10 @@
 
     "@floating-ui/utils": ["@floating-ui/utils@0.2.12", "", {}, "sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww=="],
 
+    "@fontsource/cormorant-garamond": ["@fontsource/cormorant-garamond@5.3.1", "", {}, "sha512-p4s1hwOL1LRi3yttsa53gytDm1PwcBI7ImJ5K/IRtLOxajZCCaQKLsNPE6VBs4e2YL3WkB6vEMon5ocHqPeO6w=="],
+
+    "@fontsource/marcellus": ["@fontsource/marcellus@5.3.1", "", {}, "sha512-Fb/9aP5tbrWsHyv7NtNsxFsISNGzYqDREtQgB3OXTT//gtr6tZoNl9+PD0keraTcuQfClmKYypz56MDn3PZMTg=="],
+
     "@html-validate/stylish": ["@html-validate/stylish@6.1.0", "", {}, "sha512-ceNvF6/5hgvw/OrxXtdl2KurRVLN/Q/OkD/qminRRY/IIERmVaqJOpDF1nhRZMrOG/vyKKW0+Nxw6lSoHUP4Ow=="],
 
     "@humanfs/core": ["@humanfs/core@0.19.2", "", { "dependencies": { "@humanfs/types": "^0.15.0" } }, "sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA=="],
@@ -583,8 +588,6 @@
     "@nolyfill/is-core-module": ["@nolyfill/is-core-module@1.0.39", "", {}, "sha512-nn5ozdjYQpUCZlWGuxcJY/KpxkWQs4DcbMCmKojjyrYDEAGy4Ce19NN4v5MduafTwJlbKc99UA8YhSVqq9yPZA=="],
 
     "@openbunny/react": ["@openbunny/react@0.3.1", "", { "dependencies": { "@types/react": "19.3.0", "class-variance-authority": "0.7.1", "clsx": "2.1.1", "tailwind-merge": "3.7.0", "typescript": "6.0.3" }, "peerDependencies": { "@base-ui/react": "^1.7.0", "react": "^19.3.0", "react-dom": "^19.3.0" } }, "sha512-VhPYS7xOSUqxRKKjtbmHZ9NxVpJ/HbtUAEOuKXMLCTllfgiUhTWt66uTCWKjVvv66bVdJ6C7unr9BsAQP9vrXQ=="],
-
-    "@openbunny/theme": ["@openbunny/theme@0.1.1", "", {}, "sha512-JGZI2NQn8OIe4EJIcdUHZJmj26Dt133lCVcgREKWIOKELFFj0A87B+bt61ko/R5qvI+0k+lGYWM5SRq6QwTrKw=="],
 
     "@oxc-parser/binding-android-arm-eabi": ["@oxc-parser/binding-android-arm-eabi@0.161.0", "", { "os": "android", "cpu": "arm" }, "sha512-7rZxHs0ZndC5wp8OAooueAJp+qMjycAvhGerKMg8Kc3y2x7pdvqJ6m9YxIwZ/cao0/w9R5/HL63zRMWrL7+PYQ=="],
 

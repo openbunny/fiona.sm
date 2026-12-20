@@ -45,15 +45,15 @@ describe("SignerVerifierMap", () => {
       (row) => row.querySelector("p")?.textContent
     )
     expect(drawn).toEqual([
-      "1. original identity",
-      "2. composite sidecar",
-      "3. hash-based sidecar",
+      "1. Original identity",
+      "2. Composite sidecar",
+      "3. Hash-based sidecar",
     ])
   })
 
   it("derives the signature and verifier-run counts from the policy", () => {
     const shown = text(figure(activation))
-    expect(shown).toContain("per file: 3 signatures · 5 verifier runs")
+    expect(shown).toContain("Per file: 3 signatures · 5 verifier runs")
     expect(shown).toContain("only if all 5 verifier runs accept")
     const [first] = activation.artifacts
     if (first === undefined) throw new Error("the policy protects no file")
@@ -66,7 +66,7 @@ describe("SignerVerifierMap", () => {
       })),
     }
     expect(text(figure(classicalOnly))).toContain(
-      "per file: 1 signatures · 1 verifier runs"
+      "Per file: 1 signatures · 1 verifier runs"
     )
   })
 
@@ -75,42 +75,42 @@ describe("SignerVerifierMap", () => {
     if (composite === undefined) throw new Error("no composite row")
     const shown = text(composite)
     expect(shown).toContain(
-      "one signature carrying 2 component signatures; each must verify"
+      "One signature carrying 2 component signatures; each must verify"
     )
     expect(
       [...composite.querySelectorAll("dd ul")][0]?.textContent?.replaceAll(
         /\s+/gu,
         ""
       )
-    ).toBe("ml-dsa-87ed448")
+    ).toBe("ML-DSA-87Ed448")
     expect(shown).not.toMatch(/independent signatures/u)
   })
 
-  it("requires rpgp and sequoia for each sidecar and openpgp.js for the clearsignature", () => {
+  it("requires rPGP and Sequoia for each sidecar and OpenPGP.js for the clearsignature", () => {
     const [classical, composite, hashBased] = rows(figure(activation))
-    expect(text(classical)).toContain("openpgp.js")
-    expect(text(classical)).not.toContain("rpgp")
+    expect(text(classical)).toContain("OpenPGP.js")
+    expect(text(classical)).not.toContain("rPGP")
     for (const row of [composite, hashBased]) {
       const shown = text(row)
-      expect(shown).toContain("rpgp")
-      expect(shown).toContain("sequoia")
-      expect(shown).toContain("the exact published bytes")
+      expect(shown).toContain("rPGP")
+      expect(shown).toContain("Sequoia")
+      expect(shown).toContain("The exact published bytes")
     }
   })
 
   it("names the verifier floors in the signed activation revision", () => {
     const shown = text(figure(activation))
-    expect(shown).toContain("rpgp 0.21.1 or later")
-    expect(shown).toContain("sequoia 2.5.1 or later on openssl 3.5 or later")
+    expect(shown).toContain("rPGP 0.21.1 or later")
+    expect(shown).toContain("Sequoia 2.5.1 or later on OpenSSL 3.5 or later")
   })
 
   it("lists the conditions that fail a file", () => {
     const shown = text(figure(activation))
     for (const failure of [
-      "a verifier rejects a signature",
-      "rpgp and sequoia disagree",
-      "a verifier is missing",
-      "a backend other than openssl",
+      "A verifier rejects a signature.",
+      "rPGP and Sequoia disagree",
+      "A verifier is missing.",
+      "a backend other than OpenSSL",
     ]) {
       expect(shown).toContain(failure)
     }
@@ -119,7 +119,7 @@ describe("SignerVerifierMap", () => {
   it("describes a requirement and never styles it as a live result", () => {
     const container = figure(activation)
     expect(container.querySelector("[data-state]")).toBeNull()
-    expect(container.querySelector('[class*="sprout"]')).toBeNull()
+    expect(container.querySelector('[class*="accent"]')).toBeNull()
     expect(text(container)).toContain("not a result")
   })
 
@@ -127,12 +127,12 @@ describe("SignerVerifierMap", () => {
     const lines = extractArticleText(
       `<article>${renderToStaticMarkup(<SignerVerifierMap policy={activation} />)}</article>`
     ).split("\n")
-    expect(lines).toContain("rpgp")
-    expect(lines).toContain("sequoia")
+    expect(lines).toContain("rPGP")
+    expect(lines).toContain("Sequoia")
     expect(lines).toContain(
-      "each must accept it, reporting the same key and signing time"
+      "Each must accept it, reporting the same key and signing time."
     )
-    expect(lines).toContain("2. composite sidecar")
+    expect(lines).toContain("2. Composite sidecar")
   })
 
   it("follows a changed policy rather than typed-in values", () => {

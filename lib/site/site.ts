@@ -3,10 +3,10 @@ import { feedPath } from "@/lib/site/site-constants"
 
 export const site = {
   name: canary.displayName,
-  homeTitle: "fiona's website",
+  homeTitle: "Fiona's website",
   possessive: `${canary.displayName}'s`,
   description:
-    "principal software engineer working in distributed systems, go, rust, cloud infrastructure and security. explore projects, experience and cv.",
+    "Principal software engineer working in distributed systems, Go, Rust, cloud infrastructure and security. Explore projects, experience and CV.",
   url: canary.siteOrigin,
   locale: "en_GB",
   language: "en",

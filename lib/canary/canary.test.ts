@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest"
 import { canary } from "@/lib/canary/canary"
 import { releaseAdmits } from "@/lib/canary/renewal-reminder"
 import { fingerprintRows } from "@/lib/canary/fingerprint"
-import { daysUntil, formatLongDateTime } from "@/lib/iso-date"
+import { daysUntil, statementDateTime } from "@/lib/iso-date"
 import { maxRenewDays } from "@/lib/renew/renew-days"
 
 describe("canary key material", () => {
@@ -50,7 +50,7 @@ describe("canary prior fingerprints", () => {
 
 describe("canary signing instant", () => {
   it("is a well-formed utc instant", () => {
-    expect(formatLongDateTime(canary.signedAt)).toMatch(/ utc$/)
+    expect(statementDateTime(canary.signedAt)).toMatch(/ utc$/)
   })
 })
 

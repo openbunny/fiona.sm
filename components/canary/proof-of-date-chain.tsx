@@ -1,9 +1,9 @@
 import type { ReactElement } from "react"
 
+import { proseClass } from "@/components/prose"
 import { blockHashPrefix } from "@/lib/canary/block-hash"
 import { formatBlockHeight } from "@/lib/canary/proof-of-date"
 import { formatLongDateTime } from "@/lib/iso-date"
-import { proseClass } from "@/components/prose"
 
 const VIEW_WIDTH = 360
 
@@ -24,7 +24,7 @@ function ChainDiagram({
   readonly blockHeight: number
   readonly blockHash: string
 }): ReactElement {
-  const heightLabel = `block ${formatBlockHeight(blockHeight)}`
+  const heightLabel = `Block ${formatBlockHeight(blockHeight)}`
   const hashLabel = blockHashPrefix(blockHash)
 
   return (
@@ -54,31 +54,31 @@ function ChainDiagram({
             height={BLOCK_SIZE}
             className={
               index === HIGHLIGHT_INDEX
-                ? "fill-sprout-fill stroke-line"
+                ? "fill-ink-wash stroke-line"
                 : "fill-paper-inset stroke-line"
             }
             strokeWidth={2}
           />
         ))}
       </svg>
-      <div className="grid grid-cols-5 text-center font-mono text-[0.72rem]">
+      <div className="grid grid-cols-5 text-center font-mono text-[0.9375rem]">
         {BLOCK_OFFSETS.map((offset, index) => (
           <span
             key={offset}
             className={
               index === HIGHLIGHT_INDEX
                 ? "font-bold text-ink-deep"
-                : "text-muted"
+                : "text-ink-mid"
             }
           >
             {offset}
           </span>
         ))}
       </div>
-      <p className="text-center font-mono text-[0.72rem] font-bold text-ink-deep">
+      <p className="text-center font-mono text-[0.9375rem] font-bold text-ink-deep">
         {heightLabel}
       </p>
-      <p className="text-center font-mono text-[0.72rem] text-muted">
+      <p className="text-center font-mono text-[0.9375rem] text-ink-mid">
         {hashLabel}
       </p>
     </div>
@@ -100,22 +100,20 @@ export function ProofOfDateChain({
     <div className="flex flex-col gap-4">
       <ChainDiagram blockHeight={blockHeight} blockHash={blockHash} />
       <dl className="grid grid-cols-[auto_1fr] gap-x-8 gap-y-2">
-        <dt className="font-mono text-[0.72rem] text-muted">block</dt>
-        <dd className="font-mono text-[0.8rem] tabular-nums">{height}</dd>
-        <dt className="font-mono text-[0.72rem] text-muted">hash</dt>
-        <dd className="font-mono text-[0.8rem] leading-snug break-all">
+        <dt className="label leading-[1.6]">Block</dt>
+        <dd className="font-mono text-[0.9375rem]">{height}</dd>
+        <dt className="label leading-[1.6]">Hash</dt>
+        <dd className="font-mono text-[0.9375rem] leading-snug break-all">
           {blockHash}
         </dd>
-        <dt className="font-mono text-[0.72rem] text-muted">
-          statement signed
-        </dt>
-        <dd className="font-mono text-[0.8rem] tabular-nums">
+        <dt className="label leading-[1.6]">Statement signed</dt>
+        <dd className="font-mono text-[0.9375rem]">
           <time dateTime={signedAt}>{formatLongDateTime(signedAt)}</time>
         </dd>
       </dl>
       <p className={proseClass}>
-        the statement quotes the hash of block {height}. a hash does not exist
-        before its block is mined. the statement was signed after that block
+        The statement quotes the hash of block {height}. A hash does not exist
+        before its block is mined. The statement was signed after that block
         existed.
       </p>
     </div>

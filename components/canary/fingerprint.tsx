@@ -1,5 +1,6 @@
 import type { ReactElement } from "react"
 
+import { roleHeading } from "@/components/canary/role-heading"
 import { canary } from "@/lib/canary/canary"
 import { fingerprintRows, fingerprintSpoken } from "@/lib/canary/fingerprint"
 import { loadAnchor } from "@/lib/pqc/anchor"
@@ -15,10 +16,10 @@ function FingerprintLine({
   return (
     <p
       tabIndex={0}
-      className="min-w-0 overflow-x-auto text-center font-mono text-[clamp(0.72rem,2vw,0.95rem)] leading-[1.85]"
+      className="min-w-0 overflow-x-auto text-center font-mono text-[clamp(0.8125rem,3.6vw,1.125rem)] leading-[1.85]"
     >
       <span className="sr-only">
-        {`openpgp fingerprint, ${fingerprintSpoken(fingerprint)}`}
+        {`OpenPGP fingerprint, ${fingerprintSpoken(fingerprint)}`}
       </span>
       <span aria-hidden="true" className="block">
         <span className="whitespace-nowrap">{rows.top}</span>{" "}
@@ -39,7 +40,7 @@ function certificateLink(key: SigningKey): ReactElement {
   }
   return (
     <a href={key.certificate} className={className}>
-      <span className="sr-only">{key.role}</span> certificate
+      Certificate <span className="sr-only">of the {key.role} key</span>
     </a>
   )
 }
@@ -51,8 +52,9 @@ export function Fingerprint(): ReactElement {
     <div className="flex flex-col gap-5">
       {keys.map((key) => (
         <div key={key.role} className="flex flex-col items-center gap-1">
-          <p className="text-center font-mono text-[0.72rem] text-muted">
-            {key.role} · {key.algorithmName} · {certificateLink(key)}
+          <p className="text-center font-mono text-[0.9375rem] text-ink-mid">
+            {roleHeading[key.role]} · {key.algorithmName} ·{" "}
+            {certificateLink(key)}
           </p>
           <FingerprintLine fingerprint={key.fingerprint} />
         </div>

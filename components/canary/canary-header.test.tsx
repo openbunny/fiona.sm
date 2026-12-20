@@ -13,38 +13,33 @@ afterEach(() => {
 })
 
 describe("CanaryHeader", () => {
-  it("still opens with the key canary heading, unchanged", () => {
+  it("opens with the key canary heading", () => {
     render(<CanaryHeader />)
 
     expect(
-      screen.getByRole("heading", { level: 1, name: /key canary/ })
+      screen.getByRole("heading", { level: 1, name: /Key canary/ })
     ).toBeTruthy()
   })
 
-  it("shows the site's last-changed date on the rule beside the plate, not the statement's signing time", () => {
-    const { container } = render(<CanaryHeader />)
+  it("labels the head with the site's last-changed date, not the statement's signing time", () => {
+    render(<CanaryHeader />)
 
     const lastChangedAt = siteLastChangedAt()
     const time = screen.getByText(
-      `site last changed ${formatLongDate(lastChangedAt.slice(0, 10))}`
+      `Site last changed ${formatLongDate(lastChangedAt.slice(0, 10))}`
     )
 
     expect(time.tagName).toBe("TIME")
     expect(time.getAttribute("datetime")).toBe(lastChangedAt)
-
-    const row = container.querySelector(".border-b.border-line")
-    expect(row).toBeTruthy()
-    expect([...(row?.children ?? [])]).toHaveLength(2)
-    expect(row?.children[0]?.tagName).toBe("SPAN")
-    expect(row?.children[1]).toBe(time)
+    expect(time.parentElement?.classList.contains("label")).toBe(true)
 
     expect(time.textContent).not.toBe(formatLongDateTime(canary.signedAt))
-    expect(screen.queryByText(/^signed /)).toBeNull()
+    expect(screen.queryByText(/^Signed /i)).toBeNull()
   })
 
   it("describes the signature arrangement and labels gpg as the classical portion", () => {
     render(<CanaryHeader />)
-    const intro = screen.getByText(/a statement/).textContent
+    const intro = screen.getByText(/A statement/).textContent
 
     expect(intro).toContain("composite")
     expect(intro).toContain("hash-based")

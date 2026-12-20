@@ -106,9 +106,9 @@ describe("home openGraph", () => {
     })
   })
 
-  it("keeps the site name as fiona, distinct from the home title", () => {
+  it("keeps the site name as Fiona, distinct from the home title", () => {
     expect(metadata.openGraph?.siteName).toBe(site.name)
-    expect(site.name).toBe("fiona")
+    expect(site.name).toBe("Fiona")
   })
 })
 

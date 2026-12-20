@@ -33,8 +33,8 @@ describe("CvPage structured data", () => {
       mainEntity: {
         "@type": "Person",
         "@id": personId,
-        name: "fiona",
-        jobTitle: "principal software engineer",
+        name: "Fiona",
+        jobTitle: "Principal Software Engineer",
         sameAs: personSameAs,
       },
     })

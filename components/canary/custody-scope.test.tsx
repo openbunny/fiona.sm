@@ -32,14 +32,14 @@ describe("CustodyScopeNote", () => {
     const { kind, text } = scopeText({ kind: "unnamed" })
     const count = String(anchor.policy.identities.length)
     expect(kind).toBe("unnamed")
-    expect(text).toContain(`this page lists ${count} signing keys`)
+    expect(text).toContain(`This page lists ${count} signing keys`)
     expect(text).toContain(`it is not a custody statement about all ${count}`)
     expect(text).toContain("says nothing about who holds the key")
   })
 
   it("dates the statement against the policy only when it predates the policy", () => {
     expect(scopeText({ kind: "unnamed" }).text).toContain(
-      "4 december 2026 13:59 utc; epoch 1, the policy that names all 3 keys, was issued later"
+      "4 December 2026 13:59 UTC; epoch 1, the policy that names all 3 keys, was issued later"
     )
     expect(
       scopeText({ kind: "unnamed" }, "2027-01-01T00:00:00Z").text
@@ -89,7 +89,7 @@ describe("CustodyScopeNote", () => {
       reason: "clauses 1 and 2 match no wording this site knows",
     })
     expect(kind).toBe("unrecognised")
-    expect(text).toContain("this page cannot tell which keys")
+    expect(text).toContain("This page cannot tell which keys")
     expect(text).not.toMatch(/\bcover\b/)
   })
 })

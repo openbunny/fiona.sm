@@ -13,7 +13,7 @@ describe("CanaryFreshnessNotice", () => {
   it("warns when the canary is expired", () => {
     render(<CanaryFreshnessNotice freshness="expired" renewBy="2026-11-25" />)
     const text = screen.getByRole("alert").textContent ?? ""
-    expect(text).toMatch(/25 november 2026/)
+    expect(text).toMatch(/25 November 2026/)
     expect(text).toMatch(/says nothing about today/)
   })
 

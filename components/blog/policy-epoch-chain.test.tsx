@@ -37,16 +37,16 @@ describe("PolicyEpochChain", () => {
     expect(steps).toHaveLength(chain.length)
     expect(
       [...steps].map((step) => step.querySelector(".border p")?.textContent)
-    ).toEqual(["epoch 0, legacy phase", "epoch 1, dual phase"])
+    ).toEqual(["Epoch 0, legacy phase", "Epoch 1, dual phase"])
   })
 
   it("attaches the pin to the epoch it names as a labelled reference", () => {
     const [root, activation] =
       figure(chain).querySelectorAll("figure > ol > li")
     expect(text(activation)).toContain(
-      "repository build pin: lib/pqc/anchor/pin.json names this policy by its sha-256"
+      "Repository build pin: lib/pqc/anchor/pin.json names this policy by its SHA-256"
     )
-    expect(text(root)).not.toContain("pin")
+    expect(text(root)).not.toMatch(/pin/i)
   })
 
   it("says a digest from the same origin is not an independent anchor", () => {
@@ -69,8 +69,8 @@ describe("PolicyEpochChain", () => {
 
   it("names the transition rule and the signers the gate requires", () => {
     const shown = text(figure(chain))
-    expect(shown).toContain("authenticated transition")
-    expect(shown).toContain("it names epoch 0 by its sha-256")
+    expect(shown).toContain("Authenticated transition")
+    expect(shown).toContain("it names epoch 0 by its SHA-256")
     expect(shown).toContain("it weakens nothing")
     expect(shown).toContain("legacy to dual")
     expect(shown).toContain(
@@ -82,11 +82,11 @@ describe("PolicyEpochChain", () => {
     const signed = extractArticleText(
       `<article>${renderToStaticMarkup(<PolicyEpochChain chain={chain} pin={activationPin} />)}</article>`
     )
-    expect(signed.split("\n")).toContain("epoch 1, dual phase")
+    expect(signed.split("\n")).toContain("Epoch 1, dual phase")
     expect(
       signed.split("\n").filter((line) => line.includes("pin.json"))
     ).toEqual([
-      "repository build pin: lib/pqc/anchor/pin.json names this policy by its sha-256. it is a reference to epoch 1, not a further epoch.",
+      "Repository build pin: lib/pqc/anchor/pin.json names this policy by its SHA-256. It is a reference to epoch 1, not a further epoch.",
       "lib/pqc/anchor/pin.json",
     ])
   })
@@ -94,7 +94,7 @@ describe("PolicyEpochChain", () => {
   it("says when the pin has moved past the epochs drawn", () => {
     expect(
       text(figure(chain.slice(0, 1), { epoch: 1, sha256: "c".repeat(64) }))
-    ).toContain("the repository build pin has since moved to epoch 1")
+    ).toContain("The repository build pin has since moved to epoch 1")
   })
 
   it("refuses a pin whose digest disagrees with the drawn epoch", () => {
@@ -111,7 +111,7 @@ describe("PolicyEpochChain", () => {
   it("never styles the pin or an epoch as a live result", () => {
     const container = figure(chain)
     expect(container.querySelector("[data-state]")).toBeNull()
-    expect(container.querySelector('[class*="sprout"]')).toBeNull()
+    expect(container.querySelector('[class*="accent"]')).toBeNull()
   })
 
   it("refuses a step that weakens its predecessor", () => {

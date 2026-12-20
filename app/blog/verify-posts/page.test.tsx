@@ -45,23 +45,23 @@ afterEach(() => {
 describe("VerifyPage", () => {
   it("opens with a verify blog posts heading", () => {
     expect(
-      screen.getByRole("heading", { level: 1, name: "verify blog posts" })
+      screen.getByRole("heading", { level: 1, name: "Verify blog posts" })
     ).toBeTruthy()
   })
 
   it("shows the site's last-changed date below the heading, not a per-page edit time", () => {
     const lastChangedAt = siteLastChangedAt()
     const time = screen.getByText(
-      `site last changed ${formatLongDate(lastChangedAt.slice(0, 10))}`
+      `Site last changed ${formatLongDate(lastChangedAt.slice(0, 10))}`
     )
     expect(time.tagName).toBe("TIME")
     expect(time.getAttribute("datetime")).toBe(lastChangedAt)
-    expect(screen.queryByText(/last edited/)).toBeNull()
+    expect(screen.queryByText(/last edited/i)).toBeNull()
   })
 
   it("states the manifest's own signing time in the body, as a fact about the manifest", async () => {
     const signedAt = await manifestSignedAt()
-    const expectedText = `manifest signed ${formatLongDate(signedAt.slice(0, 10))}.`
+    const expectedText = `Manifest signed ${formatLongDate(signedAt.slice(0, 10))}.`
     const paragraph = [...document.querySelectorAll("main p")].find(
       (p) => p.textContent === expectedText
     )
@@ -116,7 +116,7 @@ describe("VerifyPage", () => {
       canary.fingerprint
     )) {
       expect(
-        screen.getByRole("button", { name: `copy command: ${command}` })
+        screen.getByRole("button", { name: `Copy command: ${command}` })
       ).toBeTruthy()
     }
   })
@@ -133,7 +133,7 @@ describe("VerifyPage", () => {
     )
     expect(labels).toEqual(
       expect.arrayContaining(
-        steps.map((step) => `copy command: ${step.command}`)
+        steps.map((step) => `Copy command: ${step.command}`)
       )
     )
   })
@@ -149,11 +149,11 @@ describe("VerifyPage", () => {
     }
 
     expect(
-      screen.getByRole("button", { name: `copy command: ${step.command}` })
+      screen.getByRole("button", { name: `Copy command: ${step.command}` })
     ).toBeTruthy()
     expect(
       screen.queryByRole("button", {
-        name: "copy command: bun run manifest verify",
+        name: "Copy command: bun run manifest verify",
       })
     ).toBeNull()
   })
@@ -175,22 +175,19 @@ describe("VerifyPage", () => {
     )
   })
 
-  it("shows the site bar with blog linked and a way back up to it", () => {
+  it("shows the site bar with blog linked in its path", () => {
     expect(
       within(
-        screen.getByRole("navigation", { name: "path and directory listing" })
+        screen.getByRole("navigation", { name: "Path and directory listing" })
       )
         .getByRole("link", { name: "blog" })
         .getAttribute("href")
-    ).toBe("/blog")
-    expect(
-      screen.getByRole("link", { name: /^up to /u }).getAttribute("href")
     ).toBe("/blog")
   })
 
   it("carries the site footer's privacy and mail links", () => {
     expect(
-      screen.getByRole("link", { name: "/privacy" }).getAttribute("href")
+      screen.getByRole("link", { name: "Privacy" }).getAttribute("href")
     ).toBe("/privacy")
     expect(
       screen.getByRole("link", { name: canary.email }).getAttribute("href")
@@ -203,7 +200,7 @@ describe("verify metadata", () => {
     expect(metadata.openGraph).toMatchObject({
       type: "website",
       url: `${site.url}/blog/verify-posts`,
-      title: "verify blog posts",
+      title: "Verify blog posts",
     })
   })
 

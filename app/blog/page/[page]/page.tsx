@@ -30,10 +30,10 @@ export async function generateMetadata({
   readonly params: Promise<BlogPageParams>
 }): Promise<Metadata> {
   const { page } = await params
-  const title = `blog — page ${page}`
+  const title = `Blog, page ${page}`
   const route = routeMetadata({
     title,
-    absoluteTitle: `${site.possessive} ${title}`,
+    absoluteTitle: `${site.possessive} blog, page ${page}`,
     description: blogDescription,
     path: blogPageHref(Number(page)),
   })

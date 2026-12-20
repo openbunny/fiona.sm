@@ -1,13 +1,12 @@
-import { ChevronIcon, StatusPage } from "@openbunny/react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import type { ReactElement } from "react"
 
-import { NOT_FOUND_PLATE } from "@/lib/images/plates"
+import { Notice } from "@/components/notice"
 import { routeSocialMetadata } from "@/lib/site/metadata"
 
-const title = "not found"
-const description = "that path does not exist on this site."
+const title = "Not found"
+const description = "That path does not exist on this site."
 
 const social = routeSocialMetadata({
   title,
@@ -28,17 +27,16 @@ export const metadata: Metadata = {
 
 export default function NotFound(): ReactElement {
   return (
-    <StatusPage
-      asset={NOT_FOUND_PLATE}
-      plateClassName="w-[177px] md:w-[354px]"
-      heading="?"
+    <Notice
+      label="404"
+      title={title}
       actions={
-        <Link href="/" aria-label="return home" className="chip w-fit">
-          <ChevronIcon direction="left" />
+        <Link href="/" className="action">
+          Return home
         </Link>
       }
     >
-      that path does not exist on this site.
-    </StatusPage>
+      {description}
+    </Notice>
   )
 }

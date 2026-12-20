@@ -36,7 +36,7 @@ const readPublicKey = lazyRequiredFile(
 
 export const canary = {
   name: "fiona",
-  displayName: "fiona",
+  displayName: "Fiona",
   email: "mail@fiona.sm",
   get userId(): string {
     return `${this.name} <${this.email}>`
