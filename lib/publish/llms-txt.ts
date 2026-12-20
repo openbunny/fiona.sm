@@ -1,8 +1,13 @@
-import { type BlogPost, postTextHref, postsLatestFirst } from "@/lib/blog/posts"
+import {
+  archiveHref,
+  type BlogPost,
+  postTextHref,
+  postsLatestFirst,
+} from "@/lib/blog/posts"
+import { capitalized } from "@/lib/capitalized"
 import type { SigningKey } from "@/lib/pqc/signing-keys"
 import { securityPolicyHref } from "@/lib/publish/security-policy"
 import { securityTxtHref } from "@/lib/publish/security-txt"
-import { joinOrigin } from "@/lib/publish/url"
 import { wkdKeyHref, wkdPolicyHref } from "@/lib/publish/wkd"
 import { site } from "@/lib/site/site"
 
@@ -24,7 +29,7 @@ export type LlmsTxtInput = {
 }
 
 export function buildLlmsTxt(input: LlmsTxtInput): string {
-  const url = (href: string): string => joinOrigin(input.siteOrigin, href)
+  const url = (href: string): string => `${input.siteOrigin}${href}`
   const { posts } = input
   const lines = [
     `# ${input.name}`,
@@ -39,7 +44,7 @@ export function buildLlmsTxt(input: LlmsTxtInput): string {
     `- Key: ${input.algorithm}`,
     ...(input.signingKeys ?? []).map(
       (key) =>
-        `- ${key.role.charAt(0).toUpperCase()}${key.role.slice(1)} key: ${key.algorithmName}, OpenPGP algorithm ${String(key.algorithm)}, fingerprint ${key.fingerprint}, certificate ${url(key.certificate)}`
+        `- ${capitalized(key.role)} key: ${key.algorithmName}, OpenPGP algorithm ${String(key.algorithm)}, fingerprint ${key.fingerprint}, certificate ${url(key.certificate)}`
     ),
     "",
     "## Pages",
@@ -86,7 +91,7 @@ export function buildLlmsTxt(input: LlmsTxtInput): string {
       const citation =
         sha256 === undefined
           ? ""
-          : `; SHA-256 ${sha256}, archived revision at ${url(`/posts/${post.slug}/${sha256}.txt`)}`
+          : `; SHA-256 ${sha256}, archived revision at ${url(archiveHref({ slug: post.slug, sha256 }))}`
       lines.push(
         `- [${post.title}](${url(post.href)}): ${post.description} Published ${post.date}; plain text at ${url(postTextHref(post))}${citation}`
       )

@@ -46,46 +46,35 @@ export function nowIsoUtc(): string {
   return toIsoInstant(new Date())
 }
 
+const utc = (options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat =>
+  new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" })
+
+const longDate = utc({ day: "numeric", month: "long", year: "numeric" })
+const shortDate = utc({ day: "2-digit", month: "2-digit", year: "numeric" })
+const time = utc({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+
 export function formatLongDate(isoDate: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(parseIsoDate(isoDate))
+  return longDate.format(parseIsoDate(isoDate))
 }
 
 export function formatShortDate(isoDate: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(parseIsoDate(isoDate))
+  return shortDate.format(parseIsoDate(isoDate))
+}
+
+function withUtcTime(
+  isoInstant: string,
+  formatDate: (isoDate: string) => string
+): string {
+  const at = time.format(parseIsoInstant(isoInstant))
+  return `${formatDate(isoInstant.slice(0, 10))} ${at} UTC`
 }
 
 export function formatLongDateTime(isoInstant: string): string {
-  const instant = parseIsoInstant(isoInstant)
-  const time = new Intl.DateTimeFormat("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZone: "UTC",
-  }).format(instant)
-
-  return `${formatLongDate(isoInstant.slice(0, 10))} ${time} UTC`
+  return withUtcTime(isoInstant, formatLongDate)
 }
 
 export function formatShortDateTime(isoInstant: string): string {
-  const instant = parseIsoInstant(isoInstant)
-  const time = new Intl.DateTimeFormat("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZone: "UTC",
-  }).format(instant)
-
-  return `${formatShortDate(isoInstant.slice(0, 10))} ${time} UTC`
+  return withUtcTime(isoInstant, formatShortDate)
 }
 
 export function statementDate(isoDate: string): string {

@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from "react"
 
 import Link from "next/link"
 
-import { proseClass } from "@/components/prose"
+import { proseClass, targetLinkClass } from "@/components/prose"
 import { signedTextName } from "@/lib/canary/verify-commands"
 import type { ParsedPolicy } from "@/lib/pqc/policy"
 import { securitySummary } from "@/lib/pqc/summary"
@@ -58,7 +58,7 @@ export function TrustSummary({
           <Item term="Published requirements">
             The policy for epoch {String(summary.epoch)} names the keys and the
             files each must sign. This site publishes it and this page restates
-            it; whether it is fiona&apos;s policy rests on the digest check in
+            it; whether it is Fiona&apos;s policy rests on the digest check in
             the post-quantum section.
           </Item>
           <Item term="Cryptographic verification">
@@ -132,7 +132,7 @@ export function TrustSummary({
           epoch is published and pinned.{" "}
           <Link
             href="/blog/what-a-key-transition-preserves"
-            className="link inline-flex min-h-6 items-center"
+            className={targetLinkClass}
           >
             What a key transition preserves
           </Link>

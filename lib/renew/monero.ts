@@ -1,3 +1,5 @@
+import { setTimeout } from "node:timers/promises"
+
 const apiUrl = "https://monerospace.org/api/v1"
 const blockHeaderUrl = "https://xmr-node.cakewallet.com:18081/json_rpc"
 
@@ -20,12 +22,6 @@ type Block = {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
-}
-
-function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms)
-  })
 }
 
 function parseBlock(value: unknown, source: string): Block {
@@ -151,7 +147,7 @@ export async function fetchConfirmedBlock(
   try {
     tip = await requestTipHeight()
   } catch {
-    await wait(retryDelayMs)
+    await setTimeout(retryDelayMs)
     tip = await requestTipHeight()
   }
 

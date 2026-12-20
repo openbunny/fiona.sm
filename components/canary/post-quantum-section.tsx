@@ -7,7 +7,7 @@ import {
   postQuantumStepGroups,
   postQuantumTools,
 } from "@/components/canary/post-quantum-verify"
-import { StepGroup, StepList } from "@/components/canary/step-list"
+import { StepGroup, StepList } from "@/components/step-list"
 import { proseClass } from "@/components/prose"
 import type { TrustPolicy } from "@/lib/pqc/policy"
 import {
@@ -74,7 +74,7 @@ export function PostQuantumSection({
         <StepList prefix={number} start={checksStart} steps={groups.checks} />
       </StepGroup>
       <StepGroup title="What a pass shows">
-        <p className={`${proseClass} text-muted`}>{postQuantumNote}</p>
+        <p className={`${proseClass} text-ink-mid`}>{postQuantumNote}</p>
         <PostQuantumLimitations policy={policy} />
       </StepGroup>
     </BandSection>

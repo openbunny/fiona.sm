@@ -9,23 +9,13 @@ import { errorMessage } from "@/lib/error-message"
 import { parseIsoDate, todayIsoUtc } from "@/lib/iso-date"
 import { loadAnchor } from "@/lib/pqc/anchor"
 
-const EXIT_CURRENT = 0
-const EXIT_APPROACHING = 1
-const EXIT_EXPIRED = 2
+const exitCodes = {
+  current: 0,
+  approaching: 1,
+  expired: 2,
+} as const satisfies Record<CanaryRenewalState, number>
 const EXIT_CHECK_FAILED = 3
 const asOfFlag = "--as-of="
-
-function exitCodeFor(state: CanaryRenewalState): number {
-  if (state === "expired") {
-    return EXIT_EXPIRED
-  }
-  return state === "approaching" ? EXIT_APPROACHING : EXIT_CURRENT
-}
-
-function asOfArgument(argv: readonly string[]): string | undefined {
-  const arg = argv.find((entry) => entry.startsWith(asOfFlag))
-  return arg === undefined ? undefined : arg.slice(asOfFlag.length)
-}
 
 function assertValidIsoDate(label: string, value: string): void {
   try {
@@ -56,7 +46,10 @@ function pinnedPolicyWarning(today: string): string | undefined {
 }
 
 async function main(): Promise<number> {
-  const asOf = asOfArgument(process.argv.slice(2))
+  const asOf = process.argv
+    .slice(2)
+    .find((arg) => arg.startsWith(asOfFlag))
+    ?.slice(asOfFlag.length)
   const today = asOf ?? todayIsoUtc()
 
   let renewBy: string
@@ -91,9 +84,9 @@ async function main(): Promise<number> {
   }
   if (policyWarning !== undefined) {
     process.stderr.write(`${policyWarning}\n`)
-    return Math.max(exitCodeFor(check.state), EXIT_APPROACHING)
+    return Math.max(exitCodes[check.state], exitCodes.approaching)
   }
-  return exitCodeFor(check.state)
+  return exitCodes[check.state]
 }
 
 process.exit(await main())

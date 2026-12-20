@@ -1,7 +1,12 @@
-import { cn } from "@/lib/cn"
 import type { ReactElement, ReactNode } from "react"
 
 import { columnClass, wideColumnClass } from "@/components/prose"
+
+export function sectionNumbers<T extends string>(
+  ids: readonly T[]
+): (id: T) => string {
+  return (id) => String(ids.indexOf(id) + 1)
+}
 
 export function BandSection({
   id,
@@ -9,7 +14,6 @@ export function BandSection({
   number,
   aside,
   wide = false,
-  className,
   children,
 }: {
   readonly id?: string
@@ -17,7 +21,6 @@ export function BandSection({
   readonly number?: string
   readonly aside?: ReactNode
   readonly wide?: boolean
-  readonly className?: string
   readonly children: ReactNode
 }): ReactElement {
   return (
@@ -34,11 +37,7 @@ export function BandSection({
       </div>
       <div className="px-6 py-[6vh] sm:px-8 sm:py-[7vh]">
         <div
-          className={cn(
-            wide ? wideColumnClass : columnClass,
-            "flex flex-col gap-5",
-            className
-          )}
+          className={`${wide ? wideColumnClass : columnClass} flex flex-col gap-5`}
         >
           {aside === undefined ? null : (
             <div className="flex justify-end">{aside}</div>

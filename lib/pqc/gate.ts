@@ -6,6 +6,7 @@ import type { ParsedPolicy } from "@/lib/pqc/policy"
 import { policyPath } from "@/lib/pqc/policy"
 import { localSite } from "@/lib/pqc/site"
 import type { Checker, Finding } from "@/lib/pqc/verifier-types"
+import { isMissingFile } from "@/lib/missing-file"
 
 export type GateResult = {
   readonly ok: boolean
@@ -19,7 +20,7 @@ async function exists(path: string): Promise<boolean> {
     await lstat(path)
     return true
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false
+    if (isMissingFile(error)) return false
     throw error
   }
 }

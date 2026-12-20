@@ -38,9 +38,9 @@ const CARD_ROUTES: readonly (readonly [string, OgCardKey])[] = [
   ...posts.map((post) => [post.href, post.slug] as const),
 ]
 
-const CARD_TEMPLATES: readonly string[] = CARD_ROUTES.flatMap(([prefix]) => [
-  `${prefix}/opengraph-image/[__metadata_id__]`,
-])
+const CARD_TEMPLATES: readonly string[] = CARD_ROUTES.map(
+  ([prefix]) => `${prefix}/opengraph-image/[__metadata_id__]`
+)
 
 const RENDERED_CARDS: readonly string[] = (
   await Promise.all(
@@ -77,23 +77,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
-function isUnknownArray(value: unknown): value is readonly unknown[] {
-  return Array.isArray(value)
-}
-
 function readKey(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined
 }
 
-function readPrerenderManifest(): unknown {
-  const parsed: unknown = JSON.parse(readBuildOutput(PRERENDER_MANIFEST))
-  return parsed
-}
-
-function readRoutesManifest(): unknown {
-  const parsed: unknown = JSON.parse(readBuildOutput(ROUTES_MANIFEST))
-  return parsed
-}
+const readManifest = (path: string): unknown =>
+  JSON.parse(readBuildOutput(path))
 
 function prerenderedRoutes(manifest: unknown): readonly string[] {
   const routes = readKey(manifest, "routes")
@@ -103,54 +92,36 @@ function prerenderedRoutes(manifest: unknown): readonly string[] {
   return Object.keys(routes).sort()
 }
 
-function staticRoutePages(manifest: unknown): readonly string[] {
-  const staticRoutes = readKey(manifest, "staticRoutes")
-  if (!isUnknownArray(staticRoutes)) {
-    throw new Error(`${ROUTES_MANIFEST} has no \`staticRoutes\` array.`)
+function routePages(
+  manifest: unknown,
+  key: "staticRoutes" | "dynamicRoutes"
+): readonly string[] {
+  const entries = readKey(manifest, key)
+  if (!Array.isArray(entries)) {
+    throw new Error(`${ROUTES_MANIFEST} has no \`${key}\` array.`)
   }
-
-  const pages: string[] = []
-  for (const entry of staticRoutes) {
-    const page = readKey(entry, "page")
-    if (typeof page === "string") {
-      pages.push(page)
-    }
-  }
-  return pages.sort()
-}
-
-function dynamicRoutePages(manifest: unknown): readonly string[] {
-  const dynamicRoutes = readKey(manifest, "dynamicRoutes")
-  if (!isUnknownArray(dynamicRoutes)) {
-    throw new Error(`${ROUTES_MANIFEST} has no \`dynamicRoutes\` array.`)
-  }
-
-  const pages: string[] = []
-  for (const entry of dynamicRoutes) {
-    const page = readKey(entry, "page")
-    if (typeof page === "string") {
-      pages.push(page)
-    }
-  }
-  return pages.sort()
+  return entries
+    .map((entry) => readKey(entry, "page"))
+    .filter((page): page is string => typeof page === "string")
+    .sort()
 }
 
 describe("route inventory", () => {
   it("prerenders exactly the routes this site declares, and no others", () => {
-    expect(prerenderedRoutes(readPrerenderManifest())).toStrictEqual([
+    expect(prerenderedRoutes(readManifest(PRERENDER_MANIFEST))).toStrictEqual([
       ...EXPECTED_ROUTES,
     ])
   })
 
   it("registers exactly those routes in the router's static table", () => {
-    expect(staticRoutePages(readRoutesManifest())).toStrictEqual([
-      ...EXPECTED_STATIC_TABLE_ROUTES,
-    ])
+    expect(
+      routePages(readManifest(ROUTES_MANIFEST), "staticRoutes")
+    ).toStrictEqual([...EXPECTED_STATIC_TABLE_ROUTES])
   })
 
   it("declares only the pagination and share card templates as dynamic routes, fully enumerated at build time", () => {
-    const prerender = readPrerenderManifest()
-    const routes = readRoutesManifest()
+    const prerender = readManifest(PRERENDER_MANIFEST)
+    const routes = readManifest(ROUTES_MANIFEST)
 
     const prerenderDynamicRoutes = readKey(prerender, "dynamicRoutes")
     expect(Object.keys(prerenderDynamicRoutes ?? {}).sort()).toStrictEqual([
@@ -161,7 +132,7 @@ describe("route inventory", () => {
       expect(readKey(entry, "fallback")).toBe(false)
     }
 
-    expect(dynamicRoutePages(routes)).toStrictEqual([
+    expect(routePages(routes, "dynamicRoutes")).toStrictEqual([
       ...EXPECTED_DYNAMIC_ROUTE_TEMPLATES,
     ])
 
@@ -169,7 +140,7 @@ describe("route inventory", () => {
   })
 
   it("computes every route at build time, with no revalidation window", () => {
-    const routes = readKey(readPrerenderManifest(), "routes")
+    const routes = readKey(readManifest(PRERENDER_MANIFEST), "routes")
 
     const observed = EXPECTED_ROUTES.map((route) => {
       const entry = readKey(routes, route)

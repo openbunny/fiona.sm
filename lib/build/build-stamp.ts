@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { executablePath } from "@/lib/executable-path"
+import { isMissingFile } from "@/lib/missing-file"
 
 export const buildStampPath = ".next/build-stamp.json"
 
@@ -36,7 +37,7 @@ function readSource(root: string, path: string): Buffer | undefined {
   try {
     return readFileSync(join(root, path))
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined
+    if (isMissingFile(error)) return undefined
     throw error
   }
 }

@@ -169,7 +169,7 @@ export default defineConfig([
   },
 
   {
-    files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],
+    files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "tests/**/*.{ts,tsx}"],
     rules: {
       "security/detect-non-literal-regexp": "off",
     },
@@ -253,12 +253,6 @@ export default defineConfig([
   },
 
   {
-    files: ["tests/**/*.{ts,tsx}"],
-    rules: {
-      "security/detect-non-literal-regexp": "off",
-    },
-  },
-  {
     files: ["tests/unit/**/*.{ts,tsx}"],
     plugins: { vitest },
     extends: [vitest.configs.recommended],
@@ -272,7 +266,6 @@ export default defineConfig([
       "vitest/expect-expect": "error",
       "vitest/no-identical-title": "error",
       "vitest/valid-expect": ["error", { maxArgs: 2 }],
-      "compat/compat": "off",
     },
   },
   {
@@ -283,7 +276,6 @@ export default defineConfig([
       "playwright/no-skipped-test": "error",
       "playwright/no-conditional-in-test": "error",
       "playwright/expect-expect": "error",
-      "compat/compat": "off",
     },
   },
 
@@ -297,21 +289,7 @@ export default defineConfig([
       "unicorn/prefer-includes": "error",
       "unicorn/prefer-string-replace-all": "error",
       "unicorn/no-useless-fallback-in-spread": "error",
-      "unicorn/filename-case": [
-        "error",
-        {
-          case: "kebabCase",
-          ignore: [
-            "README.md",
-            "SECURITY.md",
-            "TODO",
-            "PULL_REQUEST_TEMPLATE.md",
-            "LICENSE",
-            "CODEOWNERS",
-            "CODE_OF_CONDUCT.md",
-          ],
-        },
-      ],
+      "unicorn/filename-case": ["error", { case: "kebabCase" }],
       "@typescript-eslint/naming-convention": [
         "error",
         {

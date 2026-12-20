@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 
 import canonicalize from "canonicalize"
 import { z } from "zod"
+import { decodeUtf8 } from "@/lib/utf8"
 
 const policyType = "fiona.sm/crypto-policy"
 const policyOrigin = "https://fiona.sm"
@@ -289,7 +290,7 @@ export function parsePolicy(bytes: Uint8Array): ParsedPolicy {
   }
   let text: string
   try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+    text = decodeUtf8(bytes)
   } catch {
     throw new PolicyFormatError("policy is not valid UTF-8")
   }

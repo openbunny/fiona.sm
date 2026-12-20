@@ -2,13 +2,12 @@ import type { ReactElement, ReactNode } from "react"
 
 import { roleHeading } from "@/components/canary/role-heading"
 import { CopyButton } from "@/components/copy-button"
+import { targetLinkClass } from "@/components/prose"
 import { formatShortDate, formatShortDateTime } from "@/lib/iso-date"
 import { loadAnchor } from "@/lib/pqc/anchor"
 import type { ParsedPolicy } from "@/lib/pqc/policy"
 import { signingKeys } from "@/lib/pqc/signing-keys"
 import { postQuantumSummary, securitySummary } from "@/lib/pqc/summary"
-
-const linkClass = "link inline-flex min-h-6 items-center"
 
 function Fact({
   label,
@@ -43,7 +42,7 @@ function PolicyFacts({
         <Instant value={summary.expires} />
       </Fact>
       <Fact label="Policy file">
-        <a href={summary.policyHref} className={linkClass}>
+        <a href={summary.policyHref} className={targetLinkClass}>
           {summary.policyHref}
         </a>
       </Fact>
@@ -61,7 +60,7 @@ function PolicyFacts({
         <ul className="flex flex-col">
           {summary.artifacts.map((artifact) => (
             <li key={artifact.path}>
-              <a href={artifact.path} className={linkClass}>
+              <a href={artifact.path} className={targetLinkClass}>
                 {artifact.path}
               </a>
             </li>

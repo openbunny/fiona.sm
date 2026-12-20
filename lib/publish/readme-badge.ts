@@ -1,5 +1,4 @@
 import { formatLongDate } from "@/lib/iso-date"
-import { joinOrigin } from "@/lib/publish/url"
 
 const label = "Renew by"
 const badgeMarker = `[![${label} `
@@ -19,7 +18,7 @@ function shieldsSegment(text: string): string {
 export function buildRenewByBadge(input: RenewByBadgeInput): string {
   const date = formatLongDate(input.renewBy)
   const source = `${shieldsBadge}/${shieldsSegment(label)}-${shieldsSegment(date)}-${colour}`
-  return `${badgeMarker}${date}](${source})](${joinOrigin(input.siteOrigin, input.statementHref)})`
+  return `${badgeMarker}${date}](${source})](${input.siteOrigin}${input.statementHref})`
 }
 
 export function patchReadmeBadge(source: string, badge: string): string {

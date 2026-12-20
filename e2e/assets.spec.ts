@@ -54,9 +54,10 @@ test("serves favicon, apple, manifest, and safari mask icons", async ({
 
   const svg = await request.get(iconUrls.svg)
   expect(svg.ok()).toBe(true)
-  expect(await svg.text()).toContain("<path")
-  expect(await svg.text()).not.toContain("font-family")
-  expect(await svg.text()).toContain("<rect")
+  const svgText = await svg.text()
+  expect(svgText).toContain("<path")
+  expect(svgText).not.toContain("font-family")
+  expect(svgText).toContain("<rect")
 
   const apple = await request.get(iconUrls.apple)
   expect(apple.ok()).toBe(true)
@@ -73,13 +74,15 @@ test("serves favicon, apple, manifest, and safari mask icons", async ({
 
   const safari = await request.get(iconUrls.safari)
   expect(safari.ok()).toBe(true)
-  expect(await safari.text()).toContain("<path")
-  expect(await safari.text()).not.toContain("<rect")
+  const safariText = await safari.text()
+  expect(safariText).toContain("<path")
+  expect(safariText).not.toContain("<rect")
 
   const manifest = await request.get("/manifest.webmanifest")
   expect(manifest.ok()).toBe(true)
-  expect(await manifest.text()).toContain(iconUrls.png512)
-  expect(await manifest.text()).toContain("maskable")
+  const manifestText = await manifest.text()
+  expect(manifestText).toContain(iconUrls.png512)
+  expect(manifestText).toContain("maskable")
 })
 
 test("never caches a missing /img path as immutable", async ({ request }) => {

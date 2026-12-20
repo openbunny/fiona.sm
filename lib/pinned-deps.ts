@@ -11,18 +11,14 @@ const semverCore = /^\d+\.\d+\.\d+$/
 const identifier = /^[0-9A-Z.-]+$/i
 const githubCommitPin =
   /^git\+https:\/\/github\.com\/[0-9A-Za-z-]+\/[\w.-]+#[0-9a-f]{40}$/
-const npmAlias = /^npm:[^@]+@[^@]+$/
-
-function isValidIdentifier(value: string): boolean {
-  return value.length > 0 && identifier.test(value)
-}
+const npmAlias = /^npm:[^@]+@([^@]+)$/
 
 function isExactSemver(version: string): boolean {
   const plusIndex = version.indexOf("+")
   const core = plusIndex === -1 ? version : version.slice(0, plusIndex)
   const build = plusIndex === -1 ? undefined : version.slice(plusIndex + 1)
 
-  if (build !== undefined && !isValidIdentifier(build)) {
+  if (build !== undefined && !identifier.test(build)) {
     return false
   }
 
@@ -33,23 +29,15 @@ function isExactSemver(version: string): boolean {
 
   const base = core.slice(0, dashIndex)
   const prerelease = core.slice(dashIndex + 1)
-  return semverCore.test(base) && isValidIdentifier(prerelease)
-}
-
-function aliasedVersion(version: string): string | undefined {
-  if (!npmAlias.test(version)) {
-    return undefined
-  }
-  const atIndex = version.lastIndexOf("@")
-  return version.slice(atIndex + 1)
+  return semverCore.test(base) && identifier.test(prerelease)
 }
 
 function isExactPin(version: string): boolean {
-  if (isExactSemver(version) || githubCommitPin.test(version)) {
-    return true
-  }
-  const aliased = aliasedVersion(version)
-  return aliased !== undefined && isExactSemver(aliased)
+  return (
+    isExactSemver(version) ||
+    githubCommitPin.test(version) ||
+    isExactSemver(npmAlias.exec(version)?.[1] ?? "")
+  )
 }
 
 type Violation = {

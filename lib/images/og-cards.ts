@@ -1,4 +1,4 @@
-import { type PostSlug, type PublishedPost, posts } from "@/lib/blog/posts"
+import { type PostSlug, posts } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { cv } from "@/lib/cv/cv-content"
 import { formatShortDate } from "@/lib/iso-date"
@@ -18,19 +18,16 @@ const cvTitle = `${cv.headline} CV`
 
 const mark = `${site.possessive} mark, a line-drawn sun over waves`
 
-function captioned(title: string): string {
-  return `${mark}, above the title "${title}".`
+function titled(title: string): OgCardSpec {
+  return { title, alt: `${mark}, above the title "${title}".` }
 }
 
 const pageCards = {
-  home: { title: site.homeTitle, alt: captioned(site.homeTitle) },
-  blog: { title: "Blog", alt: captioned("Blog") },
-  cv: { title: cvTitle, alt: captioned(cvTitle) },
-  privacy: { title: "Privacy", alt: captioned("Privacy") },
-  "verify-posts": {
-    title: "Verify blog posts",
-    alt: captioned("Verify blog posts"),
-  },
+  home: titled(site.homeTitle),
+  blog: titled("Blog"),
+  cv: titled(cvTitle),
+  privacy: titled("Privacy"),
+  "verify-posts": titled("Verify blog posts"),
   canary: {
     title: "Key canary",
     note: canaryNote,
@@ -38,14 +35,10 @@ const pageCards = {
   },
 } as const satisfies Record<string, OgCardSpec>
 
-function postCard(post: PublishedPost): OgCardSpec {
-  return { title: post.title, alt: captioned(post.title) }
-}
-
 export const ogCards: typeof pageCards & Readonly<Record<string, OgCardSpec>> =
   {
     ...pageCards,
-    ...Object.fromEntries(posts.map((post) => [post.slug, postCard(post)])),
+    ...Object.fromEntries(posts.map((post) => [post.slug, titled(post.title)])),
   }
 
 export type OgCardKey = keyof typeof pageCards | PostSlug
@@ -122,16 +115,12 @@ export async function ogCardImage(
   readonly height: number
   readonly type: typeof ogContentType
 }> {
-  const [card] = await ogCardImageMetadata(key)
-  if (card === undefined) {
-    throw new Error(`lib/images/og-cards.ts rendered no "${key}" card.`)
-  }
+  const id = contentHash(await renderOgCard(key))
   const prefix = routePath === "/" ? "" : routePath
   return {
-    url: absoluteUrl(`${prefix}/opengraph-image/${card.id}`),
-    alt: card.alt,
-    width: card.size.width,
-    height: card.size.height,
-    type: card.contentType,
+    url: absoluteUrl(`${prefix}/opengraph-image/${id}`),
+    alt: cardSpec(key).alt,
+    ...ogSize,
+    type: ogContentType,
   }
 }

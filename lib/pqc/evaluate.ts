@@ -38,6 +38,7 @@ import {
   type VerifierState,
   VerifierUnavailableError,
 } from "@/lib/pqc/verifier-types"
+import { decodeUtf8 } from "@/lib/utf8"
 
 export const clockSkewMs = 5 * 60_000
 
@@ -568,9 +569,7 @@ async function verifyCorrespondence(
       out.error("UNSUPPORTED_ALGORITHM", mail.certificate, digest)
       return
     }
-    key = await binaryFromPublicKey(
-      new TextDecoder("utf-8", { fatal: true }).decode(bytes)
-    )
+    key = await binaryFromPublicKey(decodeUtf8(bytes))
   } catch (error) {
     out.error(
       error instanceof VerifierUnavailableError

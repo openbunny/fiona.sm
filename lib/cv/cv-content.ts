@@ -2,61 +2,63 @@ import { z } from "zod"
 
 import source from "@/cv/cv.json"
 
+const text = z.string().min(1)
+
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/u)
 
 const dates = z.union([
   z.strictObject({ start: month, end: month.nullable() }),
-  z.strictObject({ label: z.string().min(1) }),
+  z.strictObject({ label: text }),
 ])
 
-const bullets = z.array(z.string().min(1))
+const bullets = z.array(text)
 
 const entry = z.strictObject({
-  title: z.string().min(1),
+  title: text,
   dates,
   spaceAbovePt: z.number().positive().optional(),
   bullets,
 })
 
 const schoolEntry = entry.extend({
-  org: z.string().min(1),
-  location: z.string().min(1),
+  org: text,
+  location: text,
 })
 
 const cvSchema = z.strictObject({
-  name: z.string().min(1),
-  headline: z.string().min(1),
-  description: z.string().min(1),
+  name: text,
+  headline: text,
+  description: text,
   pgp: z.string().regex(/^[0-9A-F]{40}$/u),
   contact: z.strictObject({
     email: z.email(),
     phone: z.string().regex(/^\+[0-9 -]+$/u),
     linkedin: z.strictObject({
       url: z.url({ protocol: /^https$/u }),
-      label: z.string().min(1),
+      label: text,
     }),
-    languages: z.string().min(1),
+    languages: text,
   }),
-  tools: z.array(z.string().min(1)).min(1),
-  topics: z.array(z.string().min(1)).min(1),
+  tools: z.array(text).min(1),
+  topics: z.array(text).min(1),
   summary: z.strictObject({
-    title: z.string().min(1),
-    text: z.string().min(1),
+    title: text,
+    text,
   }),
   experience: z.strictObject({
-    title: z.string().min(1),
+    title: text,
     employers: z.array(
       z.strictObject({
-        name: z.string().min(1),
-        location: z.string().min(1),
+        name: text,
+        location: text,
         dates,
-        note: z.string().min(1).optional(),
+        note: text.optional(),
         roles: z
           .array(
             z.strictObject({
-              title: z.string().min(1),
+              title: text,
               dates: dates.optional(),
-              note: z.string().min(1).optional(),
+              note: text.optional(),
               bullets,
             })
           )
@@ -65,11 +67,11 @@ const cvSchema = z.strictObject({
     ),
   }),
   projects: z.strictObject({
-    title: z.string().min(1),
+    title: text,
     entries: z.array(entry),
   }),
   education: z.strictObject({
-    title: z.string().min(1),
+    title: text,
     entries: z.array(schoolEntry),
   }),
 })

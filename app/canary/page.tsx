@@ -6,11 +6,9 @@ import { canary } from "@/lib/canary/canary"
 import { routeMetadata } from "@/lib/site/metadata"
 import { site } from "@/lib/site/site"
 
-const title = "Canary"
-
 export const metadata: Metadata = {
   ...routeMetadata({
-    title,
+    title: "Canary",
     absoluteTitle: `${site.possessive} canary`,
     description: "A clearsigned statement, dated against a Monero block.",
     path: "/canary",

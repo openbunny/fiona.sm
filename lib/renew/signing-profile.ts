@@ -14,6 +14,7 @@ import {
 import { pinnedBytes } from "@/lib/pqc/pinned-certificate"
 import { maxPolicyBytes, parsePolicy, sha256Hex } from "@/lib/pqc/policy"
 import { localSite, readRegularFile } from "@/lib/pqc/site"
+import { decodeUtf8 } from "@/lib/utf8"
 
 export type SigningOptions = {
   candidateRoot?: string | undefined
@@ -22,14 +23,15 @@ export type SigningOptions = {
   signingSubkey?: string | undefined
 }
 
-export function hasSigningSelection(options: SigningOptions): boolean {
-  return [
+const hasCandidate = (options: SigningOptions): boolean =>
+  [
     options.candidateRoot,
     options.candidatePolicy,
     options.candidateSha256,
-    options.signingSubkey,
   ].some((value) => value !== undefined)
-}
+
+export const hasSigningSelection = (options: SigningOptions): boolean =>
+  hasCandidate(options) || options.signingSubkey !== undefined
 
 export function assertSignedBySelection(
   verified: Omit<VerifiedSignature, "signatureCreatedAt">,
@@ -64,13 +66,7 @@ export async function loadSigningContext(
   let root = await realpath(source)
   const anchor = loadAnchor(join(root, "lib/pqc/anchor"))
   let pinned = anchor
-  if (
-    [
-      options.candidateRoot,
-      options.candidatePolicy,
-      options.candidateSha256,
-    ].some((value) => value !== undefined)
-  ) {
+  if (hasCandidate(options)) {
     if (
       !options.candidateRoot ||
       !options.candidatePolicy ||
@@ -170,6 +166,6 @@ export async function loadSigningContext(
     pinned,
     selected,
     primary,
-    certificate: new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+    certificate: decodeUtf8(bytes),
   }
 }

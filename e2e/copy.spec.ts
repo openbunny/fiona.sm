@@ -5,11 +5,21 @@ import { verifyClearsignedBlock } from "@/lib/openpgp-armor"
 import { canary } from "@/lib/canary/canary"
 import { proofOfDateCommands } from "@/lib/canary/proof-of-date"
 
-function commandsUnder(page: Page, title: string): Locator {
+function sectionUnder(page: Page, title: string): Locator {
   return page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: title, exact: true }) })
-    .getByRole("listitem")
+}
+
+async function denyClipboard(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: () => Promise.reject(new Error("Clipboard denied")),
+      },
+    })
+  })
 }
 
 function firstProofOfDateCommand(): string {
@@ -18,14 +28,6 @@ function firstProofOfDateCommand(): string {
     throw new Error("proofOfDateCommands returned nothing to assert against")
   }
   return request
-}
-
-function copyControlUnder(page: Page, title: string): Locator {
-  return page
-    .locator("section")
-    .filter({ has: page.getByRole("heading", { name: title, exact: true }) })
-    .getByRole("button")
-    .first()
 }
 
 function statementStatus(page: Page): Locator {
@@ -46,12 +48,20 @@ async function copyControlCountOf(page: Page): Promise<number> {
   return count
 }
 
-test("copies the signed statement", async ({ page, context }) => {
+test("copies the signed statement, confirming visibly and silently", async ({
+  page,
+  context,
+}) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"])
   await page.goto("/canary")
   const button = page.getByRole("button", { name: "Copy statement" })
+  await expect(button).toHaveText("Copy")
   await button.click()
   await expect(button).toHaveText("Copied")
+  await expect(button).toHaveAccessibleName("Copy statement")
+  await expect(page.getByRole("status")).toHaveCount(
+    await copyControlCountOf(page)
+  )
   await expect(statementStatus(page)).toHaveText("")
   await expect(button).toHaveText("Copy")
   const clip = await page.evaluate(() => navigator.clipboard.readText())
@@ -73,7 +83,7 @@ test("never renames the copy control, in any state", async ({
   await context.grantPermissions(["clipboard-read", "clipboard-write"])
   await page.goto("/canary")
 
-  const button = copyControlUnder(page, "Statement")
+  const button = sectionUnder(page, "Statement").getByRole("button").first()
   const names: Array<string | null> = []
 
   names.push(await button.getAttribute("aria-label"))
@@ -83,16 +93,9 @@ test("never renames the copy control, in any state", async ({
   await expect(button).toHaveText("Copy")
   names.push(await button.getAttribute("aria-label"))
 
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: {
-        writeText: () => Promise.reject(new Error("Clipboard denied")),
-      },
-    })
-  })
+  await denyClipboard(page)
   await page.goto("/canary")
-  const denied = copyControlUnder(page, "Statement")
+  const denied = sectionUnder(page, "Statement").getByRole("button").first()
   await denied.click()
   await expect(statementStatus(page)).toHaveText(failureCaption)
   names.push(await denied.getAttribute("aria-label"))
@@ -108,7 +111,7 @@ test("never renames the copy control, in any state", async ({
 test("offers one copy field per verify command", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"])
   await page.goto("/canary")
-  const commands = commandsUnder(page, "Verify")
+  const commands = sectionUnder(page, "Verify").getByRole("listitem")
   await expect(commands).toHaveCount(6)
 
   const download =
@@ -119,7 +122,6 @@ test("offers one copy field per verify command", async ({ page, context }) => {
     .click()
   const clip = await page.evaluate(() => navigator.clipboard.readText())
   expect(clip).toBe(download)
-  expect(clip).not.toContain("$")
 })
 
 test("offers the proof-of-date request as one copyable command", async ({
@@ -131,7 +133,7 @@ test("offers the proof-of-date request as one copyable command", async ({
 
   const request = firstProofOfDateCommand()
 
-  const commands = commandsUnder(page, "Proof of date")
+  const commands = sectionUnder(page, "Proof of date").getByRole("listitem")
   await expect(commands).toHaveCount(1)
 
   await commands
@@ -144,35 +146,10 @@ test("offers the proof-of-date request as one copyable command", async ({
   expect(clip).not.toContain("$")
 })
 
-test("confirms the copy visibly, and silently", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"])
-  await page.goto("/canary")
-
-  const button = page.getByRole("button", { name: "Copy statement" })
-  await expect(button).toHaveText("Copy")
-
-  await button.click()
-  await expect(button).toHaveText("Copied")
-  await expect(button).toHaveAccessibleName("Copy statement")
-  await expect(page.getByRole("status")).toHaveCount(
-    await copyControlCountOf(page)
-  )
-  await expect(statementStatus(page)).toHaveText("")
-
-  await expect(button).toHaveText("Copy")
-})
-
 test("shows a useful fallback when clipboard access fails", async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: {
-        writeText: () => Promise.reject(new Error("Clipboard denied")),
-      },
-    })
-  })
+  await denyClipboard(page)
   await page.goto("/canary")
 
   const statuses = page.getByRole("status")

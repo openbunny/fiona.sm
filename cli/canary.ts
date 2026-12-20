@@ -60,10 +60,8 @@ withSigningOptions(
         printResult(
           await renewCanary({
             ...options,
-            days: options.days,
             dryRun: options.dryRun === true,
             rotate: options.rotate === true,
-            custody: options.custody,
             logger: log,
           })
         )

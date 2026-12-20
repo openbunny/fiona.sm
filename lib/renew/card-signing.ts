@@ -1,10 +1,15 @@
 import { writeFileAtomically } from "@/lib/atomic-write"
 import {
+  canonicalArmor,
   fingerprintFromPublicKey,
   type VerifiedSignature,
 } from "@/lib/openpgp-armor"
 import { sha256Hex } from "@/lib/pqc/policy"
-import { maxArtifactBytes, readRegularFile } from "@/lib/pqc/site"
+import {
+  maxArtifactBytes,
+  readRegularFile,
+  readRequiredFile,
+} from "@/lib/pqc/site"
 import {
   cardSigningKey,
   exportPublicKey,
@@ -20,6 +25,7 @@ import { withSigningLock } from "@/lib/signing-lock"
 export type SigningContext = Awaited<ReturnType<typeof loadSigningContext>>
 
 export type CardSigningDeps = {
+  readonly canonicalArmor: typeof canonicalArmor
   readonly cardSigningKey: typeof cardSigningKey
   readonly exportPublicKey: typeof exportPublicKey
   readonly fingerprintFromPublicKey: typeof fingerprintFromPublicKey
@@ -28,6 +34,7 @@ export type CardSigningDeps = {
 }
 
 export const cardSigningDeps: CardSigningDeps = {
+  canonicalArmor,
   cardSigningKey,
   exportPublicKey,
   fingerprintFromPublicKey,
@@ -49,8 +56,7 @@ export type CardSignature<Verified> = {
 
 async function readPublishedPublicKey(path: string): Promise<string> {
   try {
-    const data = await readRegularFile(path, maxArtifactBytes)
-    if (!data) throw new Error("Missing public certificate")
+    const data = await readRequiredFile(path, maxArtifactBytes)
     return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
       data
     )
@@ -95,13 +101,28 @@ function assertCardPrimary(
   )
 }
 
+export async function assertPublishableArmor(
+  canonicalize: typeof canonicalArmor,
+  armored: string,
+  label: string,
+  consequence: string
+): Promise<void> {
+  if ((await canonicalize(armored)) === armored) return
+  throw new Error(
+    [
+      `${label} would not be in the canonical armor verify-asc requires (canonicalArmor in lib/openpgp-armor.ts), so the build would reject it.`,
+      `  ${consequence}`,
+    ].join("\n")
+  )
+}
+
 async function existingDigest(path: string): Promise<string | undefined> {
   const bytes = await readRegularFile(path, maxArtifactBytes)
   return bytes === undefined ? undefined : sha256Hex(bytes)
 }
 
 export function withLockedSigningContext<T>(
-  deps: CardSigningDeps,
+  deps: Pick<CardSigningDeps, "loadSigningContext" | "root">,
   selection: SigningOptions,
   initial: SigningContext,
   work: (context: SigningContext) => Promise<T>
@@ -158,6 +179,12 @@ export async function writeCardSignature<
   )
 
   const signed = await request.sign(key)
+  await assertPublishableArmor(
+    deps.canonicalArmor,
+    signed,
+    request.outputPath,
+    "Nothing was written."
+  )
 
   log?.info(`Verifying the signature against ${request.publicKeyPath}…`)
   let verified: Verified

@@ -1,6 +1,7 @@
 import type { ReactElement } from "react"
 
 import { roleHeading } from "@/components/canary/role-heading"
+import { targetLinkClass } from "@/components/prose"
 import { canary } from "@/lib/canary/canary"
 import { fingerprintRows, fingerprintSpoken } from "@/lib/canary/fingerprint"
 import { loadAnchor } from "@/lib/pqc/anchor"
@@ -29,18 +30,20 @@ function FingerprintLine({
   )
 }
 
+export function certificateHref(key: SigningKey): string {
+  return key.role === "classical" ? canary.publicKeyHref : key.certificate
+}
+
 function certificateLink(key: SigningKey): ReactElement {
-  const className = "link inline-flex min-h-6 items-center"
-  if (key.role === "classical") {
-    return (
-      <a href={canary.publicKeyHref} className={className}>
-        {canary.publicKeyHref.slice(1)}
-      </a>
-    )
-  }
   return (
-    <a href={key.certificate} className={className}>
-      Certificate <span className="sr-only">of the {key.role} key</span>
+    <a href={certificateHref(key)} className={targetLinkClass}>
+      {key.role === "classical" ? (
+        canary.publicKeyHref.slice(1)
+      ) : (
+        <>
+          Certificate <span className="sr-only">of the {key.role} key</span>
+        </>
+      )}
     </a>
   )
 }

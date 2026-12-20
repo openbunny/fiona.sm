@@ -29,6 +29,8 @@ export const metadata: Metadata = {
   keywords,
 }
 
+const ruled = "border-t border-line pt-6 first:border-t-0 first:pt-0"
+
 function Period({ dates }: { readonly dates: CvDates }): ReactElement {
   return <span className="label shrink-0">{periodLabel(dates)}</span>
 }
@@ -74,7 +76,7 @@ function Entry({
 }): ReactElement {
   const Heading = heading
   return (
-    <div className={Heading === "h3" ? "mt-8 first:mt-0" : "mt-5 first:mt-0"}>
+    <div className={Heading === "h3" ? undefined : "mt-5 first:mt-0"}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <Heading
           className={
@@ -142,10 +144,7 @@ export default function CvPage(): ReactElement {
       <BandSection id="experience" heading={cv.experience.title}>
         <div className="flex flex-col gap-10">
           {cv.experience.employers.map((employer) => (
-            <div
-              key={employer.name}
-              className="border-t border-line pt-6 first:border-t-0 first:pt-0"
-            >
+            <div key={employer.name} className={ruled}>
               <Entry
                 heading="h3"
                 title={employer.name}
@@ -175,10 +174,7 @@ export default function CvPage(): ReactElement {
       <BandSection id="projects" heading={cv.projects.title}>
         <div className="flex flex-col gap-10">
           {cv.projects.entries.map((item) => (
-            <div
-              key={item.title}
-              className="border-t border-line pt-6 first:border-t-0 first:pt-0"
-            >
+            <div key={item.title} className={ruled}>
               <Entry heading="h3" title={item.title} marker dates={item.dates}>
                 <div className="flex flex-col border-l border-line pl-5">
                   <Bullets items={item.bullets} />
@@ -191,10 +187,7 @@ export default function CvPage(): ReactElement {
       <BandSection id="education" heading={cv.education.title}>
         <div className="flex flex-col gap-10">
           {cv.education.entries.map((item) => (
-            <div
-              key={item.title}
-              className="border-t border-line pt-6 first:border-t-0 first:pt-0"
-            >
+            <div key={item.title} className={ruled}>
               <Entry
                 heading="h3"
                 title={item.title}

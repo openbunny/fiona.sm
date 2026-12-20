@@ -5,20 +5,14 @@ import { format, resolveConfig } from "prettier"
 
 import { contentUrl } from "@/lib/images/content-name"
 import { pngsToIco } from "@/lib/images/ico-encode"
-import {
-  appleSize,
-  icoPath,
-  iconUrlsModule,
-  ink,
-  maskableSize,
-  paper,
-} from "@/lib/images/icon-files"
+import { appleSize, icoPath, ink, paper } from "@/lib/images/icon-files"
 import { iconUrls } from "@/lib/images/icon-urls"
 import { iconMark, markSvg } from "@/lib/images/mark"
 import { svgToPng } from "@/lib/images/svg-png"
 import { site } from "@/lib/site/site"
 
 const utf8 = new TextEncoder()
+const iconUrlsModule = "lib/images/icon-urls.ts"
 
 const fine = 0.8
 
@@ -37,21 +31,20 @@ async function write(rel: string, bytes: Uint8Array): Promise<void> {
 const master = mark(0.08, fine)
 const maskable = mark(0.14, fine)
 
+const png = async (svg: string, size: number) => ({
+  extension: "png",
+  bytes: await svgToPng(svg, size),
+})
+
 const icons = {
   svg: { extension: "svg", bytes: utf8.encode(mark(0, 1, site.name)) },
   safari: { extension: "svg", bytes: utf8.encode(safariMask) },
-  apple: {
-    extension: "png",
-    bytes: await svgToPng(mark(0.1, fine), appleSize),
-  },
-  png192: { extension: "png", bytes: await svgToPng(master, 192) },
-  png512: { extension: "png", bytes: await svgToPng(master, 512) },
-  maskable192: { extension: "png", bytes: await svgToPng(maskable, 192) },
-  maskable512: {
-    extension: "png",
-    bytes: await svgToPng(maskable, maskableSize),
-  },
-} as const
+  apple: await png(mark(0.1, fine), appleSize),
+  png192: await png(master, 192),
+  png512: await png(master, 512),
+  maskable192: await png(maskable, 192),
+  maskable512: await png(maskable, 512),
+}
 
 const urls: Record<string, string> = {}
 for (const [key, { extension, bytes }] of Object.entries(icons)) {

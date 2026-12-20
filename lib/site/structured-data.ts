@@ -1,4 +1,9 @@
-import { type BlogPost, postModifiedOn, postTextHref } from "@/lib/blog/posts"
+import {
+  archiveHref,
+  type BlogPost,
+  postModifiedOn,
+  postTextHref,
+} from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { isoDateMidnightUtc } from "@/lib/iso-date"
 import { absoluteUrl, site } from "@/lib/site/site"
@@ -133,7 +138,7 @@ export function blogPostingJsonLd({
     isPartOf: blogReference,
     ...(sha256 === undefined
       ? {}
-      : { archivedAt: absoluteUrl(`/posts/${post.slug}/${sha256}.txt`) }),
+      : { archivedAt: absoluteUrl(archiveHref({ slug: post.slug, sha256 })) }),
     encoding: {
       "@type": "MediaObject",
       encodingFormat: "text/plain",

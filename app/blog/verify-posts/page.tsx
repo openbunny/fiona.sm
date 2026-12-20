@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import type { ReactElement } from "react"
 
-import { BandSection } from "@/components/band-section"
+import { BandSection, sectionNumbers } from "@/components/band-section"
 import { PostQuantumSection } from "@/app/blog/verify-posts/post-quantum-section"
 import { CommandBlock } from "@/components/command-block"
 import { PageTitle } from "@/components/page-title"
@@ -32,16 +32,12 @@ export const metadata: Metadata = routeMetadata({
   alternateTypes: { "text/plain": "/posts.asc" },
 })
 
-const sections = [
+const number = sectionNumbers([
   "attests",
   "verify-manifest",
   "verify-post-quantum",
   "verify-post",
-] as const
-
-function number(id: (typeof sections)[number]): string {
-  return String(sections.indexOf(id) + 1)
-}
+] as const)
 
 export default async function VerifyPage(): Promise<ReactElement> {
   const lookup = readManifestLookup()

@@ -39,6 +39,7 @@ impl Profile {
         Profile::SlhDsaShake256s,
     ];
 
+    #[must_use]
     pub fn algorithm_id(self) -> u8 {
         match self {
             Profile::MlDsa65Ed25519 => 30,
@@ -132,11 +133,7 @@ fn algorithm_name(id: u8) -> &'static str {
     }
 }
 
-pub fn inspect_report(bytes: &[u8]) -> Result<serde_json::Value> {
-    inspect_report_at(bytes, None)
-}
-
-pub fn inspect_report_at(bytes: &[u8], at: Option<SystemTime>) -> Result<serde_json::Value> {
+pub fn inspect_report(bytes: &[u8], at: Option<SystemTime>) -> Result<serde_json::Value> {
     let cert = Cert::from_bytes(bytes).context("parsing the certificate")?;
     if cert.is_tsk() {
         bail!("the input contains secret key material; inspect accepts public certificates only");
@@ -154,10 +151,10 @@ pub fn inspect_report_at(bytes: &[u8], at: Option<SystemTime>) -> Result<serde_j
     for ka in valid.keys() {
         let id: u8 = ka.key().pk_algo().into();
         let flags = ka.key_flags().unwrap_or_else(KeyFlags::empty);
-        let expires = match ka.key_expiration_time() {
-            Some(t) => Some(openpgp::types::Timestamp::try_from(t)?.to_string()),
-            None => None,
-        };
+        let expires = ka
+            .key_expiration_time()
+            .map(|t| openpgp::types::Timestamp::try_from(t).map(|t| t.to_string()))
+            .transpose()?;
         let curve = match ka.key().mpis() {
             PublicKey::ECDSA { curve, .. }
             | PublicKey::EdDSA { curve, .. }
@@ -189,10 +186,9 @@ pub fn inspect_report_at(bytes: &[u8], at: Option<SystemTime>) -> Result<serde_j
             "expires": expires,
         }));
     }
-    let userids: Vec<String> = valid
+    let userids: Vec<_> = valid
         .userids()
         .filter(|uid| matches!(uid.revocation_status(), RevocationStatus::NotAsFarAsWeKnow))
-        .map(|u| String::from_utf8_lossy(u.userid().value()).into_owned())
         .collect();
     Ok(serde_json::json!({
         "fingerprint": cert.fingerprint().to_hex(),
@@ -200,9 +196,8 @@ pub fn inspect_report_at(bytes: &[u8], at: Option<SystemTime>) -> Result<serde_j
         "certificateSha256": openpgp::fmt::hex::encode(digest),
         "packetKeyCount": cert.keys().count(),
         "unknownComponentCount": cert.unknowns().count(),
-        "uidBindingHashes": valid.userids().filter(|uid| matches!(uid.revocation_status(), RevocationStatus::NotAsFarAsWeKnow))
-            .map(|uid| u8::from(uid.binding_signature().hash_algo())).collect::<Vec<_>>(),
-        "userIds": userids,
+        "uidBindingHashes": userids.iter().map(|uid| u8::from(uid.binding_signature().hash_algo())).collect::<Vec<_>>(),
+        "userIds": userids.iter().map(|uid| String::from_utf8_lossy(uid.userid().value())).collect::<Vec<_>>(),
         "keys": keys,
     }))
 }

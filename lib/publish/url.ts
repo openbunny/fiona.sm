@@ -1,9 +1,5 @@
 const v4Fingerprint = /^[0-9A-F]{40}$/u
 
-export function joinOrigin(siteOrigin: string, href: string): string {
-  return `${siteOrigin}${href}`
-}
-
 export function httpsOriginBase(origin: string, fingerprint: string): string {
   let parsed: URL
   try {

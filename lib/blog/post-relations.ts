@@ -11,7 +11,7 @@ import {
   articleRelationRoles,
   postBySlug,
   posts,
-  type ArticleRelation,
+  relationTarget,
   type ArticleRelationRole,
   type BlogPost,
 } from "./posts"
@@ -119,16 +119,8 @@ function relationProblems(
       }
       seen.add(relation.slug)
 
-      const target = postBySlug(relation.slug, source)
-      if (relation.slug !== post.slug && target === undefined) {
-        problems.push(
-          `post "${post.slug}" ${relation.role} "${relation.slug}", which lib/blog/posts.ts does not publish.`
-        )
-        continue
-      }
-      if (target === undefined) continue
-
       try {
+        const target = relationTarget(post, relation, source)
         archivedArticleMatches(target.slug, relation.sha256, articleTextDir)
       } catch (error) {
         problems.push(errorMessage(error))
@@ -176,10 +168,4 @@ export function inboundRelations(
         left.from.slug.localeCompare(right.from.slug) ||
         left.role.localeCompare(right.role)
     )
-}
-
-export function archiveHref(
-  relation: Pick<ArticleRelation, "slug" | "sha256">
-): string {
-  return `/posts/${relation.slug}/${relation.sha256}.txt`
 }

@@ -135,7 +135,7 @@ export const posts: readonly PublishedPost[] = published
 export function postsLatestFirst(
   source: readonly BlogPost[] = posts
 ): readonly BlogPost[] {
-  return [...source].sort((a, b) => b.date.localeCompare(a.date))
+  return source.toSorted((a, b) => b.date.localeCompare(a.date))
 }
 
 export type BannerPost = {
@@ -167,6 +167,12 @@ export function postTextHref(post: BlogPost): string {
   return `/posts/${post.slug}.txt`
 }
 
+export function archiveHref(
+  relation: Pick<ArticleRelation, "slug" | "sha256">
+): string {
+  return `/posts/${relation.slug}/${relation.sha256}.txt`
+}
+
 export function requirePostBySlug(slug: string): BlogPost {
   const found = postBySlug(slug)
   if (found === undefined) {
@@ -183,6 +189,20 @@ export function postBySlug(
   source: readonly BlogPost[] = posts
 ): BlogPost | undefined {
   return source.find((post) => post.slug === slug)
+}
+
+export function relationTarget(
+  post: BlogPost,
+  relation: ArticleRelation,
+  source: readonly BlogPost[] = posts
+): BlogPost {
+  const target = postBySlug(relation.slug, source)
+  if (target === undefined) {
+    throw new Error(
+      `post "${post.slug}" ${relation.role} "${relation.slug}", which lib/blog/posts.ts does not publish.`
+    )
+  }
+  return target
 }
 
 export const blogDescription =

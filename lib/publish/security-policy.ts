@@ -1,5 +1,4 @@
 import { fingerprintRows } from "@/lib/canary/fingerprint"
-import { joinOrigin } from "@/lib/publish/url"
 
 export const securityPolicyHref = "/security-policy.txt"
 
@@ -14,7 +13,7 @@ export type SecurityPolicyInput = {
 
 export function buildSecurityPolicy(input: SecurityPolicyInput): string {
   const rows = fingerprintRows(input.fingerprint)
-  const url = (href: string): string => joinOrigin(input.siteOrigin, href)
+  const url = (href: string): string => `${input.siteOrigin}${href}`
 
   return [
     "vulnerability disclosure policy",

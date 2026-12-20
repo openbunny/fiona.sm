@@ -4,7 +4,7 @@ import { defaultArticleTextDir } from "@/lib/manifest/manifest-paths"
 import { absoluteUrl, site } from "@/lib/site/site"
 
 import { archivedArticleMatches } from "./post-relations"
-import { postBySlug, posts, type BlogPost } from "./posts"
+import { archiveHref, posts, relationTarget, type BlogPost } from "./posts"
 
 export function selfCiteId(slug: string): string {
   return `self-${slug}`
@@ -16,13 +16,7 @@ export function selfCiteReferences(
   articleTextDir: string = defaultArticleTextDir()
 ): readonly Reference[] {
   return (post.relations ?? []).map((relation) => {
-    const target = postBySlug(relation.slug, source)
-    if (target === undefined) {
-      throw new Error(
-        `post "${post.slug}" ${relation.role} "${relation.slug}", which lib/blog/posts.ts does not publish.`
-      )
-    }
-
+    const target = relationTarget(post, relation, source)
     archivedArticleMatches(target.slug, relation.sha256, articleTextDir)
     const year = Number(target.date.slice(0, 4))
     if (!Number.isInteger(year)) {
@@ -37,7 +31,7 @@ export function selfCiteReferences(
       year,
       title: target.title,
       venue: new URL(site.url).host,
-      url: absoluteUrl(`/posts/${target.slug}/${relation.sha256}.txt`),
+      url: absoluteUrl(archiveHref(relation)),
     }
   })
 }

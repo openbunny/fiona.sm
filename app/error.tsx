@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useEffect } from "react"
 import type { ReactElement } from "react"
 
-import { Notice } from "@/components/notice"
+import { Notice, RetryButton } from "@/components/notice"
 
 export default function Error({
   error,
@@ -23,15 +23,7 @@ export default function Error({
       title="This page failed to render"
       actions={
         <>
-          <button
-            type="button"
-            onClick={() => {
-              reset()
-            }}
-            className="action cursor-pointer bg-transparent"
-          >
-            Try again
-          </button>
+          <RetryButton reset={reset} />
           <Link href="/" className="action">
             Return home
           </Link>

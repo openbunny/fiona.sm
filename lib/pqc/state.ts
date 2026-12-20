@@ -8,6 +8,8 @@ import { syncParentDirectory, writeFileAtomically } from "@/lib/atomic-write"
 import { hex64, identityRoles } from "@/lib/pqc/policy"
 import { readRegularFile } from "@/lib/pqc/site"
 import type { VerifierState } from "@/lib/pqc/verifier-types"
+import { isMissingFile } from "@/lib/missing-file"
+import { decodeUtf8 } from "@/lib/utf8"
 
 const legacyState = z.strictObject({
   version: z.literal(1),
@@ -48,7 +50,7 @@ const stateByteLimit = 128 * 1024
 
 async function readText(path: string): Promise<string | undefined> {
   const bytes = await readRegularFile(path, stateByteLimit)
-  return bytes && new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+  return bytes && decodeUtf8(bytes)
 }
 
 async function acquire(lockPath: string, retry: LockRetry): Promise<void> {
@@ -120,8 +122,8 @@ export async function replaceState(
         throw new Error("import requires origin-bound version 2 state")
     }
     const before = await lstat(path, { bigint: true }).catch(
-      (error: NodeJS.ErrnoException) => {
-        if (error.code === "ENOENT") return undefined
+      (error: unknown) => {
+        if (isMissingFile(error)) return undefined
         throw error
       }
     )

@@ -7,7 +7,7 @@ import {
   unarmor,
   verify,
 } from "openpgp"
-import type { Key, KeyID } from "openpgp"
+import type { Key, VerifyMessageResult } from "openpgp"
 
 import { toIsoInstant } from "@/lib/iso-date"
 import { classicalDigestProblem } from "@/lib/pqc/classical-profile"
@@ -142,16 +142,43 @@ export type VerifiedSignature = {
   readonly hashAlgorithm: enums.hash
 }
 
-function verifiedSigner(key: Key, keyID: KeyID) {
-  const keys = key.getKeys(keyID)
-  if (keys.length !== 1 || !keys[0]) {
+async function verifiedFacts(
+  key: Key,
+  signatures: VerifyMessageResult["signatures"],
+  label: string
+): Promise<VerifiedSignature> {
+  const verified = signatures.at(0)
+  if (signatures.length !== 1 || verified === undefined) {
+    throw new Error(
+      `${label} has ${signatures.length} signatures, expected exactly one`
+    )
+  }
+  await verified.verified
+  const { packets } = await verified.signature
+  const packet = packets.at(0)
+  const hashAlgorithm = packet?.hashAlgorithm
+  const created = packet?.created
+  if (
+    packets.length !== 1 ||
+    hashAlgorithm === null ||
+    hashAlgorithm === undefined ||
+    created === null ||
+    created === undefined
+  ) {
+    throw new Error("Verified signature has no unambiguous creation time")
+  }
+  const signers = key.getKeys(verified.keyID)
+  const signer = signers.at(0)
+  if (signers.length !== 1 || signer === undefined) {
     throw new Error(
       "Verified signature has no unambiguous signing key in the certificate"
     )
   }
   return {
     primaryFingerprint: key.getFingerprint().toLowerCase(),
-    signerFingerprint: keys[0].getFingerprint().toLowerCase(),
+    signerFingerprint: signer.getFingerprint().toLowerCase(),
+    hashAlgorithm,
+    signatureCreatedAt: toIsoInstant(created),
   }
 }
 
@@ -176,34 +203,10 @@ export async function verifyClearsignedBlock(
     expectSigned: true,
     config: parserLimits,
   })
-  const verifiedSignature = result.signatures.at(0)
-  if (result.signatures.length !== 1 || verifiedSignature === undefined) {
-    throw new Error(
-      `Clearsigned message has ${result.signatures.length} signatures, expected exactly one`
-    )
-  }
-
-  await verifiedSignature.verified
-  const signature = await verifiedSignature.signature
-  const packet = signature.packets.at(0)
-  const hashAlgorithm = packet?.hashAlgorithm
-  const created = packet?.created
-  if (
-    signature.packets.length !== 1 ||
-    hashAlgorithm === null ||
-    hashAlgorithm === undefined ||
-    created === null ||
-    created === undefined
-  ) {
-    throw new Error("Verified signature has no unambiguous creation time")
-  }
-
   return {
-    ...verifiedSigner(key, verifiedSignature.keyID),
-    hashAlgorithm,
+    ...(await verifiedFacts(key, result.signatures, "Clearsigned message")),
     cleartext: result.data,
     armored,
-    signatureCreatedAt: toIsoInstant(created),
   }
 }
 
@@ -410,25 +413,5 @@ export async function verifiedDetachedSignature(
     config: parserLimits,
     format: "binary",
   })
-  const verified = result.signatures.at(0)
-  if (result.signatures.length !== 1 || verified === undefined) {
-    throw new Error("Detached signature verification produced no result")
-  }
-  await verified.verified
-  const packet = signature.packets.at(0)
-  const hashAlgorithm = packet?.hashAlgorithm
-  const created = packet?.created
-  if (
-    hashAlgorithm === null ||
-    hashAlgorithm === undefined ||
-    created === null ||
-    created === undefined
-  ) {
-    throw new Error("Verified signature has no creation time")
-  }
-  return {
-    ...verifiedSigner(key, verified.keyID),
-    hashAlgorithm,
-    signatureCreatedAt: toIsoInstant(created),
-  }
+  return verifiedFacts(key, result.signatures, "Detached signature")
 }

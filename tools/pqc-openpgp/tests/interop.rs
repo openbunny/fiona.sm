@@ -151,7 +151,7 @@ fn matrix(profile: Profile) {
     let tampered = b"TEST-ONLY synthetic statement.\n";
     let signer = fixture(profile, None);
     let stranger = fixture(Profile::MlDsa65Ed25519, None);
-    let report = inspect_report(&signer.cert).expect("inspect");
+    let report = inspect_report(&signer.cert, None).expect("inspect");
     assert_eq!(report["keys"][0]["algorithmId"], profile.algorithm_id());
 
     for by in IMPLEMENTATIONS {

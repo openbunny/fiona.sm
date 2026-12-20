@@ -8,6 +8,7 @@ import {
   writeFile,
 } from "node:fs/promises"
 import { basename, dirname, join } from "node:path"
+import { setTimeout } from "node:timers/promises"
 
 import { createInterface } from "node:readline/promises"
 
@@ -22,6 +23,11 @@ import {
 import type { Custody, KeyScope } from "@/lib/canary/statement-scope"
 import { errorMessage } from "@/lib/error-message"
 import { buildCanaryPlaintext, policyKeyScope } from "@/lib/renew/canary-text"
+import {
+  assertPublishableArmor,
+  type SigningContext,
+  withLockedSigningContext,
+} from "@/lib/renew/card-signing"
 import {
   cardSigningKey,
   clearsignWithCard,
@@ -54,7 +60,6 @@ import {
 import { localSite } from "@/lib/pqc/site"
 import { sha256Hex } from "@/lib/pqc/policy"
 import { loadAnchor } from "@/lib/pqc/anchor"
-import { withSigningLock } from "@/lib/signing-lock"
 import { buildSecurityTxt } from "@/lib/publish/security-txt"
 import { confirmationDepth, fetchConfirmedBlock } from "@/lib/renew/monero"
 import {
@@ -73,6 +78,8 @@ import {
 } from "@/lib/publish/readme-proof-date"
 import { buildWkdPolicy, wkdKeyHref, wkdPolicyHref } from "@/lib/publish/wkd"
 import { maxRenewDays } from "@/lib/renew/renew-days"
+import { isMissingFile } from "@/lib/missing-file"
+import { decodeUtf8 } from "@/lib/utf8"
 
 export type RenewOptions = SigningOptions & {
   readonly days: number
@@ -142,12 +149,6 @@ function outputPaths(root: string): OutputPaths {
   }
 }
 
-async function sleepMilliseconds(milliseconds: number): Promise<void> {
-  await new Promise<void>((resolve) => {
-    setTimeout(resolve, milliseconds)
-  })
-}
-
 async function waitOutLateMinute(deps: RenewDeps): Promise<void> {
   const now = Date.now()
   const remainingMilliseconds = 60_000 - (now % 60_000)
@@ -172,7 +173,7 @@ async function waitOutLateMinute(deps: RenewDeps): Promise<void> {
 
 const productionDeps: RenewDeps = {
   root: process.cwd(),
-  sleep: sleepMilliseconds,
+  sleep: (milliseconds) => setTimeout(milliseconds),
   fetchConfirmedBlock,
   cardSigningKey,
   exportPublicKey,
@@ -193,20 +194,22 @@ export async function renewCanary(
   if (options.rotate && options.candidateRoot)
     throw new Error("use candidate preparation without --rotate")
   const context = await loadSigningContext(deps.root, options)
-  const target = { ...deps, root: context.root }
-  const run = async () => {
-    const current = await loadSigningContext(deps.root, options)
-    if (current.pinned.sha256 !== context.pinned.sha256)
-      throw new Error("policy changed during preparation")
-    return renewUnderLock(options, target, current)
-  }
-  return options.dryRun ? run() : withSigningLock(target.root, run)
+  const run = (current: SigningContext) =>
+    renewUnderLock(options, { ...deps, root: current.root }, current)
+  return options.dryRun
+    ? run(context)
+    : withLockedSigningContext(
+        { root: deps.root, loadSigningContext },
+        options,
+        context,
+        run
+      )
 }
 
 async function renewUnderLock(
   options: RenewOptions,
   deps: RenewDeps,
-  context: Awaited<ReturnType<typeof loadSigningContext>>
+  context: SigningContext
 ): Promise<string> {
   const log = options.logger
 
@@ -261,8 +264,7 @@ async function renewUnderLock(
   }
 
   log?.info("Checking canary archives\u2026")
-  const archiveDir = join(deps.root, "public/canary")
-  assertArchivesReadable(archiveDir)
+  listCanaryArchives(join(deps.root, "public/canary"))
   assertNoStrandedFiles(paths)
   const archive = await planArchive(paths)
   await assertArchivable(archive)
@@ -290,10 +292,10 @@ async function renewUnderLock(
   }
   const publicKey = context.certificate ?? cardCertificate
   await assertPublishableArmor(
+    deps.canonicalArmor,
     publicKey,
     "public/fiona.asc",
-    "Nothing has been signed.",
-    deps
+    "Nothing has been signed."
   )
   assertKeyContinuity(
     fingerprint,
@@ -306,7 +308,7 @@ async function renewUnderLock(
     )
     if (!bytes || sha256Hex(bytes) !== mail.certificateSha256)
       throw new Error("correspondence certificate differs from its pin")
-    mailArmor = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+    mailArmor = decodeUtf8(bytes)
     if (
       (await deps.fingerprintFromPublicKey(mailArmor)) !==
       mail.fingerprint.toUpperCase()
@@ -407,7 +409,12 @@ Enter the reviewed SHA-256 to request this signature: `
         throw new Error("frozen input changed")
     }
     const wrapper = await deps.clearsignWithCard(text, key, label, log)
-    await assertPublishableArmor(wrapper, label, "Nothing was written.", deps)
+    await assertPublishableArmor(
+      deps.canonicalArmor,
+      wrapper,
+      label,
+      "Nothing was written."
+    )
     const verified = await deps.verifyClearsignedBlock(wrapper, publicKey)
     assertSignedBySelection(verified, { primary: fingerprint, signer: key })
     if (asClearsignedBody(verified.cleartext) !== asClearsignedBody(text))
@@ -723,25 +730,6 @@ async function assertKeyIdentity(
   )
 }
 
-function assertArchivesReadable(archiveDir: string): void {
-  listCanaryArchives(archiveDir)
-}
-
-async function assertPublishableArmor(
-  armored: string,
-  label: string,
-  consequence: string,
-  deps: RenewDeps
-): Promise<void> {
-  if ((await deps.canonicalArmor(armored)) === armored) return
-  throw new Error(
-    [
-      `${label} would not be in the canonical armor verify-asc requires (canonicalArmor in lib/openpgp-armor.ts), so the build would reject it.`,
-      `  ${consequence}`,
-    ].join("\n")
-  )
-}
-
 function strandedBeside(paths: OutputPaths, suffix: string): string[] {
   return Object.values(paths)
     .map((path) => `${path}${suffix}`)
@@ -800,21 +788,12 @@ async function readOptionalFile(path: string): Promise<string | undefined> {
   try {
     return await readFile(path, "utf8")
   } catch (error) {
-    if (isEnoent(error)) {
+    if (isMissingFile(error)) {
       return undefined
     }
 
     throw error
   }
-}
-
-function isEnoent(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "ENOENT"
-  )
 }
 
 async function assertArchivable(

@@ -7,8 +7,6 @@ import { proseClass } from "@/components/prose"
 import { useCanaryFreshness } from "@/hooks/use-canary-freshness"
 import { formatShortDate } from "@/lib/iso-date"
 
-const FINGERPRINT_HEADING = "Key fingerprints"
-
 function FingerprintSection({
   fingerprint,
 }: {
@@ -16,7 +14,7 @@ function FingerprintSection({
 }): ReactElement {
   return (
     <section>
-      <h2 className="sr-only">{FINGERPRINT_HEADING}</h2>
+      <h2 className="sr-only">Key fingerprints</h2>
       {fingerprint}
     </section>
   )
@@ -41,8 +39,8 @@ export function CanaryStatus({
   if (freshness === "expired") {
     return (
       <div className="mb-10 flex flex-col gap-6">
-        <CanaryFreshnessNotice freshness={freshness} renewBy={dueBy} />
-        <p className={`${proseClass} text-muted`}>
+        <CanaryFreshnessNotice renewBy={dueBy} />
+        <p className={`${proseClass} text-ink-mid`}>
           That date is read against the device clock. An incorrect device clock
           produces an incorrect due status, so compare the two dates against an
           independent clock.
@@ -101,7 +99,7 @@ export function CanaryStatus({
       </dl>
       <p
         data-clock={today === "" ? "static" : "visitor"}
-        className={`${proseClass} text-muted`}
+        className={`${proseClass} text-ink-mid`}
       >
         This statement must be replaced by {formatShortDate(dueBy)}. Compare
         that date with today.

@@ -4,17 +4,20 @@ import type { ReactElement, ReactNode } from "react"
 import Link from "next/link"
 
 import { BandSection } from "@/components/band-section"
+import { certificateHref } from "@/components/canary/fingerprint"
+import { roleHeading } from "@/components/canary/role-heading"
 import { JsonLd } from "@/components/json-ld"
 import { MailLink } from "@/components/mail-link"
 import { PageHead } from "@/components/page-head"
 import { SiteFrame } from "@/components/site-frame"
 import { Seascape } from "@/components/seascape"
+import { capitalized } from "@/lib/capitalized"
 import { canary } from "@/lib/canary/canary"
 import { fingerprintLines, fingerprintSpoken } from "@/lib/canary/fingerprint"
 import { renewalWindowDays } from "@/lib/canary/renewal-progress"
 import { loadAnchor } from "@/lib/pqc/anchor"
 import { policyPath } from "@/lib/pqc/policy"
-import { type SigningKey, signingKeys } from "@/lib/pqc/signing-keys"
+import { signingKeys } from "@/lib/pqc/signing-keys"
 import { homeJsonLd } from "@/lib/site/structured-data"
 
 export default function Page(): ReactElement {
@@ -48,7 +51,7 @@ export default function Page(): ReactElement {
             </Row>
           ) : null}
           {keys.map((key) => (
-            <Row key={key.role} label={capitalized(key.role)}>
+            <Row key={key.role} label={roleHeading[key.role]}>
               <span className="block">
                 {key.algorithmName},{" "}
                 <a href={certificateHref(key)} className="link">
@@ -56,7 +59,7 @@ export default function Page(): ReactElement {
                     <code>{canary.publicKeyHref.slice(1)}</code>
                   ) : (
                     <>
-                      <span className="sr-only">{capitalized(key.role)}</span>{" "}
+                      <span className="sr-only">{roleHeading[key.role]}</span>{" "}
                       certificate
                     </>
                   )}
@@ -111,14 +114,6 @@ export default function Page(): ReactElement {
 
 const rows =
   "grid grid-cols-1 gap-x-8 gap-y-2 text-[1rem] leading-[1.7] sm:grid-cols-[8rem_1fr] sm:gap-y-5 sm:text-[1.125rem]"
-
-function capitalized(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1)
-}
-
-function certificateHref(key: SigningKey): string {
-  return key.role === "classical" ? canary.publicKeyHref : key.certificate
-}
 
 function Row({
   label,

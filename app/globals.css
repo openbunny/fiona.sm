@@ -17,34 +17,23 @@
   --ink-soft: #3d74c4;
   --ink-pale: #c7d8ee;
   --ink-wash: #dce9f8;
-  --foreground: var(--ink);
-  --muted: var(--ink-mid);
   --line: var(--ink-pale);
   --accent: var(--ink-soft);
   --expired: #c64900;
-  --background: var(--paper);
-  --border: var(--line);
   --ring: var(--ink-soft);
-  --font-weight-bold: 700;
 }
 
 @theme inline {
   --color-paper: var(--paper);
   --color-paper-deep: var(--paper-deep);
-  --color-foreground: var(--foreground);
   --color-ink-deep: var(--ink-deep);
   --color-ink: var(--ink);
   --color-ink-mid: var(--ink-mid);
-  --color-ink-soft: var(--ink-soft);
   --color-ink-pale: var(--ink-pale);
   --color-ink-wash: var(--ink-wash);
-  --color-muted: var(--muted);
   --color-line: var(--line);
   --color-accent: var(--accent);
   --color-expired: var(--expired);
-  --color-background: var(--background);
-  --color-border: var(--border);
-  --color-ring: var(--ring);
   --radius: 0;
   --radius-sm: 0;
   --radius-md: 0;
@@ -83,7 +72,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-line;
   }
 
   html {
@@ -95,7 +84,7 @@
   }
 
   body {
-    @apply bg-background text-ink;
+    @apply bg-paper text-ink;
 
     overflow-wrap: anywhere;
     text-rendering: optimizelegibility;
@@ -144,8 +133,6 @@
     font-weight: 700;
   }
 
-  /* Literals share the text face; lining tabular figures keep digests,
-    dates and fingerprints in columns. */
   code,
   kbd,
   samp,
@@ -160,7 +147,6 @@
     font-size: 1em;
   }
 
-  /* Marcellus sets only tracked capitals. */
   .font-sc {
     letter-spacing: 0.2em;
     text-transform: uppercase;
@@ -245,7 +231,6 @@
   :root {
     --paper: #fff;
     --paper-deep: #fff;
-    --foreground: #000;
   }
 
   pre {
@@ -269,11 +254,9 @@
   }
 }
 
-/* A command's tokens: the program, its flags and its quoted strings, each a
-  step away from the operand text. */
 .tok-cmd {
   color: var(--ink-deep);
-  font-weight: var(--font-weight-bold);
+  font-weight: 700;
 }
 
 .tok-flag {
@@ -284,7 +267,6 @@
   color: var(--ink);
 }
 
-/* The seascape's motion: the sun fades in, then the waves draw. */
 @media (prefers-reduced-motion: no-preference) {
   .fig-draw {
     stroke-dasharray: 1;

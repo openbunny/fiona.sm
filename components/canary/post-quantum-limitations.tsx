@@ -25,7 +25,7 @@ export function PostQuantumLimitations({
 }): ReactElement {
   return (
     <ul
-      className={`flex list-disc flex-col gap-2 pl-5 ${proseClass} marker:text-muted`}
+      className={`flex list-disc flex-col gap-2 pl-5 ${proseClass} marker:text-ink-mid`}
     >
       {postQuantumLimitations(policy).map((item) => (
         <li key={item}>{item}</li>

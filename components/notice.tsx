@@ -32,3 +32,21 @@ export function Notice({
     </main>
   )
 }
+
+export function RetryButton({
+  reset,
+}: {
+  readonly reset: () => void
+}): ReactElement {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        reset()
+      }}
+      className="action cursor-pointer bg-transparent"
+    >
+      Try again
+    </button>
+  )
+}

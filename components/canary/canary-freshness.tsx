@@ -1,17 +1,13 @@
 import type { ReactElement } from "react"
 
 import { proseClass } from "@/components/prose"
-import type { CanaryFreshness } from "@/lib/canary/canary-status"
 import { formatShortDate } from "@/lib/iso-date"
-
-type CanaryFreshnessNoticeProps = {
-  readonly freshness: Extract<CanaryFreshness, "expired">
-  readonly renewBy: string
-}
 
 export function CanaryFreshnessNotice({
   renewBy,
-}: CanaryFreshnessNoticeProps): ReactElement {
+}: {
+  readonly renewBy: string
+}): ReactElement {
   return (
     <div
       role="alert"

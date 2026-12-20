@@ -7,7 +7,12 @@ import { join } from "node:path"
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
-import { localSite, maxArtifactBytes, remoteSite } from "@/lib/pqc/site"
+import {
+  localSite,
+  maxArtifactBytes,
+  readRequiredFile,
+  remoteSite,
+} from "@/lib/pqc/site"
 
 let root: string
 let outside: string
@@ -113,6 +118,20 @@ describe("localSite", () => {
     } finally {
       await rm(alias, { recursive: true, force: true })
     }
+  })
+})
+
+describe("readRequiredFile", () => {
+  it("returns a present file's bytes and names an absent path", async () => {
+    expect(
+      new TextDecoder().decode(
+        await readRequiredFile(join(root, "canary.asc"), maxArtifactBytes)
+      )
+    ).toBe("signed")
+    const absent = join(root, "absent.asc")
+    await expect(readRequiredFile(absent, maxArtifactBytes)).rejects.toThrow(
+      `${absent} is missing`
+    )
   })
 })
 

@@ -10,7 +10,14 @@ import {
 } from "@/lib/pqc/artifact-signatures"
 import { policyPath, type TrustPolicy } from "@/lib/pqc/policy"
 
-export function PostQuantumSection(props: {
+export function PostQuantumSection({
+  id,
+  number,
+  manifestStep,
+  policy,
+  origin,
+  classicalFingerprint,
+}: {
   readonly id: string
   readonly number: string
   readonly manifestStep: string
@@ -18,7 +25,6 @@ export function PostQuantumSection(props: {
   readonly origin: string
   readonly classicalFingerprint: string
 }): ReactElement {
-  const { id, number, manifestStep, policy } = props
   const signers = postQuantumSigners(policy, "/posts.asc")
   if (signers.length === 0) {
     return (
@@ -38,8 +44,8 @@ export function PostQuantumSection(props: {
       number={number}
       title="Verify the post-quantum signatures"
       steps={postQuantumVerifySteps(
-        props.origin,
-        props.classicalFingerprint,
+        origin,
+        classicalFingerprint,
         "/posts.asc",
         signers
       )}

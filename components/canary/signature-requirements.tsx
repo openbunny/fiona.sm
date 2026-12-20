@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from "react"
 
 import { roleHeading } from "@/components/canary/role-heading"
-import { proseClass } from "@/components/prose"
+import { proseClass, targetLinkClass } from "@/components/prose"
 import type { IdentityRole, ParsedPolicy } from "@/lib/pqc/policy"
 import { type SignatureForm, securitySummary } from "@/lib/pqc/summary"
 
@@ -16,8 +16,6 @@ type Requirement = {
   readonly form: string
   readonly verifiers: ReadonlyArray<string>
 }
-
-const linkClass = "link inline-flex min-h-6 items-center"
 
 function form(signature: SignatureForm, algorithm: string): string {
   if (signature === "clearsignature")
@@ -91,7 +89,7 @@ function Covers({
       <code>-----END PGP SIGNATURE-----</code>, the classical signature
       included.{" "}
       {requirement.signaturePath === undefined ? null : (
-        <a href={requirement.signaturePath} className={linkClass}>
+        <a href={requirement.signaturePath} className={targetLinkClass}>
           Signature file{" "}
           <span className="sr-only">of the {requirement.role} key</span>
         </a>
@@ -165,7 +163,7 @@ export function SignatureRequirements({
               </p>
               <Covers requirement={requirement} file={file} />
               <p className="font-mono text-[0.9375rem]">
-                <a href={requirement.certificate} className={linkClass}>
+                <a href={requirement.certificate} className={targetLinkClass}>
                   Certificate{" "}
                   <span className="sr-only">of the {requirement.role} key</span>
                 </a>
@@ -174,7 +172,7 @@ export function SignatureRequirements({
           </div>
         ))}
       </dl>
-      <p className={`${proseClass} text-muted`}>
+      <p className={`${proseClass} text-ink-mid`}>
         These are not independent checks. The post-quantum signatures cover the
         whole published file, classical signature included, and every one of
         them rests on this site&apos;s origin until you compare the policy
@@ -182,10 +180,10 @@ export function SignatureRequirements({
         section describes.
       </p>
       <p className="flex flex-wrap gap-x-6 font-mono text-[0.9375rem]">
-        <a href="#verify" className={linkClass}>
+        <a href="#verify" className={targetLinkClass}>
           Classical check
         </a>
-        <a href="#post-quantum" className={linkClass}>
+        <a href="#post-quantum" className={targetLinkClass}>
           Post-quantum check
         </a>
       </p>

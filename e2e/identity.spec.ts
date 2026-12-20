@@ -46,14 +46,12 @@ test("serves identity, key material, and SEO landmarks", async ({ page }) => {
     "href",
     `${canary.siteOrigin}/canary`
   )
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
-    "content",
-    "index, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1"
-  )
-  await expect(page.locator('meta[name="googlebot"]')).toHaveAttribute(
-    "content",
-    "index, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1"
-  )
+  for (const name of ["robots", "googlebot"]) {
+    await expect(page.locator(`meta[name="${name}"]`)).toHaveAttribute(
+      "content",
+      "index, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1"
+    )
+  }
   await expect(page.locator('link[rel="author"]')).toHaveAttribute(
     "href",
     `${canary.siteOrigin}/cv`

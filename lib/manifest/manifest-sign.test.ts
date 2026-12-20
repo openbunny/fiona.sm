@@ -88,6 +88,7 @@ function stubDeps(overrides: Partial<SignManifestDeps> = {}): {
       signed.push(label)
       return Promise.resolve(`signed:${text}`)
     },
+    canonicalArmor: (armored) => Promise.resolve(armored),
     fingerprintFromPublicKey: () => Promise.resolve(canary.fingerprint),
     verifyClearsignedBlock: (clearsigned, publicKey) => {
       if (publicKey !== publishedPublicKey) {
@@ -477,6 +478,28 @@ describe("signManifest", () => {
       "existing signed manifest\n"
     )
     expect(existsSync(`${manifestPath}.tmp`)).toBe(false)
+  })
+
+  it("writes nothing when gpg's armor is not canonical", async () => {
+    const { manifestPath, publicKeyPath } = fixtureRoot()
+    const { deps, signed } = stubDeps({
+      canonicalArmor: (armored) => Promise.resolve(`${armored}canonical\n`),
+    })
+
+    await expect(
+      signManifest(
+        {
+          manifestPath,
+          buildOutputDir: ".next/server/app/blog",
+          publicKeyPath,
+          dryRun: false,
+        },
+        deps
+      )
+    ).rejects.toThrow(/posts\.asc would not be in the canonical armor/u)
+
+    expect(signed).toEqual(["public/posts.asc"])
+    expect(existsSync(manifestPath)).toBe(false)
   })
 
   it("refuses to write when the verified body is not the manifest that was generated", async () => {

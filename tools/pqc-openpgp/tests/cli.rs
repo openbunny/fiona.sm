@@ -121,7 +121,7 @@ fn rsopv_verifies_only_and_sqop_runs_on_openssl() {
         .output()
         .expect("run rsopv");
     assert!(!sign.status.success());
-    assert!(sign.stdout.is_empty());
+    assert_eq!(sign.stdout, b"");
     let refused = String::from_utf8_lossy(&sign.stderr);
     assert!(
         refused.contains("unrecognized subcommand 'sign'"),

@@ -31,13 +31,14 @@ const { policy } = loadAnchor()
 const mailFingerprint =
   policy.correspondence?.fingerprint.toUpperCase() ?? canary.fingerprint
 const mailHref = policy.correspondence?.certificate ?? canary.publicKeyHref
+const publicKey = readFileSync(join(root, "public/fiona.asc"), "utf8")
+const humans = readFileSync(join(root, "public/humans.txt"), "utf8")
 
 function asOfLines(statement: string): (string | undefined)[] {
   return [...statement.matchAll(/^as of (.+):$/gm)].map((match) => match[1])
 }
 
 async function signatureCreatedAt(path: string): Promise<Date> {
-  const publicKey = readFileSync(join(root, "public/fiona.asc"), "utf8")
   const verified = await verifyClearsignedBlock(
     readFileSync(join(root, path), "utf8"),
     publicKey
@@ -47,12 +48,9 @@ async function signatureCreatedAt(path: string): Promise<Date> {
 
 async function cleartextOf(path: string): Promise<string> {
   const raw = readFileSync(join(root, path), "utf8")
-  if (!raw.startsWith("-----BEGIN PGP SIGNED MESSAGE-----")) {
-    return raw
-  }
-
-  const publicKey = readFileSync(join(root, "public/fiona.asc"), "utf8")
-  return await verifyClearsigned(raw, publicKey)
+  return raw.startsWith("-----BEGIN PGP SIGNED MESSAGE-----")
+    ? await verifyClearsigned(raw, publicKey)
+    : raw
 }
 
 describe("published files track lib/canary/canary.ts", () => {
@@ -123,36 +121,29 @@ describe("published files track lib/canary/canary.ts", () => {
   })
 
   it("humans.txt names the identity published in lib/canary/canary.ts", () => {
-    const served = readFileSync(join(root, "public/humans.txt"), "utf8")
-
-    expect(served).toContain(`Name: ${canary.displayName}`)
-    expect(served).toContain(`Contact: ${canary.email}`)
-    expect(served).toContain(`Site: ${canary.siteOrigin}`)
-    expect(served).toContain(
+    expect(humans).toContain(`Name: ${canary.displayName}`)
+    expect(humans).toContain(`Contact: ${canary.email}`)
+    expect(humans).toContain(`Site: ${canary.siteOrigin}`)
+    expect(humans).toContain(
       `Classical signing certificate: ${canary.publicKeyHref}`
     )
-    expect(served).toContain("/canary#post-quantum")
-    expect(served).toContain("/posts.asc")
-    expect(served).toContain("/.well-known/security.txt")
-    expect(served).toContain(canary.statementHref)
-    expect(served).toContain(canary.publicKeyHref)
-    expect(served).toContain(securityPolicyHref)
-    expect(served).toContain(`gpg --locate-keys ${canary.email}`)
+    expect(humans).toContain("/canary#post-quantum")
+    expect(humans).toContain("/posts.asc")
+    expect(humans).toContain("/.well-known/security.txt")
+    expect(humans).toContain(canary.statementHref)
+    expect(humans).toContain(securityPolicyHref)
+    expect(humans).toContain(`gpg --locate-keys ${canary.email}`)
   })
 
   it("humans.txt names the host the site deploys to", () => {
-    const served = readFileSync(join(root, "public/humans.txt"), "utf8")
-
-    expect(served).toMatch(/^Host: Cloudflare$/m)
-    expect(served).not.toMatch(/vercel/i)
+    expect(humans).toMatch(/^Host: Cloudflare$/m)
+    expect(humans).not.toMatch(/vercel/i)
   })
 
   it("humans.txt stays free of the fingerprint and dates nothing tests", () => {
-    const served = readFileSync(join(root, "public/humans.txt"), "utf8")
-
-    expect(served).not.toContain(canary.fingerprint)
-    expect(served).not.toContain(fingerprintRows(canary.fingerprint).top)
-    expect(served).not.toMatch(/\d{4}-\d{2}-\d{2}/)
+    expect(humans).not.toContain(canary.fingerprint)
+    expect(humans).not.toContain(fingerprintRows(canary.fingerprint).top)
+    expect(humans).not.toMatch(/\d{4}-\d{2}-\d{2}/)
   })
 
   it("the wkd key is the binary form of the correspondence certificate", async () => {

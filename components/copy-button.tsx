@@ -15,14 +15,10 @@ const buttonClass =
 export function CopyButton({
   text,
   label,
-  caption = "Copy",
-  copiedCaption = "Copied",
   failureHint = DEFAULT_HINT,
 }: {
   readonly text: string
   readonly label: string
-  readonly caption?: string
-  readonly copiedCaption?: string
   readonly failureHint?: string
 }): ReactElement {
   const [state, setState] = useState<CopyState>("idle")
@@ -73,7 +69,7 @@ export function CopyButton({
           void copy()
         }}
       >
-        <span aria-hidden="true">{dimmed ? copiedCaption : caption}</span>
+        <span aria-hidden="true">{dimmed ? "Copied" : "Copy"}</span>
       </button>
       <span
         role="status"

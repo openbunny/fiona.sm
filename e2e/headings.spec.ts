@@ -79,12 +79,9 @@ test("bounds every h2's scope with the section it heads", async ({ page }) => {
     ).toBe(true)
 
     expect(
-      heading.skippedTags,
+      heading.skippedTags.filter((tag) => tag !== "hr"),
       `the h2 "${heading.text}" skipped a textless element that is not a separator`
-    ).toEqual(expect.arrayContaining([]))
-    for (const tag of heading.skippedTags) {
-      expect(["hr"]).toContain(tag)
-    }
+    ).toEqual([])
   }
 })
 

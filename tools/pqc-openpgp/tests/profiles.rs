@@ -39,7 +39,7 @@ fn sequoia_default_classical_signatures_identify_the_certified_signing_subkey() 
                 .generate()?;
             let sop = SQOP::default();
             let public = cert.to_vec()?;
-            let report = inspect_report(&public)?;
+            let report = inspect_report(&public, None)?;
             let primary = &report["keys"][0];
             let subkey = &report["keys"][1];
             assert_eq!(primary["curveOid"], curve_oid);
@@ -111,7 +111,7 @@ fn hybrid_mail_uses_one_bound_recipient_and_decrypts_across_backends() -> Result
             .generate()?;
         let public = cert.to_vec()?;
         let secret = cert.as_tsk().to_vec()?;
-        let report = inspect_report(&public)?;
+        let report = inspect_report(&public, None)?;
         let subkey = &report["keys"][1];
         assert_eq!(subkey["algorithmId"], algorithm);
         assert_eq!(subkey["version"], 6);

@@ -148,3 +148,12 @@ export function overlay(top: SiteReader, bottom: SiteReader): SiteReader {
     },
   }
 }
+
+export async function readRequiredFile(
+  path: string,
+  limit: number
+): Promise<Uint8Array> {
+  const bytes = await readRegularFile(path, limit)
+  if (bytes === undefined) throw new Error(`${path} is missing`)
+  return bytes
+}

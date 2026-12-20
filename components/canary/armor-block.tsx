@@ -13,7 +13,6 @@ type ArmorBlockProps = {
   readonly armor: "clearsigned" | "public-key"
   readonly text: string
   readonly downloadHref?: string
-  readonly wide?: boolean
 }
 
 export async function ArmorBlock({
@@ -23,7 +22,6 @@ export async function ArmorBlock({
   armor,
   text,
   downloadHref,
-  wide = false,
 }: ArmorBlockProps): Promise<ReactElement> {
   const verified =
     armor === "clearsigned"
@@ -45,7 +43,7 @@ export async function ArmorBlock({
       id={id}
       number={number}
       heading={title}
-      wide={wide}
+      wide
       aside={
         <div className="flex items-center gap-4">
           <CopyButton

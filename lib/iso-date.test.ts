@@ -1,3 +1,4 @@
+import fc from "fast-check"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
@@ -9,11 +10,63 @@ import {
   formatShortDateTime,
   isoDateMidnightUtc,
   nowIsoUtc,
+  parseIsoDate,
   parseLongDate,
   statementDate,
   statementDateTime,
   toIsoInstant,
 } from "@/lib/iso-date"
+
+const isoDay = fc
+  .date({
+    min: new Date("1970-01-01T00:00:00Z"),
+    max: new Date("2100-12-30T00:00:00Z"),
+    noInvalidDate: true,
+  })
+  .map((date) => date.toISOString().slice(0, 10))
+
+const dayOffset = fc.integer({ min: -3650, max: 3650 })
+
+const spelledDay = fc
+  .tuple(
+    fc.integer({ min: 0, max: 9999 }),
+    fc.integer({ min: 1, max: 12 }),
+    fc.integer({ min: 1, max: 31 })
+  )
+  .map(
+    ([year, month, day]) =>
+      `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`
+  )
+
+function isCalendarDay(spelled: string): boolean {
+  const date = new Date(`${spelled}T00:00:00Z`)
+  return (
+    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === spelled
+  )
+}
+
+function daysRoundTrip(day: string, offset: number): boolean {
+  const shifted = addIsoDays(day, offset)
+  return addIsoDays(shifted, -offset) === day
+}
+
+function shiftedDayIsValid(day: string, offset: number): boolean {
+  const shifted = addIsoDays(day, offset)
+  parseIsoDate(shifted)
+  return /^\d{4}-\d{2}-\d{2}$/u.test(shifted)
+}
+
+function readsOrRefuses(spelled: string): boolean {
+  if (isCalendarDay(spelled)) {
+    return parseIsoDate(spelled).toISOString().slice(0, 10) === spelled
+  }
+  try {
+    parseIsoDate(spelled)
+    return false
+  } catch (error) {
+    return String(error).includes("Invalid ISO date")
+  }
+}
 
 afterEach(() => {
   vi.useRealTimers()
@@ -193,5 +246,25 @@ describe("parseLongDate", () => {
     expect(() => parseLongDate("31 february 2026")).toThrow(
       "Invalid ISO date: 2026-02-31"
     )
+  })
+})
+
+describe("ISO dates", () => {
+  it("returns the same day after adding and subtracting the same offset", () => {
+    expect(() =>
+      fc.assert(fc.property(isoDay, dayOffset, daysRoundTrip))
+    ).not.toThrow()
+  })
+
+  it("keeps every shifted day a valid ISO date", () => {
+    expect(() =>
+      fc.assert(fc.property(isoDay, dayOffset, shiftedDayIsValid))
+    ).not.toThrow()
+  })
+
+  it("reads a calendar day and refuses every other spelling", () => {
+    expect(() =>
+      fc.assert(fc.property(spelledDay, readsOrRefuses))
+    ).not.toThrow()
   })
 })

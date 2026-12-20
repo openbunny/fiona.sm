@@ -23,24 +23,18 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   return buffer.slice(byteOffset, byteOffset + byteLength)
 }
 
-export async function loadOgFonts(): Promise<OgFont[]> {
-  const [marcellus, cormorant] = await Promise.all([
-    readFile(fontFiles.marcellus),
-    readFile(fontFiles.cormorant),
-  ])
-
-  return [
-    {
-      name: ogFontFamily.display,
-      data: toArrayBuffer(marcellus),
+export function loadOgFonts(): Promise<OgFont[]> {
+  return Promise.all(
+    (
+      [
+        [ogFontFamily.display, fontFiles.marcellus],
+        [ogFontFamily.text, fontFiles.cormorant],
+      ] as const
+    ).map(async ([name, path]): Promise<OgFont> => ({
+      name,
+      data: toArrayBuffer(await readFile(path)),
       weight: 400,
       style: "normal",
-    },
-    {
-      name: ogFontFamily.text,
-      data: toArrayBuffer(cormorant),
-      weight: 400,
-      style: "normal",
-    },
-  ]
+    }))
+  )
 }

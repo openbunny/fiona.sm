@@ -24,6 +24,8 @@ import {
   formatVersion,
   verifierFloors,
 } from "@/lib/pqc/verifier-floors"
+import { isMissingFile } from "@/lib/missing-file"
+import { decodeUtf8 } from "@/lib/utf8"
 
 export type SopTool = {
   readonly name: string
@@ -111,17 +113,8 @@ async function withFiles<T>(
   }
 }
 
-function missingBinary(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "ENOENT"
-  )
-}
-
 function unavailableReason(error: unknown): string {
-  return missingBinary(error) ? "not installed" : String(error)
+  return isMissingFile(error) ? "not installed" : String(error)
 }
 
 const shellUnavailable = new Set([126, 127])
@@ -153,7 +146,7 @@ async function sopVerify(tool: SopTool, dir: string): Promise<ToolResult> {
       }
     )
     if (result.failed && result.exitCode === undefined) {
-      return missingBinary(result)
+      return isMissingFile(result)
         ? { kind: "unavailable", detail: `${tool.name} is not installed` }
         : { kind: "unavailable", detail: `${tool.name} did not run` }
     }
@@ -202,10 +195,7 @@ async function sopVerify(tool: SopTool, dir: string): Promise<ToolResult> {
   }
 }
 
-function atLeast(
-  found: RegExpExecArray,
-  minimum: readonly [number, number, number]
-): boolean {
+function atLeast(found: RegExpExecArray, minimum: Version): boolean {
   const version = [1, 2, 3].map((group) => Number(found[group]))
   for (const [index, floor] of minimum.entries()) {
     const part = version[index] ?? 0
@@ -298,7 +288,6 @@ export function sopChecker(
   inspector = "pqc-openpgp"
 ): Checker {
   let backendsChecked: Promise<string | undefined> | undefined
-  const decoder = new TextDecoder("utf-8", { fatal: true })
 
   return {
     async inspectCertificate(
@@ -330,7 +319,7 @@ export function sopChecker(
           shellUnavailable.has(result.exitCode)
         ) {
           throw new VerifierUnavailableError(
-            `${inspector} did not run: ${missingBinary(result) ? "not installed" : (result.shortMessage ?? "no exit status")}`
+            `${inspector} did not run: ${isMissingFile(result) ? "not installed" : (result.shortMessage ?? "no exit status")}`
           )
         }
         if (result.failed || result.exitCode !== 0) {
@@ -364,8 +353,8 @@ export function sopChecker(
         try {
           const verified = await verifiedDetachedSignature(
             data,
-            decoder.decode(signature),
-            decoder.decode(certificate)
+            decodeUtf8(signature),
+            decodeUtf8(certificate)
           )
           return {
             kind: "valid",
@@ -396,8 +385,8 @@ export function sopChecker(
     ): Promise<ClearsignedOutcome> {
       try {
         const verified = await verifyClearsignedBlock(
-          decoder.decode(artifact),
-          decoder.decode(certificate)
+          decodeUtf8(artifact),
+          decodeUtf8(certificate)
         )
         const facts = await this.inspectCertificate("classical", certificate)
         if (facts.fingerprint !== verified.primaryFingerprint) {
@@ -422,7 +411,7 @@ export function sopChecker(
     },
 
     async clearsignedText(artifact: Uint8Array): Promise<string> {
-      return clearsignedCleartext(decoder.decode(artifact))
+      return clearsignedCleartext(decodeUtf8(artifact))
     },
   }
 }

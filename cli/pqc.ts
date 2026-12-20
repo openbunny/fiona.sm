@@ -31,7 +31,7 @@ import { runGate } from "@/lib/pqc/gate"
 import { type MonitorOptions, verifyAgainstAnchor } from "@/lib/pqc/monitor"
 import { readPinnedCertificate } from "@/lib/pqc/pinned-certificate"
 import { algorithmLabel, maxPolicyBytes, parsePolicy } from "@/lib/pqc/policy"
-import { localSite, maxArtifactBytes, readRegularFile } from "@/lib/pqc/site"
+import { localSite, maxArtifactBytes, readRequiredFile } from "@/lib/pqc/site"
 import { replaceState } from "@/lib/pqc/state"
 import type { Finding } from "@/lib/pqc/verifier-types"
 import { writeEmailSignatures } from "@/lib/publish/email-signature"
@@ -45,18 +45,12 @@ function daysUntil(instant: string, now: Date) {
   return Math.floor((Date.parse(instant) - now.getTime()) / MS_PER_DAY)
 }
 
-async function readInput(path: string, limit: number) {
-  const bytes = await readRegularFile(path, limit)
-  if (!bytes) throw new Error(`${path} is missing`)
-  return bytes
-}
-
 async function readPolicyFile(path: string) {
-  return parsePolicy(await readInput(path, maxPolicyBytes))
+  return parsePolicy(await readRequiredFile(path, maxPolicyBytes))
 }
 
 function readCertificateFile(path: string) {
-  return readInput(path, maxArtifactBytes)
+  return readRequiredFile(path, maxArtifactBytes)
 }
 
 function printFindings(findings: readonly Finding[]) {
@@ -207,7 +201,7 @@ program
           try {
             await keyExpiryWarnings(options.site, now)
           } catch (error) {
-            log.warn(`key expiry not checked: ${String(error)}`)
+            log.warn(`key expiry not checked: ${errorMessage(error)}`)
           }
           log.success("post-quantum policy activated")
         } else

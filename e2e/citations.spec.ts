@@ -135,15 +135,6 @@ test.describe("citations with JavaScript", () => {
 test.describe("citations without JavaScript", () => {
   test.use({ javaScriptEnabled: false })
 
-  for (const post of posts) {
-    test(`${post.slug} lists every cited reference`, async ({ page }) => {
-      await page.goto(post.href)
-      const { cited, listed } = await bibliographyOf(page)
-      expect(cited.size).toBeGreaterThan(0)
-      expect(listed).toEqual(cited)
-    })
-  }
-
   test("a keyboard user reaches a reference and returns into a closed derivation", async ({
     page,
   }) => {

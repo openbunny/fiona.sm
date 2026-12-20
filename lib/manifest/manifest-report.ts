@@ -100,21 +100,7 @@ export function manifestStateMessages(state: ManifestGateState): string[] {
 }
 
 export function manifestStateExitCode(state: ManifestGateState): number {
-  if (state.kind === "manifestMissing") {
-    return manifestExitCode.manifestMissing
-  }
-
-  if (state.kind === "manifestUnsigned") {
-    return manifestExitCode.manifestUnsigned
-  }
-
-  if (state.kind === "signatureInvalid") {
-    return manifestExitCode.signatureInvalid
-  }
-
-  if (state.kind === "noPublishedPosts") {
-    return manifestExitCode.noPublishedPosts
-  }
+  if (state.kind !== "verified") return manifestExitCode[state.kind]
 
   const treeCode =
     (state.strayArticleTextEntries.length > 0
@@ -124,41 +110,23 @@ export function manifestStateExitCode(state: ManifestGateState): number {
       ? manifestExitCode.archiveCorrupt
       : manifestExitCode.clean)
 
-  return state.drift.reduce<number>((code, entry) => {
-    let next = code
-
-    if (entry.state === "differing") {
-      next |= manifestExitCode.differing
-    }
-
-    if (entry.state === "missingFromManifest") {
-      next |= manifestExitCode.missingFromManifest
-    }
-
-    if (entry.state === "orphanInManifest") {
-      next |= manifestExitCode.orphanInManifest
-    }
-
-    if (entry.articleText === "missing") {
-      next |= manifestExitCode.articleTextMissing
-    }
-
-    if (entry.articleText === "stale") {
-      next |= manifestExitCode.articleTextStale
-    }
-
-    if (entry.archive === "missing") {
-      next |= manifestExitCode.archiveMissing
-    }
-
-    return next
-  }, treeCode)
+  return state.drift.reduce<number>(
+    (code, entry) =>
+      code |
+      (entry.state === "matching"
+        ? manifestExitCode.clean
+        : manifestExitCode[entry.state]) |
+      (entry.articleText === "missing"
+        ? manifestExitCode.articleTextMissing
+        : entry.articleText === "stale"
+          ? manifestExitCode.articleTextStale
+          : manifestExitCode.clean) |
+      (entry.archive === "missing"
+        ? manifestExitCode.archiveMissing
+        : manifestExitCode.clean),
+    treeCode
+  )
 }
 
-export function manifestProcessExitCode(code: number): number {
-  if (code === 0) {
-    return 0
-  }
-
-  return code & 0xff || 1
-}
+export const manifestProcessExitCode = (code: number): number =>
+  code === 0 ? 0 : code & 0xff || 1

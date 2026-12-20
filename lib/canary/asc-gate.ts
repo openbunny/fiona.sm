@@ -32,6 +32,7 @@ import { classicalDigestProblem } from "@/lib/pqc/classical-profile"
 import { sha256Hex } from "@/lib/pqc/policy"
 import { securityPolicyHref } from "@/lib/publish/security-policy"
 import { buildSecurityTxt, securityTxtHref } from "@/lib/publish/security-txt"
+import { decodeUtf8 } from "@/lib/utf8"
 
 export type AscCanary = Pick<
   typeof publishedCanary,
@@ -67,7 +68,6 @@ type ChainLink = {
 const unreadableKey = "public/fiona.asc did not parse as one armored key block"
 const previousStatementPattern = /^previous statement: sha256:([0-9a-f]{64})$/gm
 const asOfLinePattern = /^as of .*$/gm
-const utf8 = new TextDecoder("utf8", { fatal: true })
 
 async function attempt<Value>(
   fail: Fail,
@@ -374,7 +374,7 @@ async function archivedChain(
       bytes === undefined
         ? undefined
         : await attempt(fail, `${archive.href} is not readable`, () =>
-            utf8.decode(bytes)
+            decodeUtf8(bytes)
           )
     const keySource =
       archive.keyPath === undefined
@@ -476,21 +476,11 @@ export async function canaryFailures(input: AscGateInput): Promise<string[]> {
   const failures: string[] = []
   const fail: Fail = (message) => failures.push(message)
 
-  const publicKey = await readText(
-    fail,
-    join(root, "public/fiona.asc"),
-    "public/fiona.asc"
-  )
-  const statement = await readText(
-    fail,
-    join(root, "public/canary.asc"),
-    "public/canary.asc"
-  )
-  const securityTxt = await readText(
-    fail,
-    join(root, "public/.well-known/security.txt"),
-    "public/.well-known/security.txt"
-  )
+  const readPublished = (source: string) =>
+    readText(fail, join(root, source), source)
+  const publicKey = await readPublished("public/fiona.asc")
+  const statement = await readPublished("public/canary.asc")
+  const securityTxt = await readPublished("public/.well-known/security.txt")
 
   const verifyingKey = await verifiedKey(fail, canary, publicKey)
   const currentPrevious = await statementPrevious(
@@ -501,9 +491,8 @@ export async function canaryFailures(input: AscGateInput): Promise<string[]> {
   )
   await checkSecurityTxt(fail, input, securityTxt, verifyingKey)
 
-  const manifestPath = join(root, "public/posts.asc")
-  const manifest = existsSync(manifestPath)
-    ? await readText(fail, manifestPath, "public/posts.asc")
+  const manifest = existsSync(join(root, "public/posts.asc"))
+    ? await readPublished("public/posts.asc")
     : undefined
   if (manifest !== undefined) {
     await assertCanonicalArmor(fail, manifest, "public/posts.asc")

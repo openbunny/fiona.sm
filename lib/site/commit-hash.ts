@@ -6,12 +6,8 @@ import { sourceRepository } from "@/lib/site/site-constants"
 const shaPattern = /^[0-9a-f]{40}$/i
 
 function asSha(candidate: string | undefined): string | undefined {
-  if (candidate === undefined) {
-    return undefined
-  }
-
-  const trimmed = candidate.trim()
-  return shaPattern.test(trimmed) ? trimmed : undefined
+  const trimmed = candidate?.trim()
+  return trimmed !== undefined && shaPattern.test(trimmed) ? trimmed : undefined
 }
 
 function shaFromGit(): string | undefined {

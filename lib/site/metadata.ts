@@ -1,9 +1,9 @@
-import { brandColors } from "@/lib/site/brand-colors"
 import type { Metadata, Viewport } from "next"
 
 import { canary } from "@/lib/canary/canary"
-import { ink } from "@/lib/images/icon-files"
+import { appleSize, ink } from "@/lib/images/icon-files"
 import { iconUrls } from "@/lib/images/icon-urls"
+import { brandColors } from "@/lib/site/brand-colors"
 import { absoluteUrl, site } from "@/lib/site/site"
 
 export type ArticleSocialMetadata = {
@@ -170,7 +170,7 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [{ url: iconUrls.svg, type: "image/svg+xml" }],
-    apple: [{ url: iconUrls.apple, sizes: "180x180" }],
+    apple: [{ url: iconUrls.apple, sizes: `${appleSize}x${appleSize}` }],
     other: [
       {
         rel: "mask-icon",

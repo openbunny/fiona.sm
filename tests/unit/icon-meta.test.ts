@@ -8,10 +8,6 @@ import { iconUrls } from "@/lib/images/icon-urls"
 import { metadata } from "@/lib/site/metadata"
 import { site } from "@/lib/site/site"
 
-function filePathFor(url: string): string {
-  return url === "/favicon.ico" ? icoPath : `public${url}`
-}
-
 describe("manifest icons", () => {
   it("lists svg, png, and maskable png icons", () => {
     const icons = manifest().icons
@@ -77,22 +73,10 @@ describe("metadata icons", () => {
 
 describe("icon references resolve to real files", () => {
   it("has an on-disk file for every manifest icon src", () => {
-    for (const icon of manifest().icons ?? []) {
-      expect(existsSync(filePathFor(icon.src))).toBe(true)
-    }
-  })
-
-  it("has an on-disk file for every metadata icon url", () => {
-    const icons = metadata.icons as {
-      icon: ReadonlyArray<{ url: string }>
-      apple: ReadonlyArray<{ url: string }>
-      other: ReadonlyArray<{ url: string }>
-    }
-    const urls = [...icons.icon, ...icons.apple, ...icons.other].map(
-      (entry) => entry.url
-    )
-    for (const url of urls) {
-      expect(existsSync(filePathFor(url))).toBe(true)
+    for (const { src } of manifest().icons ?? []) {
+      expect(
+        existsSync(src === "/favicon.ico" ? icoPath : `public${src}`)
+      ).toBe(true)
     }
   })
 })

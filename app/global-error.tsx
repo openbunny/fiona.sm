@@ -4,7 +4,8 @@ import { useEffect } from "react"
 import type { ReactElement } from "react"
 
 import { fontClassName } from "@/app/fonts"
-import { Notice } from "@/components/notice"
+import { Notice, RetryButton } from "@/components/notice"
+import { siteLanguage } from "@/lib/site/site-constants"
 
 import "./globals.css"
 
@@ -20,22 +21,18 @@ export default function GlobalError({
   }, [error])
 
   return (
-    <html lang="en" className={fontClassName} data-scroll-behavior="smooth">
+    <html
+      lang={siteLanguage}
+      className={fontClassName}
+      data-scroll-behavior="smooth"
+    >
       <body>
         <Notice
           label="Error"
           title="The site failed to load"
           actions={
             <>
-              <button
-                type="button"
-                onClick={() => {
-                  reset()
-                }}
-                className="action cursor-pointer bg-transparent"
-              >
-                Try again
-              </button>
+              <RetryButton reset={reset} />
               <a href="/" className="action">
                 Return home
               </a>

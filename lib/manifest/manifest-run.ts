@@ -22,11 +22,11 @@ export async function runManifestGate(
   options: ManifestRunOptions
 ): Promise<ManifestRunResult> {
   const state = await evaluateManifestGate(options)
-  const messages = manifestStateMessages(state)
-
-  if (!options.enforced) {
-    return { exitCode: manifestExitCode.clean, messages, enforced: false }
+  return {
+    exitCode: options.enforced
+      ? manifestStateExitCode(state)
+      : manifestExitCode.clean,
+    messages: manifestStateMessages(state),
+    enforced: options.enforced,
   }
-
-  return { exitCode: manifestStateExitCode(state), messages, enforced: true }
 }

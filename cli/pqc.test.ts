@@ -64,6 +64,7 @@ vi.mock("@/lib/pqc/site", async (original) => ({
   ...(await original<typeof SiteModule>()),
   localSite: () => ({ read: stubs.siteRead }),
   readRegularFile: (path: string) => Promise.resolve(stubs.readFileSync(path)),
+  readRequiredFile: (path: string) => Promise.resolve(stubs.readFileSync(path)),
 }))
 vi.mock("@/lib/pqc/evaluate", () => ({ evaluate: stubs.evaluate }))
 vi.mock("@/lib/pqc/state", () => ({

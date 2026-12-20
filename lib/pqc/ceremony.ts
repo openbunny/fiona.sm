@@ -50,6 +50,7 @@ import type {
   SiteReader,
 } from "@/lib/pqc/verifier-types"
 import { signingLockName, withSigningLock } from "@/lib/signing-lock"
+import { isMissingFile } from "@/lib/missing-file"
 
 type NewIdentity = {
   readonly role: Exclude<IdentityRole, "classical">
@@ -478,7 +479,6 @@ export function signingCommands(
     if (!frozenInput) {
       throw new Error(`${step.input} has no verified copy to sign`)
     }
-    const source = frozenInput
     const live = join(
       onSite && !plan.files.has(step.input) ? siteDir : stagingDir,
       step.input
@@ -503,7 +503,7 @@ export function signingCommands(
       }
       return {
         command: (target) =>
-          `gpg --digest-algo ${gpgClassicalDigest} --local-user ${selected.toUpperCase()}! --no-textmode --detach-sign --armor --output ${target} ${quote(source)}`,
+          `gpg --digest-algo ${gpgClassicalDigest} --local-user ${selected.toUpperCase()}! --no-textmode --detach-sign --armor --output ${target} ${quote(frozenInput)}`,
         output,
         live,
         frozen: frozenInput,
@@ -520,7 +520,7 @@ export function signingCommands(
     return {
       command: sopSign(
         keyFor(step.signer.role, step.signer.fingerprint, outgoing, keys),
-        source,
+        frozenInput,
         step.signer
       ),
       output,
@@ -656,7 +656,7 @@ async function refuseSymlinks(root: string, path: string) {
         throw new Error(`${current} is a symbolic link`)
       }
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return
+      if (isMissingFile(error)) return
       throw error
     }
   }
@@ -691,7 +691,7 @@ async function leftovers(dir: string): Promise<string[]> {
   try {
     entries = await readdir(dir, { withFileTypes: true, recursive: true })
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return []
+    if (isMissingFile(error)) return []
     throw error
   }
   return entries

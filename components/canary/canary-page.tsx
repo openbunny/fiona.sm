@@ -1,5 +1,6 @@
 import type { ReactElement } from "react"
 
+import { sectionNumbers } from "@/components/band-section"
 import { ArmorBlock } from "@/components/canary/armor-block"
 import { CanaryFacts } from "@/components/canary/canary-facts"
 import { CanaryHeader } from "@/components/canary/canary-header"
@@ -14,28 +15,19 @@ import { RenewalWindow } from "@/components/canary/renewal-window"
 import { SignatureRequirements } from "@/components/canary/signature-requirements"
 import { TrustSummary } from "@/components/canary/trust-summary"
 import { CommandBlock } from "@/components/command-block"
+import { proseClass, wideColumnClass } from "@/components/prose"
 import { SiteFrame } from "@/components/site-frame"
 import { canary } from "@/lib/canary/canary"
 import { listCanaryArchives } from "@/lib/canary/canary-history"
-import { loadAnchor } from "@/lib/pqc/anchor"
 import { proofOfDateSteps } from "@/lib/canary/proof-of-date"
 import { verifyNote, verifySteps } from "@/lib/canary/verify-commands"
+import { loadAnchor } from "@/lib/pqc/anchor"
 import { isRelativeAssetPath } from "@/lib/site/site"
-import { proseClass, wideColumnClass } from "@/components/prose"
-
-const STATEMENT_TITLE = "Statement"
-const PUBLIC_KEY_TITLE = "Public key"
-const CLASSICAL_KEY_TITLE = "Classical public key"
-const VERIFY_TITLE = "Verify"
-const POST_QUANTUM_TITLE = "Post-quantum"
-const PROOF_OF_DATE_TITLE = "Proof of date"
-const STATUS_HEADING = "Canary status"
-const ABOUT_HEADING = "About this canary"
 
 function CanaryStatusSection(): ReactElement {
   return (
     <section>
-      <h2 className="sr-only">{STATUS_HEADING}</h2>
+      <h2 className="sr-only">Canary status</h2>
       <CanaryStatus
         signedOn={canary.signedOn}
         renewBy={canary.renewBy}
@@ -77,8 +69,7 @@ export function CanaryPage(): ReactElement {
   const anchor = loadAnchor()
   const { policy } = anchor
   const hasPostQuantum = policy.phase !== "legacy"
-  const ids = outline(hasPostQuantum, hasHistory)
-  const number = (id: string): string => String(ids.indexOf(id) + 1)
+  const number = sectionNumbers(outline(hasPostQuantum, hasHistory))
 
   return (
     <SiteFrame route="/canary">
@@ -86,7 +77,7 @@ export function CanaryPage(): ReactElement {
       <div className={`${wideColumnClass} flex flex-col px-6 pb-[7vh] sm:px-8`}>
         <CanaryStatusSection />
         <section>
-          <h2 className="sr-only">{ABOUT_HEADING}</h2>
+          <h2 className="sr-only">About this canary</h2>
           <CanaryFacts signedAt={canary.signedAt} renewBy={canary.renewBy} />
           <RenewalWindow signedOn={canary.signedOn} renewBy={canary.renewBy} />
           <CanaryIntro />
@@ -103,19 +94,17 @@ export function CanaryPage(): ReactElement {
         </section>
       </div>
       <ArmorBlock
-        wide
         id="statement"
         number={number("statement")}
-        title={STATEMENT_TITLE}
+        title="Statement"
         armor="clearsigned"
         text={canary.signedStatement}
         downloadHref={canary.statementHref}
       />
       <ArmorBlock
-        wide
         id="public-key"
         number={number("public-key")}
-        title={hasPostQuantum ? CLASSICAL_KEY_TITLE : PUBLIC_KEY_TITLE}
+        title={hasPostQuantum ? "Classical public key" : "Public key"}
         armor="public-key"
         text={canary.publicKey}
         downloadHref={canary.publicKeyHref}
@@ -124,7 +113,7 @@ export function CanaryPage(): ReactElement {
         wide
         id="verify"
         number={number("verify")}
-        title={VERIFY_TITLE}
+        title="Verify"
         steps={verifySteps(canary.siteOrigin, canary.fingerprint)}
         note={verifyNote}
         lead={hasPostQuantum ? <ClassicalOnlyLead /> : undefined}
@@ -132,7 +121,7 @@ export function CanaryPage(): ReactElement {
       {hasPostQuantum ? (
         <PostQuantumSection
           number={number("post-quantum")}
-          title={POST_QUANTUM_TITLE}
+          title="Post-quantum"
           policy={policy}
         />
       ) : null}
@@ -140,7 +129,7 @@ export function CanaryPage(): ReactElement {
         wide
         id="proof-of-date"
         number={number("proof-of-date")}
-        title={PROOF_OF_DATE_TITLE}
+        title="Proof of date"
         steps={proofOfDateSteps(canary.moneroBlockHeight)}
         lead={
           <ProofOfDateChain

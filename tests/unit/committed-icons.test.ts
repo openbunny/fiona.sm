@@ -7,29 +7,6 @@ import { icoPath, ink, paper } from "@/lib/images/icon-files"
 import { iconUrls } from "@/lib/images/icon-urls"
 import { site } from "@/lib/site/site"
 
-async function firstPixel(
-  bytes: Uint8Array
-): Promise<Readonly<{ r: number; g: number; b: number; a: number }>> {
-  const { data } = await sharp(bytes)
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true })
-  const r = data[0]
-  const g = data[1]
-  const b = data[2]
-  const a = data[3]
-  if (
-    r === undefined ||
-    g === undefined ||
-    b === undefined ||
-    a === undefined
-  ) {
-    throw new Error("PNG is missing RGBA")
-  }
-
-  return { r, g, b, a }
-}
-
 async function pixelAt(
   bytes: Uint8Array,
   fractionX: number,
@@ -102,30 +79,25 @@ describe("committed icons", () => {
     expect(png512.width).toBe(512)
   })
 
-  it("keeps square-cornered pngs opaque paper from the corner to the field", async () => {
-    for (const path of [
-      `public${iconUrls.apple}`,
-      `public${iconUrls.png192}`,
-      `public${iconUrls.png512}`,
-    ]) {
-      const bytes = readFileSync(path)
-      expect(await firstPixel(bytes)).toEqual(paperRgb)
-      expect(await pixelAt(bytes, 0.1, 0.1)).toEqual(paperRgb)
-      expect(await pixelAt(bytes, 0.05, 0.5)).toEqual(paperRgb)
+  it.each([
+    iconUrls.apple,
+    iconUrls.png192,
+    iconUrls.png512,
+    iconUrls.maskable192,
+    iconUrls.maskable512,
+  ])(
+    "keeps %s opaque square-cornered paper from the corner to the field",
+    async (url) => {
+      const bytes = readFileSync(`public${url}`)
+      for (const [x, y] of [
+        [0, 0],
+        [0.1, 0.1],
+        [0.05, 0.5],
+      ] as const) {
+        expect(await pixelAt(bytes, x, y)).toEqual(paperRgb)
+      }
     }
-  })
-
-  it("keeps maskable pngs full-bleed opaque paper", async () => {
-    for (const path of [
-      `public${iconUrls.maskable192}`,
-      `public${iconUrls.maskable512}`,
-    ]) {
-      const bytes = readFileSync(path)
-      expect(await firstPixel(bytes)).toEqual(paperRgb)
-      expect(await pixelAt(bytes, 0.1, 0.1)).toEqual(paperRgb)
-      expect(await pixelAt(bytes, 0.05, 0.5)).toEqual(paperRgb)
-    }
-  })
+  )
 
   it("keeps the safari mask icon a silhouette without a paper card", () => {
     const safari = readFileSync(`public${iconUrls.safari}`, "utf8")

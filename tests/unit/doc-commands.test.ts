@@ -30,6 +30,8 @@ function justRecipes(): Set<string> {
 }
 
 const recipes = justRecipes()
+const bunRun = /`bun run ([a-z0-9:_-]+)/gu
+const justRecipe = /`just ([a-z][a-z0-9-]*)/gu
 
 function mentioned(pattern: RegExp): string[] {
   return documented.flatMap((doc) =>
@@ -41,15 +43,15 @@ function mentioned(pattern: RegExp): string[] {
 
 describe("commands named in the documentation", () => {
   it("every `bun run <script>` names a package.json script", () => {
-    const unknown = mentioned(/`bun run ([a-z0-9:_-]+)/gu).filter(
+    const unknown = mentioned(bunRun).filter(
       (script) => !packageScripts.has(script)
     )
 
     expect(unknown).toEqual([])
   })
 
-  it("every `just <recipe>` names a justfile recipe", () => {
-    const unknown = mentioned(/`just ([a-z][a-z0-9-]*)/gu).filter(
+  it("every documented recipe command names a justfile recipe", () => {
+    const unknown = mentioned(justRecipe).filter(
       (recipe) => !recipes.has(recipe)
     )
 
@@ -57,8 +59,8 @@ describe("commands named in the documentation", () => {
   })
 
   it("reads enough commands for the check to mean something", () => {
-    expect(mentioned(/`bun run ([a-z0-9:_-]+)/gu).length).toBeGreaterThan(10)
-    expect(mentioned(/`just ([a-z][a-z0-9-]*)/gu).length).toBeGreaterThan(3)
+    expect(mentioned(bunRun).length).toBeGreaterThan(10)
+    expect(mentioned(justRecipe).length).toBeGreaterThan(3)
     expect(recipes.size).toBeGreaterThan(10)
   })
 })

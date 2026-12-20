@@ -16,10 +16,11 @@ export const siteSections = [
 ] as const
 
 export function sectionFor(route: string): string | null {
-  const found = siteSections.find(
-    ({ href }) => route === href || route.startsWith(`${href}/`)
+  return (
+    siteSections.find(
+      ({ href }) => route === href || route.startsWith(`${href}/`)
+    )?.href ?? null
   )
-  return found === undefined ? null : found.href
 }
 
 const securityTxtHref = "/.well-known/security.txt"

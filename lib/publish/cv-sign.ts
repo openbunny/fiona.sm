@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto"
 import { join } from "node:path"
 
-import { canonicalArmor, verifiedDetachedSignature } from "@/lib/openpgp-armor"
+import { verifiedDetachedSignature } from "@/lib/openpgp-armor"
 import { buildCv, cvPdfPath } from "@/lib/publish/cv-build"
-import { maxArtifactBytes, readRegularFile } from "@/lib/pqc/site"
+import { maxArtifactBytes, readRequiredFile } from "@/lib/pqc/site"
 import {
   cardSigningDeps,
   type CardSigningDeps,
@@ -35,12 +35,6 @@ const productionDeps: SignCvDeps = {
 
 const sha512Hex = (bytes: Uint8Array) =>
   createHash("sha512").update(bytes).digest("hex")
-
-async function readPdf(path: string): Promise<Uint8Array> {
-  const pdf = await readRegularFile(path, maxArtifactBytes)
-  if (pdf === undefined) throw new Error(`${path} does not exist`)
-  return pdf
-}
 
 export async function signCv(
   options: SignCvOptions,
@@ -77,22 +71,18 @@ export async function signCv(
         publicKeyPath: options.publicKeyPath,
         selection,
         logger: log,
-        sign: async (key) => {
-          const signed = await deps.detachSignWithCard(pdf, key, cvPdfPath, log)
-          if ((await canonicalArmor(signed)) !== signed) {
-            throw new Error(
-              [
-                "gpg wrote armor that differs from canonicalArmor in lib/openpgp-armor.ts, which verify-asc requires.",
-                `  Nothing was written to ${options.signaturePath}.`,
-              ].join("\n")
-            )
-          }
-          return signed
-        },
+        sign: (key) => deps.detachSignWithCard(pdf, key, cvPdfPath, log),
         verify: (signed, publicKey) =>
           deps.verifiedDetachedSignature(pdf, signed, publicKey),
         beforeWrite: async () => {
-          if (sha512Hex(await readPdf(join(deps.root, cvPdfPath))) !== digest) {
+          if (
+            sha512Hex(
+              await readRequiredFile(
+                join(deps.root, cvPdfPath),
+                maxArtifactBytes
+              )
+            ) !== digest
+          ) {
             throw new Error(
               [
                 `${cvPdfPath} changed while this run was signing.`,

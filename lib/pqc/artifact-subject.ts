@@ -11,7 +11,6 @@ import {
   parseSecurityTxtFields,
   securityTxtHref,
 } from "@/lib/publish/security-txt"
-import { joinOrigin } from "@/lib/publish/url"
 
 export type SubjectIdentity = {
   readonly origin: string
@@ -101,7 +100,7 @@ const securityTxt: SubjectCheck = (text, identity) => {
     throw new Error("needs exactly one RFC 3339 Expires field")
   }
   parseIsoDate(expires.slice(0, 10))
-  const canonical = joinOrigin(identity.origin, securityTxtHref)
+  const canonical = `${identity.origin}${securityTxtHref}`
   if (!values("canonical").includes(canonical)) {
     throw new Error(`no Canonical field names ${canonical}`)
   }
@@ -115,7 +114,7 @@ const securityTxt: SubjectCheck = (text, identity) => {
     identity.correspondence &&
     (encryption.length !== 2 ||
       !encryption.includes(
-        joinOrigin(identity.origin, identity.correspondence.certificate)
+        `${identity.origin}${identity.correspondence.certificate}`
       ))
   ) {
     throw new Error(

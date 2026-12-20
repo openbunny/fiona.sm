@@ -79,6 +79,7 @@ function fixture(overrides: Partial<SignCvDeps> = {}) {
   const signed: Uint8Array[] = []
   const deps: SignCvDeps = {
     root,
+    canonicalArmor,
     buildCv: () => {
       writeFileSync(pdfPath, pdf)
       return Promise.resolve({ pdf, stamp })

@@ -1,13 +1,13 @@
 import type { Metadata } from "next"
-import { BandSection } from "@/components/band-section"
 import type { ReactElement, ReactNode } from "react"
 
+import { BandSection, sectionNumbers } from "@/components/band-section"
 import { MailLink } from "@/components/mail-link"
 import { PageTitle } from "@/components/page-title"
+import { proseClass } from "@/components/prose"
 import { SiteFrame } from "@/components/site-frame"
 import { siteLastChangedAt } from "@/lib/site/commit-date"
 import { routeMetadata } from "@/lib/site/metadata"
-import { proseClass } from "@/components/prose"
 
 export const metadata: Metadata = routeMetadata({
   title: "Privacy",
@@ -15,25 +15,13 @@ export const metadata: Metadata = routeMetadata({
   path: "/privacy",
 })
 
-const sections = [
+const number = sectionNumbers([
   "tracking",
   "hosting",
   "device",
   "contact",
   "javascript",
-] as const
-
-function number(id: (typeof sections)[number]): string {
-  return String(sections.indexOf(id) + 1)
-}
-
-function PolicyParagraph({
-  children,
-}: {
-  readonly children: ReactNode
-}): ReactElement {
-  return <p className={proseClass}>{children}</p>
-}
+] as const)
 
 function VendorLink({
   href,
@@ -56,7 +44,7 @@ export default function PrivacyPage(): ReactElement {
     <SiteFrame route="/privacy">
       <PageTitle title="Privacy" lastChangedAt={lastChangedAt} />
       <BandSection id="tracking" number={number("tracking")} heading="Tracking">
-        <PolicyParagraph>
+        <p className={proseClass}>
           Cloudflare Web Analytics can record page views and browser performance
           measurements when enabled for this site. Its beacon loads from
           Cloudflare and sends reports to this site. Cloudflare says the beacon
@@ -65,14 +53,14 @@ export default function PrivacyPage(): ReactElement {
             beacon privacy documentation
           </VendorLink>
           . Copy actions, citation clicks and reading progress are not reported.
-        </PolicyParagraph>
+        </p>
       </BandSection>
       <BandSection
         id="hosting"
         number={number("hosting")}
         heading="Hosting and transport"
       >
-        <PolicyParagraph>
+        <p className={proseClass}>
           This site is a Next.js static export hosted on Cloudflare. Responses
           carry a strict transport and framing policy: HSTS with subdomains and
           preload, framing denied, and a content policy that loads styles and
@@ -85,14 +73,14 @@ export default function PrivacyPage(): ReactElement {
             Cloudflare privacy policy
           </VendorLink>
           .
-        </PolicyParagraph>
+        </p>
       </BandSection>
       <BandSection
         id="device"
         number={number("device")}
         heading="On this device"
       >
-        <PolicyParagraph>
+        <p className={proseClass}>
           Copy buttons place the visible text on the clipboard through the
           browser clipboard call and keep nothing afterwards; that call runs
           only while JavaScript is executing. Nothing is stored in this browser,
@@ -101,26 +89,26 @@ export default function PrivacyPage(): ReactElement {
           script; it reports to this site. The Monero node and block explorer
           named in the verification steps are addresses to run commands against
           by hand, and this site never requests them.
-        </PolicyParagraph>
+        </p>
       </BandSection>
       <BandSection id="contact" number={number("contact")} heading="Contact">
-        <PolicyParagraph>
+        <p className={proseClass}>
           Writing to this address opens the reader&apos;s own mail client;
           nothing on this site sees the message. The address is: <MailLink />
-        </PolicyParagraph>
+        </p>
       </BandSection>
       <BandSection
         id="javascript"
         number={number("javascript")}
         heading="With JavaScript blocked"
       >
-        <PolicyParagraph>
+        <p className={proseClass}>
           Visitors who block JavaScript, such as Tor Browser&apos;s safest mode,
           are served the same document as everyone else; it has no separate
           no-script version, and renders complete without any script. Copy
           buttons and the analytics beacon require JavaScript to run, and
           nothing is stored.
-        </PolicyParagraph>
+        </p>
       </BandSection>
     </SiteFrame>
   )

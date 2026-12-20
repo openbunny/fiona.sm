@@ -8,7 +8,7 @@ export function PageTitle({
   lastChangedAt,
   lead,
 }: {
-  readonly title: string
+  readonly title: ReactNode
   readonly lastChangedAt: string
   readonly lead?: ReactNode
 }): ReactElement {

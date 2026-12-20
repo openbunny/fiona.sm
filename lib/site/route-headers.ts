@@ -10,21 +10,26 @@ import {
 
 import { securityHeaders } from "./security-headers"
 
-const cacheControl = (
-  value: string
-): { readonly key: string; readonly value: string } => ({
+type Header = { readonly key: string; readonly value: string }
+
+const cacheControl = (value: string): Header => ({
   key: "Cache-Control",
   value,
 })
+const contentType = (value: string): Header => ({
+  key: "Content-Type",
+  value,
+})
+const cacheDay = cacheControl(
+  "public, max-age=86400, stale-while-revalidate=2592000"
+)
 const crossOriginRead = [
   { key: "Access-Control-Allow-Origin", value: "*" },
   { key: "Cross-Origin-Resource-Policy", value: "cross-origin" },
 ]
-const htmlType = { key: "Content-Type", value: htmlContentType }
-const plainTextType = {
-  key: "Content-Type",
-  value: "text/plain; charset=utf-8",
-}
+const htmlType = contentType(htmlContentType)
+const plainTextType = contentType("text/plain; charset=utf-8")
+const pgpSignatureType = contentType("application/pgp-signature")
 const postCanonical = {
   key: "Link",
   value: `<${siteOrigin}/blog/:slug>; rel="canonical"`,
@@ -32,10 +37,7 @@ const postCanonical = {
 
 export type RouteHeaderRule = {
   readonly source: string
-  readonly headers: ReadonlyArray<{
-    readonly key: string
-    readonly value: string
-  }>
+  readonly headers: readonly Header[]
   readonly unset?: readonly string[]
 }
 
@@ -57,7 +59,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
   {
     source: "/cv.pdf",
     headers: [
-      { key: "Content-Type", value: "application/pdf" },
+      contentType("application/pdf"),
       {
         key: "Content-Disposition",
         value: 'inline; filename="fiona-cv.pdf"',
@@ -68,10 +70,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
   },
   {
     source: "/cv.pdf.asc",
-    headers: [
-      { key: "Content-Type", value: "application/pgp-signature" },
-      cacheControl(cacheRevalidate),
-    ],
+    headers: [pgpSignatureType, cacheControl(cacheRevalidate)],
   },
   {
     source: "/",
@@ -114,10 +113,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
     source: "/fiona.asc",
     headers: [
       ...crossOriginRead,
-      {
-        key: "Content-Type",
-        value: "application/pgp-keys; charset=utf-8",
-      },
+      contentType("application/pgp-keys; charset=utf-8"),
       cacheControl(cacheFiveMinutes),
     ],
   },
@@ -157,14 +153,12 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
   },
   {
     source: "/favicon.ico",
-    headers: [
-      cacheControl("public, max-age=86400, stale-while-revalidate=2592000"),
-    ],
+    headers: [cacheDay],
   },
   {
     source: "/nojs.css",
     headers: [
-      { key: "Content-Type", value: "text/css; charset=utf-8" },
+      contentType("text/css; charset=utf-8"),
       cacheControl(cacheFiveMinutes),
     ],
   },
@@ -175,10 +169,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
   {
     source: "/.well-known/openpgpkey/hu/:hash",
     headers: [
-      {
-        key: "Content-Type",
-        value: "application/octet-stream",
-      },
+      contentType("application/octet-stream"),
       ...crossOriginRead,
       cacheControl(cacheFiveMinutes),
     ],
@@ -195,10 +186,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
     source: "/canary/status.json",
     headers: [
       ...crossOriginRead,
-      {
-        key: "Content-Type",
-        value: "application/json; charset=utf-8",
-      },
+      contentType("application/json; charset=utf-8"),
       cacheControl(cacheFiveMinutes),
     ],
   },
@@ -209,36 +197,29 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
   {
     source: "/feed.xml",
     headers: [
-      {
-        key: "Content-Type",
-        value: "application/atom+xml; charset=utf-8",
-      },
+      contentType("application/atom+xml; charset=utf-8"),
       ...crossOriginRead,
       cacheControl(cacheEdgeMinute),
     ],
   },
-  ...[
-    ["/llms.txt", plainTextType] as const,
-    ["/llms-full.txt", plainTextType] as const,
-    ["/robots.txt", plainTextType] as const,
+  ...(
     [
-      "/sitemap.xml",
-      { key: "Content-Type", value: "application/xml; charset=utf-8" },
-    ] as const,
-    ["/humans.txt", plainTextType] as const,
-    ["/security-policy.txt", plainTextType] as const,
-  ].map(([source, contentType]) => ({
+      ["/llms.txt", plainTextType],
+      ["/llms-full.txt", plainTextType],
+      ["/robots.txt", plainTextType],
+      ["/sitemap.xml", contentType("application/xml; charset=utf-8")],
+      ["/humans.txt", plainTextType],
+      ["/security-policy.txt", plainTextType],
+    ] as const
+  ).map(([source, type]) => ({
     source,
-    headers: [contentType, ...crossOriginRead],
+    headers: [type, ...crossOriginRead],
   })),
   {
     source: "/manifest.webmanifest",
     headers: [
-      {
-        key: "Content-Type",
-        value: "application/manifest+json; charset=utf-8",
-      },
-      cacheControl("public, max-age=86400, stale-while-revalidate=2592000"),
+      contentType("application/manifest+json; charset=utf-8"),
+      cacheDay,
     ],
   },
   ...[
@@ -248,7 +229,7 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
   ].map((source) => ({
     source,
     headers: [
-      { key: "Content-Type", value: "image/png" },
+      contentType("image/png"),
       ...crossOriginRead,
       cacheControl(cacheImmutable),
     ],
@@ -264,29 +245,20 @@ export const routeHeaders: readonly RouteHeaderRule[] = [
   {
     source: "/crypto/keys/:fingerprint/:digest.asc",
     headers: [
-      { key: "Content-Type", value: "application/pgp-keys" },
+      contentType("application/pgp-keys"),
       cacheControl(cacheImmutable),
     ],
   },
   {
     source: "/crypto/policy/:epoch.json",
-    headers: [
-      { key: "Content-Type", value: "application/json" },
-      cacheControl(cacheRevalidate),
-    ],
+    headers: [contentType("application/json"), cacheControl(cacheRevalidate)],
   },
   {
     source: "/crypto/policy/:name.sig",
-    headers: [
-      { key: "Content-Type", value: "application/pgp-signature" },
-      cacheControl(cacheRevalidate),
-    ],
+    headers: [pgpSignatureType, cacheControl(cacheRevalidate)],
   },
   {
     source: "/crypto/signatures/*",
-    headers: [
-      { key: "Content-Type", value: "application/pgp-signature" },
-      cacheControl(cacheRevalidate),
-    ],
+    headers: [pgpSignatureType, cacheControl(cacheRevalidate)],
   },
 ]

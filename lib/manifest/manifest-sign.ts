@@ -13,6 +13,7 @@ import {
 import { clearsignWithCard, type Logger } from "@/lib/renew/gpg-card"
 import type { loadSigningContext } from "@/lib/renew/signing-profile"
 import { sha256Hex } from "@/lib/pqc/policy"
+import { isMissingFile } from "@/lib/missing-file"
 
 type SigningSelection = Parameters<typeof loadSigningContext>[1]
 
@@ -125,8 +126,8 @@ async function assertCandidateManifestPath(
     resolve(path) !== target ||
     (await realpath(dirname(path))) !== dirname(target) ||
     (
-      await lstat(path).catch((error: NodeJS.ErrnoException) => {
-        if (error.code === "ENOENT") return undefined
+      await lstat(path).catch((error: unknown) => {
+        if (isMissingFile(error)) return undefined
         throw error
       })
     )?.isFile() === false

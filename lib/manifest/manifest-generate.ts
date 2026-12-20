@@ -26,9 +26,9 @@ export function generateManifest(
   options: GenerateManifestOptions
 ): GeneratedManifest {
   const buildOutputDir = options.buildOutputDir ?? defaultBuildOutputDir()
-  const slugs = [...(options.publishedSlugs ?? posts.map((post) => post.slug))]
-    .slice()
-    .sort((a, b) => a.localeCompare(b))
+  const slugs = [
+    ...(options.publishedSlugs ?? posts.map((post) => post.slug)),
+  ].sort((a, b) => a.localeCompare(b))
 
   const articleTexts: GeneratedArticleText[] = slugs.map((slug) => ({
     slug,

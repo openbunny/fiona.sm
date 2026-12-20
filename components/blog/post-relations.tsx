@@ -2,16 +2,17 @@ import Link from "next/link"
 import type { ReactElement } from "react"
 
 import {
-  archiveHref,
   inboundRelations,
   type InboundRelation,
 } from "@/lib/blog/post-relations"
 import {
-  postBySlug,
+  archiveHref,
   posts,
+  relationTarget,
   type ArticleRelation,
   type BlogPost,
 } from "@/lib/blog/posts"
+import { capitalized } from "@/lib/capitalized"
 
 function RelationLine({
   verb,
@@ -54,24 +55,6 @@ function RelationLine({
   )
 }
 
-function capitalized(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1)
-}
-
-function targetOf(
-  post: BlogPost,
-  relation: ArticleRelation,
-  source: readonly BlogPost[]
-): BlogPost {
-  const target = postBySlug(relation.slug, source)
-  if (target === undefined) {
-    throw new Error(
-      `post "${post.slug}" ${relation.role} "${relation.slug}", which lib/blog/posts.ts does not publish.`
-    )
-  }
-  return target
-}
-
 export function PostRelations({
   post,
   source = posts,
@@ -90,7 +73,7 @@ export function PostRelations({
     >
       <div className="flex flex-col">
         {outbound.map((relation) => {
-          const target = targetOf(post, relation, source)
+          const target = relationTarget(post, relation, source)
           return (
             <RelationLine
               key={`out-${relation.slug}`}

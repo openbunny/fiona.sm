@@ -4,7 +4,7 @@ use std::os::unix::fs::OpenOptionsExt;
 
 use anyhow::{bail, Context, Result};
 use clap::{ArgGroup, Args, Parser, Subcommand, ValueEnum};
-use pqc_openpgp::{generate_tsk, inspect_report_at, Profile};
+use pqc_openpgp::{generate_tsk, inspect_report, Profile};
 use sequoia_openpgp::cert::prelude::*;
 use sequoia_openpgp::crypto::Password;
 use sequoia_openpgp::serialize::SerializeInto;
@@ -82,7 +82,7 @@ fn classical_fixture(
         .add_signing_subkey()
         .add_signing_subkey()
         .generate()?;
-    write_key_pair(tsk, key, cert)
+    write_key_pair(&tsk, key, cert)
 }
 
 #[derive(Args)]
@@ -158,7 +158,7 @@ fn create_new(path: &str, mode: u32) -> Result<File> {
         .with_context(|| format!("creating {path} (it must not exist)"))
 }
 
-fn generate(args: GenerateArgs) -> Result<()> {
+fn generate(args: &GenerateArgs) -> Result<()> {
     let password = args
         .password_file
         .as_deref()
@@ -170,10 +170,10 @@ fn generate(args: GenerateArgs) -> Result<()> {
         args.validity_days,
         password.as_ref(),
     )?;
-    write_key_pair(tsk, &args.key_out, &args.cert_out)
+    write_key_pair(&tsk, &args.key_out, &args.cert_out)
 }
 
-fn write_key_pair(tsk: Cert, key_out: &str, cert_out: &str) -> Result<()> {
+fn write_key_pair(tsk: &Cert, key_out: &str, cert_out: &str) -> Result<()> {
     let key_bytes = tsk.as_tsk().armored().to_vec()?;
     let cert_bytes = tsk.armored().to_vec()?;
     let mut key_file = create_new(key_out, 0o600)?;
@@ -201,7 +201,7 @@ fn write_key_pair(tsk: Cert, key_out: &str, cert_out: &str) -> Result<()> {
 
 fn inspect(path: &str, at: Option<u32>) -> Result<()> {
     let at = at.map(|s| std::time::UNIX_EPOCH + std::time::Duration::from_secs(u64::from(s)));
-    let report = inspect_report_at(&read_bounded(path)?, at)?;
+    let report = inspect_report(&read_bounded(path)?, at)?;
     println!("{}", serde_json::to_string_pretty(&report)?);
     Ok(())
 }
@@ -210,7 +210,7 @@ fn main() -> Result<()> {
     match Cli::parse().command {
         Command::Generate(args) => {
             args.check()?;
-            generate(args)
+            generate(&args)
         }
         Command::ClassicalFixture {
             curve,

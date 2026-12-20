@@ -40,16 +40,11 @@ describe("app/canary/page.tsx thinly wraps the shared canary composition", () =>
       "Proof of date",
     ]) {
       const literal = `"${title}"`
-      const escapedLiteral = literal.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&")
-      const definitions = (
-        canaryPageSource.match(new RegExp(` = ${escapedLiteral}`, "g")) ?? []
-      ).length
 
       expect(
-        definitions,
-        `expected exactly one const definition of ${literal} in canary-page.tsx`
+        canaryPageSource.split(literal).length - 1,
+        `expected exactly one ${literal} literal in canary-page.tsx`
       ).toBe(1)
-
       expect(
         routeSource.includes(literal),
         `${ROUTE_FILE} should not redefine the ${title} title itself`

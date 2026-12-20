@@ -7,26 +7,20 @@ function colonRecords(listing: string): string[][] {
   return listing.split("\n").map((line) => line.split(":"))
 }
 
-function fprFields(listing: string): string[][] {
-  return colonRecords(listing).filter((parts) => parts[0] === "fpr")
-}
-
 export function signingFingerprintFromCard(status: string): string {
-  const records = fprFields(status)
+  const records = colonRecords(status).filter((parts) => parts[0] === "fpr")
   if (records.length === 0) {
     throw new Error(
       `Could not read an OpenPGP card status from gpg; ${insertCard}`
     )
   }
-
-  for (const parts of records) {
-    const signing = parts[1]
-    if (signing && v4Fingerprint.test(signing)) {
-      return signing.toUpperCase()
-    }
+  const signing = records
+    .map((parts) => parts[1])
+    .find((field) => field !== undefined && v4Fingerprint.test(field))
+  if (signing === undefined) {
+    throw new Error(`The OpenPGP card has no signature key; ${insertCard}`)
   }
-
-  throw new Error(`The OpenPGP card has no signature key; ${insertCard}`)
+  return signing.toUpperCase()
 }
 
 export function cardSerialForKey(listing: string, key: string): string {

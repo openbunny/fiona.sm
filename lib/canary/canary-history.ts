@@ -29,12 +29,12 @@ export function listCanaryArchives(
   const archives: CanaryArchive[] = []
 
   for (const name of [...names].sort()) {
-    assertArchiveKeyDate(name, directory)
+    const keyDate = archiveKeyPattern.exec(name)?.[1]
+    if (keyDate !== undefined) assertCalendarDate(keyDate, name, directory)
 
-    const signedOn = signedOnFromArchiveName(name, directory)
-    if (signedOn === undefined) {
-      continue
-    }
+    const signedOn = archiveName.exec(name)?.[1]
+    if (signedOn === undefined) continue
+    assertCalendarDate(signedOn, name, directory)
 
     const keyName = archiveKeyName(signedOn)
     archives.push({
@@ -100,30 +100,4 @@ function assertCalendarDate(
       `Invalid archive date ${isoDate}: ${join(directory, name)} is not a calendar date`
     )
   }
-}
-
-function assertArchiveKeyDate(name: string, directory: string): void {
-  const match = archiveKeyPattern.exec(name)
-  const signedOn = match?.[1]
-  if (signedOn !== undefined) {
-    assertCalendarDate(signedOn, name, directory)
-  }
-}
-
-function signedOnFromArchiveName(
-  name: string,
-  directory: string
-): string | undefined {
-  const match = archiveName.exec(name)
-  if (match === null) {
-    return undefined
-  }
-
-  const signedOn = match[1]
-  if (signedOn === undefined) {
-    return undefined
-  }
-
-  assertCalendarDate(signedOn, name, directory)
-  return signedOn
 }

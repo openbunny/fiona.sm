@@ -1,6 +1,7 @@
 export const siteOrigin = "https://fiona.sm"
 export const sourceRepository = "https://github.com/openbunny/fiona.sm"
 export const feedPath = "/feed.xml"
+export const siteLanguage = "en"
 export const htmlContentType = "text/html; charset=utf-8"
 export const cacheRevalidate = "public, max-age=0, must-revalidate"
 export const cacheEdgeMinute = "public, max-age=0, s-maxage=60, must-revalidate"

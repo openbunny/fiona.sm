@@ -1,8 +1,46 @@
+import fc from "fast-check"
 import { describe, expect, it } from "vitest"
 
 import { collectViolations, violationMessage } from "@/lib/pinned-deps"
 
 const sha = "0123456789abcdef0123456789abcdef01234567"
+
+const exactVersion = fc
+  .tuple(
+    fc.integer({ min: 0, max: 99 }),
+    fc.integer({ min: 0, max: 99 }),
+    fc.integer({ min: 0, max: 99 })
+  )
+  .map(([major, minor, patch]) => `${major}.${minor}.${patch}`)
+
+const softVersion = fc.oneof(
+  fc.constant("*"),
+  fc.constant("latest"),
+  fc.constant("x"),
+  fc.constant("latest.x"),
+  exactVersion.map((version) => `^${version}`),
+  exactVersion.map((version) => `~${version}`),
+  exactVersion.map((version) => `>=${version}`),
+  fc.tuple(exactVersion, exactVersion).map(([low, high]) => `${low} - ${high}`),
+  fc.tuple(exactVersion, exactVersion).map(([low, high]) => `${low} || ${high}`)
+)
+
+function pinsAreClassified(exact: string, soft: string): boolean {
+  const accepted = collectViolations({ dependencies: { a: exact } })
+  const refused = collectViolations({ dependencies: { a: soft } })
+  return (
+    accepted.violations.length === 0 &&
+    refused.violations.length === 1 &&
+    refused.violations[0]?.version === soft
+  )
+}
+
+function countsScannedFields(versions: ReadonlyArray<string>): boolean {
+  const dependencies = Object.fromEntries(
+    versions.map((version, index) => [`pkg-${String(index)}`, version])
+  )
+  return collectViolations({ dependencies }).fieldsScanned === 1
+}
 
 describe("collectViolations", () => {
   it.each([
@@ -223,5 +261,24 @@ describe("violationMessage", () => {
     expect(
       violationMessage({ field: "overrides", name: "number", version: 1 })
     ).toMatch(/^overrides pins number to 1, /)
+  })
+})
+
+describe("collectViolations properties", () => {
+  it("accepts every exact version and flags every soft one", () => {
+    expect(() =>
+      fc.assert(fc.property(exactVersion, softVersion, pinsAreClassified))
+    ).not.toThrow()
+  })
+
+  it("counts each dependency field it scanned", () => {
+    expect(() =>
+      fc.assert(
+        fc.property(
+          fc.array(exactVersion, { minLength: 1, maxLength: 5 }),
+          countsScannedFields
+        )
+      )
+    ).not.toThrow()
   })
 })
