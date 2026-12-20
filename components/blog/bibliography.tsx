@@ -1,4 +1,3 @@
-import Link from "next/link"
 import type { ReactElement } from "react"
 
 import type { CollectedCitations } from "@/lib/blog/citation-collector"
@@ -52,17 +51,14 @@ export function Bibliography({
             {Array.from({ length: Math.max(count, 1) }, (_value, index) => (
               <span key={index}>
                 {" "}
-                <Link
-                  href={`#cite-${id}-${String(index + 1)}`}
-                  className="link"
-                >
+                <a href={`#cite-${id}-${String(index + 1)}`} className="link">
                   <span className="sr-only">
                     {backLinkLabel(number, index + 1, count)}
                   </span>
                   <span aria-hidden="true">
                     {count > 1 ? `^${String(index + 1)}` : "^"}
                   </span>
-                </Link>
+                </a>
               </span>
             ))}
           </li>
