@@ -174,12 +174,12 @@ pqc-verify $epoch:
 pqc-finalize $epoch:
     [[ "$epoch" =~ ^[0-9]+$ ]] && bun run pqc ceremony finalize --staging "{{pqc_volume}}/staging-$epoch"
 
-# Cost scales with history, not the tree, hence `quality` not `check`.
+# Committed and pushed history (branches, remotes, tags), not tool-private refs; in `quality`, as cost scales with history.
 secrets-history:
     gitleaks git . \
         --gitleaks-ignore-path /dev/null \
         --ignore-gitleaks-allow \
-        --log-opts=--all \
+        '--log-opts=--branches --remotes --tags HEAD' \
         --redact \
         --no-banner \
         --exit-code 1

@@ -42,8 +42,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      # secrets-history scans the full log (gitleaks --log-opts=--all) and the
-      # CV build stamps the last commit that changed cv/; a shallow checkout
+      # secrets-history scans every branch, remote branch and tag, and the CV
+      # build stamps the last commit that changed cv/; a shallow checkout
       # provides neither.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
