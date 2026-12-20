@@ -49,6 +49,7 @@ pnpm-debug.log*
 .env.*
 !.env.example
 credentials*.json
+creds*.json
 auth*.json
 secrets*.json
 
@@ -70,5 +71,3 @@ next-env.d.ts
 
 # Conductor workspace collaboration directory; never part of the site.
 .context/
-
-/creds.json
