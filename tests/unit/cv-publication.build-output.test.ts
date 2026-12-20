@@ -33,6 +33,8 @@ describe("exported cv", () => {
   })
 
   it("carries the detached signature verify-asc accepts", async () => {
-    expect(await cvSignatureFailures(process.cwd(), "out")).toEqual([])
+    expect(await cvSignatureFailures(process.cwd(), { site: "out" })).toEqual(
+      []
+    )
   })
 })

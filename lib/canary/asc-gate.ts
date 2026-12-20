@@ -26,7 +26,7 @@ import {
   verifyClearsignedBlock,
   verifyClearsignedSha512,
 } from "@/lib/openpgp-armor"
-import { loadAnchor } from "@/lib/pqc/anchor"
+import { anchorDir as pinnedAnchorDir, loadAnchor } from "@/lib/pqc/anchor"
 import { subjectProblem } from "@/lib/pqc/artifact-subject"
 import { classicalDigestProblem } from "@/lib/pqc/classical-profile"
 import { sha256Hex } from "@/lib/pqc/policy"
@@ -526,7 +526,7 @@ export async function canaryFailures(input: AscGateInput): Promise<string[]> {
 
 export async function cvSignatureFailures(
   root: string,
-  site = "public"
+  { site = "public", anchorDir = pinnedAnchorDir } = {}
 ): Promise<string[]> {
   const failures: string[] = []
   const fail: Fail = (message) => failures.push(message)
@@ -563,7 +563,7 @@ export async function cvSignatureFailures(
   if (verified) {
     const digest = classicalDigestProblem(source, verified.hashAlgorithm)
     if (digest) fail(digest)
-    const classical = loadAnchor().policy.identities.find(
+    const classical = loadAnchor(anchorDir).policy.identities.find(
       (identity) => identity.role === "classical"
     )
     const authorized = new Set(
@@ -584,6 +584,6 @@ export async function cvSignatureFailures(
 export async function ascFailures(input: AscGateInput): Promise<string[]> {
   return [
     ...(await canaryFailures(input)),
-    ...(await cvSignatureFailures(input.root)),
+    ...(await cvSignatureFailures(input.root, { anchorDir: input.anchorDir })),
   ]
 }

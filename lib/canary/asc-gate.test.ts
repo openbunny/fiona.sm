@@ -1235,7 +1235,7 @@ describe("cvSignatureFailures", () => {
     writeFileSync(join(dir, "out/cv.pdf"), Buffer.concat([pdf, pdf]))
 
     expect(await cvSignatureFailures(dir)).toEqual([])
-    expect(await cvSignatureFailures(dir, "out")).toEqual([
+    expect(await cvSignatureFailures(dir, { site: "out" })).toEqual([
       expect.stringMatching(
         /^out\/cv\.pdf\.asc is not a detached signature over out\/cv\.pdf by out\/fiona\.asc; /
       ),
@@ -1308,6 +1308,69 @@ describe("cvSignatureFailures", () => {
     expect(await cvSignatureFailures(dir)).toEqual([
       expect.stringMatching(message),
     ])
+  })
+
+  it("authorizes a signing subkey only when the given anchor's policy names it", async () => {
+    const { dir } = await signedCv()
+    const pair = await generateKey({
+      type: "ecc",
+      curve: "ed25519Legacy",
+      userIDs: [{ name: canary.name, email: canary.email }],
+      subkeys: [{ sign: true }],
+      format: "object",
+    })
+    writeFileSync(join(dir, "public/fiona.asc"), await keyArmor(pair.publicKey))
+    writeFileSync(
+      join(dir, source),
+      await detached(pair.privateKey, await createMessage({ binary: pdf }))
+    )
+    const subkey = (await pair.publicKey.getSigningKey())
+      .getFingerprint()
+      .toLowerCase()
+    const anchor = join(dir, "anchor")
+    cpSync(anchorDir, anchor, { recursive: true })
+    const { policy, sha256 } = loadAnchor()
+    const candidate = serializePolicy({
+      ...policy,
+      version: 2,
+      epoch: policy.epoch + 1,
+      predecessor: { epoch: policy.epoch, sha256 },
+      correspondence: {
+        fingerprint: "b".repeat(40),
+        encryptionKey: "c".repeat(40),
+        algorithm: 18,
+        certificate: `/crypto/keys/${"b".repeat(40)}/${"d".repeat(64)}.asc`,
+        certificateSha256: "d".repeat(64),
+      },
+      identities: policy.identities.map((identity) =>
+        identity.role === "classical"
+          ? {
+              ...identity,
+              algorithm: 19,
+              classicalProfile: {
+                curve: "nist-p521",
+                keyVersion: 4,
+                signingKeys: [subkey],
+              },
+            }
+          : identity
+      ),
+    })
+    writeFileSync(join(anchor, `${String(policy.epoch + 1)}.json`), candidate)
+    writeFileSync(
+      join(anchor, "pin.json"),
+      JSON.stringify({ epoch: policy.epoch + 1, sha256: sha256Hex(candidate) })
+    )
+
+    expect(await cvSignatureFailures(dir)).toEqual([
+      expect.stringMatching(
+        new RegExp(
+          `^public/cv\\.pdf\\.asc is signed by ${subkey}, which is neither the certificate's primary key nor a signing subkey the pinned policy authorizes; `,
+          "iu"
+        )
+      ),
+    ])
+    expect(await cvSignatureFailures(dir, { anchorDir: anchor })).toEqual([])
   })
 
   it("runs in ascFailures beside the canary checks", async () => {
