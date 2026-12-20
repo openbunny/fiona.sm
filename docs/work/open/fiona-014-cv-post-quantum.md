@@ -5,7 +5,7 @@
 - Priority: low
 - Status: blocked
 - Assignee: owner
-- Updated: 2026-12-09
+- Updated: 2026-12-20
 
 ## Purpose
 
@@ -16,8 +16,7 @@ waits for the next policy epoch.
 
 ## Dependencies
 
-The next post-quantum policy epoch and its ceremony
-([PQC ceremony](../../security/PQC_CEREMONY.md)).
+None.
 
 ## Acceptance
 
@@ -28,4 +27,14 @@ The next post-quantum policy epoch and its ceremony
 
 ## Current position
 
-Blocked on the next policy epoch. Nothing is implemented.
+Blocked on the next post-quantum policy epoch and its ceremony
+([PQC ceremony](../../security/PQC_CEREMONY.md)). Nothing is implemented.
+
+## Evidence
+
+None collected.
+
+## Verification
+
+Pending: `bun run pqc gate` on a `bun run build:cloudflare` export whose
+policy names the CV artifact.

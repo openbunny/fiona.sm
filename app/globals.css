@@ -4,8 +4,8 @@
 
 @source "../components";
 
-/* lib/site/brand-colors.ts holds the same palette for icons, cards and the
-  manifest; tests/unit/brand-colors.test.ts keeps the two equal. */
+/* lib/site/brand-colors.ts repeats the colors that icons, cards and the
+  manifest use; tests/unit/brand-colors.test.ts checks each against :root. */
 :root {
   color-scheme: light;
 

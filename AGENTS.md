@@ -66,8 +66,9 @@ repository: nothing is loaded from Thalassa or a shared theme package.
 
 - Light mode only. `app/globals.css` declares the palette as custom properties
   in `:root` and maps them into Tailwind in `@theme inline`;
-  `lib/site/brand-colors.ts` holds the same values for icons, share cards and
-  the manifest, and `tests/unit/brand-colors.test.ts` keeps the two equal.
+  `lib/site/brand-colors.ts` repeats the colors that icons, share cards and
+  the manifest use, and `tests/unit/brand-colors.test.ts` checks each against
+  `app/globals.css`.
   Paper `--paper`, a navy ink scale (`--ink-deep`, `--ink`, `--ink-mid`),
   `--ink-pale` for rules and `--ink-wash` for washed grounds.
 - Every radius token is `0`. A rounded corner is a regression.

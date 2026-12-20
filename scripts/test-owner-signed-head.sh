@@ -63,19 +63,19 @@ unsigned=$(commit none)
 after_empty=$(commit owner)
 git branch passing "$after_empty"
 commit none public/cv.pdf >/dev/null
-after_cv=$(commit owner)
+after_pdf=$(commit owner)
 commit none README.md >/dev/null
 after_other=$(commit owner)
 past_previous=$(commit owner)
 commit none public/cv.pdf README.md >/dev/null
-after_mixed=$(commit owner)
+after_pdf_and_other=$(commit owner)
 commit stranger README.md >/dev/null
 after_foreign=$(commit owner)
 rm public/cv.pdf
 ln -s ../README.md public/cv.pdf
 git add public/cv.pdf
 git -c user.name=fixture -c user.email=owner@fixture.invalid -c commit.gpgsign=false commit -q -m fixture
-after_symlink=$(commit owner)
+after_pdf_symlink=$(commit owner)
 git switch -q --orphan unsigned-root
 commit none README.md >/dev/null
 after_unsigned_root=$(commit owner)
@@ -99,12 +99,12 @@ expect 1 "an unsigned commit" "$work/owner.asc" "$subkey" "$unsigned"
 expect 1 "a missing certificate" "$work/absent.asc" "$subkey" "$signed"
 expect 2 "a short fingerprint" "$work/owner.asc" "${subkey:24}" "$signed"
 expect 0 "an unsigned empty commit behind the head" "$work/owner.asc" "$subkey" "$after_empty"
-expect 1 "an unsigned commit changing only public/cv.pdf behind the head" "$work/owner.asc" "$subkey" "$after_cv"
-expect 1 "an unsigned commit outside public/cv.pdf behind the head" "$work/owner.asc" "$subkey" "$after_other"
+expect 1 "no path exemption: an unsigned commit changing only public/cv.pdf behind the head" "$work/owner.asc" "$subkey" "$after_pdf"
+expect 1 "an unsigned commit changing README.md behind the head" "$work/owner.asc" "$subkey" "$after_other"
 expect 0 "an unsigned commit behind the previous owner-signed commit" "$work/owner.asc" "$subkey" "$past_previous"
-expect 1 "an unsigned commit changing public/cv.pdf and another file" "$work/owner.asc" "$subkey" "$after_mixed"
-expect 1 "another key's commit outside public/cv.pdf" "$work/owner.asc" "$subkey" "$after_foreign"
-expect 1 "an unsigned commit turning public/cv.pdf into a symlink" "$work/owner.asc" "$subkey" "$after_symlink"
+expect 1 "no path exemption: an unsigned commit changing public/cv.pdf and README.md" "$work/owner.asc" "$subkey" "$after_pdf_and_other"
+expect 1 "another key's commit behind the head" "$work/owner.asc" "$subkey" "$after_foreign"
+expect 1 "no path exemption: an unsigned commit turning public/cv.pdf into a symlink" "$work/owner.asc" "$subkey" "$after_pdf_symlink"
 expect 1 "an unsigned root commit" "$work/owner.asc" "$subkey" "$after_unsigned_root"
 cd "$work/shallow"
 expect 1 "a shallow clone" "$work/owner.asc" "$subkey" "$after_empty"
