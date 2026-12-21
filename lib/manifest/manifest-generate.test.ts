@@ -70,7 +70,7 @@ describe("generateManifest", () => {
     await rm(dir, { recursive: true, force: true })
   })
 
-  it("returns each published slug's exact normalised article text alongside the manifest", async () => {
+  it("returns each published slug's exact normalized article text alongside the manifest", async () => {
     await writeFile(join(dir, "zeta.html"), page("zeta content"), {
       encoding: "utf8",
     })

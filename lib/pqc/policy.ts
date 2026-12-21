@@ -70,7 +70,7 @@ const sitePath = z
     (value) =>
       !value.includes("//") &&
       value.split("/").every((segment) => segment !== "." && segment !== ".."),
-    "path must be normalised"
+    "path must be normalized"
   )
 const role = z.enum(identityRoles)
 

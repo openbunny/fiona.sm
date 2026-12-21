@@ -82,13 +82,13 @@ export default function PrivacyPage(): ReactElement {
       >
         <p className={proseClass}>
           Copy buttons place the visible text on the clipboard through the
-          browser clipboard call and keep nothing afterwards; that call runs
-          only while JavaScript is executing. Nothing is stored in this browser,
-          and these pages are drawn in one light scheme rather than following
-          the system setting. The analytics beacon is the only off-origin
-          script; it reports to this site. The Monero node and block explorer
-          named in the verification steps are addresses to run commands against
-          by hand, and this site never requests them.
+          browser clipboard call and keep nothing afterward; that call runs only
+          while JavaScript is executing. Nothing is stored in this browser, and
+          these pages are drawn in one light scheme rather than following the
+          system setting. The analytics beacon is the only off-origin script; it
+          reports to this site. The Monero node and block explorer named in the
+          verification steps are addresses to run commands against by hand, and
+          this site never requests them.
         </p>
       </BandSection>
       <BandSection id="contact" number={number("contact")} heading="Contact">

@@ -32,7 +32,7 @@ ${input.moneroBlockHash}
 That block did not exist until it was mined, so the pairing puts a floor under
 the signing time: the statement cannot have been written before that block.
 Renewals since 7 December 2026 quote the block ten below the chain tip, about 20
-minutes deep, so a reorganisation of the newest blocks cannot replace it after
+minutes deep, so a reorganization of the newest blocks cannot replace it after
 signing; earlier statements quote the tip itself. The number is that block's own
 height, not the chain height a daemon reports in its \`height\` field. Ask any
 public Monero node whether that height carries that hash:

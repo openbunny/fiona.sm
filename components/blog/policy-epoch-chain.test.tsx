@@ -40,7 +40,7 @@ describe("PolicyEpochChain", () => {
     ).toEqual(["Epoch 0, legacy phase", "Epoch 1, dual phase"])
   })
 
-  it("attaches the pin to the epoch it names as a labelled reference", () => {
+  it("attaches the pin to the epoch it names as a labeled reference", () => {
     const [root, activation] =
       figure(chain).querySelectorAll("figure > ol > li")
     expect(text(activation)).toContain(

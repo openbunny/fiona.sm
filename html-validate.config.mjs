@@ -6,7 +6,7 @@ export default [
   { elements: [html5] },
   recommended,
   {
-    name: 'react serialises charSet, dateTime, fetchPriority, noModule and srcSet in camelCase and every boolean or empty attribute as name=""',
+    name: 'react serializes charSet, dateTime, fetchPriority, noModule and srcSet in camelCase and every boolean or empty attribute as name=""',
     rules: {
       "attr-case": ["error", { style: ["lowercase", "camelcase"] }],
       "attribute-boolean-style": ["error", { style: "empty" }],

@@ -55,7 +55,7 @@ export function buildLlmsTxt(input: LlmsTxtInput): string {
       ? [
           `- [Blog](${url("/blog")}): posts, most recent first`,
           `- [Post verification](${url("/blog/verify-posts")}): what the post content manifest attests, and how to check it`,
-          `- [Post content manifest](${url("/posts.asc")}): SHA-256 of each published post's normalised article text, paired with its slug`,
+          `- [Post content manifest](${url("/posts.asc")}): SHA-256 of each published post's normalized article text, paired with its slug`,
           `- [Every post in full](${url("/llms-full.txt")}): each post's URL, date, SHA-256 and article text in one file`,
         ]
       : []),

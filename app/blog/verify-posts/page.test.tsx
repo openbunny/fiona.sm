@@ -158,7 +158,7 @@ describe("VerifyPage", () => {
     ).toBeNull()
   })
 
-  it("describes the normalisation instead of citing a private file", () => {
+  it("describes the normalization instead of citing a private file", () => {
     expect(screen.queryByText("docs/post-manifest.md")).toBeNull()
     expect(screen.queryByText("lib/manifest/article-text.ts")).toBeNull()
     expect(screen.getAllByText(/screen-reader-only/).length).toBeGreaterThan(0)

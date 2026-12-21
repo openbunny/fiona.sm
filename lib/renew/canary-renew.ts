@@ -401,7 +401,7 @@ SHA-256 ${digest}
 Enter the reviewed SHA-256 to request this signature: `
         )
         if (answer !== digest)
-          throw new Error("reviewed digest differs; signing cancelled")
+          throw new Error("reviewed digest differs; signing canceled")
       } finally {
         terminal.close()
       }

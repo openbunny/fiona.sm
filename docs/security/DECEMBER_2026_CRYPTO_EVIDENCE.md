@@ -50,7 +50,7 @@ repeat the owner's handoff without verification.
 - scope/assumptions: an initial assessment; the authors used AI models to
   estimate the attack's cost.
 - status: independent assessment
-- relevance: supports the hybrid design and favours the higher ML-DSA level.
+- relevance: supports the hybrid design and favors the higher ML-DSA level.
 - consequence: consider ML-DSA-87+Ed448 or an additional SLH-DSA signature
   alongside the MUST profile.
 
@@ -185,7 +185,7 @@ repeat the owner's handoff without verification.
   primary (for Cloudflare's own plan, since superseded by source 3)
 - relevance: a long-lived Ed25519 signing key is the class of key this post says
   to upgrade first.
-- consequence: prioritise the PQ signing key over other site crypto work.
+- consequence: prioritize the PQ signing key over other site crypto work.
 
 ### 12. cloudflare, "workers-ml-kem-ml-dsa-support"
 
@@ -261,7 +261,7 @@ repeat the owner's handoff without verification.
 ## unknowns
 
 - X posts: text retrieved, but every factual claim in them (OpenSSH 10.5/10.6
-  behaviour, the briefing, the SpaceX signatory) is unverified.
+  behavior, the briefing, the SpaceX signatory) is unverified.
 - Which "cryptography currently in use" source 7 says is affected; any
   undisclosed government or AI-assisted cryptanalysis results.
 - The "classical, slightly subexponential-time attacks on structured lattices
@@ -290,6 +290,6 @@ repeat the owner's handoff without verification.
   algebraic diversity, against signature size and tool support.
 - Keep crypto agility: the canary pipeline should accept more than one signature
   and allow a scheme to be replaced without a format change.
-- Do not rotate or revoke the Ed25519 key on rumour; act on a primary disclosure
+- Do not rotate or revoke the Ed25519 key on rumor; act on a primary disclosure
   or an independent assessment.
 - Use only standardized algorithm ids; no experimental or pre-RFC formats.

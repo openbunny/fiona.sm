@@ -72,7 +72,7 @@ export function keyListLines(scope: KeyScope): ReadonlyArray<string> {
 export type StatementKeyScope =
   | { readonly kind: "unnamed" }
   | ({ readonly kind: "named" } & KeyScope)
-  | { readonly kind: "unrecognised"; readonly reason: string }
+  | { readonly kind: "unrecognized"; readonly reason: string }
 
 function namedKeys(
   lines: ReadonlyArray<string>
@@ -89,7 +89,7 @@ function namedKeys(
     const match = keyLine.exec(line)
     const role = identityRoles.find((candidate) => candidate === match?.[1])
     if (match === null || role === undefined)
-      return { reason: `unrecognised key line: ${line}` }
+      return { reason: `unrecognized key line: ${line}` }
     keys.push({ role, fingerprint: match[2] ?? "" })
   }
   return {
@@ -112,14 +112,14 @@ export function statementKeyScope(cleartext: string): StatementKeyScope {
   )
   if (custody === undefined)
     return {
-      kind: "unrecognised",
+      kind: "unrecognized",
       reason: "clauses 1 and 2 match no wording this site knows",
     }
   const listed = namedKeys(lines)
-  if ("reason" in listed) return { kind: "unrecognised", reason: listed.reason }
+  if ("reason" in listed) return { kind: "unrecognized", reason: listed.reason }
   const scope = { custody, ...listed }
   const problem = keyScopeProblem(scope)
   return problem === undefined
     ? { kind: "named", ...scope }
-    : { kind: "unrecognised", reason: problem }
+    : { kind: "unrecognized", reason: problem }
 }

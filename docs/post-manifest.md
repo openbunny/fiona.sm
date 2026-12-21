@@ -24,7 +24,7 @@ file is absent. `tests/unit/reader-gpg-steps.integration.test.ts` runs these
 commands with real gpg against both attacks.
 
 When gpg exits 0, these commands show that the served `.txt` file is byte for
-byte the normalised article text hashed when the manifest was last generated and
+byte the normalized article text hashed when the manifest was last generated and
 signed, and they detect a `.txt` file or a manifest line that differs from what
 the owner signed. A reader who runs step 3 in a directory holding a
 `posts.asc.signed.txt` from an earlier, unrelated run checks against that file
@@ -102,7 +102,7 @@ requires a new build and review.
    original checkout and change directory to the private checkout. Restore the
    absolute review paths in that shell. Set `selected_signer` to the complete
    fingerprint of the active classical signing key. A version 2 policy lists its
-   authorised subkeys in `classicalProfile.signingKeys`. A version 1 policy uses
+   authorized subkeys in `classicalProfile.signingKeys`. A version 1 policy uses
    the classical primary. Check the reviewed digest and frozen HTML before
    signing.
 
@@ -147,7 +147,7 @@ reviewed article sources and outgoing key and manifest. Keep the resulting
 [owner's canary renewal](security/OWNER_TRANSITION.md#sign-the-wrappers) has
 installed the incoming certificate and signed canary in the private checkout,
 run the following commands **from the original checkout**. Use the reviewed
-policy bytes, their SHA-256 and the full authorised signing subkey fingerprint
+policy bytes, their SHA-256 and the full authorized signing subkey fingerprint
 selected for the canary (`daily`).
 
 ```bash
@@ -234,7 +234,7 @@ A manifest signed after its content changed proves only that the signer attested
 to the content as it stood at signing time, not that the content has been stable
 since.
 
-### Normalisation, precisely
+### Normalization, precisely
 
 Both the generator (`bun run manifest generate`) and the verifier
 (`bun run manifest verify`) call the same function, `extractArticleText` in
@@ -261,12 +261,12 @@ built page's full HTML:
    source, to one `U+0020` space, then trim each line.
 5. Drop empty lines (left behind by a dropped element or by whitespace-only
    content), and join what remains with a single `\n`.
-6. Unicode-normalise the result to NFC.
+6. Unicode-normalize the result to NFC.
 7. Encode as UTF-8 and hash with SHA-256. The manifest records the digest as 64
    lowercase hex characters.
 
 A reader who wants to check one post by hand reads this list, or reads
-`lib/manifest/article-text.ts` directly: the function is the normalisation, not
+`lib/manifest/article-text.ts` directly: the function is the normalization, not
 a description of it that could fall out of date.
 
 ### The manifest's format
@@ -398,10 +398,10 @@ single named place that decides whether drift fails the run, and
 setting it to `false` would turn the deploy build into a report-only run.
 
 Enforcement requires that rebuilding unchanged source reproduces byte-identical
-normalised article text. The manifest hashes the article element alone because
+normalized article text. The manifest hashes the article element alone because
 the raw page HTML differs between clean builds outside `<article>` (for example,
 bundler chunk hashes). If a change to how posts render made two clean builds of
-the same source disagree on a post's normalised text, the gate would fail
+the same source disagree on a post's normalized text, the gate would fail
 deploys for no content reason. Re-run the two-build comparison after a change to
 `lib/manifest/article-text.ts` or to how a post's `<article>` is composed.
 
@@ -416,7 +416,7 @@ for byte.
 
 ### Tests
 
-`lib/manifest/*.test.ts` covers the normalisation (whitespace collapsing,
+`lib/manifest/*.test.ts` covers the normalization (whitespace collapsing,
 annotation and `sr-only` stripping, NFC, the one-`<article>` requirement), the
 four drift states, the three article-text states (`ok`, `missing`, `stale`, the
 last covering both a byte mismatch against a fresh build and a hash mismatch

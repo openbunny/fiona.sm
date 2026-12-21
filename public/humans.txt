@@ -33,7 +33,7 @@ Language: English
 Doctype: HTML5
 Components: Next.js, Bun
 Type: Marcellus, Cormorant Garamond, self-hosted
-Colour: see app/globals.css
+Color: see app/globals.css
 Host: Cloudflare
 Analytics: Cloudflare Web Analytics, beacon script from static.cloudflareinsights.com, no cookies
 

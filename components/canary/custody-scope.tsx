@@ -21,9 +21,9 @@ function ScopeText({
 }): ReactElement {
   const { policy, sha256 } = parsed
   const count = String(policy.identities.length)
-  if (scope.kind === "unrecognised") {
+  if (scope.kind === "unrecognized") {
     return (
-      <p className={proseClass} data-scope="unrecognised">
+      <p className={proseClass} data-scope="unrecognized">
         This page cannot tell which keys clauses 1 and 2 of the statement refer
         to: {scope.reason}. Read those clauses in the statement itself.
       </p>

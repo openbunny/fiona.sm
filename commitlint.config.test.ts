@@ -13,7 +13,7 @@ async function lint(message: string): Promise<{ ok: boolean; report: string }> {
   }
 }
 
-describe("subject capitalisation", () => {
+describe("subject capitalization", () => {
   it.each([
     "fix: Validate the squash message",
     "chore(deps): Update Next.js to 16.3.3",
@@ -30,7 +30,7 @@ describe("subject capitalisation", () => {
     const { ok, report } = await lint(message)
 
     expect(ok).toBe(false)
-    expect(report).toContain("subject-starts-capitalised")
+    expect(report).toContain("subject-starts-capitalized")
     expect(report).toContain("must not start with a lowercase letter")
   })
 

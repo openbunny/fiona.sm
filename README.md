@@ -28,7 +28,7 @@ that could ship without a verifiable statement could hide a compromise, so the
 build fails unless the statement verifies against `public/fiona.asc`
 ([AGENTS.md §4](AGENTS.md#4-the-canary-must-verify-or-the-build-must-fail)).
 Posts carry a narrower guarantee: a clearsigned manifest attests to each post's
-normalised article text as the build extracts it, which is published byte for
+normalized article text as the build extracts it, which is published byte for
 byte at `/posts/<slug>.txt`, and the build fails when it disagrees with the
 built posts. It does not authenticate the HTML a browser receives or displays
 ([§7](AGENTS.md#7-the-post-content-manifest-must-verify-or-the-build-must-fail)).
@@ -100,7 +100,7 @@ e4d17cbc08c1aa9a43adedb57f59ea482968a9e260493e16189bc01032de5c06
 That block did not exist until it was mined, so the pairing puts a floor under
 the signing time: the statement cannot have been written before that block.
 Renewals since 7 December 2026 quote the block ten below the chain tip, about 20
-minutes deep, so a reorganisation of the newest blocks cannot replace it after
+minutes deep, so a reorganization of the newest blocks cannot replace it after
 signing; earlier statements quote the tip itself. The number is that block's own
 height, not the chain height a daemon reports in its `height` field. Ask any
 public Monero node whether that height carries that hash:
@@ -139,7 +139,7 @@ by the key on the owner's YubiKey. A change to the canary's claims, to `cv/` or
 to a published post's text therefore cannot pass until the owner signs the
 regenerated artifact; that failure is the design, not a broken gate.
 [The post content manifest](docs/post-manifest.md) owns the manifest's
-normalisation and format.
+normalization and format.
 
 ### Proof of date
 
@@ -240,13 +240,13 @@ record component decisions. The owner renews the canary with the YubiKey through
 change to `cv/` with `bun run cv sign`
 ([CV PDF publication](docs/deployment.md#cv-pdf-publication)).
 
-Contributions follow the openbunny organisation defaults [[1]](#bibliography):
+Contributions follow the openbunny organization defaults [[1]](#bibliography):
 contribution, code of conduct, security and support policies, and the DCO check
 on pull requests.
 
 ## Bibliography
 
-1. openbunny. Organisation defaults. <https://github.com/openbunny/.github>
+1. openbunny. Organization defaults. <https://github.com/openbunny/.github>
 2. W. Koch. OpenPGP Web Key Directory. IETF Internet-Draft
    draft-koch-openpgp-webkey-service.
    <https://datatracker.ietf.org/doc/draft-koch-openpgp-webkey-service/>

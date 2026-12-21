@@ -105,7 +105,7 @@ const published = [
     slug: "openbunny-bulk-release",
     title: "Safari extensions, component libraries and this site's source",
     description:
-      "Seven repositories published under the openbunny organisation.",
+      "Seven repositories published under the openbunny organization.",
     date: "2026-10-02",
     href: "/blog/openbunny-bulk-release",
   },

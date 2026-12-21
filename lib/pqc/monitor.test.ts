@@ -63,7 +63,7 @@ beforeEach(() => {
 })
 
 describe("verifyAgainstAnchor refusals", () => {
-  it("records the normalised expected digest when it refuses arguments before reading an anchor", async () => {
+  it("records the normalized expected digest when it refuses arguments before reading an anchor", async () => {
     const io = deps()
     const result = await verifyAgainstAnchor(
       { site: "public", trustAnchorSha256: otherDigest.toUpperCase() },

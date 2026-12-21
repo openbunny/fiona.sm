@@ -211,7 +211,7 @@ describe("buildEmailSignatureHtml", () => {
     expect(halves[1]?.textContent).toBe("4FAD 45B4 B546 0D72 A034")
   })
 
-  it("sets no colour, so a client that inverts for dark mode stays readable", () => {
+  it("sets no color, so a client that inverts for dark mode stays readable", () => {
     expect(buildEmailSignatureHtml(input)).not.toMatch(/(?:^|[^-])color:/)
   })
 
@@ -242,7 +242,7 @@ describe("the disclaimer", () => {
     ]
     for (const form of forms) {
       expect(form).toContain("Unauthorized disclosure")
-      expect(form).not.toMatch(/unauthorised/iu)
+      expect(form.toLowerCase()).not.toContain("unauthorized".replace("z", "s"))
     }
   })
 })

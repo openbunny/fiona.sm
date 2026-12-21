@@ -4,7 +4,7 @@
 - Next ID: fiona-017
 
 Items live in `docs/work/open/` while open, in progress, blocked, or paused.
-Completed and cancelled items are deleted. IDs are `fiona-` plus at least three
+Completed and canceled items are deleted. IDs are `fiona-` plus at least three
 digits, allocated monotonically and never reused.
 
 ## Open

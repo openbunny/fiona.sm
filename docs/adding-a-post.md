@@ -116,7 +116,7 @@ bun x --no-install vitest run app/blog/<slug> components/blog lib/blog lib/image
 ## 5. Prepare the article text
 
 Finish editorial review. `/feed.xml` and `/llms-full.txt` read the post's
-normalised text from `public/posts/<slug>.txt`, so a full build cannot prerender
+normalized text from `public/posts/<slug>.txt`, so a full build cannot prerender
 them until it exists. Follow step 1 of the
 [manifest procedure](post-manifest.md#regenerating-and-signing) to prerender the
 blog routes and generate the candidate texts into private storage. Run the

@@ -317,7 +317,7 @@ describe("parsePolicy", () => {
           { path: "/../canary.asc", signers: ["classical"], signatures: {} },
         ],
       },
-      /normalised/u,
+      /normalized/u,
     ],
     [
       "a duplicate artifact",

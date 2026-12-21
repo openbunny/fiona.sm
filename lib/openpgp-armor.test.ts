@@ -457,7 +457,7 @@ describe("asClearsignedBody", () => {
     expect(asClearsignedBody("a  \nb\t\n")).toBe(asClearsignedBody("a\nb"))
   })
 
-  it("ignores the line ending clearsigning normalises", () => {
+  it("ignores the line ending clearsigning normalizes", () => {
     expect(asClearsignedBody("a\r\nb")).toBe(asClearsignedBody("a\nb"))
   })
 

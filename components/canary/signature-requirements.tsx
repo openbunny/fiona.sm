@@ -69,7 +69,7 @@ function Covers({
     return (
       <p className={proseClass}>
         It covers the statement text between the armor headers and{" "}
-        <code>-----BEGIN PGP SIGNATURE-----</code>, after the canonicalisation
+        <code>-----BEGIN PGP SIGNATURE-----</code>, after the canonicalization
         of{" "}
         <a
           href="https://www.rfc-editor.org/rfc/rfc9580.html#section-7"
@@ -78,7 +78,7 @@ function Covers({
           RFC 9580 §7
         </a>
         : dash-escapes removed, trailing whitespace dropped, line endings
-        normalised. The armor headers are not signed.
+        normalized. The armor headers are not signed.
       </p>
     )
   }

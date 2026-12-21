@@ -77,7 +77,7 @@ export function securitySummary({
 }: ParsedPolicy): SecuritySummary {
   if (policy.phase === "legacy") {
     throw new Error(
-      "a legacy policy has no post-quantum requirement to summarise"
+      "a legacy policy has no post-quantum requirement to summarize"
     )
   }
   const roles = signingKeys(policy)

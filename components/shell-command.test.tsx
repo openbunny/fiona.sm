@@ -67,7 +67,7 @@ describe("shellTokens", () => {
     ).toBe(command)
   })
 
-  it("rejects an unbalanced quote rather than colouring it wrongly", () => {
+  it("rejects an unbalanced quote rather than coloring it wrongly", () => {
     expect(() => shellTokens("echo 'open")).toThrow(
       "Unbalanced quotes in command: echo 'open"
     )

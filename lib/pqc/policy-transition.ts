@@ -28,7 +28,7 @@ export function weakenings(current: TrustPolicy, next: TrustPolicy): string[] {
     next.version === 2 &&
     Date.parse(next.issued) < Date.parse(current.issued)
   )
-    problems.push("policy issue time moves backwards")
+    problems.push("policy issue time moves backward")
   if (next.version < current.version) problems.push("policy version downgrade")
   if (phaseRank[next.phase] < phaseRank[current.phase]) {
     problems.push(`phase ${current.phase} -> ${next.phase}`)

@@ -43,13 +43,13 @@ const selectedCommand = (name: string) =>
 
 selectedCommand("generate")
   .description(
-    "Hash every published post's built article text, write the unsigned manifest, and publish each post's normalised text"
+    "Hash every published post's built article text, write the unsigned manifest, and publish each post's normalized text"
   )
   .option("--manifest <path>", "Manifest output path")
   .option("--build-output <dir>", "Directory of built blog pages")
   .option(
     "--article-text-dir <dir>",
-    "Directory to publish each post's normalised article text to, as <slug>.txt"
+    "Directory to publish each post's normalized article text to, as <slug>.txt"
   )
   .action(
     async (
@@ -172,7 +172,7 @@ selectedCommand("verify")
   .option("--build-output <dir>", "Directory of built blog pages")
   .option(
     "--article-text-dir <dir>",
-    "Directory of each post's published normalised article text, as <slug>.txt"
+    "Directory of each post's published normalized article text, as <slug>.txt"
   )
   .option("--public-key <path>", "PGP public key armor to verify against")
   .option(

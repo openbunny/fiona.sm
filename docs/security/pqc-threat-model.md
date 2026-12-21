@@ -20,7 +20,7 @@ and both PQ signatures.
 A valid signature shows that a listed key signed the exact bytes, not that the
 statement is true. The canary's Monero block (`lib/renew/monero.ts`) proves
 signing happened no earlier than that block, never that it stopped. The manifest
-attests normalised `<article>` text, not the HTML, CSS, JavaScript or headers
+attests normalized `<article>` text, not the HTML, CSS, JavaScript or headers
 served with it; a signed whole-site inventory is NOT IMPLEMENTED. TLS uses
 classical WebPKI certificates; on 2026-12-08 the Cloudflare edge negotiated the
 hybrid `X25519MLKEM768` key exchange for `fiona.sm` with OpenSSL 3.5.9 and curl
@@ -231,7 +231,7 @@ participates.
 - Production custody of the two RFC 9980 signing keys on an owner-approved card
   has not been demonstrated.
 - No published audit of the RFC 9980 code in rPGP or Sequoia was found.
-  Side-channel and constant-time behaviour of the rPGP, RustCrypto, Sequoia and
+  Side-channel and constant-time behavior of the rPGP, RustCrypto, Sequoia and
   OpenSSL PQ code is not assessed.
 
 ## Triggered change after a cryptanalytic disclosure
@@ -249,4 +249,4 @@ participates.
    `policy.ts` admits only algorithms of each role's family, so retiring a whole
    family needs a code change and a new anchor distributed out of band. That
    procedure is NOT IMPLEMENTED.
-5. Do not rotate keys or change the policy on rumour or unverified sources.
+5. Do not rotate keys or change the policy on rumor or unverified sources.

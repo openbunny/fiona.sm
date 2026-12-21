@@ -48,7 +48,7 @@ following in the project Nix shell from the original checkout. The Bash
 variables below stand for actual reviewed paths, identities and UTC times;
 `${name:?}` stops a command when `name` is unset, and each block runs only after
 the previous one succeeded. Set `curve` to `nist-p521` or `nist-p384`. The
-policy lifetime cannot exceed 400 days or outlast an authorised key. Preserve
+policy lifetime cannot exceed 400 days or outlast an authorized key. Preserve
 the final newline of the canonical JSON.
 
 ```bash
@@ -141,7 +141,7 @@ Review the script in full. Compare its frozen policy and wrapper digests with
 the reviewed inputs. Check the selected full identities, destination paths and
 exact input for each operation. Each PQ authority signs each new wrapper. The
 outgoing classical identity, both retained PQ authorities and incoming classical
-identity authorise the policy. Keep the outgoing device until all authorisations
+identity authorize the policy. Keep the outgoing device until all authorizations
 verify. A failed operation requires verifying each existing output and its input
 before resuming the same plan.
 

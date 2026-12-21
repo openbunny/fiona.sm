@@ -23,7 +23,7 @@ keywords = [
 
 [[allowlists]]
 targetRules = ["generic-api-key"]
-description = "armoured public keys and signed statements published by fiona.sm, which generic-api-key reads as high-entropy secrets; scoped to that rule so a private key under these paths still fires private-key"
+description = "armored public keys and signed statements published by fiona.sm, which generic-api-key reads as high-entropy secrets; scoped to that rule so a private key under these paths still fires private-key"
 paths = [
   '''^public/(.*/)?[^/]*\.asc$''',
   '''^public/\.well-known/openpgpkey/''',

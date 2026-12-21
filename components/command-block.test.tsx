@@ -41,7 +41,7 @@ describe("CommandBlock", () => {
     )
   })
 
-  it("keeps the command text whole while colouring its parts", () => {
+  it("keeps the command text whole while coloring its parts", () => {
     const { container } = render(
       <CommandBlock id="verify" number="4" title="Verify" steps={steps} />
     )

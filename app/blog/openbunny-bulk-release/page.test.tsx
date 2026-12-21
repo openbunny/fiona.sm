@@ -79,7 +79,7 @@ describe("OpenbunnyBulkReleasePage", () => {
     }
   })
 
-  it("cites the openbunny organisation and each of its repositories as distinct sources", () => {
+  it("cites the openbunny organization and each of its repositories as distinct sources", () => {
     function sourceHref(refId: string): string | null {
       const ref = document.getElementById(refId)
       if (ref === null) {

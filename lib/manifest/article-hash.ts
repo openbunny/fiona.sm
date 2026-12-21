@@ -4,8 +4,8 @@ import { join } from "node:path"
 
 import { extractArticleText } from "@/lib/manifest/article-text"
 
-export function hashArticleText(normalisedText: string): string {
-  return createHash("sha256").update(normalisedText, "utf8").digest("hex")
+export function hashArticleText(normalizedText: string): string {
+  return createHash("sha256").update(normalizedText, "utf8").digest("hex")
 }
 
 export function builtArticleText(buildOutputDir: string, slug: string): string {

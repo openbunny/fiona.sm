@@ -83,12 +83,12 @@ describe("CustodyScopeNote", () => {
     expect(text).toContain("differs from the policy this page shows")
   })
 
-  it("shows an unrecognised wording as unknown, not as covered", () => {
+  it("shows an unrecognized wording as unknown, not as covered", () => {
     const { kind, text } = scopeText({
-      kind: "unrecognised",
+      kind: "unrecognized",
       reason: "clauses 1 and 2 match no wording this site knows",
     })
-    expect(kind).toBe("unrecognised")
+    expect(kind).toBe("unrecognized")
     expect(text).toContain("This page cannot tell which keys")
     expect(text).not.toMatch(/\bcover\b/)
   })

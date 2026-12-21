@@ -160,7 +160,7 @@ describe("the chain diagram's proportions", () => {
     }
   })
 
-  it("labels every block relative to the quoted one, so the chain reads as neighbours", () => {
+  it("labels every block relative to the quoted one, so the chain reads as neighbors", () => {
     const { container } = render(
       <ProofOfDateChain
         blockHeight={3773944}
@@ -199,12 +199,12 @@ describe("the chain diagram's proportions", () => {
     )
 
     const blocks = [...container.querySelectorAll("svg rect")]
-    const centres = blocks.map(
+    const centers = blocks.map(
       (block) =>
         Number(block.getAttribute("x")) +
         Number(block.getAttribute("width")) / 2
     )
 
-    expect(centres).toEqual([36, 108, 180, 252, 324])
+    expect(centers).toEqual([36, 108, 180, 252, 324])
   })
 })

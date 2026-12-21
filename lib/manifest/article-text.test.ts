@@ -84,7 +84,7 @@ describe("extractArticleText", () => {
     expect(extractArticleText(html)).toBe("before\nx\nafter")
   })
 
-  it("normalises combining-character text to NFC", () => {
+  it("normalizes combining-character text to NFC", () => {
     const precomposed = "café"
     const decomposed = "café"
     expect(decomposed).not.toBe(precomposed)

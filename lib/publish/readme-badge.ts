@@ -3,7 +3,7 @@ import { formatLongDate } from "@/lib/iso-date"
 const label = "Renew by"
 const badgeMarker = `[![${label} `
 const shieldsBadge = "https://img.shields.io/badge"
-const colour = "12315E"
+const color = "12315E"
 
 export type RenewByBadgeInput = {
   readonly renewBy: string
@@ -17,7 +17,7 @@ function shieldsSegment(text: string): string {
 
 export function buildRenewByBadge(input: RenewByBadgeInput): string {
   const date = formatLongDate(input.renewBy)
-  const source = `${shieldsBadge}/${shieldsSegment(label)}-${shieldsSegment(date)}-${colour}`
+  const source = `${shieldsBadge}/${shieldsSegment(label)}-${shieldsSegment(date)}-${color}`
   return `${badgeMarker}${date}](${source})](${input.siteOrigin}${input.statementHref})`
 }
 

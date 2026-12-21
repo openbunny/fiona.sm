@@ -1451,7 +1451,7 @@ describe("successor inputs and interrupted promotion", () => {
       curve: "nist-p384" as const,
       accepted: false,
     },
-    { label: "authorised", fingerprint: signer, hash: 10, accepted: true },
+    { label: "authorized", fingerprint: signer, hash: 10, accepted: true },
   ])(
     "checks the $label wrapper signing subkey or digest before PQ signing",
     async ({ fingerprint, hash, curve = profile.curve, accepted }) => {

@@ -10,7 +10,7 @@ import { pdfLinkPages } from "@/lib/publish/pdf-links"
 
 export const cvPdfPath = "public/cv.pdf"
 
-const veraPdfFlavours = { "a-2a": "2a", "ua-1": "ua1" } as const
+const veraPdfFlavors = { "a-2a": "2a", "ua-1": "ua1" } as const
 
 export type CvStamp = {
   readonly commit: string
@@ -63,7 +63,7 @@ export async function buildCv(
         "cv",
         "--ignore-system-fonts",
         "--pdf-standard",
-        Object.keys(veraPdfFlavours).join(","),
+        Object.keys(veraPdfFlavors).join(","),
         "--input",
         `commit=${stampLabel(stamp)}`,
         "cv/cv.typ",
@@ -89,10 +89,10 @@ export async function buildCv(
       )
     }
     await Promise.all(
-      Object.entries(veraPdfFlavours).map(async ([standard, flavour]) => {
+      Object.entries(veraPdfFlavors).map(async ([standard, flavor]) => {
         const report = await execa(
           executablePath("verapdf"),
-          ["--flavour", flavour, "--format", "text", file],
+          ["--flavour", flavor, "--format", "text", file],
           { all: true, reject: false }
         )
         if (report.exitCode !== 0 || !/^PASS /mu.test(report.stdout)) {

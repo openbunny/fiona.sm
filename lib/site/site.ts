@@ -8,7 +8,7 @@ export const site = {
   description:
     "Principal software engineer working in distributed systems, Go, Rust, cloud infrastructure and security. Explore projects, experience and CV.",
   url: canary.siteOrigin,
-  locale: "en_GB",
+  locale: "en_US",
   language: siteLanguage,
   feedPath,
 } as const

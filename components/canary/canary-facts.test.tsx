@@ -50,7 +50,7 @@ describe("CanaryFacts", () => {
     ).toBeDefined()
   })
 
-  it("summarises the activated policy from the validated model", async () => {
+  it("summarizes the activated policy from the validated model", async () => {
     const actual =
       await vi.importActual<typeof AnchorModule>("@/lib/pqc/anchor")
     pinned.override = actual.loadAnchor()

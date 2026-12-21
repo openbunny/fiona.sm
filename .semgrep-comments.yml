@@ -20,7 +20,7 @@ rules:
     languages: [rust]
     severity: ERROR
     message: >-
-      // or //! comment outside the keep list. A licence header, a
+      // or //! comment outside the keep list. A license header, a
       module-level //! or #![doc = "..."] carrying only a link to an outside
       authority, or a //! doctest fence, are the sole keeps; a reason belongs
       on the issue, not the line.
@@ -163,7 +163,7 @@ rules:
     severity: ERROR
     message: >-
       <!-- --> comment outside the keep list: no link to an outside
-      authority, no licence/SPDX header, and no cspell-scope line a spell
+      authority, no license/SPDX header, and no cspell-scope line a spell
       gate reads. Cut it, or add what the keep list requires.
     paths:
       include:

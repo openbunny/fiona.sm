@@ -101,20 +101,20 @@ function bodyMaxLineLengthOutsideFencedBlocks(parsed, when, value) {
   return [negated ? !withinLimit : withinLimit, `${complaints.join(". ")}.`]
 }
 
-function subjectStartsCapitalised(parsed, when) {
+function subjectStartsCapitalized(parsed, when) {
   const subject = typeof parsed.subject === "string" ? parsed.subject : ""
 
   const [first] = [...subject]
 
   const cased =
     first !== undefined && first.toLowerCase() !== first.toUpperCase()
-  const capitalised = !cased || first === first.toUpperCase()
+  const capitalized = !cased || first === first.toUpperCase()
 
   const negated = when === "never"
 
   return [
-    negated ? !capitalised : capitalised,
-    `subject must not start with a lowercase letter: "${subject}". Capitalise the first word after the type. Only the first character is constrained, so a product name keeping its own capitals is fine.`,
+    negated ? !capitalized : capitalized,
+    `subject must not start with a lowercase letter: "${subject}". Capitalize the first word after the type. Only the first character is constrained, so a product name keeping its own capitals is fine.`,
   ]
 }
 
@@ -125,7 +125,7 @@ const config = {
       rules: {
         "body-max-line-length-outside-fenced-blocks":
           bodyMaxLineLengthOutsideFencedBlocks,
-        "subject-starts-capitalised": subjectStartsCapitalised,
+        "subject-starts-capitalized": subjectStartsCapitalized,
       },
     },
   ],
@@ -135,7 +135,7 @@ const config = {
       "never",
       ["lower-case", "start-case", "pascal-case", "upper-case"],
     ],
-    "subject-starts-capitalised": [2, "always"],
+    "subject-starts-capitalized": [2, "always"],
     "subject-max-length": [2, "always", SUBJECT_MAX_LENGTH],
     "body-max-line-length": [0, "always", BODY_MAX_LINE_LENGTH],
     "footer-max-line-length": [0, "always", BODY_MAX_LINE_LENGTH],

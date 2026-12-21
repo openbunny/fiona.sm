@@ -2,10 +2,12 @@
 extend-exclude = ["bun.lock", "cspell.json", "public/posts/"]
 
 [default]
+locale = "en-us"
 extend-ignore-re = [
   "[A-Za-z0-9+/]{24,}={0,2}",
   "\\w*\\\\u[0-9a-fA-F]{4}\\w*",
   "\\b(?:[0-9A-Fa-f]{4}[ \\t]+){4,}[0-9A-Fa-f]{4}\\b",
+  "--flavour\\b",
 ]
 
 [default.extend-words]
@@ -14,3 +16,12 @@ theyre = "theyre"
 flate = "flate"
 MSIS = "MSIS"
 parms = "parms"
+authorisation = "authorisation"
+authorised = "authorised"
+authorises = "authorises"
+normalised = "normalised"
+organisation = "organisation"
+rumoured = "rumoured"
+serialisation = "serialisation"
+standardisation = "standardisation"
+standardised = "standardised"

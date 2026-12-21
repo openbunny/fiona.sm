@@ -64,7 +64,7 @@ describe("permissions policy", () => {
     )
   })
 
-  it("names no feature a browser no longer recognises", () => {
+  it("names no feature a browser no longer recognizes", () => {
     expect(features).not.toContain("interest-cohort=()")
   })
 })

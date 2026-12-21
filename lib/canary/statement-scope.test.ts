@@ -55,30 +55,30 @@ describe("statementKeyScope", () => {
     }
   )
 
-  it("reports altered clause wording as unrecognised", () => {
+  it("reports altered clause wording as unrecognized", () => {
     const altered = statement().replace(
       unnamedCustodyClauses[0],
       "1. i have sole control of some private key."
     )
-    expect(statementKeyScope(altered).kind).toBe("unrecognised")
+    expect(statementKeyScope(altered).kind).toBe("unrecognized")
   })
 
-  it("reports named clauses without their key list as unrecognised", () => {
+  it("reports named clauses without their key list as unrecognized", () => {
     const named = statement(policyKeyScope(loadAnchor(), "classical"))
     const stripped = named
       .split("\n")
       .filter((line) => !line.startsWith("signing keys named by"))
       .join("\n")
     const scope = statementKeyScope(stripped)
-    expect(scope).toHaveProperty("kind", "unrecognised")
+    expect(scope).toHaveProperty("kind", "unrecognized")
     expect(scope).toHaveProperty("reason", expect.stringContaining("key list"))
   })
 
-  it("reports an unknown role in the key list as unrecognised", () => {
+  it("reports an unknown role in the key list as unrecognized", () => {
     const named = statement(policyKeyScope(loadAnchor(), "every-listed"))
     expect(
       statementKeyScope(named.replace(/^hash-based: /mu, "spare: ")).kind
-    ).toBe("unrecognised")
+    ).toBe("unrecognized")
   })
 })
 

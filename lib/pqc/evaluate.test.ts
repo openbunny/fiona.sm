@@ -81,7 +81,7 @@ describe("weakenings", () => {
   it("rejects a successor issued before its predecessor", () => {
     expect(
       weakenings(current, successor({ issued: "2026-12-03T00:00:00Z" }))
-    ).toEqual(["policy issue time moves backwards"])
+    ).toEqual(["policy issue time moves backward"])
   })
 
   it("rejects a classical curve downgrade", () => {

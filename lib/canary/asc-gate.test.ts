@@ -1256,7 +1256,7 @@ describe("cvSignatureFailures", () => {
     expect(await cvSignatureFailures(dir)).toEqual([notVerified])
   })
 
-  it("rejects a text-mode signature, which covers normalised line endings rather than the bytes", async () => {
+  it("rejects a text-mode signature, which covers normalized line endings rather than the bytes", async () => {
     const { dir, privateKey } = await signedCv()
     writeFileSync(
       join(dir, source),

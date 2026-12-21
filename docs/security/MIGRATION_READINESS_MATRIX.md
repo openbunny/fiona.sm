@@ -51,7 +51,7 @@ rerun used the repository pin as its anchor, which shares the policy's origin.
 | ML-KEM encryption identity (35, 36)  | No encryption need; mail keys stay with Proton and GnuPG                                                    | A use for encrypted mail to the site identity         |
 | Browser-side PQ verification         | OpenPGP.js has no RFC 9980 code; same-origin verification proves little                                     | OpenPGP.js ships RFC 9980                             |
 | Workers Web Crypto ML-DSA            | No signing or verification belongs at the edge                                                              | Never for signing; reconsider for public verification |
-| PQ WebPKI (Merkle Tree Certificates) | Cloudflare and browser programme, not site code                                                             | Cloudflare offers it for this zone                    |
+| PQ WebPKI (Merkle Tree Certificates) | Cloudflare and browser program, not site code                                                               | Cloudflare offers it for this zone                    |
 | Hardware-backed PQ keys              | No YubiKey support for ML-DSA or SLH-DSA OpenPGP keys                                                       | Vendor support ships                                  |
 | Signed whole-site release inventory  | Needs a signing step per deploy                                                                             | The owner accepts a signing step per deploy           |
 | Exhaustive secret scan of `out/`     | `bun run build` scans `public/` and `out/` for common private-file classes; not exhaustive secret detection | Next supply-chain review                              |

@@ -24,7 +24,7 @@ an agent.
 - Take the strongest security option. A weaker one needs a recorded constraint,
   and a downgrade the owner's explicit decision (§14).
 
-## 1. Capitalization
+## 1. Capitalization and spelling
 
 Visitor-facing text uses proper capitalization: sentence case for prose,
 headings and labels, and each name, acronym and standard in its established form
@@ -34,7 +34,7 @@ with the owner before a tree-wide change of case. Marcellus labels and headings
 render in capitals through CSS (`.font-sc`, `.label`, `.action`); their source
 text stays in sentence case, which assistive technology reads.
 
-Case does not change where it is behaviour or signed:
+Case does not change where it is behavior or signed:
 
 - Text inside signed or armored material (`public/fiona.asc`,
   `public/canary.asc`, anything clearsigned). The canary statement spells dates
@@ -46,6 +46,16 @@ Case does not change where it is behaviour or signed:
 
 A post's article text is signed through `public/posts.asc` (§7), so a case
 change in a post needs the owner's `bun run manifest sign`.
+
+Text uses American English spelling, the owner's decision of 21 December 2026,
+which replaced British English. `cspell.json` sets `en-US` and `typos.toml` sets
+`locale = "en-us"`, so `just check` rejects a British spelling. Dates keep their
+`en-GB` form (`lib/iso-date.ts`), which the signed canary statement and its
+archives carry. Signed text keeps the spelling it was signed with until the
+owner re-signs it: the British spellings in signed post text pass only through
+the `cspell.json` override that names those files and `typos.toml`'s
+`extend-words`. A name a third party defines keeps its spelling: `cancelled()`
+in GitHub Actions, veraPDF's `--flavour`, `aria-labelledby`.
 
 ## 2. The display name is "Fiona"
 
@@ -113,7 +123,7 @@ repository: nothing is loaded from Thalassa or a shared theme package.
   content that cannot wrap scrolls inside its own `overflow-x-auto` box.
 - No visible text is smaller than `0.72rem` (11.5 px), and every link or control
   outside a sentence meets WCAG 2.2 SC 2.5.8: 24 × 24 px, or 24 px clear of its
-  neighbours.
+  neighbors.
 - `just check-mobile-layout` (§6) measures this section's rules on every built
   page at 320 px: sideways scroll, the text floor, tap targets, a rounded
   corner, a border other than `1px var(--line)`, the accent outside
@@ -256,7 +266,7 @@ deployment use. The justfile's `*_gates` variables own each gate's membership:
 - `just check-actions` — the workflow files: actionlint, pinact, zizmor and
   act's structural run, which needs a Docker daemon: run `colima start` in
   `nix develop .#agent` first, outside `fiona-run`, whose PATH lacks the macOS
-  system tools colima calls, and `colima stop` afterwards. act cannot read a Git
+  system tools colima calls, and `colima stop` afterward. act cannot read a Git
   worktree with the `worktreeConfig` extension; run it from a plain clone.
   zizmor runs with the pedantic persona, which also reports a broad workflow
   permission the default persona misses. `just test-actions-check` proves each
@@ -330,9 +340,9 @@ attest to source, not to what a reader's browser receives.
 `public/posts/<slug>.txt` publishes that exact text for each post, byte for
 byte, so a reader with no access to this repository can still re-derive and
 check the hash: without it, re-deriving a hash would need the private
-normalisation source and a local build, which only someone with repository
+normalization source and a local build, which only someone with repository
 access has. [The post content manifest](docs/post-manifest.md) owns the
-normalisation, the file format, the signing procedure, and the verifier's states
+normalization, the file format, the signing procedure, and the verifier's states
 and exit codes.
 
 The site does not build without a manifest that verifies, the same invariant §4

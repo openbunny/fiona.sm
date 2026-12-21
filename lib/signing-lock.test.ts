@@ -24,7 +24,7 @@ afterEach(() => {
 })
 
 describe("withSigningLock", () => {
-  it("holds the lock while the work runs and releases it afterwards", async () => {
+  it("holds the lock while the work runs and releases it afterward", async () => {
     const root = scratch()
     const held = await withSigningLock(root, () =>
       existsSync(join(root, signingLockName))

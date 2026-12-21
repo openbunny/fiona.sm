@@ -95,10 +95,10 @@ describe("declared encoding", () => {
   })
 
   it("labels no other exported file html", () => {
-    const labelled = files
+    const labeled = files
       .filter((path) => !path.endsWith(".html"))
       .filter((path) => servedContentType(`/${path}`)?.startsWith("text/html"))
 
-    expect(labelled).toEqual([])
+    expect(labeled).toEqual([])
   })
 })

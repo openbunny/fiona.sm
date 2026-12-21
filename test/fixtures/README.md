@@ -6,7 +6,7 @@ Static inputs a unit test cannot generate at run time.
 `clearsigned-hash-signer.asc` pin the SHA-1 floor in
 `lib/openpgp-armor.test.ts`. OpenPGP.js refuses to create a SHA-1 signature,
 while an attacker's gpg does not, so the trio was generated once with gpg in a
-throwaway `GNUPGHOME`, discarded with its key afterwards. The signer key:
+throwaway `GNUPGHOME`, discarded with its key afterward. The signer key:
 
 ```sh
 gpg --batch --pinentry-mode loopback --passphrase "" \

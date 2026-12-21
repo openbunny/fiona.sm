@@ -66,8 +66,8 @@ export default async function VerifyPage(): Promise<ReactElement> {
           <Link href="/posts.asc" className="link">
             /posts.asc
           </Link>{" "}
-          pairs the SHA-256 of each published post&apos;s normalised article
-          text with its slug. Normalisation works on the markup, not on what a
+          pairs the SHA-256 of each published post&apos;s normalized article
+          text with its slug. Normalization works on the markup, not on what a
           browser renders: scripts, styles, and screen-reader-only content are
           dropped, whitespace collapses to single spaces, and each block element
           — paragraph, heading, list item, and similar — ends its own line.
