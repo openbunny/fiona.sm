@@ -65,9 +65,10 @@ signing timing), RUSTSEC-2026-0387 (`crypto-bigint`), RUSTSEC-2026-0620
 RUSTSEC-2026-0543 (`chrono`, unmaintained). `just scan-osv` later reported
 GHSA-5x2r-hc65-25f9 and GHSA-h37v-hp6w-2pp8 in the same `ml-dsa` 0.0.4; both are
 verification defects whose effect the two-verifier rule turns into a refusal.
-`osv-scanner.toml` records the evidence for every entry; rPGP therefore only
-verifies, and `rsopv` cannot sign. `cargo audit` is not used because it clones
-the database from GitHub.
+`osv-scanner.toml` records the evidence for every entry. rPGP only verifies, and
+`rsopv` cannot sign
+([AGENTS.md §11](../../AGENTS.md#11-the-post-quantum-trust-policy)).
+`cargo audit` is not used because it clones the database from GitHub.
 
 On 22 December 2026 the owner adopted rpgpie-sop 0.14.0 (decision D-80) for the
 fix to GHSA-5x2r-hc65-25f9. It requires rpgpie 0.14 and pgp 0.23, and pgp 0.23.0
@@ -89,20 +90,13 @@ accepts the re-encoding (AGENTS.md §14).
 
 ## Advisory exceptions
 
-`osv-scanner.toml` holds two entries. chrono arrives only through sop 0.8.2,
-which requires `^0.4.10`, and no sop release drops it. The exceptions hold only
-to the review deadline in `osv-scanner.toml`.
+`osv-scanner.toml` holds one entry. chrono arrives only through sop 0.8.2, which
+requires `^0.4.10`, and no sop release drops it. The exception holds only to the
+review deadline in `osv-scanner.toml`.
 
 | Advisory                                                                   | Locked        | First patched | Disposition                                                            |
 | -------------------------------------------------------------------------- | ------------- | ------------- | ---------------------------------------------------------------------- |
-| [RUSTSEC-2025-0144](https://rustsec.org/advisories/RUSTSEC-2025-0144.html) | ml-dsa 0.0.4  | 0.1.0-rc.3    | Timing of signing. Production uses Sequoia/OpenSSL for this operation. |
 | [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543.html) | chrono 0.4.45 | none          | Maintenance notice. Removing it requires a sop release without chrono. |
-
-The RUSTSEC-2025-0144 entry is unused: the lockfile resolves ml-dsa 0.1.3, at or
-above the fixed 0.1.0-rc.3, and `just scan-osv` reports the ignore as unused. It
-stays, with the row above, pending the owner's decision on the reason AGENTS.md
-§11, `PQC_CEREMONY.md` and `pqc-threat-model.md` give for rPGP never signing,
-which cites it.
 
 The two-verifier requirement contains unilateral acceptance. A common defect in
 both stacks remains possible. The upstream advisories and release manifests
@@ -111,13 +105,14 @@ primitives' test vectors.
 
 ### Removed exceptions
 
-The rpgpie-sop 0.14.0 update (D-80) left five entries matching no locked crate.
+The rpgpie-sop 0.14.0 update (D-80) left six entries matching no locked crate.
 On 22 December 2026 the OSV API's affected ranges confirmed each locked version
 at or above the fixed version, with one locked version of each crate, and the
 entries were removed.
 
 | Advisory                                                                 | Crate            | Fixed      | Locked |
 | ------------------------------------------------------------------------ | ---------------- | ---------- | ------ |
+| [RUSTSEC-2025-0144](https://osv.dev/vulnerability/RUSTSEC-2025-0144)     | ml-dsa           | 0.1.0-rc.3 | 0.1.3  |
 | [GHSA-5x2r-hc65-25f9](https://osv.dev/vulnerability/GHSA-5x2r-hc65-25f9) | ml-dsa           | 0.1.0-rc.4 | 0.1.3  |
 | [GHSA-h37v-hp6w-2pp8](https://osv.dev/vulnerability/GHSA-h37v-hp6w-2pp8) | ml-dsa           | 0.1.0-rc.5 | 0.1.3  |
 | [RUSTSEC-2026-0387](https://osv.dev/vulnerability/RUSTSEC-2026-0387)     | crypto-bigint    | 0.7.6      | 0.7.12 |

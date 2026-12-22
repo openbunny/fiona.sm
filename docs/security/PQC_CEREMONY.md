@@ -555,13 +555,13 @@ run is never published; destroy it with the volume.
 
 ### Why rPGP never signs
 
-The ML-DSA signing code of the rPGP release `rsopv` is built on is affected by a
-timing side channel (RUSTSEC-2025-0144; `osv-scanner.toml` names the affected
-crate version, and
-[AGENTS.md §11](../../AGENTS.md#11-the-post-quantum-trust-policy) forbids
-signing with rPGP). Verification handles only public data and is unaffected.
-`rsopv` is therefore built with the SOP verification subset: it has no `sign`
-command and never holds a production key.
+`sqop`, Sequoia on OpenSSL, is the single post-quantum signer: the ceremony
+prints only `sqop sign` commands, so a production key reaches no other
+implementation. rPGP is the second verifier, with its own parser and RustCrypto
+arithmetic, and verification handles only public data
+([AGENTS.md §11](../../AGENTS.md#11-the-post-quantum-trust-policy) forbids
+signing with rPGP). `rsopv` is therefore built with the SOP verification subset:
+it has no `sign` command and never holds a production key.
 
 ### Lost or compromised keys
 

@@ -1,9 +1,4 @@
 [[IgnoredVulns]]
-id = "RUSTSEC-2025-0144"
-ignoreUntil = 2027-03-01T00:00:00Z
-reason = "Pinned-parent case: ml-dsa 0.0.4 timing side channel in Decompose during ML-DSA signing, reached through pgp 0.22.0. rPGP never signs with a production key: tools/pqc-openpgp builds rsopv with the SOP verification subset, which has no sign subcommand (tests/cli.rs asserts this); lib/pqc/checker.ts runs it only as `rsopv verify` on public data; the ceremony prints only `sqop sign` commands, which run on Sequoia over OpenSSL. rPGP signs only TEST-ONLY keys inside tools/pqc-openpgp/tests."
-
-[[IgnoredVulns]]
 id = "RUSTSEC-2026-0543"
 ignoreUntil = 2027-03-01T00:00:00Z
 reason = "Unmaintained-notice case: chrono is unmaintained (informational, no fix). Reached through the sop 0.8.2 command-line frontend of rsopv and sqop, which uses it to format and parse the timestamps of the SOP interface, and the checker reads signature times only from their verified output."

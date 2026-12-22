@@ -132,8 +132,9 @@ Remaining gaps:
   "verifies epoch 1 from the root after /fiona.asc changes").
 - Key generation (`pqc-openpgp`) and the signing path (`sqop`) both use Sequoia
   on OpenSSL; two verifiers do not catch a defect in key generation such as weak
-  randomness. rPGP must never sign: its ML-DSA signing code is affected by
-  RUSTSEC-2025-0144 (`osv-scanner.toml`). `rsopv` is built without a `sign`
+  randomness. rPGP must never sign: `sqop` is the single post-quantum signer, so
+  a production key reaches no other implementation, and rPGP is the second
+  verifier, which handles only public data. `rsopv` is built without a `sign`
   subcommand (`tools/pqc-openpgp/tests/cli.rs`), and `lib/pqc/ceremony.test.ts`
   asserts that no printed command uses rPGP.
 - `rsopv` and `sqop` are built from `tools/pqc-openpgp/Cargo.lock`, which

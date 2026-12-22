@@ -447,8 +447,7 @@ version, and the evidence:
 
 - Pinned-parent case: an advisory whose fixed version a pinned parent makes
   unreachable, with no compatible upgrade or patch, when evidence shows the
-  vulnerable code path does not run in this repository's use. RUSTSEC-2025-0144
-  is this case.
+  vulnerable code path does not run in this repository's use.
 - Contained-verifier case: an advisory in one of the two post-quantum verifiers
   that is unreachable as above except that the code runs, when evidence shows
   its only effect is that this verifier accepts input the other rejects, or
@@ -458,7 +457,7 @@ version, and the evidence:
   accepts.
 - Unmaintained-notice case: an informational `unmaintained` notice with no
   vulnerability and no replacement the pinned parents accept. RUSTSEC-2026-0543
-  is this case; it lapses with the other entries and is re-checked then.
+  is this case; it lapses on its `ignoreUntil` date and is re-checked then.
 
 `osv-scanner.toml` holds each entry's evidence, and
 [dependency decisions](docs/security/DEPENDENCY_DECISIONS.md#advisory-exceptions)
@@ -559,8 +558,10 @@ content-addressed (`/crypto/keys/<fingerprint>/<sha256>.asc`); never overwrite
 or delete one a published epoch names; artifact signature paths name the
 signer's fingerprint for the same reason. rPGP verifies only: `rsopv` is built
 with the SOP verification subset, and no command, script or document may sign
-with rPGP outside `tools/pqc-openpgp/tests`, because its ML-DSA signing code is
-affected by RUSTSEC-2025-0144 (`osv-scanner.toml`).
+with rPGP outside `tools/pqc-openpgp/tests`. `sqop` (Sequoia on OpenSSL) is the
+single post-quantum signer, so a production key reaches no other implementation;
+`rsopv`, the second verifier, has its own parser and RustCrypto arithmetic and
+never holds a production key.
 
 Only the owner generates post-quantum keys, signs, including `just resign-pqc`,
 and runs `bun run pqc ceremony finalize`, following
