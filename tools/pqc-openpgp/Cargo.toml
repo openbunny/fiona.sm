@@ -14,7 +14,7 @@ sequoia-openpgp = { version = "=2.6.0", default-features = false, features = [
   "crypto-openssl",
   "compression",
 ] }
-rpgpie-sop = { version = "=0.13.0", default-features = false, features = [
+rpgpie-sop = { version = "=0.14.0", default-features = false, features = [
   "pqc",
 ] }
 sequoia-sop = { version = "=0.38.0", default-features = false, features = [
