@@ -24,11 +24,6 @@ ignoreUntil = 2027-03-01T00:00:00Z
 reason = "Unmaintained-notice case: chrono is unmaintained (informational, no fix). Reached through the sop 0.8.2 command-line frontend of rsopv and sqop, which uses it to format and parse the timestamps of the SOP interface, and the checker reads signature times only from their verified output."
 
 [[IgnoredVulns]]
-id = "GHSA-5x2r-hc65-25f9"
-ignoreUntil = 2027-03-01T00:00:00Z
-reason = "Contained-verifier case: ml-dsa 0.0.4 accepts an ML-DSA signature with a repeated hint index (CVE-2026-24850), a second encoding of a signature the key already made, not a forgery. Reached through pgp 0.22.0, the newest release, which requires ml-dsa 0.0.4. lib/pqc/checker.ts counts a signature only when rsopv and sqop both accept it, and tools/pqc-openpgp/tests/interop.rs a_repeated_mldsa_hint_index_is_rejected_by_the_pair shows Sequoia on OpenSSL rejecting the re-encoded signature that rPGP accepts."
-
-[[IgnoredVulns]]
 id = "GHSA-h37v-hp6w-2pp8"
 ignoreUntil = 2027-03-01T00:00:00Z
 reason = "Contained-verifier case: pgp 0.22.0 requires ml-dsa ^0.0.4, excluding the fixed 0.1.0-rc.5. The advisory describes incorrect coefficient reconstruction when r0 = 0, whose only effect is that rPGP rejects a signature ML-DSA defines as valid. lib/pqc/checker.ts counts a signature only when rsopv and sqop both accept it, so a rejection by either one ends in a refusal; lib/pqc/checker.test.ts 'reports one rejection as disagreement and two as invalid: reject-rsopv / good-sqop is disagreement' shows that mechanism. A whole-signature vector for the r0 = 0 coefficient has no source in this repository, so the test establishes the containment rather than the specific input."

@@ -4,6 +4,7 @@
     reason = "an integration test reports a failed precondition by panicking"
 )]
 
+use std::collections::BTreeSet;
 use std::io::Cursor;
 
 use pqc_openpgp::{Profile, generate_tsk, inspect_report};
@@ -281,43 +282,85 @@ fn duplicate_last_hint(mldsa: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
+fn mldsa_component(signature: &[u8]) -> Vec<u8> {
+    components(signature)
+        .into_iter()
+        .find(|(name, _)| *name == "ML-DSA")
+        .expect("ML-DSA component")
+        .1
+}
+
+fn lenient_hint_set(mldsa: &[u8]) -> Option<BTreeSet<(usize, u8)>> {
+    let (indices, cuts) =
+        mldsa[mldsa.len() - (MLDSA87_HINT_OMEGA + MLDSA87_K)..].split_at(MLDSA87_HINT_OMEGA);
+    let mut set = BTreeSet::new();
+    let mut start = 0;
+    for (poly, &end) in cuts.iter().enumerate() {
+        let end = usize::from(end);
+        if end < start || end > MLDSA87_HINT_OMEGA {
+            return None;
+        }
+        let slice = &indices[start..end];
+        if !slice.windows(2).all(|w| w[0] <= w[1]) {
+            return None;
+        }
+        set.extend(slice.iter().map(|&index| (poly, index)));
+        start = end;
+    }
+    indices[start..].iter().all(|&b| b == 0).then_some(set)
+}
+
+fn with_repeated_hint(signature: &[u8]) -> Option<Vec<u8>> {
+    let mldsa = mldsa_component(signature);
+    let malleated = duplicate_last_hint(&mldsa)?;
+    let start = signature
+        .windows(mldsa.len())
+        .position(|window| window == mldsa.as_slice())
+        .expect("component bytes");
+    let mut corrupted = signature.to_vec();
+    corrupted[start..start + mldsa.len()].copy_from_slice(&malleated);
+    Some(corrupted)
+}
+
 #[test]
-fn a_repeated_mldsa_hint_index_is_rejected_by_the_pair() {
+fn a_repeated_mldsa_hint_index_is_rejected_by_both() {
     let message = b"TEST-ONLY malleability\n";
     let signer = fixture(Profile::MlDsa87Ed448, None);
-    for attempt in 0..32 {
-        let signature = sign(Implementation::Sequoia, &signer.key, None, message).expect("sign");
-        let mldsa = components(&signature)
-            .into_iter()
-            .find(|(name, _)| *name == "ML-DSA")
-            .expect("ML-DSA component")
-            .1;
-        let Some(malleated) = duplicate_last_hint(&mldsa) else {
-            continue;
-        };
-        let start = signature
-            .windows(mldsa.len())
-            .position(|window| window == mldsa.as_slice())
-            .expect("component bytes");
-        let mut corrupted = signature.clone();
-        corrupted[start..start + mldsa.len()].copy_from_slice(&malleated);
-        assert!(
-            rejected(&verify(
-                Implementation::Sequoia,
-                &signer.cert,
-                &corrupted,
-                message
-            )),
-            "Sequoia accepted a repeated hint index (attempt {attempt})"
+    for by in IMPLEMENTATIONS {
+        let (signature, corrupted) = (0..32)
+            .find_map(|_| {
+                let signature = sign(by, &signer.key, None, message).expect("sign");
+                with_repeated_hint(&signature).map(|corrupted| (signature, corrupted))
+            })
+            .unwrap_or_else(|| {
+                panic!("{by:?}: no signature with a spare hint slot in 32 attempts")
+            });
+        let (original, malleated) = (mldsa_component(&signature), mldsa_component(&corrupted));
+        let field = original.len() - (MLDSA87_HINT_OMEGA + MLDSA87_K);
+        assert_eq!(
+            original[..field],
+            malleated[..field],
+            "{by:?}: c-tilde or z changed"
         );
-        assert!(
-            accepted(
-                &verify(Implementation::Rpgp, &signer.cert, &corrupted, message),
-                &signer.fingerprint
-            ),
-            "rPGP now rejects a repeated hint index: GHSA-5x2r-hc65-25f9 is fixed, so remove its osv-scanner.toml entry"
+        assert_ne!(original, malleated, "{by:?}: the hint field is unchanged");
+        assert_eq!(
+            lenient_hint_set(&original).expect("well-formed hint"),
+            lenient_hint_set(&malleated).expect("non-decreasing hint"),
+            "{by:?}: the malleated hint names other positions"
         );
-        return;
+        for with in IMPLEMENTATIONS {
+            let case = format!("signed by {by:?}, verified by {with:?}");
+            assert!(
+                accepted(
+                    &verify(with, &signer.cert, &signature, message),
+                    &signer.fingerprint
+                ),
+                "{case}: the unmodified signature was rejected"
+            );
+            assert!(
+                rejected(&verify(with, &signer.cert, &corrupted, message)),
+                "{case}: a repeated hint index was accepted (GHSA-5x2r-hc65-25f9)"
+            );
+        }
     }
-    panic!("no signature with a spare hint slot in 32 attempts");
 }

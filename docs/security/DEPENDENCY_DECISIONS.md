@@ -16,7 +16,7 @@ decisions apply.
 | Selected         | `rsopv` (rpgpie-sop over rPGP, SOP verification subset) and `sqop` (sequoia-sop over Sequoia on OpenSSL), both built by `tools/pqc-openpgp` from its `Cargo.lock`; `pqc-openpgp` on sequoia-openpgp (OpenSSL) for key generation and inspection. `Cargo.lock` holds the versions and `verifierFloors` in `lib/pqc/verifier-floors.ts` the lowest the gate accepts                                                                    |
 | License          | rpgpie-sop and rPGP: MIT OR Apache-2.0; sequoia-sop: GPL-2.0-or-later; sequoia-openpgp: LGPL-2.0-or-later; OpenSSL: Apache-2.0. Build and verification tooling only; nothing ships in the site. The `UNLICENSED` package statically links LGPL sequoia-openpgp, and its `sqop` binary links GPL sequoia-sop: fine for undistributed internal tools, but distributing a binary carries LGPL or GPL obligations (owner's legal review) |
 | Security         | No published audit of either implementation's RFC 9980 code found. Side channels not assessed. Interop and negative tests: `tools/pqc-openpgp/tests/interop.rs`                                                                                                                                                                                                                                                                      |
-| Interoperability | Both implementations sign and verify each other's signatures for algorithms 31 and 34; both decrypt the Argon2-protected keys `pqc-openpgp` writes                                                                                                                                                                                                                                                                                   |
+| Interoperability | Both implementations sign and verify each other's signatures for algorithms 31 and 34; each rejects an ML-DSA signature whose hint repeats an index (GHSA-5x2r-hc65-25f9); both decrypt the Argon2-protected keys `pqc-openpgp` writes                                                                                                                                                                                               |
 | Independence     | Different parsers and different ML-DSA and SLH-DSA arithmetic: RustCrypto in rPGP, OpenSSL in this Sequoia build. Using Sequoia's RustCrypto backend instead would share primitives with rPGP and was rejected for that reason                                                                                                                                                                                                       |
 | Nix              | `pqcOpenpgpFor` builds all three binaries from `tools/pqc-openpgp/Cargo.lock`, so the verifiers are the versions the interop suite tests. nixpkgs' `rsop` carried rPGP 0.21.0 when this was decided, and its `sqop` is built on Nettle, which has no ML-DSA and rejects valid signatures; neither is used                                                                                                                            |
 | Remaining risk   | Both projects are young in their PQC code; a shared upstream mistake in the RFC reading would pass both. The RFC 9980 test vectors are not yet run as a separate check                                                                                                                                                                                                                                                               |
@@ -69,6 +69,22 @@ verification defects whose effect the two-verifier rule turns into a refusal.
 verifies, and `rsopv` cannot sign. `cargo audit` is not used because it clones
 the database from GitHub.
 
+On 22 December 2026 the owner adopted rpgpie-sop 0.14.0 (decision D-80) for the
+fix to GHSA-5x2r-hc65-25f9. It requires rpgpie 0.14 and pgp 0.23, and pgp 0.23.0
+requires ml-dsa `^0.1`; the lockfile resolves ml-dsa 0.1.3, whose
+`Hint::bit_unpack` returns no hint unless the indices within each polynomial
+strictly increase, as FIPS 204's HintBitUnpack requires. pgp 0.23.0 raises the
+minimum Rust version to 1.89, which `tools/pqc-openpgp/Cargo.toml` follows. rPGP
+and Sequoia on OpenSSL each reject a repeated hint index, and
+`a_repeated_mldsa_hint_index_is_rejected_by_both` in
+`tools/pqc-openpgp/tests/interop.rs` checks that: it re-encodes a signature from
+each implementation with its last hint index repeated, checks that the encoding
+changes only the hint field and decodes to the same hint positions under a
+non-decreasing rule, and requires both verifiers to accept the original and
+reject the re-encoding.
+[rpgpie-sop 0.14.0 dependencies](https://crates.io/api/v1/crates/rpgpie-sop/0.14.0/dependencies),
+[pgp 0.23.0 dependencies](https://crates.io/api/v1/crates/pgp/0.23.0/dependencies).
+
 ## Advisory exceptions
 
 On 9 December 2026 the crates.io release API reported the locked production
@@ -89,7 +105,6 @@ requires `^0.4.10`. The exceptions hold only to the review deadline in
 | [RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620.html) | curve25519-dalek 4.1.3 | 5.1.0         | This version requires nightly for its affected AVX-512 backend. Both flake targets use stable Rust.                                 |
 | [RUSTSEC-2023-0071](https://rustsec.org/advisories/RUSTSEC-2023-0071.html) | rsa 0.9.10             | 0.10.0        | Private RSA operations are absent from the verification CLI.                                                                        |
 | [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543.html) | chrono 0.4.45          | none          | Maintenance notice. Removing it requires a sop release without chrono.                                                              |
-| [GHSA-5x2r-hc65-25f9](https://github.com/advisories/GHSA-5x2r-hc65-25f9)   | ml-dsa 0.0.4           | 0.1.0-rc.4    | Both stacks must accept. The locked interop suite checks the pairing on a repeated hint index.                                      |
 | [GHSA-h37v-hp6w-2pp8](https://github.com/advisories/GHSA-h37v-hp6w-2pp8)   | ml-dsa 0.0.4           | 0.1.0-rc.5    | Incorrect coefficient reconstruction at zero makes rPGP reject a valid signature; a rejection by either verifier ends in a refusal. |
 
 The two-verifier requirement contains unilateral acceptance. A common defect in

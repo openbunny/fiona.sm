@@ -455,7 +455,7 @@ version, and the evidence:
   rejects valid input. §11 counts a signature only when both verifiers accept
   it, so either effect ends in a refusal, never an acceptance. The `reason`
   names the test that shows the other verifier rejecting what this one wrongly
-  accepts. GHSA-5x2r-hc65-25f9 and GHSA-h37v-hp6w-2pp8 are this case.
+  accepts. GHSA-h37v-hp6w-2pp8 is this case.
 - Unmaintained-notice case: an informational `unmaintained` notice with no
   vulnerability and no replacement the pinned parents accept. RUSTSEC-2026-0543
   is this case; it lapses with the other entries and is re-checked then.
@@ -545,6 +545,13 @@ names, a version-2 policy's legacy mail certificate included. The signers,
 `canary renew`, `manifest sign` and the ceremony, apply the same rule: each
 refuses a classical signature with any other digest and a classical certificate
 whose bindings use one.
+
+Each verifier rejects an ML-DSA signature whose hint repeats an index
+(GHSA-5x2r-hc65-25f9) on its own: rPGP through ml-dsa 0.1, which rpgpie-sop
+0.14.0 reaches through pgp 0.23.0, and Sequoia through OpenSSL.
+`a_repeated_mldsa_hint_index_is_rejected_by_both` in
+`tools/pqc-openpgp/tests/interop.rs` checks both verifiers against such an
+encoding of each implementation's signature and fails if either accepts it.
 
 Policy files must stay in RFC 8785 canonical form; `lib/pqc/anchor/` is excluded
 from prettier for that reason. Certificate paths a policy names are
