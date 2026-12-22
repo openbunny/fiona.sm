@@ -81,37 +81,48 @@ and Sequoia on OpenSSL each reject a repeated hint index, and
 each implementation with its last hint index repeated, checks that the encoding
 changes only the hint field and decodes to the same hint positions under a
 non-decreasing rule, and requires both verifiers to accept the original and
-reject the re-encoding.
+reject the re-encoding. `verifierFloors.rpgp` is 0.23.0, the first pgp release
+that requires ml-dsa `^0.1`, so the checker refuses an `rsopv` on an rPGP that
+accepts the re-encoding (AGENTS.md §14).
 [rpgpie-sop 0.14.0 dependencies](https://crates.io/api/v1/crates/rpgpie-sop/0.14.0/dependencies),
 [pgp 0.23.0 dependencies](https://crates.io/api/v1/crates/pgp/0.23.0/dependencies).
 
 ## Advisory exceptions
 
-On 9 December 2026 the crates.io release API reported the locked production
-parents as their latest stable releases: pgp 0.22.0, rpgpie 0.13.0, rpgpie-sop
-0.13.0, sop 0.8.2, sequoia-sop 0.38.0 and sequoia-openpgp 2.6.0. None of those
-or the five affected locked crate versions was yanked. pgp 0.22.0 requires
-ml-dsa `^0.0.4`, curve25519-dalek `^4.1.3` and rsa `^0.9.10`, and rpgpie 0.13.0
-requires rsa `^0.9.7`. crypto-bigint 0.5.5 reaches the verification stack
-through elliptic-curve and cx448. chrono arrives only through sop 0.8.2, which
-requires `^0.4.10`. The exceptions hold only to the review deadline in
-`osv-scanner.toml`.
-[pgp release dependencies](https://crates.io/api/v1/crates/pgp/0.22.0/dependencies).
+`osv-scanner.toml` holds two entries. chrono arrives only through sop 0.8.2,
+which requires `^0.4.10`, and no sop release drops it. The exceptions hold only
+to the review deadline in `osv-scanner.toml`.
 
-| Advisory                                                                   | Locked                 | First patched | Disposition                                                                                                                         |
-| -------------------------------------------------------------------------- | ---------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| [RUSTSEC-2025-0144](https://rustsec.org/advisories/RUSTSEC-2025-0144.html) | ml-dsa 0.0.4           | 0.1.0-rc.3    | Timing of signing. Production uses Sequoia/OpenSSL for this operation.                                                              |
-| [RUSTSEC-2026-0387](https://rustsec.org/advisories/RUSTSEC-2026-0387.html) | crypto-bigint 0.5.5    | 0.7.6         | The rPGP verification process works on public inputs.                                                                               |
-| [RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620.html) | curve25519-dalek 4.1.3 | 5.1.0         | This version requires nightly for its affected AVX-512 backend. Both flake targets use stable Rust.                                 |
-| [RUSTSEC-2023-0071](https://rustsec.org/advisories/RUSTSEC-2023-0071.html) | rsa 0.9.10             | 0.10.0        | Private RSA operations are absent from the verification CLI.                                                                        |
-| [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543.html) | chrono 0.4.45          | none          | Maintenance notice. Removing it requires a sop release without chrono.                                                              |
-| [GHSA-h37v-hp6w-2pp8](https://github.com/advisories/GHSA-h37v-hp6w-2pp8)   | ml-dsa 0.0.4           | 0.1.0-rc.5    | Incorrect coefficient reconstruction at zero makes rPGP reject a valid signature; a rejection by either verifier ends in a refusal. |
+| Advisory                                                                   | Locked        | First patched | Disposition                                                            |
+| -------------------------------------------------------------------------- | ------------- | ------------- | ---------------------------------------------------------------------- |
+| [RUSTSEC-2025-0144](https://rustsec.org/advisories/RUSTSEC-2025-0144.html) | ml-dsa 0.0.4  | 0.1.0-rc.3    | Timing of signing. Production uses Sequoia/OpenSSL for this operation. |
+| [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543.html) | chrono 0.4.45 | none          | Maintenance notice. Removing it requires a sop release without chrono. |
+
+The RUSTSEC-2025-0144 entry is unused: the lockfile resolves ml-dsa 0.1.3, at or
+above the fixed 0.1.0-rc.3, and `just scan-osv` reports the ignore as unused. It
+stays, with the row above, pending the owner's decision on the reason AGENTS.md
+§11, `PQC_CEREMONY.md` and `pqc-threat-model.md` give for rPGP never signing,
+which cites it.
 
 The two-verifier requirement contains unilateral acceptance. A common defect in
-both stacks remains possible. An affected version still ships in the
-verification process. The upstream advisories and release manifests establish
-the version ranges; they do not establish exhaustive coverage of the primitives'
-test vectors.
+both stacks remains possible. The upstream advisories and release manifests
+establish the version ranges; they do not establish exhaustive coverage of the
+primitives' test vectors.
+
+### Removed exceptions
+
+The rpgpie-sop 0.14.0 update (D-80) left five entries matching no locked crate.
+On 22 December 2026 the OSV API's affected ranges confirmed each locked version
+at or above the fixed version, with one locked version of each crate, and the
+entries were removed.
+
+| Advisory                                                                 | Crate            | Fixed      | Locked |
+| ------------------------------------------------------------------------ | ---------------- | ---------- | ------ |
+| [GHSA-5x2r-hc65-25f9](https://osv.dev/vulnerability/GHSA-5x2r-hc65-25f9) | ml-dsa           | 0.1.0-rc.4 | 0.1.3  |
+| [GHSA-h37v-hp6w-2pp8](https://osv.dev/vulnerability/GHSA-h37v-hp6w-2pp8) | ml-dsa           | 0.1.0-rc.5 | 0.1.3  |
+| [RUSTSEC-2026-0387](https://osv.dev/vulnerability/RUSTSEC-2026-0387)     | crypto-bigint    | 0.7.6      | 0.7.12 |
+| [RUSTSEC-2026-0620](https://osv.dev/vulnerability/RUSTSEC-2026-0620)     | curve25519-dalek | 5.1.0      | 5.1.0  |
+| [RUSTSEC-2023-0071](https://osv.dev/vulnerability/RUSTSEC-2023-0071)     | rsa              | 0.10.0     | 0.10.0 |
 
 ## Policy layer (TypeScript)
 

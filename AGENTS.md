@@ -447,15 +447,15 @@ version, and the evidence:
 
 - Pinned-parent case: an advisory whose fixed version a pinned parent makes
   unreachable, with no compatible upgrade or patch, when evidence shows the
-  vulnerable code path does not run in this repository's use. RUSTSEC-2025-0144,
-  RUSTSEC-2026-0387, RUSTSEC-2023-0071 and RUSTSEC-2026-0620 are this case.
+  vulnerable code path does not run in this repository's use. RUSTSEC-2025-0144
+  is this case.
 - Contained-verifier case: an advisory in one of the two post-quantum verifiers
   that is unreachable as above except that the code runs, when evidence shows
   its only effect is that this verifier accepts input the other rejects, or
   rejects valid input. §11 counts a signature only when both verifiers accept
   it, so either effect ends in a refusal, never an acceptance. The `reason`
   names the test that shows the other verifier rejecting what this one wrongly
-  accepts. GHSA-h37v-hp6w-2pp8 is this case.
+  accepts.
 - Unmaintained-notice case: an informational `unmaintained` notice with no
   vulnerability and no replacement the pinned parents accept. RUSTSEC-2026-0543
   is this case; it lapses with the other entries and is re-checked then.

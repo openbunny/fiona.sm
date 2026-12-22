@@ -46,7 +46,7 @@ async function tool(name: string, script: string) {
   return path
 }
 
-const rsopvVersion = String.raw`printf "rpgpie 0.13.0\nrpgp 0.22.0\n- bzip2: no\n- pqc: yes\n"`
+const rsopvVersion = String.raw`printf "rpgpie 0.14.0\nrpgp 0.23.0\n- bzip2: no\n- pqc: yes\n"`
 const sqopVersion = String.raw`printf "sequoia-sop 0.38.0\nOpenSSL 3.5.9\nSequoia 2.6.0\n"`
 
 function sop(version: string, verify: string) {
@@ -118,11 +118,11 @@ beforeAll(async () => {
   )
   await tool(
     "old-rsopv",
-    sop(String.raw`printf "rpgp 0.21.1\n- pqc: yes\n"`, binary)
+    sop(String.raw`printf "rpgp 0.22.1\n- pqc: yes\n"`, binary)
   )
   await tool(
     "classic-rsopv",
-    sop(String.raw`printf "rpgp 0.22.0\n- pqc: no\n"`, binary)
+    sop(String.raw`printf "rpgp 0.23.0\n- pqc: no\n"`, binary)
   )
   await tool(
     "double-rsopv",
@@ -233,7 +233,7 @@ describe("unmetBackend", () => {
       undefined
     )
     expect(rsopv && unmetBackend(rsopv, "rpgp 0.9.9\n- pqc: yes")).toMatch(
-      /0\.22\.0/u
+      /0\.23\.0/u
     )
     expect(rsopv && unmetBackend(rsopv, "rpgp 1.0.0\n- pqc: yes")).toBe(
       undefined
@@ -315,7 +315,7 @@ describe("sopChecker", () => {
     ["absent", "good-sqop", /not installed/u],
     ["good-rsopv", "nettle-sqop", /OpenSSL 3\.5/u],
     ["good-rsopv", "old-sqop", /Sequoia 2\.6\.0/u],
-    ["old-rsopv", "good-sqop", /rPGP 0\.22\.0 or later/u],
+    ["old-rsopv", "good-sqop", /rPGP 0\.23\.0 or later/u],
     ["classic-rsopv", "good-sqop", /pqc feature/u],
     ["node_modules/.bin/good-rsopv", "good-sqop", /inside node_modules/u],
   ] as const)(
