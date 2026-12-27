@@ -125,7 +125,7 @@
         "spaceAbovePt": 8.95,
         "bullets": [
           "Python gate engine and agent commands, one Nix flake per locked revision: each project's shell, formatters, linters and gates, with ruff, basedpyright in strict mode and pytest for Python",
-          "Lane briefs quote outside text as evidence and name paths, limit and commit. A reviewed table selects agent, model and effort from difficulty, check and stakes. The registry keeps each lane's lease and process groups for a later session. Landing rebases, checks, pushes and records a receipt of that tree; a merge train lands the labelled pull requests. Standards and skills for Claude Code, Codex and Grok; a hook refuses prohibited commands; SSH uses only the alias's file key",
+          "Lane briefs quote outside text as evidence and name paths, limit and commit. A reviewed table selects agent, model and effort from difficulty, check and stakes. The registry keeps each lane's lease and process groups for a later session. Landing rebases, checks, pushes and records a receipt of that tree; a merge train lands the labeled pull requests. Standards and skills for Claude Code, Codex and Grok; a hook refuses prohibited commands; SSH uses only the alias's file key",
           "Declarative GrapheneOS hardening: Go controller over ADB and fastboot, Kotlin Device Owner app, Ed25519-signed policy envelopes and a threat model; Nix-declared macOS workstation with a gated software-admission policy"
         ]
       }
