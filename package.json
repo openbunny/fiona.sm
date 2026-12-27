@@ -54,8 +54,8 @@
     "pqc": "bun run cli/pqc.ts"
   },
   "dependencies": {
-    "@fontsource/cormorant-garamond": "5.3.1",
-    "@fontsource/marcellus": "5.3.1",
+    "@fontsource/cormorant-garamond": "6.0.0",
+    "@fontsource/marcellus": "6.0.0",
     "@mathjax/mathjax-newcm-font": "4.1.3",
     "@mathjax/src": "4.1.3",
     "canonicalize": "5.1.0",
