@@ -114,6 +114,6 @@
     "wrangler": "4.173.1"
   },
   "overrides": {
-    "katex": "0.19.1"
+    "katex": "0.19.2"
   }
 }
