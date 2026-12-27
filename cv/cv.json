@@ -17,6 +17,7 @@
     "Rust",
     "OCaml",
     "TypeScript",
+    "Python",
     "AWS",
     "Kubernetes",
     "Docker",
@@ -52,7 +53,7 @@
             "bullets": [
               "Technical due diligence on acquisitions with the CTO, CPO and CEO, then integration or replacement of acquired platforms, productivity improvements and cost reduction",
               "Architecture and production operation of Go and Rust ConnectRPC microservices on AWS and Kubernetes with PostgreSQL, MySQL, MongoDB, Redis and RabbitMQ; Terraform and OpenTofu IaC across AWS, Azure and GitHub; GitHub Actions CI/CD, CloudWatch and ELK; year-round on-call",
-              "Security assessments of operations, codebases and partner API integrations across the group, technology research and development, and mentored 15 developers"
+              "Security assessments and hardening of operations, codebases and partner API integrations across the group, technology research and development, and mentored 15 developers"
             ]
           },
           {
@@ -68,7 +69,7 @@
             "title": "Software Engineer",
             "dates": { "start": "2023-04", "end": "2024-03" },
             "bullets": [
-              "Expanded and maintained the system landscape keeping millions of records in sync with more than 50 marketplaces, shop systems, carriers, partner ERP, PIM and merchandise systems and channel middleware: PHP, Go and Rust over REST, SOAP and file transfer with RabbitMQ queues",
+              "Expanded and maintained the system landscape that moved hundreds of millions of entries across more than 50 marketplaces, shop systems, carriers, partner ERP, PIM and merchandise systems and channel middleware, and tuned the databases and queries those transfers ran on: PHP, Go and Rust over REST, SOAP and file transfer with RabbitMQ queues",
               "Migrated engineering workflows from Azure DevOps to GitHub, Jira and Confluence"
             ]
           }
@@ -83,6 +84,7 @@
             "title": "Software Developer",
             "bullets": [
               "Shopware, Oxid and Symfony e-commerce with TypeScript Vue, React and Next.js frontends, Docker and CI/CD",
+              "Statistical analysis of product sales in Python",
               "Taught trainees PHP, TypeScript, Vue, Symfony and Shopware development, architecture and DevOps"
             ]
           }
@@ -114,7 +116,7 @@
         "bullets": [
           "Perpetual futures funding-rate arbitrage between decentralized exchanges, traded live by an OCaml execution engine: exact arithmetic, write-ahead order journal, crash recovery, liquidation guards",
           "Rust market-data platform over about 100 crypto, macro and regulatory sources, including Hyperliquid, dYdX v4, Binance, Bybit and OKX, with a funding-rate arbitrage scanner",
-          "Leakage-safe strategy evaluation: day-partitioned Parquet queried with DuckDB, purged time-series folds with embargo"
+          "Leakage-safe evaluation in Rust: purged walk-forward folds with an embargo and exact Parquet export, TimescaleDB for the live archive and DuckDB for raw files. The research engine and the parity oracle are Python (NumPy and pandas); Python fetchers backfill the public archives"
         ]
       },
       {
@@ -122,8 +124,8 @@
         "dates": { "label": "2025 – Present" },
         "spaceAbovePt": 8.95,
         "bullets": [
-          "MicroVM sandbox for autonomous AI coding agents without host access: prover-checked egress policy, gateway-held credentials, results returned as an exact commit and re-verified offline against a check the agent cannot change",
-          "Agent harness: Nix-declared standards and skills for Claude Code and Codex, deterministic task routing, a crash-safe coordination ledger; headless Mac Studio agent server with key-only LAN SSH and audited root sessions",
+          "Python gate engine and agent commands, one Nix flake per locked revision: each project's shell, formatters, linters and gates, with ruff, basedpyright in strict mode and pytest for Python",
+          "Lane briefs quote outside text as evidence and name paths, limit and commit. A reviewed table selects agent, model and effort from difficulty, check and stakes. The registry keeps each lane's lease and process groups for a later session. Landing rebases, checks, pushes and records a receipt of that tree; a merge train lands the labelled pull requests. Standards and skills for Claude Code, Codex and Grok; a hook refuses prohibited commands; SSH uses only the alias's file key",
           "Declarative GrapheneOS hardening: Go controller over ADB and fastboot, Kotlin Device Owner app, Ed25519-signed policy envelopes and a threat model; Nix-declared macOS workstation with a gated software-admission policy"
         ]
       }
@@ -139,7 +141,8 @@
         "dates": { "start": "2019-08", "end": "2024-01" },
         "bullets": [
           "Top grade (1.0, German scale) in Cloud Programming, Mobile Applications, Internet Applications and Software Engineering",
-          "Coursework in Kubernetes, Helm and AWS EKS"
+          "Coursework in Kubernetes, Helm and AWS EKS",
+          "Python for physics experiments"
         ]
       },
       {
