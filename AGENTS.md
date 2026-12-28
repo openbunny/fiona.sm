@@ -3,7 +3,8 @@
 Rules for anyone or anything changing this repository. Read this before touching
 visitor-facing text, `app/globals.css`, or the canary pipeline.
 
-Publishing a blog post: follow `docs/adding-a-post.md`.
+Publishing a blog post: follow `docs/adding-a-post.md`. Drafting its LinkedIn
+post: follow `docs/linkedin-posts.md`.
 
 ## Agent boundaries
 
