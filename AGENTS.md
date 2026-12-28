@@ -557,8 +557,8 @@ refuses a classical signature with any other digest and a classical certificate
 whose bindings use one.
 
 Each verifier rejects an ML-DSA signature whose hint repeats an index
-(GHSA-5x2r-hc65-25f9) on its own: rPGP through ml-dsa 0.1, which rpgpie-sop
-0.14.0 reaches through pgp 0.23.0, and Sequoia through OpenSSL.
+(GHSA-5x2r-hc65-25f9) on its own: rPGP through ml-dsa 0.1, which rpgpie-sop 0.14
+reaches through pgp 0.23, and Sequoia through OpenSSL.
 `a_repeated_mldsa_hint_index_is_rejected_by_both` in
 `tools/pqc-openpgp/tests/interop.rs` checks both verifiers against such an
 encoding of each implementation's signature and fails if either accepts it.

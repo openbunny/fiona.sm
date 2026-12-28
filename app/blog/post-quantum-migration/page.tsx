@@ -361,10 +361,12 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           too, so breaking one family does not forge a signature. The Rust
           ml-dsa crate behind one of my two verifiers accepts a re-encoded
           signature {cite("mldsa-malleability")} and can reject a valid one{" "}
-          {cite("mldsa-usehint")}, and as of December 2026 no release of the
-          OpenPGP library above it carries the fix. Here every post-quantum
-          signature must verify in two independent implementations, so either
-          defect ends in a refusal, never in an acceptance.
+          {cite("mldsa-usehint")}. On 22 December 2026 I adopted rpgpie-sop
+          0.14.0 for the first defect&apos;s fix; the lockfile now holds
+          rpgpie-sop 0.14.1 and pgp 0.23.1, which require ml-dsa 0.1. Here every
+          post-quantum signature must verify in two independent implementations,
+          so either defect ends in a refusal, never in an acceptance, and the
+          advisory exception that covered the older lockfile has been removed.
         </Paragraph>
         <ArticleSection heading={headings.changed}>
           <Paragraph>
@@ -419,28 +421,28 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
           <Paragraph>
             Neither OpenPGP.js 6.3.3 nor GnuPG 2.4.9 implements a post-quantum
             algorithm. Two independent implementations of RFC 9980 do. One is
-            rPGP 0.21.1, whose post-quantum code depends on the RustCrypto
-            ml-dsa and slh-dsa crates {cite("rpgp")}. The other is Sequoia,
-            which supports RFC 9980 from 2.4.0 on its OpenSSL or RustCrypto
-            backend {cite("sequoia")}; I build 2.5.1 against OpenSSL 3.5.9, so
-            the two share neither parser nor lattice arithmetic. The packaged
-            Sequoia command was built against Nettle, which has no ML-DSA, and
-            rejected valid signatures as unacceptable. Built from one lockfile
-            and driven through the same programming interface, each
-            implementation verifies the other&apos;s signatures for all five RFC
-            9980 signing algorithms, and both reject a changed message, a
-            signature truncated by 16 bytes, a signature checked against another
-            key, and a single flipped bit inside either half of a composite. The
-            site&apos;s checker counts a post-quantum signature only when both
-            tools accept exactly one binary signature, from the same key, made
-            at the same time:
+            rPGP, reached through pgp 0.23.1 in the lockfile I build from, whose
+            post-quantum code depends on the RustCrypto ml-dsa and slh-dsa
+            crates {cite("rpgp")}. The other is Sequoia, which supports RFC 9980
+            from 2.4.0 on its OpenSSL or RustCrypto backend {cite("sequoia")}; I
+            build 2.6.0 against OpenSSL 3.5.9, so the two share neither parser
+            nor lattice arithmetic. The packaged Sequoia command was built
+            against Nettle, which has no ML-DSA, and rejected valid signatures
+            as unacceptable. Built from one lockfile and driven through the same
+            programming interface, each implementation verifies the other&apos;s
+            signatures for all five RFC 9980 signing algorithms, and both reject
+            a changed message, a signature truncated by 16 bytes, a signature
+            checked against another key, and a single flipped bit inside either
+            half of a composite. The site&apos;s checker counts a post-quantum
+            signature only when both tools accept exactly one binary signature,
+            from the same key, made at the same time:
           </Paragraph>
           <MathFormula
             display
             tex="\begin{aligned} & \mathrm{Vrfy}_k(m, \sigma) \iff \mathrm{V}^{\text{rpgp}}_k(m, \sigma) \\ & \quad {} \land \mathrm{V}^{\text{sequoia}}_k(m, \sigma) \\ & \quad {} \land (\mathrm{fpr}, t)^{\text{rpgp}} = (\mathrm{fpr}, t)^{\text{sequoia}} \end{aligned}"
           />
           <Paragraph>
-            A missing tool, a version below rPGP 0.21.1 or Sequoia 2.5.1, or a
+            A missing tool, a version below rPGP 0.23.0 or Sequoia 2.6.0, or a
             Sequoia backend other than OpenSSL 3.5 or later fails closed. rPGP
             only ever verifies here: its ML-DSA signing code has a known timing
             side channel {cite("mldsa-advisory")}, so the rPGP tool I build has
@@ -667,13 +669,14 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
             </Paragraph>
           </Derivation>
           <Paragraph>
-            My interop suite takes a real ML-DSA-87+Ed448 signature, writes the
-            last hint index into a spare slot, raises the count, and requires
-            rPGP to accept the result and Sequoia to reject it, so the pair
-            refuses it; the test also fails once rPGP stops accepting, which
-            marks the advisory fixed. The second defect makes UseHint add one
-            where FIPS 204 subtracts one when the low bits{" "}
-            <MathFormula tex="r_0" /> of <MathFormula tex="w'_j" /> are zero and{" "}
+            My interop suite now takes a real ML-DSA-87+Ed448 signature from
+            each implementation, repeats its last hint index in a spare slot,
+            raises the count, checks that only the hint field changed and that
+            it still decodes to the same hint positions under the non-decreasing
+            rule, and requires both verifiers to accept the original and reject
+            the re-encoding. The second defect makes UseHint add one where FIPS
+            204 subtracts one when the low bits <MathFormula tex="r_0" /> of{" "}
+            <MathFormula tex="w'_j" /> are zero and{" "}
             <MathFormula tex="h_j = 1" after="." /> The advisory says this can
             reject real signatures {cite("mldsa-usehint")}.
           </Paragraph>
@@ -698,8 +701,8 @@ export default async function PostQuantumMigrationPage(): Promise<ReactElement> 
             204 {cite("fips204")}, not the advisory&apos;s. Either way the
             defect can only turn an acceptance into a rejection, and the checker
             reports a rejection by one tool as a disagreement, which fails the
-            build. rPGP 0.21.1, the newest release, still requires ml-dsa 0.0.4;
-            the fixes are in 0.1.0-rc.4 and 0.1.0-rc.5{" "}
+            build. The lockfile now holds rpgpie-sop 0.14.1, pgp 0.23.1 and
+            ml-dsa 0.1.3, past the fixes in 0.1.0-rc.4 and 0.1.0-rc.5{" "}
             {cite("mldsa-malleability", "mldsa-usehint")}.
           </Paragraph>
           <Paragraph>

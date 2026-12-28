@@ -84,7 +84,8 @@ changes only the hint field and decodes to the same hint positions under a
 non-decreasing rule, and requires both verifiers to accept the original and
 reject the re-encoding. `verifierFloors.rpgp` is 0.23.0, the first pgp release
 that requires ml-dsa `^0.1`, so the checker refuses an `rsopv` on an rPGP that
-accepts the re-encoding (AGENTS.md §14).
+accepts the re-encoding (AGENTS.md §14). The lockfile now holds rpgpie-sop
+0.14.1 and pgp 0.23.1; ml-dsa remains 0.1.3.
 [rpgpie-sop 0.14.0 dependencies](https://crates.io/api/v1/crates/rpgpie-sop/0.14.0/dependencies),
 [pgp 0.23.0 dependencies](https://crates.io/api/v1/crates/pgp/0.23.0/dependencies).
 

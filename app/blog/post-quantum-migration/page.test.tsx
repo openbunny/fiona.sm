@@ -171,8 +171,8 @@ describe("PostQuantumMigrationPage", () => {
     for (const phrase of [
       "state these categories as claims, not proofs",
       "A missing tool, a version below rPGP",
-      "My interop suite takes a real ML-DSA-87+Ed448 signature",
-      "rPGP 0.21.1, the newest release, still requires",
+      "My interop suite now takes a real ML-DSA-87+Ed448 signature",
+      "The lockfile now holds rpgpie-sop 0.14.1, pgp 0.23.1 and",
       "so an old signature replayed",
       "Some limits remain",
     ]) {
