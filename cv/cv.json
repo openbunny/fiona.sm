@@ -1,7 +1,7 @@
 {
   "name": "Fiona Pesch",
   "headline": "Principal Software Engineer",
-  "description": "Principal software engineer. Kubernetes services on AWS, acquisition due diligence and integration, an ERP rewrite, live trading systems, and agent infrastructure.",
+  "description": "Principal software engineer. AI coding agents and security: agent infrastructure, security assessments and hardening. Kubernetes services on AWS, acquisition due diligence and integration, an ERP rewrite and live trading systems.",
   "pgp": "4820FA938BA2573DE08E4FAD45B4B5460D72A034",
   "contact": {
     "email": "mail@fiona.sm",
@@ -15,28 +15,30 @@
   "tools": [
     "Go",
     "Rust",
+    "Python",
+    "Nix",
     "OCaml",
     "TypeScript",
-    "Python",
     "AWS",
     "Kubernetes",
     "Docker",
     "Terraform",
-    "Nix",
     "GitHub Actions",
     "gRPC",
     "PostgreSQL",
     "RabbitMQ"
   ],
   "topics": [
-    "Trading systems",
-    "risk management",
+    "Agentic development",
     "threat modeling",
-    "agentic development"
+    "security assessments",
+    "distributed systems",
+    "trading systems",
+    "risk management"
   ],
   "summary": {
     "title": "Summary",
-    "text": "8 years 6 months in production systems. Most recently, principal software engineer at a listed German software group: Kubernetes services on AWS, acquisition due diligence and integration, and an ERP rewrite led as product owner. Outside work I build crypto trading systems and agentic development infrastructure."
+    "text": "AI coding agents and security. Outside work I build and measure systems that run coding agents, and build crypto trading systems. 8 years 6 months in production systems, most recently as principal software engineer at a listed German software group: security assessments and hardening across the group, Kubernetes services on AWS, acquisition due diligence and integration, and an ERP rewrite led as product owner."
   },
   "experience": {
     "title": "Work experience",
@@ -111,22 +113,23 @@
     "title": "Projects",
     "entries": [
       {
+        "title": "Agent and security infrastructure",
+        "dates": { "label": "2025 – Present" },
+        "bullets": [
+          "Gates, cached verdicts, scheduling, model routing and forecasts for coding agents across two machines, published with measurements",
+          "Python gate engine and agent commands, one Nix flake per locked revision: each project's shell, formatters, linters and gates, with ruff, basedpyright in strict mode and pytest for Python",
+          "Lane briefs quote outside text as evidence and name paths, limit and commit. A reviewed table selects agent, model and effort from difficulty, check and stakes. The registry keeps each lane's lease and process groups for a later session. Landing rebases, checks, pushes and records a receipt of that tree; a merge train lands the labeled pull requests. Standards and skills for Claude Code, Codex and Grok; a hook refuses prohibited commands; SSH uses only the alias's file key",
+          "Declarative GrapheneOS hardening: Go controller over ADB and fastboot, Kotlin Device Owner app, Ed25519-signed policy envelopes and a threat model; Nix-declared macOS workstation with a gated software-admission policy"
+        ]
+      },
+      {
         "title": "Quantitative trading systems · Family & friends, Limassol, Cyprus",
         "dates": { "start": "2022-03", "end": null },
+        "spaceAbovePt": 8.95,
         "bullets": [
           "Perpetual futures funding-rate arbitrage between decentralized exchanges, traded live by an OCaml execution engine: exact arithmetic, write-ahead order journal, crash recovery, liquidation guards",
           "Rust market-data platform over about 100 crypto, macro and regulatory sources, including Hyperliquid, dYdX v4, Binance, Bybit and OKX, with a funding-rate arbitrage scanner",
           "Leakage-safe evaluation in Rust: purged walk-forward folds with an embargo and exact Parquet export, TimescaleDB for the live archive and DuckDB for raw files. The research engine and the parity oracle are Python (NumPy and pandas); Python fetchers backfill the public archives"
-        ]
-      },
-      {
-        "title": "Agent and security infrastructure",
-        "dates": { "label": "2025 – Present" },
-        "spaceAbovePt": 8.95,
-        "bullets": [
-          "Python gate engine and agent commands, one Nix flake per locked revision: each project's shell, formatters, linters and gates, with ruff, basedpyright in strict mode and pytest for Python",
-          "Lane briefs quote outside text as evidence and name paths, limit and commit. A reviewed table selects agent, model and effort from difficulty, check and stakes. The registry keeps each lane's lease and process groups for a later session. Landing rebases, checks, pushes and records a receipt of that tree; a merge train lands the labeled pull requests. Standards and skills for Claude Code, Codex and Grok; a hook refuses prohibited commands; SSH uses only the alias's file key",
-          "Declarative GrapheneOS hardening: Go controller over ADB and fastboot, Kotlin Device Owner app, Ed25519-signed policy envelopes and a threat model; Nix-declared macOS workstation with a gated software-admission policy"
         ]
       }
     ]

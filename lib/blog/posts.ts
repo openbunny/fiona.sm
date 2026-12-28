@@ -214,7 +214,7 @@ export function relationTarget(
 }
 
 export const blogDescription =
-  "Fiona's notes on platform engineering, OpenPGP, post-quantum signatures and macOS tooling, latest first."
+  "Fiona's notes on coding agents, security, OpenPGP, post-quantum signatures, platform engineering and macOS tooling, latest first."
 
 export const BLOG_POSTS_PER_PAGE = 15
 

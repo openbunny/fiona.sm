@@ -34,7 +34,7 @@ export function buildLlmsTxt(input: LlmsTxtInput): string {
   const lines = [
     `# ${input.name}`,
     "",
-    `> Personal site for ${input.name}, with a blog and a PGP key canary at ${url("/canary")}.`,
+    `> Personal site for ${input.name}, who works on AI coding agents and security, with a blog and a PGP key canary at ${url("/canary")}.`,
     "",
     `${input.name} publishes a key canary. Read the signed statement at ${input.statementHref} for its assertions and renewal date.`,
     "",

@@ -119,7 +119,9 @@ export const metadata: Metadata = {
   keywords: [
     site.name,
     "Principal software engineer",
-    "Platform engineer",
+    "AI coding agents",
+    "Security",
+    "Agent infrastructure",
     "Distributed systems",
     "Go",
     "Rust",

@@ -6,7 +6,7 @@ export const site = {
   homeTitle: "Fiona's website",
   possessive: `${canary.displayName}'s`,
   description:
-    "Principal software engineer working in distributed systems, Go, Rust, cloud infrastructure and security. Explore projects, experience and CV.",
+    "Principal software engineer. AI coding agents and security; distributed systems, Go, Rust and cloud infrastructure. Writing and CV.",
   url: canary.siteOrigin,
   locale: "en_US",
   language: siteLanguage,

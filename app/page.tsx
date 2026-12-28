@@ -32,7 +32,7 @@ export default function Page(): ReactElement {
       <PageHead
         eyebrow="Principal software engineer"
         title={canary.displayName}
-        lead="Distributed systems, Go, Rust, cloud infrastructure and security."
+        lead="AI coding agents and security; distributed systems, Go, Rust and cloud."
         fullHeight
       >
         <Seascape className="mt-[clamp(44px,8vh,88px)] h-auto w-full max-w-[clamp(300px,30vw,400px)]" />
