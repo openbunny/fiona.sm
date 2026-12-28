@@ -240,6 +240,7 @@ describe("PostArticle reading guide", () => {
       if (
         [
           "beyond-post-quantum-signatures",
+          "coding-agent-harness",
           "post-quantum-migration",
           "what-a-key-transition-preserves",
           "post-quantum-ssh",

@@ -1,3 +1,4 @@
+import { PostTitle } from "@/components/blog/post-title"
 import { ChevronIcon } from "@/components/chevron-icon"
 import type { ReactElement } from "react"
 
@@ -46,7 +47,7 @@ export function BlogIndex({
                   href={post.href}
                   className="link text-[1.1875rem] leading-[1.5] sm:text-[1.3125rem]"
                 >
-                  {post.title}
+                  <PostTitle title={post.title} />
                 </Link>
               </li>
             ))}

@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react"
 
+import { PostTitle } from "@/components/blog/post-title"
 import {
   ArticleSection,
   SectionNumbersProvider,
@@ -159,7 +160,7 @@ export async function PostArticle({
       <JsonLd data={blogPostingJsonLd({ post, imageUrl, sha256 })} />
       <PageHead
         eyebrow={<time dateTime={post.date}>{formatShortDate(post.date)}</time>}
-        title={post.title}
+        title={<PostTitle title={post.title} />}
         titleSize="article"
       />
       <div

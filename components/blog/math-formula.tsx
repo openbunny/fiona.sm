@@ -9,6 +9,8 @@ import type { TeX } from "@mathjax/src/js/input/tex.js"
 import type { SVG } from "@mathjax/src/js/output/svg.js"
 import { type ReactElement, cache } from "react"
 
+import { StaticMarkup } from "@/components/blog/static-markup"
+
 type MathDocument = {
   convert(tex: string, options: { display: boolean }): LiteElement
   outputJax: {
@@ -107,11 +109,12 @@ function mathEngine(): Engine {
   return engine
 }
 
-function escapeText(text: string): string {
+function escapeAttribute(text: string): string {
   return text
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
 }
 
 function attribute(
@@ -210,8 +213,9 @@ export function renderMathSvg(
     tex
   )
   const markup = rendered.replace(
-    /^(<svg[^>]*>)/u,
-    `$1<title>${escapeText(tex)}</title>${defs}`
+    /^<svg([^>]*)>/u,
+    (_, attributes: string) =>
+      `<svg${attributes} aria-label="${escapeAttribute(tex)}">${defs}`
   )
   if (/\sstyle=|<script|<foreignObject|<image|href="(?!#)/iu.test(markup)) {
     throw new Error(
@@ -232,13 +236,14 @@ export function MathFormula({
 }): ReactElement {
   const markup = renderMathSvg(tex, display, emittedGlyphs())
   return display ? (
-    <div
+    <StaticMarkup
+      as="div"
       className="math my-6 [scrollbar-width:thin] overflow-x-auto max-sm:text-[0.85em]"
-      dangerouslySetInnerHTML={{ __html: markup }}
+      markup={markup}
     />
   ) : (
     <span className="whitespace-nowrap">
-      <span className="math" dangerouslySetInnerHTML={{ __html: markup }} />
+      <StaticMarkup as="span" className="math" markup={markup} />
       {after}
     </span>
   )

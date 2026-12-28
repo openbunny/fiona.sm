@@ -1,6 +1,7 @@
 import Link from "next/link"
 import type { ReactElement } from "react"
 
+import { PostTitle } from "@/components/blog/post-title"
 import { SunWavesMark } from "@/components/sun-waves-mark"
 import { bannerPostFor } from "@/lib/blog/posts"
 import { cn } from "@/lib/cn"
@@ -90,7 +91,7 @@ function LatestPost({
         href={banner.post.href}
         className="min-w-0 truncate font-display text-[0.9375rem] leading-none underline decoration-ink-wash/50 underline-offset-[3px] hover:decoration-ink-wash sm:text-[1.125rem] sm:underline-offset-4"
       >
-        {banner.post.title}
+        <PostTitle title={banner.post.title} />
       </Link>
       <span className="shrink-0 font-display text-[0.9375rem] leading-none text-ink-wash/80 sm:text-[1.125rem]">
         ({formatShortDate(banner.post.date)})

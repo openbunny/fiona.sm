@@ -34,6 +34,20 @@ describe("extractArticleText", () => {
     expect(extractArticleText(html)).toBe("wants P.")
   })
 
+  it("writes a figure's labels once, a row to a line and a box's name before its description", () => {
+    const labels =
+      '<text x="9" y="20" font-weight="700"><tspan>n</tspan> leads</text><text x="9" y="38">plan and assign</text>' +
+      '<text x="60" y="61">62.7%</text><text x="9" y="60">Python tests</text>' +
+      '<text x="40" y="90">fail</text><text x="80" y="120">fail</text>' +
+      '<text x="5" y="200">0%</text><text x="5" y="180">25%</text>'
+    const html = page(
+      `<figure><svg class="hidden md:block">${labels}</svg><svg class="block md:hidden">${labels}</svg><figcaption>Figure 1.</figcaption></figure>`
+    )
+    expect(extractArticleText(html)).toBe(
+      "n leads: plan and assign\nPython tests · 62.7%\nfail\n0% · 25%\nFigure 1."
+    )
+  })
+
   it("strips an element hidden from assistive technology", () => {
     const html = page(
       '<p>visible <span aria-hidden="true">decoration</span>text</p>'

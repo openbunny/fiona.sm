@@ -29,10 +29,10 @@ describe("MathFormula", () => {
     )
   })
 
-  it("names the formula by its TeX source, which the signed article text carries", () => {
+  it("labels the formula with its TeX source, which the signed article text carries", () => {
     const html = renderMathSvg(String.raw`a < b \land c > d`, false)
     expect(html).toMatch(
-      /^<svg[^>]*role="img"[^>]*><title>a &lt; b \\land c &gt; d<\/title>/u
+      /^<svg[^>]*role="img"[^>]* aria-label="a &lt; b \\land c &gt; d">/u
     )
   })
 
@@ -55,13 +55,13 @@ describe("MathFormula", () => {
     expect(renderMathSvg("y + x", false)).toContain("<defs>")
   })
 
-  it("drops mathjax's debug data attributes, which duplicate the title's TeX", () => {
+  it("drops mathjax's debug data attributes, which duplicate the label's TeX", () => {
     const html = renderToStaticMarkup(
       <MathFormula tex="R_q = \mathbb{Z}_q[X]/(X^{256}+1)" display />
     )
     expect(html).not.toMatch(/\sdata-(?:latex|mml-node|c|mjx-[a-z]+)=/u)
     expect(html).toContain(
-      String.raw`<title>R_q = \mathbb{Z}_q[X]/(X^{256}+1)</title>`
+      String.raw`aria-label="R_q = \mathbb{Z}_q[X]/(X^{256}+1)"`
     )
   })
 

@@ -1,6 +1,7 @@
 import Link from "next/link"
 import type { ReactElement } from "react"
 
+import { PostTitle } from "@/components/blog/post-title"
 import {
   inboundRelations,
   type InboundRelation,
@@ -31,7 +32,7 @@ function RelationLine({
 }): ReactElement {
   const subject = (
     <Link href={href} className="link">
-      {title}
+      <PostTitle title={title} />
     </Link>
   )
   const digest = (

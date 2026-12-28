@@ -32,6 +32,68 @@ const blockTags = new Set([
 
 const droppedTags = new Set(["script", "style", "annotation"])
 
+const LABEL_ROW_PX = 2
+const LETTER = /\p{L}/u
+
+interface Label {
+  readonly x: number
+  readonly y: number
+  readonly bold: boolean
+  readonly text: string
+}
+
+function labelOf(element: Element): Label {
+  return {
+    x: Number(element.getAttribute("x")),
+    y: Number(element.getAttribute("y")),
+    bold: element.getAttribute("font-weight") === "700",
+    text: (element.textContent ?? "").replaceAll(/\s+/g, " ").trim(),
+  }
+}
+
+function labelSeparator(previous: Label, next: Label): string {
+  if (Math.abs(previous.y - next.y) <= LABEL_ROW_PX) {
+    return " · "
+  }
+  if (previous.x !== next.x) {
+    return "\n"
+  }
+  if (previous.bold && !next.bold) {
+    return ": "
+  }
+  if (previous.text.endsWith(",")) {
+    return " "
+  }
+  return LETTER.test(previous.text + next.text) ? "\n" : " · "
+}
+
+function figureText(labels: readonly Label[]): string {
+  const rows = labels.reduce<Label[][]>((grouped, label) => {
+    const row = grouped.at(-1)
+    const first = row?.[0]
+    if (
+      row !== undefined &&
+      first !== undefined &&
+      Math.abs(first.y - label.y) <= LABEL_ROW_PX
+    ) {
+      row.push(label)
+    } else {
+      grouped.push([label])
+    }
+    return grouped
+  }, [])
+  const ordered = rows.flatMap((row) => row.toSorted((a, b) => a.x - b.x))
+  const text = ordered
+    .map((label, index) => {
+      const previous = ordered[index - 1]
+      return previous === undefined
+        ? label.text
+        : labelSeparator(previous, label) + label.text
+    })
+    .join("")
+  return [...new Set(text.split("\n"))].join("\n")
+}
+
 function appendVisibleText(node: ParentNode, parts: string[]): void {
   for (const child of Array.from(node.childNodes)) {
     if (child.nodeType === TEXT_NODE) {
@@ -50,6 +112,21 @@ function appendVisibleText(node: ParentNode, parts: string[]): void {
       element.classList.contains("sr-only") ||
       element.getAttribute("aria-hidden") === "true"
     ) {
+      continue
+    }
+
+    if (tag === "svg" && element.parentElement?.classList.contains("math")) {
+      parts.push(
+        (element.getAttribute("aria-label") ?? "").replaceAll(/\s+/g, " ")
+      )
+    }
+
+    const labels =
+      tag === "svg" ? Array.from(element.querySelectorAll("text"), labelOf) : []
+    if (labels.length > 0) {
+      if (!element.classList.contains("md:hidden")) {
+        parts.push("\n", figureText(labels), "\n")
+      }
       continue
     }
 

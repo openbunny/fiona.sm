@@ -105,7 +105,9 @@ describe("PostQuantumMigrationPage", () => {
       14
     )
     for (const formula of formulas) {
-      expect(formula.querySelector("svg > title")?.textContent).toBeTruthy()
+      expect(
+        formula.querySelector("svg")?.getAttribute("aria-label")
+      ).toBeTruthy()
     }
     expect(article?.querySelector("math")).toBeNull()
     for (const paragraph of document.querySelectorAll(

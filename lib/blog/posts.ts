@@ -20,6 +20,14 @@ export type BlogPost = {
 
 const published = [
   {
+    slug: "coding-agent-harness",
+    title: "A distributed harness for coding agents on n machines",
+    description:
+      "How gates, cached verdicts, scheduling, model routing and forecasts orchestrate coding agents as a distributed system, with measurements.",
+    date: "2026-12-28",
+    href: "/blog/coding-agent-harness",
+  },
+  {
     slug: "beyond-post-quantum-signatures",
     title: "Beyond post-quantum signatures",
     description:
