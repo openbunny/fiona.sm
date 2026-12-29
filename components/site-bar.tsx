@@ -83,18 +83,20 @@ function LatestPost({
   }
 
   return (
-    <p className="no-print flex h-[30px] items-center justify-center gap-x-2 overflow-hidden bg-ink-deep px-4 text-center whitespace-nowrap text-ink-wash sm:gap-x-3 sm:px-6">
-      <span className="shrink-0 font-sc text-[0.72rem] leading-none tracking-[0.18em] sm:tracking-[0.3em]">
-        {banner.label}
-      </span>
-      <Link
-        href={banner.post.href}
-        className="min-w-0 truncate font-display text-[0.8125rem] leading-[1.5] decoration-ink-wash underline-offset-[3px] hover:underline focus-visible:underline sm:text-[0.9375rem]"
-      >
-        <PostTitle title={banner.post.title} />
-      </Link>
-      <span className="shrink-0 font-display text-[0.8125rem] leading-none text-ink-wash/80 sm:text-[0.9375rem]">
-        ({formatShortDate(banner.post.date)})
+    <p className="no-print flex h-[38px] items-center justify-center overflow-hidden bg-ink-deep px-4 pt-0.5 text-center whitespace-nowrap text-ink-wash sm:px-6 sm:pt-0">
+      <span className="flex min-w-0 items-baseline gap-x-2 sm:gap-x-3">
+        <span className="shrink-0 font-sc text-[0.72rem] leading-none tracking-[0.18em] sm:tracking-[0.3em]">
+          {banner.label}
+        </span>
+        <Link
+          href={banner.post.href}
+          className="min-w-0 truncate font-display text-[0.8125rem] leading-[1.5] decoration-ink-wash underline-offset-[3px] hover:underline focus-visible:underline sm:text-[0.9375rem]"
+        >
+          <PostTitle title={banner.post.title} />
+        </Link>
+        <span className="shrink-0 font-display text-[0.8125rem] leading-none text-ink-wash/80 sm:text-[0.9375rem]">
+          ({formatShortDate(banner.post.date)})
+        </span>
       </span>
     </p>
   )
