@@ -2,7 +2,7 @@
 Hash: SHA512
 
 Contact: mailto:mail@fiona.sm
-Expires: 2027-01-06T23:59:59.000Z
+Expires: 2027-01-28T23:59:59.000Z
 Encryption: https://fiona.sm/fiona.asc
 Encryption: openpgp4fpr:4820fa938ba2573de08e4fad45b4b5460d72a034
 Policy: https://fiona.sm/security-policy.txt
@@ -10,9 +10,9 @@ Preferred-Languages: en
 Canonical: https://fiona.sm/.well-known/security.txt
 -----BEGIN PGP SIGNATURE-----
 
-iJEEARYKADkWIQRIIPqTi6JXPeCOT61FtLVGDXKgNAUCaxZHzRsUgAAAAAAEAA5t
-YW51MiwyLjUrMS4xMiwwLDMACgkQRbS1Rg1yoDSY5QD+JjKfVkQtULNgbLfcsG/f
-et2w4EAZzFHFGRQnKDKtuesBANzIx5DZ8zUe+QvK2a4U+2BnP7N2CpkAxUGg3PAC
-NKQP
-=nS1k
+iJEEARYKADkWIQRIIPqTi6JXPeCOT61FtLVGDXKgNAUCazOU6xsUgAAAAAAEAA5t
+YW51MiwyLjUrMS4xMiwwLDMACgkQRbS1Rg1yoDR/jQEAlX9M3XIQALkxlBad7Rzz
+sZol3quHm75SVZ5kJvfxfpYA/jlw21vEM+3sEQU/Bo7xGBallYiYjf6WqYBK0z/3
+5tMM
+=euB/
 -----END PGP SIGNATURE-----
