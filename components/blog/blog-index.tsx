@@ -5,7 +5,7 @@ import type { ReactElement } from "react"
 import Link from "next/link"
 
 import { PageHead } from "@/components/page-head"
-import { columnClass, proseClass } from "@/components/prose"
+import { paddedColumnClass, proseClass } from "@/components/prose"
 import { SiteFrame } from "@/components/site-frame"
 import { formatShortDate } from "@/lib/iso-date"
 import { blogPageHref, type BlogPost } from "@/lib/blog/posts"
@@ -31,9 +31,7 @@ export function BlogIndex({
         }
         title="Blog"
       />
-      <div
-        className={`${columnClass} flex flex-col gap-10 px-6 pb-[8vh] sm:px-8`}
-      >
+      <div className={`${paddedColumnClass} flex flex-col gap-10 pb-[8vh]`}>
         {posts.length === 0 ? (
           <p className={proseClass}>Nothing published yet.</p>
         ) : (

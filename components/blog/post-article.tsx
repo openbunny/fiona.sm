@@ -41,7 +41,7 @@ import {
 } from "@/lib/manifest/manifest-lookup"
 import { manifestSignedAt } from "@/lib/manifest/manifest-signed-at"
 import { blogPostingJsonLd } from "@/lib/site/structured-data"
-import { wideColumnClass, proseClass } from "@/components/prose"
+import { paddedColumnClass, proseClass } from "@/components/prose"
 
 export type CiteMark = (id: string, ...group: string[]) => ReactElement
 
@@ -104,7 +104,7 @@ function ReadingGuide({
   return (
     <nav aria-label="Contents" className="border-y border-line py-6">
       <p className="label">Contents</p>
-      <ol className="mt-4 flex flex-col text-[1rem] leading-[1.6]">
+      <ol className="mt-4 flex flex-col text-[1rem] leading-[1.6] md:block md:columns-2 md:gap-12">
         {headings.map((heading, index) => (
           <li key={heading.id} className="flex items-baseline gap-3">
             <span
@@ -163,20 +163,20 @@ export async function PostArticle({
         title={<PostTitle title={post.title} />}
         titleSize="article"
       />
-      <div
-        className={`${wideColumnClass} flex flex-col gap-8 px-6 pb-[7vh] sm:px-8`}
-      >
+      <div className={`${paddedColumnClass} flex flex-col gap-8 pb-[7vh]`}>
         {contents === undefined ? null : <ReadingGuide headings={contents} />}
         <SectionNumbersProvider numbers={sectionNumbers}>
-          <article className="flex flex-col gap-5">{article}</article>
+          <article className="flex flex-col gap-5 md:[&_:is(p,li)]:text-[1.3125rem] md:[&_:is(p,li)]:leading-[1.6] md:[&_details_p]:text-[1.125rem]">
+            {article}
+          </article>
         </SectionNumbersProvider>
         <PostRelations post={post} />
         <PostVerifyNote slug={slug} />
       </div>
-      <BandSection id="references" heading="References" wide>
+      <BandSection id="references" heading="References">
         <Bibliography items={items} cited={cited} />
       </BandSection>
-      <div className={`${wideColumnClass} px-6 pb-[8vh] sm:px-8`}>
+      <div className={`${paddedColumnClass} pb-[8vh]`}>
         <CiteBlock
           id="cite"
           citation={{

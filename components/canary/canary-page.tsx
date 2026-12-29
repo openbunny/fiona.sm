@@ -15,7 +15,7 @@ import { RenewalWindow } from "@/components/canary/renewal-window"
 import { SignatureRequirements } from "@/components/canary/signature-requirements"
 import { TrustSummary } from "@/components/canary/trust-summary"
 import { CommandBlock } from "@/components/command-block"
-import { proseClass, wideColumnClass } from "@/components/prose"
+import { proseClass, paddedColumnClass } from "@/components/prose"
 import { SiteFrame } from "@/components/site-frame"
 import { canary } from "@/lib/canary/canary"
 import { listCanaryArchives } from "@/lib/canary/canary-history"
@@ -74,7 +74,7 @@ export function CanaryPage(): ReactElement {
   return (
     <SiteFrame route="/canary">
       <CanaryHeader />
-      <div className={`${wideColumnClass} flex flex-col px-6 pb-[7vh] sm:px-8`}>
+      <div className={`${paddedColumnClass} flex flex-col pb-[7vh]`}>
         <CanaryStatusSection />
         <section>
           <h2 className="sr-only">About this canary</h2>
@@ -110,7 +110,6 @@ export function CanaryPage(): ReactElement {
         downloadHref={canary.publicKeyHref}
       />
       <CommandBlock
-        wide
         id="verify"
         number={number("verify")}
         title="Verify"
@@ -126,7 +125,6 @@ export function CanaryPage(): ReactElement {
         />
       ) : null}
       <CommandBlock
-        wide
         id="proof-of-date"
         number={number("proof-of-date")}
         title="Proof of date"

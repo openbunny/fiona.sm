@@ -40,7 +40,7 @@ export default function Page(): ReactElement {
           Curriculum vitae
         </a>
       </PageHead>
-      <BandSection heading="Keys">
+      <BandSection heading="Keys" narrow>
         <dl className={rows}>
           {hasPolicy ? (
             <Row label="Policy">
@@ -92,7 +92,7 @@ export default function Page(): ReactElement {
           </Row>
         </dl>
       </BandSection>
-      <BandSection heading="Contact">
+      <BandSection heading="Contact" narrow>
         <dl className={rows}>
           <Row label="Mail">
             <MailLink />

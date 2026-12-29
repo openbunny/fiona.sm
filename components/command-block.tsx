@@ -12,7 +12,6 @@ export function CommandBlock({
   steps,
   note,
   lead,
-  wide = false,
 }: {
   readonly id: string
   readonly number: string
@@ -20,10 +19,9 @@ export function CommandBlock({
   readonly steps: ReadonlyArray<CommandStep>
   readonly note?: string
   readonly lead?: ReactNode
-  readonly wide?: boolean
 }): ReactElement {
   return (
-    <BandSection id={id} number={number} heading={title} wide={wide}>
+    <BandSection id={id} number={number} heading={title}>
       {lead}
       <StepList prefix={number} start={1} steps={steps} />
       {note === undefined ? null : (

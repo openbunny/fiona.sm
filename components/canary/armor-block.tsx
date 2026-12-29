@@ -43,7 +43,6 @@ export async function ArmorBlock({
       id={id}
       number={number}
       heading={title}
-      wide
       aside={
         <div className="flex items-center gap-4">
           <CopyButton

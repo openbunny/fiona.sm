@@ -24,7 +24,7 @@ export function CanaryHistory({
   ]
 
   return (
-    <BandSection id="history" number={number} heading="Statement history" wide>
+    <BandSection id="history" number={number} heading="Statement history">
       <ul className="flex flex-col gap-2">
         {entries.map((entry) => (
           <li

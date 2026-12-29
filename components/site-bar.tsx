@@ -83,17 +83,17 @@ function LatestPost({
   }
 
   return (
-    <p className="no-print flex h-[38px] items-center justify-center gap-x-2 overflow-hidden bg-ink-deep px-4 text-center whitespace-nowrap text-ink-wash sm:gap-x-3 sm:px-6">
-      <span className="shrink-0 font-sc text-[0.72rem] leading-none tracking-[0.18em] sm:text-[0.75rem] sm:tracking-[0.3em]">
+    <p className="no-print flex h-[30px] items-center justify-center gap-x-2 overflow-hidden bg-ink-deep px-4 text-center whitespace-nowrap text-ink-wash sm:gap-x-3 sm:px-6">
+      <span className="shrink-0 font-sc text-[0.625rem] leading-none tracking-[0.18em] sm:tracking-[0.3em]">
         {banner.label}
       </span>
       <Link
         href={banner.post.href}
-        className="min-w-0 truncate font-display text-[0.9375rem] leading-none underline decoration-ink-wash/50 underline-offset-[3px] hover:decoration-ink-wash sm:text-[1.125rem] sm:underline-offset-4"
+        className="min-w-0 truncate font-display text-[0.8125rem] leading-[1.5] decoration-ink-wash underline-offset-[3px] hover:underline focus-visible:underline sm:text-[0.9375rem]"
       >
         <PostTitle title={banner.post.title} />
       </Link>
-      <span className="shrink-0 font-display text-[0.9375rem] leading-none text-ink-wash/80 sm:text-[1.125rem]">
+      <span className="shrink-0 font-display text-[0.8125rem] leading-none text-ink-wash/80 sm:text-[0.9375rem]">
         ({formatShortDate(banner.post.date)})
       </span>
     </p>

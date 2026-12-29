@@ -146,17 +146,6 @@ const headings = [
 const listClass =
   "flex flex-col gap-2 pl-6 font-display text-[1rem] leading-[1.85] sm:text-[1.125rem]"
 
-const wideClass = [
-  "[&_article_code]:italic",
-  "md:[&_:is(article,nav[aria-label=Contents])]:-mx-28",
-  "md:[&_nav[aria-label=Contents]_ol]:block",
-  "md:[&_nav[aria-label=Contents]_ol]:columns-2",
-  "md:[&_nav[aria-label=Contents]_ol]:gap-12",
-  "md:[&_:is(article_p,article_li)]:text-[1.3125rem]",
-  "md:[&_:is(article_p,article_li)]:leading-[1.6]",
-  "md:[&_details_p]:text-[1.125rem]",
-].join(" ")
-
 export default async function CodingAgentHarnessPage(): Promise<ReactElement> {
   const article = await PostArticle({
     slug,
@@ -1159,5 +1148,5 @@ export default async function CodingAgentHarnessPage(): Promise<ReactElement> {
     ),
   })
 
-  return <div className={`contents ${wideClass}`}>{article}</div>
+  return <div className="contents [&_article_code]:italic">{article}</div>
 }

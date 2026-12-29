@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from "react"
 
-import { columnClass, wideColumnClass } from "@/components/prose"
+import { columnClass, narrowColumnClass } from "@/components/prose"
 
 export function sectionNumbers<T extends string>(
   ids: readonly T[]
@@ -13,14 +13,14 @@ export function BandSection({
   heading,
   number,
   aside,
-  wide = false,
+  narrow = false,
   children,
 }: {
   readonly id?: string
   readonly heading: ReactNode
   readonly number?: string
   readonly aside?: ReactNode
-  readonly wide?: boolean
+  readonly narrow?: boolean
   readonly children: ReactNode
 }): ReactElement {
   return (
@@ -37,7 +37,7 @@ export function BandSection({
       </div>
       <div className="px-6 py-[6vh] sm:px-8 sm:py-[7vh]">
         <div
-          className={`${wide ? wideColumnClass : columnClass} flex flex-col gap-5`}
+          className={`${narrow ? narrowColumnClass : columnClass} flex flex-col gap-5`}
         >
           {aside === undefined ? null : (
             <div className="flex justify-end">{aside}</div>
