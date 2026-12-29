@@ -84,7 +84,7 @@ function LatestPost({
 
   return (
     <p className="no-print flex h-[30px] items-center justify-center gap-x-2 overflow-hidden bg-ink-deep px-4 text-center whitespace-nowrap text-ink-wash sm:gap-x-3 sm:px-6">
-      <span className="shrink-0 font-sc text-[0.625rem] leading-none tracking-[0.18em] sm:tracking-[0.3em]">
+      <span className="shrink-0 font-sc text-[0.72rem] leading-none tracking-[0.18em] sm:tracking-[0.3em]">
         {banner.label}
       </span>
       <Link
