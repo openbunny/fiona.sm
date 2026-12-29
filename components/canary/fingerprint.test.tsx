@@ -101,12 +101,12 @@ describe("Fingerprint", () => {
     }
   })
 
-  it("scrolls and centers each fingerprint rather than pushing the page sideways", () => {
+  it("scrolls and left-aligns each fingerprint rather than pushing the page sideways", () => {
     const { container } = render(<Fingerprint />)
 
     for (const paragraph of fingerprintParagraphs(container)) {
       expect(paragraph.className).toMatch(/overflow-x-auto/)
-      expect(paragraph.className).toMatch(/text-center/)
+      expect(paragraph.className).not.toMatch(/text-center/)
       expect(paragraph.getAttribute("tabindex")).toBe("0")
     }
   })

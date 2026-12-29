@@ -17,7 +17,7 @@ function FingerprintLine({
   return (
     <p
       tabIndex={0}
-      className="min-w-0 overflow-x-auto text-center font-mono text-[clamp(0.8125rem,3.6vw,1.125rem)] leading-[1.85]"
+      className="min-w-0 overflow-x-auto font-mono text-[clamp(0.8125rem,3.6vw,1.125rem)] leading-[1.85]"
     >
       <span className="sr-only">
         {`OpenPGP fingerprint, ${fingerprintSpoken(fingerprint)}`}
@@ -54,8 +54,8 @@ export function Fingerprint(): ReactElement {
   return (
     <div className="flex flex-col gap-5">
       {keys.map((key) => (
-        <div key={key.role} className="flex flex-col items-center gap-1">
-          <p className="text-center font-mono text-[0.9375rem] text-ink-mid">
+        <div key={key.role} className="flex flex-col gap-1">
+          <p className="font-mono text-[0.9375rem] text-ink-mid">
             {roleHeading[key.role]} · {key.algorithmName} ·{" "}
             {certificateLink(key)}
           </p>
