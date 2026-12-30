@@ -1,0 +1,328 @@
+A coding agent is a stochastic process with write access to a repository. The harness described here is a small distributed computing system that runs many of them for one person, the owner, on n machines, so far a MacBook and a Mac Studio, to do the work of n other projects; changing the harness or a machine is only a step on the way. Deterministic programs, collected in one library called the kit, select the agents' instructions, refuse some of their commands, check their output, schedule their load and decide which commits reach main.
+Measured: the desktop took 80% of the 1,181 completed runs sent through the placement command; 78% of repeated gate passes (same gate, same tree) were recomputed, not served from the cache; the 36 pull requests (PRs) opened and merged on 27 Dec took a median of 77 min from opening to main; and none of 17 forecast ranges with nominal coverage 80% contained the actual finish. Dates are in December 2026, times in UTC. The harness was itself the main project on the recorded days, a heavier load than ordinary use.
+Structure
+The harness connects n machines, n projects, n leads, n workers and n models, where n stands for any number, not the same one each time. The machines are the nodes of a shared-nothing system: each has its own agents, worktrees, slot pool, caches and event stream, and apart from the repositories on GitHub they share no memory, disk or state; they exchange commits, commands and their output, receipts, load reports, messages and, for remote builds, Nix store paths. All measurements come from the two there are today. Terms and notation:
+Machines. The laptop (MacBook) and the desktop (Mac Studio) have C=12 cores each and memory G=64 and 32 GB, resp.
+Gates. A gate g=(A_g,\varphi_g,v_g) is one automatic check: the set A_g(T) of files of a tree T that it examines, a check \varphi_g with exit status, and a planted violation v_g, a small tree that \varphi_g must reject. The gate judges the files, whoever wrote them. A repository's manifest declares its gates.
+Landing check. L(T) states that a commit with tree T passes every gate required before main moves to it; gates that read history or the network depend on more than T.
+Receipts. A receipt records that a check passed on a tree with a given content hash.
+Agents. A lead plans and assigns work; a worker performs one task from its brief, the written statement of that task. The page is the owner's web view of chats, plan and questions.
+Quantiles. Q_p is the nearest-rank p-quantile of a sample or distribution; medians are Q_{.5}.
+Machine 1, e.g. laptop · Machines 2 to n, e.g. desktop
+Owner: asks and decides
+Page: chats, map, questions
+kit agents: the entry point
+Agent service: Paseo
+n leads: plan and assign
+n workers: one task each
+Standards, skills: in harness/profile
+Hooks, rules: check each call
+n models: receive the prompts
+kit agents: checks again here
+n leads, n workers: one task each
+Hooks, rules: each call
+Standards, skills: harness/profile
+Pull request: GitHub
+Full check: here or on the offload host
+Review: by a fresh agent
+n projects: merged to main
+tasks, reports
+reports
+starts, reports
+fail
+from kit
+Figure 1. Structure of the harness. Solid boxes were written for it; dashed boxes are a person, third-party software or the projects worked on.
+A project joins by pinning a revision of the kit, declaring its gates in the manifest and recording its existing findings as a baseline. The kit is itself one of the n projects, so its changed standards land like code and, once delivered to a machine, govern later sessions there. Five rules hold throughout.
+A verdict belongs to a content hash, never to a branch name or an agent's report.
+The merge train moves main only to a commit whose exact tree passed L.
+A gate that examined nothing fails, as does one that accepts v_g.
+State needed after a session ends lives in files and events, never only in a conversation.
+Prohibitions are installed with the machine configuration; other instructions change through the same gates as code.
+The system is recursive and partly self-learning at the level of harness and project, not of the model: work leaves events, findings and measurements, these change the harness or a project's gates, and later work, on the harness included, runs under the result. Some steps are automatic. Slot counts, up to the owner's ceiling, follow the measured demand of recent jobs. Forecasts resample recent runs and are built to widen the range of a measured kind once 20 of its finished items show coverage below 70%, which no kind has reached yet. Others are not. A landed standard reaches later sessions on a machine only after an update command has run there. An agent or the owner must recognize a gap and write the new standard or gate, which must pass the same check as code and a separate review, and the owner sets the scope. No model is trained, and no measurement shows any gain, let alone a compounding one.
+One change from commit to main
+Figure 2 follows one change to the kit on 27 Dec. After the first failure the worker reproduces it on the laptop before repairing it; at the end the change is checked and lands in one tree with a second change.
+min:s · Laptop · Desktop · Main
+0:00 · First commit of the change
+0:33 · Secret scan passes on the whole tree, 2.6 s
+9:09 · Landing check sent; 85 s until it starts
+10:42 · A gate fails; the check ends after 7.6 s
+11:52 · A structural rule fails on the laptop too, 1.6 s
+13:07 · Fixers run, 32.5 s
+13:28 · Python type check passes
+19:44 · Second commit
+28:20 · Landing check sent; 232 s until it starts
+43:30 · All gates pass, 679 s; receipt written
+44:00 · Check requested on the laptop; the receipt answers, 0 s
+65:50 · Combination with a second change sent, 88 s wait
+82:01 · Combined tree passes, 883 s
+82:48 · Change is on main
+Figure 2. One recorded change, 27 Dec. Times count from the first commit in minutes and seconds; vertical distances are not to scale. Red points are failures. The records hold no time for the review.
+Of the 82.8 min, the two passing landing checks took 26 and the three waits for a desktop slot 6.8. The worker's edits, the review and pauses share the rest, which the records do not separate.
+Adopted and written parts
+An existing tool is preferred, and code is written only for the gaps. Compilers, linters, sandboxes and the agents themselves are third-party. Nix is the common substrate: a build is a function of its declared inputs, from which its output path is derived [1].
+Concern
+Third-party
+Written here
+Agents
+Claude Code as the main agent; Codex, Grok Build and OpenCode supported; Paseo as the agent service
+Hooks, worker types, routing table, page, agent command
+Machines and environments
+Nix, nix-darwin, Home Manager, Homebrew, OrbStack
+Machine declarations and the command that verifies and activates them
+Checks
+ruff, basedpyright, pytest, Clippy, nextest, ast-grep, Vale, typos, gitleaks, TLA+
+Gate engine, planted violations, ratchets, structural rules, receipts
+Execution
+The Nix daemon and its remote builds, kernel file locks
+Slot pool, verdict cache, placement
+Integration
+Git, GitHub, lefthook, justfiles
+Landing tool, merge train
+Coordination
+None
+Plan, leases, event stream, reports, forecasts, alarms, moves between machines
+Table 1. Division between adopted and written parts.
+Machines from one declaration
+The owner works at the laptop, which holds the editor. Agents run on every machine; the desktop also takes checks from the laptop and serves as a remote Nix builder.
+One flake declares all machines, including applications, preferences and background services, through nix-darwin for the system [2] and Home Manager for the user environment [3]. Activation builds the declared system, diffs it against the running one, and requires the running commit to be an ancestor of the new one, so a stale checkout does not silently revert the machine. A separate verification then reads the actual state, since macOS keeps state that no build output controls. Tools come from one lock file, so a commit can be checked on any machine and a receipt from one is usable on the others.
+Standards and hooks
+Instructions compete for a finite context, so the kit loads them on demand:
+Standards, 45 language and file-type modules plus topics, e.g. numerical correctness or deployment safety, enter when the agent's file tools read or edit a file matching their path pattern; a short index routes those without one.
+Skills, procedures for particular tasks, e.g. a dependency review, enter when a task matches their description.
+A standard can be ignored, so rules that a program can decide are also hooks. Claude Code calls them at defined points of a session [4]. Before a shell command, rules match the parsed command, not its text. After an edit, structural rules for ast-grep, which matches patterns on syntax trees [5], return findings while the edit is still in context. Hooks reduce accidents and make deviations visible; they are not a security boundary.
+Standards and skills have one source, the kit's repository. From a revision of its main that passed the full check they are delivered, with the worker types, to a directory harness/profile on each machine, outside every project and apart from the machine configuration, so a correction reaches later sessions without an activation. Claude Code sessions in all projects on a machine read that one copy. A project holds only its own instructions; its pinned kit revision fixes the gates it runs. A session reports at its start when the delivered version differs from the expected one.
+Gates
+Pass conditions of a gate and of its self-test:
+\begin{aligned}\mathrm{pass}(g,T)&\iff A_g(T)\neq\varnothing\;\wedge\;\varphi_g(T)=0,\\ \mathrm{self}(g)&\iff \varphi_g(v_g)\neq 0.\end{aligned}
+The engine also requires the expected message in the output. The condition A_g(T)\neq\varnothing catches a path pattern that matches nothing after a directory moved; \mathrm{self}(g) catches a linter whose supplied configuration no longer loads its rules. Together they show only that \varphi_g is not constant and do not bound its power against violations of another shape.
+The same idea tests other evidence. Say that \varphi separates a from v iff \varphi(a)=0\neq\varphi(v). Every structural rule must separate supplied good code from bad, and the test that accompanies a fix must separate the fix from its parent commit. A TLA+ model [6] must come with its own v: a broken configuration that the model checker rejects.
+Each gate declares a tier (fast, full or exhaustive) and the state it reads (tree, history, local, network or GitHub). Fast gates are cheap enough to run on the whole tree before each push; the hook after an edit examines only the edited files. A ratchet handles existing debt: with e_\rho(x,T) findings of rule \rho in file x and a recorded baseline b_\rho(x), a tree passes when
+e_\rho(x,T)=b_\rho(x)\quad\text{for all }\rho,x.
+A new finding fails. Equality, unlike \le, also forces a change that removes findings to lower b_\rho(x), so removed debt counts as new if it returns. A stricter variant adds e_\rho(x,T)=0 for every edited x. Coverage has a floor on changed lines in the Go and OCaml modules, and of 91.5% on the whole suite in the kit's own Python.
+0% · 10% · 20% · 30% · 40% · 50% · 60% · 70%
+Python tests · 62.7%
+OCaml tests, another project · 20.0%
+Python types · 3.3%
+flake checks · 2.3%
+Markdown format · 0.9%
+delivery build · 0.8%
+structural rules · 0.7%
+structural rules, another project · 0.7%
+Nix diagnostics · 0.6%
+shell lint · 0.5%
+Markdown lint · 0.5%
+all others · 7.0%
+share of logged gate CPU time
+Figure 3. CPU time logged by gates over 24 hours from 25 Dec, 07:00; 2,534 CPU-minutes on the two machines. Work done inside the Nix daemon is not included.
+The two test suites in Figure 3 took 82.7% of the logged CPU time. The landing check therefore runs the larger one once instead of both in the shell and in a Nix build, which saves about 340 of 788 s. Light gates start first, and a failure among them stops the heavy ones: 5 of 10 failed runs examined on 27 Dec had failed in light gates alone. Both changes landed after 20:00 on 27 Dec, so the durations in section 12 and Figure 2 largely predate them.
+The verdict cache
+Verdicts are content-addressed: for a cryptographic hash H, the key of gate g on tree T is
+\kappa(g,T)=H\bigl(I(T),\,\varepsilon,\,m_g,\,m_\ast\bigr),
+where I(T) covers the content, executable bit and link target of every file that Git does not ignore, with tracked status and submodule commits; \varepsilon is the check engine with its interpreter; m_g is the gate's manifest entry; and m_\ast holds the shared manifest fields. The self-test key omits I(T), on which v_g does not depend. In this cache only gates that read nothing but the tree are candidates. Failures, skips and runs whose tree differs at the end are not stored; each gate keeps its 64 most recently used passes.
+Derivation: When is a cache hit correct?
+Suppose that (i) the verdict of a tree gate is a function V(I(T),\varepsilon,m_g,m_\ast), (ii) T did not change during the stored run, and (iii) H has no collision between the tuple looked up and a stored one. Then equal keys imply equal arguments, hence equal V, and a hit returns what a run would return.
+Hypothesis (i) fails for a gate that reads the clock, the network, an ignored file or an environment variable that changes its result, and for a nondeterministic test, whose lucky pass persists until some argument changes. Hypothesis (ii) is tested by hashing the tree before and after the run, which misses an edit reverted in between.
+Day
+Passes of tree gates
+Repeats
+Served from cache
+Repeats served from cache, %
+23 Dec
+21,617
+9,433
+838
+9
+24 Dec
+40,863
+16,519
+6,514
+39
+25 Dec
+49,072
+25,592
+3,098
+12
+26 Dec
+54,484
+25,106
+6,426
+26
+27 Dec (partial)
+30,865
+15,311
+3,605
+24
+Table 2. Verdict reuse in the kit's own checks, 23 to 27 Dec, self-tests excluded. A repeat is a pass of a gate on a tree where that gate had already passed.
+In total 20,481 of 91,961 repeats (22%) came from the cache. Until 26 Dec, 13:00, the key held the whole manifest with the kit's revision, so a new revision invalidated every entry; the formula above describes the key since then. The records do not attribute the individual misses. One changed byte in I(T) invalidates \kappa(g,T) for all g. A smaller input set per gate would admit more hits but must contain everything that g reads, dynamic imports and data files included; an omission yields a false pass.
+A second mechanism reuses whole checks, including gates that read history or the network: a passing receipt with the same (tree, manifest, tier, commit, merge base) replaces the run. It did so 217 times from 24 to 27 Dec.
+The slot pool
+Agents start builds without knowledge of one another, so heavy commands take a slot from a pool on their machine. A reserve r leaves U=C(1-r) cores. For measured demand per job of c cores and \mu memory, the numbers of slots and of parallel processes per job are
+\begin{aligned}s&=\max\left\{1,\ \left\lfloor\min\left(\frac{U}{c},\ \frac{G(1-r)}{\mu}\right)\right\rfloor\right\},\\ w&=\lfloor U/s\rfloor,\end{aligned}
+unless the owner sets a lower ceiling on s. One further slot admits priority jobs. Demand is Q_{.9} over the newest 20 measured jobs that ran for at least 60 s, busy at least half of that time: c is taken from each job's CPU time over wall time (floor one core), \mu from the peak resident memory of its largest process. The reserve defaults to r=0.25, is settable per machine, and rises with owner activity, thermal or memory pressure, and battery power.
+Derivation: Why does a compliant job never reduce the slot count?
+Fix r, let the CPU term bind and no ceiling apply, so that s=\lfloor U/c\rfloor\ge 1 and c\le U/s. Since c is a nearest-rank percentile, at least \lceil 0.9k\rceil of the k values in the window are \le U/s.
+A job that keeps to its w processes adds a value \le w\le U/s and removes at most one older value. The bound on the count still holds, so the new percentile satisfies c'\le U/s and \lfloor U/c'\rfloor\ge s. Hence s is nondecreasing until the memory term binds, a job exceeds w, or r changes.
+A reading of the laptop on 27 Dec gave c=1.17 and \mu=1.24 GiB with r=0 set for that machine, for which the formula yields 10 slots; the binding constraint was the owner's ceiling of 2, plus the priority slot. One reason for a ceiling is that the measurement sees only the job's own processes and misses compilation inside the Nix daemon.
+Each slot is a kernel file lock to which child processes inherit a reference [7]. The pool unlocks it when the job ends, even if a child lives on. If the pool's own process is killed, the slot stays taken until the job and the children that hold the descriptor have ended, so a crash needs no timeout or cleanup. Waiting jobs are ordered lexicographically by class, a manual skip flag, length of the critical path behind them, and arrival. When a slot is already in use, the first waiter also samples the cores and starts only if enough are idle; with none in use it starts at any load. While a priority job holds a slot, no other waiting job starts. Outside load can thus slow the queue but not stop it. Short Python test runs that an agent starts by hand use a separate pool with one place per four cores, at reduced CPU priority.
+0% · 25% · 50% · 75% · 100%
+≤0.01 · 0.1 · 1 · 10 · 100 · 1,000 · 10,000
+wait for a slot, seconds (log scale)
+70% start within 1 s
+90%: 154 s
+99%: 72 min
+Figure 4. Empirical distribution of 1,005 slot waits on the laptop, 24 to 27 Dec. Waits below 0.01 seconds are drawn at the left edge.
+The waits have Q_{.5}=3 ms, Q_{.99}=72 min and maximum 114 min. Most requests find the pool idle and a minority find it congested, so a mean would describe neither group.
+Placement across machines
+Scheduling has two levels: placement picks a node, and the node's slot pool picks the time. Agents are placed over all n machines (section 11), but checks not yet: a check runs on the calling machine or on its one configured offload host, here the desktop, so the rule below compares two machines whatever n is. With f of its s slots free, queue length q and load average \ell, a machine has spare capacity \sigma and a delay estimate d, in units of one job's duration:
+\begin{aligned}\sigma&=\min\left(f,\ \left\lfloor s\left(1-\frac{\ell}{C}\right)\right\rfloor\right)-q,\\ d&=\frac{\max(0,\,1-\sigma)}{s}.\end{aligned}
+With m the median duration of the command's passing runs on a machine, the job goes to the machine with the smallest expected time m(1+d), on a tie to the offload host. While either machine has fewer than three such runs among the repository's last 400, the lexicographically smallest (d,-\sigma) decides instead. Division by s accounts for the rate at which a queue drains: (s,\sigma)=(4,-2), with d=3/4, precedes (2,-1), with d=1. The term in \ell covers work outside the pool, which on 27 Dec drove the laptop to \ell=66 while its slots were free. Some conditions override the rule, among them uncommitted changes and an unreachable host, for which the check runs on the calling machine.
+The remote run takes a slot and executes in the repository's own development shell on a detached worktree of the exact commit. Its exit status separates a finding from a failure to set up the run, so an unreachable desktop is not reported as a failing test. The receipt returns to the laptop and joins the cache.
+From 24 to 27 Dec, before the rule used m, 939 of the 1,181 completed runs went to the desktop; of all 1,390 requests, 797 named it explicitly. Over the 24 h of Figure 3, the kit's test suite had a median of 165 s on the desktop and 753 s on the laptop. The core counts are equal, so the laptop's other load is the likely reason; the chips were not compared under equal load.
+Model routing
+A task is described before a model is chosen: routing maps its difficulty and the check that would catch a wrong result to a cell of Table 3. A third field, the stakes, raises the independent review required and leaves the model unchanged. The policy names no model; a separate lock file maps each cell to one, so a new release changes data and not policy.
+Difficulty
+Decisive check
+Partial check
+No check
+Lookup
+Haiku low → Sonnet medium
+Haiku low → Sonnet medium
+Haiku low → Sonnet medium
+Specified: the steps are known
+Sonnet medium → Opus medium
+Sonnet medium → Opus medium
+Opus medium → Opus high
+Judgment: several valid approaches
+Sonnet medium → Opus medium
+Opus medium → Opus high
+Opus high
+Open: no known method
+Opus high
+Opus high
+Opus high
+Table 3. The default grid: first start and single escalation, as model and reasoning effort, in the lock reviewed on 25 Dec. The names refer to Haiku 5.5, Sonnet 5.6 and Opus 5.6. Some task types, such as reviews, have rows of their own. A cell without an arrow has no escalation.
+A comparison of costs motivates the first column. Let a start of the cheaper and the stronger model cost \alpha<\beta, and let the cheaper one succeed with probability \pi. If the check is free and never accepts a wrong result, and the stronger model always succeeds, trying the cheaper model first pays in expectation:
+\alpha+(1-\pi)\beta<\beta\iff \pi>\alpha/\beta.
+This does not derive the column: the entries were set by review, and no measured \pi supports them.
+Without a decisive check, a wrong result may pass unobserved and the comparison does not apply. Harder tasks in the other columns start on a stronger model, and escalation there is triggered by the event that the brief names, e.g. a rejection by the reviewer. It happens once, in a fresh session that receives the brief, the changes, the failure and the approaches ruled out; after it, the task is split or respecified.
+An omitted field takes its cautious value, and a hook refuses a start that names a model without an effort. Before that rule, 353 of 391 starts that named a model had named no effort, by a count of 25 Dec. For the starts it sees, the hook also records the model and effort and warns when they differ from the table without a stated reason.
+Orchestration
+The unit of parallel work is one worker with one task, one brief and one branch in its own worktree. The owner sets the scope; leads admit tasks, write briefs and verify results. One command, kit agents, starts, messages and stops every agent on every machine; the page uses it too. The command drives Paseo, an open-source service that runs agent sessions [8]. Callers of kit agents may crash and retry and a machine may be unreachable, so Table 4 states for each exchange what follows it, failures included: a start is idempotent, a message is delivered at most once, and a lease detects silence, which is not proof of a crash.
+Exchange
+Contents
+What follows
+Start
+A launch identifier
+A repeated start returns the existing agent
+Message
+A named sender; the acknowledgement is queued, sent, refused or unclear
+An unclear message is not resent automatically, because the agent may have received it
+Request from another machine
+Any start, message or stop
+The receiving machine applies its own checks
+Listing
+Each machine's agents
+Those of an unreachable machine are unknown, never omitted
+Brief
+Objective, permitted paths, the check that decides completion, model route
+On failure or the event it names, one escalation; then the task is split or respecified
+Report
+Fixed JSON schema: task, revision, status, a verdict with evidence per criterion of the brief, omissions, partial effects
+The lead confirms receipt and tests the claims against the revision
+Question to the owner
+Options, a recommendation, a deadline
+At the deadline an ordinary question proceeds on the recommendation; a protected one, on security, money or a removal, waits; a question of unstated kind counts as protected
+Lease
+15 minutes, renewed by the worker
+Expiry shows that a worker is silent, not that it has stopped; the lead inspects its worktree before reassigning the task
+Stop order
+A file with a deadline, read before each step
+The worker writes a checkpoint, ends its jobs and closes
+Table 4. Exchanges between agents, machines and the owner.
+A worker may start subagents for bounded subtasks, whose type can limit their tools: the type that reads web pages has no access to local files, and the type that reads untrusted files has no network.
+A machine runs at most N=\tfrac34\,G/(6\text{ GB}) agents, 8 on the laptop, 4 on the desktop, and automatic placement chooses the reachable machine that uses the smallest share of its N. More than one agent can run per slot because an agent mostly waits for its model.
+A lane, which is an agent with its worktrees, chat and notes, can move between the laptop and the desktop while it is idle. The move keeps no journal: it compares both machines, copies what differs and looks again, so a move that was cut short continues with the same command. Uncommitted changes, commits not yet pushed, a file that may hold a secret or a chat that both machines wrote to hold the lane where it is.
+On the page the owner messages the agents of both machines, finds older chats of the machine that serves it and continues an idle one as an agent.
+Three written rules keep tasks independent. A PR contains one concept and normally fewer than 500 changed lines, which 21 of the 36 opened and merged on 27 Dec met. A file that many tasks would touch has one owner at a time. A plan with more than three workers is checked by a second agent before work starts.
+Events from all processes on a machine go to one stream of JSON lines of at most 4,096 bytes, each written by a single call on a descriptor opened for appending. POSIX makes the seek to the end and the write one step w.r.t. other writes [9]. That a line is never split is an observation about the local file system, tested with 8,000 lines from 8 concurrent processes. The stream yields Figure 4, the counts of runs and, with the commit times, Figure 2. Table 2 reads the stored receipts, Figure 6 a calibration file, and Figures 3 and 7 the data of two written reports.
+Landing changes on main
+Write M\oplus\Delta for the tree of main M after change \Delta. Passing does not compose:
+L(M\oplus\Delta_1)\wedge L(M\oplus\Delta_2)\;\not\Rightarrow\; L(M\oplus\Delta_1\oplus\Delta_2),
+so the tree to test is the one that main will have. Main on GitHub is the one state that every change must pass, and work on it proceeds without a lock. The landing tool first prepares a change on its own.
+Rebase the PR onto main; refuse it if it conflicts with main or a queued PR, or if another open PR already holds the same patch.
+Run the check that the project names for this step, for the kit only its fast gates, on the machine chosen by the placement rule. Where the project uses the kit's standard check command, a receipt for the same tree, manifest and tier replaces the run; unlike in section 7 the commit may differ, since the rebase has just made a new one, and the train's check follows.
+Push the rebased branch by compare-and-swap, Git's lease, which refuses the update if the remote branch is not at the commit read earlier [10], and queue the PR.
+The kit lands its queue through a merge train, a process that takes queued PRs in batches; another repository can run a train of its own.
+Stack up to five queued PRs on main, each squashed to one commit. A PR that conflicts only with those before it waits for a later batch.
+Run the landing check on the whole stack and on its longest prefixes, for the kit two at a time, until one passes: L(M\oplus\Delta_1\oplus\dots\oplus\Delta_j), where \Delta_i is the i-th PR of the stack and j the length of the prefix.
+Record the intended landing on disk, move each PR's branch to its squashed commit, then move main to the commit that passed. Both pushes are compare-and-swap: if main has moved, the branches go back and a later batch stacks the PRs again. After a crash the train reads from main whether the recorded landing happened.
+A passing batch thus shares its checks among up to five changes, and a failure must be attributed. If the stack fails with a change and passes without it, and the log names a failed gate, the change leaves the queue with a comment. A failure that names no gate, such as a lost connection, blames no change; what passed lands, and the rest is tried again. When the first prefixes fail, a change for which a receipt of a full check already exists may be checked alone on main and land by itself.
+Before the merge, an agent that did not write the change reviews it in a fresh session from the diff and the brief's criteria and edits nothing; findings return to the worker, and the repaired commit is rechecked. For a change to the agents' own standards, skills or worker types, the landing tool and the train also refuse to land without a recorded passing review of that patch. The train compares the gate log with that of an earlier landing and, where both logs exist, names on the PR the gates that are gone, no longer run or have fewer tests, which informs and blocks nothing.
+The train did not run on 27 Dec: changes landed one at a time, each after a full check of its own, apart from combined changes such as the pair in Figure 2. Of the completed landing checks that day from 14:00 to 21:45, 58 passed with a median of 790 s and 34 failed with a median of 351 s; the passing runs had first waited a median of 212 s for a slot. That day's 36 PRs took (Q_{.5},Q_{.9})=(77,229) min from opening to main. One passing check with its wait thus accounts for about a fifth of the median delay; the records do not divide the rest among review, repair and waiting for other changes.
+Forecasts
+The plan is a DAG of items with owners, kinds and dependencies. Each of 500 forecast draws gives every item a duration and list-schedules [11] ready items onto the available slots, running items first; work by agents and the owner occupies none. The reported range is [Q_{.1},Q_{.9}] of the finish.
+An agent or owner item that has not started draws from a triangular distribution over a declared low, mode and high. Landings resample the delays of the last 14 days, other kinds the successful runs among the newest 30 of that period. For an item that has run for a known time t, with \widehat F the empirical distribution of measured runs of its kind, the remaining time is
+R\sim\begin{cases}(X-t)\mid (X>t),\ X\sim\widehat F & \text{if }\widehat F(t)<1,\\ t/4 & \text{otherwise.}\end{cases}
+The second case also applies when no run of the kind has been measured; a linked agent item then loses its declared range. Each run fails with the observed frequency of its kind; a failure adds a repair and another run, at most three times. The random seed is a hash of the inputs, so an estimate changes only when an input does.
+-3 h · now · +3 h · +6 h · +9 h · +12 h · target
+Handoff between leads · waits · +19:12
+Planning rule · +0:27
+Document sections · +0:37
+Type checks · check failed · +0:59
+Load alarm · +1:06
+Lead's instructions · +1:28
+One test run per check · check failed · +1:32
+Pull request states · check runs · +2:04
+Renamed terms · +2:16
+Choice of machine · +2:44
+Decision records · idle · +2:58
+Gap in a check · waits · +3:37
+Live map · +4:08
+Keyboard table · works · +4:15
+Chat bridge · check failed · +4:29
+Chats across machines · waits · +5:16
+Page service · +5:16
+Page of chats · check failed · +6:46
+Pane filter · waits · +7:45
+Pasted images · waits · +7:53
+Page layout · waits · +8:55
+Stopping a turn · waits · +11:12
+Figure 5. The live map of a plan on 27 Dec, redrawn from recorded data with item names replaced. Narrow screens show the six items with recorded agent answers.
+The page draws the plan as in Figure 5, with one row per open item. Left of the present, over the last 3 h, light columns count an agent's answers per 5 min, hatching marks a slot wait, and dark blue and red mark passed and failed checks. On the right a bar runs from median start to median finish (time printed beside it) and a thin line to Q_{.9}. In the full figure, the top row's darker bar lies on the median draw's critical path. Past the dashed line at 12 h the axis is compressed up to the target.
+These forecasts were not calibrated: of the 17 finished items, each scored on its last forecast before the finish, about 14 should have finished inside the 80% range, but 16 finished before it and one after.
+-60 · 0 · +60 · +120 · +180 · +240 · +300
+actual finish
+predicted finish minus actual finish, minutes
+Figure 6. The 10th to 90th percentile range and the median for the 17 finished items, relative to the actual finish, 27 Dec. No range contains zero.
+Sixteen of the 17 errors have one sign and one known cause; the seventeenth, a late finish, is not explained by it. R needs the elapsed time t, read from the process that performs the item, and when these ranges were recorded none of the 41 agent items in the plan was linked to one. Each forecast therefore restarted the full declared duration at the present moment, and the predicted finish receded as work advanced. No calibration of linked items has been measured.
+A separate study of 26 Dec asked which finish times are predictable at all. It scored the first forecast of each item on later days than those used for fitting; a hit is an error within 20 min.
+0% · 20% · 40% · 60% · 80% · 100%
+Check on one machine · 3,405
+Research task · 33
+Heavy job, wait included · 172
+Review task · 38
+Reply to a later message · 343
+Background job · 266
+Check sent to the desktop · 210
+Whole task, brief to merge · 105
+Pull request, opening to merge · 371
+Build task · 26
+count
+first forecasts within 20 minutes of the finish
+Figure 7. Share of first forecasts within 20 minutes of the finish, with 95% Wilson intervals and the number of forecasts at the right. Circles: kinds for which the study's rule gave a single finish time, which it did only while that kind's latest forecasts kept hitting. Squares: kinds for which it never did and gave only a range. The dashed line is 80%. Records up to 26 Dec, 14:36, under the landing procedure of that time; kinds specific to it are omitted.
+Wilson intervals are a sound choice for small samples [12], apart from dips in coverage when the true proportion is very near 0 or 1, but assume independent trials. Items in one batch share causes of delay, so the intervals are too narrow. On the days studied, started runs and short briefs finished close to their forecast; build tasks, whole tasks and PRs that still awaited their turn did not. A log-linear model with 21 features put 67.7% of 387 agent briefs within 20 min, below the 72.9% of an empirical rule over recent runs.
+Security principles
+The design treats an agent as a capable collaborator that may be mistaken or misled by what it reads. Four principles follow.
+Authority is separated. Agents act under an identity of their own, with less authority than the owner's. This is the control meant to hold when hooks and command rules fail.
+Some operations need the owner's presence. The owner's key is in hardware and needs a touch, and agents may not start an operation that uses it.
+Policy is installed apart from the work (rule 5). A repository's own instructions may add constraints to the installed prohibitions but not relax them.
+Absence of evidence is not a pass. A check that could not run is reported as such.
+Limits
+The measurements come from one owner, two machines and six days, and no comparison with the same work done without a harness exists. This bounds what can be claimed. Not measured are the owner's time, the cost in money and the rate at which defects pass every gate and the review.
+Model use is known only for worker sessions. From 22 to 24 Dec, 71 of them read about 4.5 billion input tokens and wrote about 14 million, while about 132 PRs merged: at most about 34 million worker input tokens per merged PR, with cached input counted in full.
+Conclusion
+For work on n projects the design gives agents their standards, gates and landing rules from one source, the kit, and runs them as a distributed system: independent nodes, two-level scheduling, content-addressed results and one state that every change must pass, main. Placement covers n machines for agents and, so far, one offload host for checks. What reaches main is decided by a check of the exact tree, and the process adds a separate review; the report of the agent that wrote the change decides neither.
+The measurements support statements about mechanisms on the recorded days: the desktop took most of the runs sent through the placement command, often because the caller named it; stored verdicts and receipts replaced some work; and most requests for a slot on the laptop started within a second, while passing landing checks on 27 Dec first waited a median of 212 s. They do not show that the harness makes work faster, cheaper or more correct, and since it was itself the main project on those days, they say little about ordinary work on the others.
+Open are a comparison without the harness, the quantities that Limits lists as not measured, the success probability \pi behind the routing table, the causes of the remaining cache misses, the behavior of the system beyond two machines, and the calibration of forecasts for items linked to their processes.
+Questions? Contact me at mail@fiona.sm
+-f

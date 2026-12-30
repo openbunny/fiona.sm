@@ -25,6 +25,7 @@ const published = [
     description:
       "How gates, cached verdicts, scheduling, model routing and forecasts orchestrate coding agents as a distributed system, with measurements.",
     date: "2026-12-28",
+    updated: "2026-12-30",
     href: "/blog/coding-agent-harness",
   },
   {

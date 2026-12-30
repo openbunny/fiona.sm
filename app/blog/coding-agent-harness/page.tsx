@@ -255,9 +255,8 @@ export default async function CodingAgentHarnessPage(): Promise<ReactElement> {
               agent&apos;s report.
             </li>
             <li>
-              The landing tool moves main to a commit whose exact tree passed{" "}
-              <MathFormula tex={String.raw`L`} after="," /> up to the race in
-              section 12.
+              The merge train moves main only to a commit whose exact tree
+              passed <MathFormula tex={String.raw`L`} after="." />
             </li>
             <li>
               A gate that examined nothing fails, as does one that accepts{" "}
@@ -277,17 +276,16 @@ export default async function CodingAgentHarnessPage(): Promise<ReactElement> {
             harness and project, not of the model: work leaves events, findings
             and measurements, these change the harness or a project&apos;s
             gates, and later work, on the harness included, runs under the
-            result. Some steps are automatic: slot counts, up to the
-            owner&apos;s ceiling, follow the measured demand of recent jobs;
-            forecasts resample recent runs, and are built to widen the range of
-            a measured kind once 20 of its finished items show coverage below
-            70%, which no kind has reached yet; and a landed standard is
-            delivered to later sessions on the machine that runs the landing
-            queue and on the others at their next update. Others are not: an
-            agent or the owner must recognize a gap and write the new standard
-            or gate, which lands through the same check and review as code, and
-            the owner sets the scope. No model is trained, and no measurement
-            shows any gain, let alone a compounding one.
+            result. Some steps are automatic. Slot counts, up to the
+            owner&apos;s ceiling, follow the measured demand of recent jobs.
+            Forecasts resample recent runs and are built to widen the range of a
+            measured kind once 20 of its finished items show coverage below 70%,
+            which no kind has reached yet. Others are not. A landed standard
+            reaches later sessions on a machine only after an update command has
+            run there. An agent or the owner must recognize a gap and write the
+            new standard or gate, which must pass the same check as code and a
+            separate review, and the owner sets the scope. No model is trained,
+            and no measurement shows any gain, let alone a compounding one.
           </Paragraph>
         </ArticleSection>
 
@@ -346,12 +344,12 @@ export default async function CodingAgentHarnessPage(): Promise<ReactElement> {
               [
                 "Integration",
                 "Git, GitHub, lefthook, justfiles",
-                "Landing tool",
+                "Landing tool, merge train",
               ],
               [
                 "Coordination",
                 "None",
-                "Plan, leases, event stream, reports, forecasts, alarms",
+                "Plan, leases, event stream, reports, forecasts, alarms, moves between machines",
               ],
             ]}
             caption="Table 1. Division between adopted and written parts."
@@ -661,7 +659,9 @@ export default async function CodingAgentHarnessPage(): Promise<ReactElement> {
             slot is already in use, the first waiter also samples the cores and
             starts only if enough are idle; with none in use it starts at any
             load. While a priority job holds a slot, no other waiting job
-            starts. Outside load can thus slow the queue but not stop it.
+            starts. Outside load can thus slow the queue but not stop it. Short
+            Python test runs that an agent starts by hand use a separate pool
+            with one place per four cores, at reduced CPU priority.
           </Paragraph>
           <Figure
             label="Distribution of slot waits"
@@ -698,10 +698,15 @@ export default async function CodingAgentHarnessPage(): Promise<ReactElement> {
             </Paragraph>
           </MathRow>
           <Paragraph>
-            The job goes to the machine with the lexicographically smallest{" "}
-            <MathFormula tex={String.raw`(d,-\sigma)`} after="," /> on a tie to
-            the offload host. Division by <MathFormula tex={String.raw`s`} />{" "}
-            accounts for the rate at which a queue drains:{" "}
+            With <MathFormula tex={String.raw`m`} /> the median duration of the
+            command&apos;s passing runs on a machine, the job goes to the
+            machine with the smallest expected time{" "}
+            <MathFormula tex={String.raw`m(1+d)`} after="," /> on a tie to the
+            offload host. While either machine has fewer than three such runs
+            among the repository&apos;s last 400, the lexicographically smallest{" "}
+            <MathFormula tex={String.raw`(d,-\sigma)`} /> decides instead.
+            Division by <MathFormula tex={String.raw`s`} /> accounts for the
+            rate at which a queue drains:{" "}
             <MathFormula tex={String.raw`(s,\sigma)=(4,-2)`} after="," /> with{" "}
             <MathFormula tex={String.raw`d=3/4`} after="," /> precedes{" "}
             <MathFormula tex={String.raw`(2,-1)`} after="," /> with{" "}
@@ -721,12 +726,13 @@ export default async function CodingAgentHarnessPage(): Promise<ReactElement> {
             The receipt returns to the laptop and joins the cache.
           </Paragraph>
           <Paragraph>
-            From 24 to 27 Dec, 939 of the 1,181 completed runs went to the
-            desktop; of all 1,390 requests, 797 named it explicitly. Over the 24
-            h of Figure 3, the kit&apos;s test suite had a median of 165 s on
-            the desktop and 753 s on the laptop. The core counts are equal, so
-            the laptop&apos;s other load is the likely reason; the chips were
-            not compared under equal load.
+            From 24 to 27 Dec, before the rule used{" "}
+            <MathFormula tex={String.raw`m`} after="," /> 939 of the 1,181
+            completed runs went to the desktop; of all 1,390 requests, 797 named
+            it explicitly. Over the 24 h of Figure 3, the kit&apos;s test suite
+            had a median of 165 s on the desktop and 753 s on the laptop. The
+            core counts are equal, so the laptop&apos;s other load is the likely
+            reason; the chips were not compared under equal load.
           </Paragraph>
         </ArticleSection>
 
@@ -797,7 +803,9 @@ export default async function CodingAgentHarnessPage(): Promise<ReactElement> {
             An omitted field takes its cautious value, and a hook refuses a
             start that names a model without an effort. Before that rule, 353 of
             391 starts that named a model had named no effort, by a count of 25
-            Dec.
+            Dec. For the starts it sees, the hook also records the model and
+            effort and warns when they differ from the table without a stated
+            reason.
           </Paragraph>
         </ArticleSection>
 
@@ -807,12 +815,12 @@ export default async function CodingAgentHarnessPage(): Promise<ReactElement> {
             one branch in its own worktree. The owner sets the scope; leads
             admit tasks, write briefs and verify results. One command,{" "}
             <code>kit agents</code>, starts, messages and stops every agent on
-            every machine, for the page as well. It drives Paseo, an open-source
-            service that runs agent sessions {cite("paseo")}. Callers of{" "}
-            <code>kit agents</code> may crash and retry and a machine may be
-            unreachable, so Table 4 states for each exchange what follows it,
-            failures included: a start is idempotent, a message is delivered at
-            most once, and a lease detects silence, which is not proof of a
+            every machine; the page uses it too. The command drives Paseo, an
+            open-source service that runs agent sessions {cite("paseo")}.
+            Callers of <code>kit agents</code> may crash and retry and a machine
+            may be unreachable, so Table 4 states for each exchange what follows
+            it, failures included: a start is idempotent, a message is delivered
+            at most once, and a lease detects silence, which is not proof of a
             crash.
           </Paragraph>
           <Table
@@ -826,7 +834,7 @@ export default async function CodingAgentHarnessPage(): Promise<ReactElement> {
               ],
               [
                 "Message",
-                "An acknowledgement: queued, sent, refused or unclear",
+                "A named sender; the acknowledgement is queued, sent, refused or unclear",
                 "An unclear message is not resent automatically, because the agent may have received it",
               ],
               [
@@ -882,6 +890,20 @@ export default async function CodingAgentHarnessPage(): Promise<ReactElement> {
             can run per slot because an agent mostly waits for its model.
           </Paragraph>
           <Paragraph>
+            A lane, which is an agent with its worktrees, chat and notes, can
+            move between the laptop and the desktop while it is idle. The move
+            keeps no journal: it compares both machines, copies what differs and
+            looks again, so a move that was cut short continues with the same
+            command. Uncommitted changes, commits not yet pushed, a file that
+            may hold a secret or a chat that both machines wrote to hold the
+            lane where it is.
+          </Paragraph>
+          <Paragraph>
+            On the page the owner messages the agents of both machines, finds
+            older chats of the machine that serves it and continues an idle one
+            as an agent.
+          </Paragraph>
+          <Paragraph>
             Three written rules keep tasks independent. A PR contains one
             concept and normally fewer than 500 changed lines, which 21 of the
             36 opened and merged on 27 Dec met. A file that many tasks would
@@ -913,53 +935,89 @@ export default async function CodingAgentHarnessPage(): Promise<ReactElement> {
             </Paragraph>
           </MathRow>
           <Paragraph>
-            so the tree to test is the one that main would have after the merge.
-            Main on GitHub is the one state that every change must pass, and
-            concurrency on it is optimistic: work proceeds without a lock, and a
-            change that lost the race starts again. The landing tool proceeds in
-            four steps.
+            so the tree to test is the one that main will have. Main on GitHub
+            is the one state that every change must pass, and work on it
+            proceeds without a lock. The landing tool first prepares a change on
+            its own.
           </Paragraph>
           <ol className={`list-decimal ${listClass}`}>
             <li>
-              Rebase the PR onto main; refuse it if the rebase conflicts or
-              another open PR already holds the same patch.
+              Rebase the PR onto main; refuse it if it conflicts with main or a
+              queued PR, or if another open PR already holds the same patch.
             </li>
             <li>
-              Find a receipt for the tree of{" "}
-              <MathFormula tex={String.raw`M\oplus\Delta`} /> or, if none
-              exists, run the check on the machine chosen by the placement rule.
-              Unlike the reuse in section 7, this lookup matches tree, manifest
-              and tier but not commit or merge base, since the rebase has just
-              made a new commit; a hit vouches for the gates that read the tree,
-              and the gates that read history are not rerun.
+              Run the check that the project names for this step, for the kit
+              only its fast gates, on the machine chosen by the placement rule.
+              Where the project uses the kit&apos;s standard check command, a
+              receipt for the same tree, manifest and tier replaces the run;
+              unlike in section 7 the commit may differ, since the rebase has
+              just made a new one, and the train&apos;s check follows.
             </li>
             <li>
               Push the rebased branch by compare-and-swap, Git&apos;s lease,
               which refuses the update if the remote branch is not at the commit
-              read earlier {cite("git-push")}.
-            </li>
-            <li>
-              Request a squash merge of exactly the checked commit. If the tool
-              finds that main has moved, it stops, and the change starts again
-              on the new base. A merge by another route between that look and
-              the request is not excluded.
+              read earlier {cite("git-push")}, and queue the PR.
             </li>
           </ol>
           <Paragraph>
-            Changes to one repository thus land one at a time, barring that
-            race, at the cost of one full check each, and each failure is
-            attributable to one change. The exception is a combined tree, as in
-            Figure 2, where a failure may belong to either change. Before the
-            merge, an agent that did not write the change reviews it in a fresh
-            session from the diff and the brief&apos;s criteria and edits
-            nothing; findings return to the worker, and the repaired commit is
-            rechecked.
+            The kit lands its queue through a merge train, a process that takes
+            queued PRs in batches; another repository can run a train of its
+            own.
+          </Paragraph>
+          <ol className={`list-decimal ${listClass}`}>
+            <li>
+              Stack up to five queued PRs on main, each squashed to one commit.
+              A PR that conflicts only with those before it waits for a later
+              batch.
+            </li>
+            <li>
+              Run the landing check on the whole stack and on its longest
+              prefixes, for the kit two at a time, until one passes:{" "}
+              <MathFormula
+                tex={String.raw`L(M\oplus\Delta_1\oplus\dots\oplus\Delta_j)`}
+                after=","
+              />{" "}
+              where <MathFormula tex={String.raw`\Delta_i`} /> is the{" "}
+              <MathFormula tex={String.raw`i`} />
+              -th PR of the stack and <MathFormula tex={String.raw`j`} /> the
+              length of the prefix.
+            </li>
+            <li>
+              Record the intended landing on disk, move each PR&apos;s branch to
+              its squashed commit, then move main to the commit that passed.
+              Both pushes are compare-and-swap: if main has moved, the branches
+              go back and a later batch stacks the PRs again. After a crash the
+              train reads from main whether the recorded landing happened.
+            </li>
+          </ol>
+          <Paragraph>
+            A passing batch thus shares its checks among up to five changes, and
+            a failure must be attributed. If the stack fails with a change and
+            passes without it, and the log names a failed gate, the change
+            leaves the queue with a comment. A failure that names no gate, such
+            as a lost connection, blames no change; what passed lands, and the
+            rest is tried again. When the first prefixes fail, a change for
+            which a receipt of a full check already exists may be checked alone
+            on main and land by itself.
           </Paragraph>
           <Paragraph>
-            Of the completed landing checks on 27 Dec from 14:00 to 21:45, 58
-            passed with a median of 790 s and 34 failed with a median of 351 s;
-            the passing runs had first waited a median of 212 s for a slot. That
-            day&apos;s 36 PRs took{" "}
+            Before the merge, an agent that did not write the change reviews it
+            in a fresh session from the diff and the brief&apos;s criteria and
+            edits nothing; findings return to the worker, and the repaired
+            commit is rechecked. For a change to the agents&apos; own standards,
+            skills or worker types, the landing tool and the train also refuse
+            to land without a recorded passing review of that patch. The train
+            compares the gate log with that of an earlier landing and, where
+            both logs exist, names on the PR the gates that are gone, no longer
+            run or have fewer tests, which informs and blocks nothing.
+          </Paragraph>
+          <Paragraph>
+            The train did not run on 27 Dec: changes landed one at a time, each
+            after a full check of its own, apart from combined changes such as
+            the pair in Figure 2. Of the completed landing checks that day from
+            14:00 to 21:45, 58 passed with a median of 790 s and 34 failed with
+            a median of 351 s; the passing runs had first waited a median of 212
+            s for a slot. That day&apos;s 36 PRs took{" "}
             <MathFormula tex={String.raw`(Q_{.5},Q_{.9})=(77,229)`} /> min from
             opening to main. One passing check with its wait thus accounts for
             about a fifth of the median delay; the records do not divide the
@@ -1044,7 +1102,7 @@ export default async function CodingAgentHarnessPage(): Promise<ReactElement> {
           </Paragraph>
           <Figure
             label="Forecast hit rates by kind of work"
-            caption="Figure 7. Share of first forecasts within 20 minutes of the finish, with 95% Wilson intervals and the number of forecasts at the right. Circles: kinds for which the study's rule gave a single finish time, which it did only while that kind's latest forecasts kept hitting. Squares: kinds for which it never did and gave only a range. The dashed line is 80%. Records up to 26 Dec, 14:36, under an earlier landing procedure; kinds specific to that procedure are omitted."
+            caption="Figure 7. Share of first forecasts within 20 minutes of the finish, with 95% Wilson intervals and the number of forecasts at the right. Circles: kinds for which the study's rule gave a single finish time, which it did only while that kind's latest forecasts kept hitting. Squares: kinds for which it never did and gave only a range. The dashed line is 80%. Records up to 26 Dec, 14:36, under the landing procedure of that time; kinds specific to it are omitted."
           >
             <FinishFigure />
           </Figure>
@@ -1114,8 +1172,8 @@ export default async function CodingAgentHarnessPage(): Promise<ReactElement> {
             that every change must pass, main. Placement covers{" "}
             <MathFormula tex={String.raw`n`} /> machines for agents and, so far,
             one offload host for checks. What reaches main is decided by a check
-            of the exact tree and a separate review, not by the report of the
-            agent that wrote it.
+            of the exact tree, and the process adds a separate review; the
+            report of the agent that wrote the change decides neither.
           </Paragraph>
           <Paragraph>
             The measurements support statements about mechanisms on the recorded
