@@ -1,8 +1,12 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { posts } from "@/lib/blog/posts"
+import { type BlogPost, posts } from "@/lib/blog/posts"
 import { errorMessage } from "@/lib/error-message"
+import {
+  articleProofHref,
+  articleProofSignatureHref,
+} from "@/lib/manifest/article-proof"
 import { builtArticleText, hashArticleText } from "@/lib/manifest/article-hash"
 import { manifestClearsignMarker } from "@/lib/manifest/manifest-lookup"
 import {
@@ -11,10 +15,12 @@ import {
   defaultArticleTextDir,
 } from "@/lib/manifest/manifest-paths"
 import {
+  buildManifestText,
   parseManifestEntries,
   parseManifestFingerprint,
 } from "@/lib/manifest/manifest-text"
 import {
+  asClearsignedBody,
   fingerprintFromPublicKey,
   verifyClearsignedSha512,
 } from "@/lib/openpgp-armor"
@@ -54,6 +60,7 @@ export type ManifestGateOptions = {
   readonly buildOutputDir: string
   readonly articleTextDir?: string
   readonly publishedSlugs?: readonly string[]
+  readonly hiddenPosts?: readonly BlogPost[]
 }
 
 function evaluateArticleText(
@@ -94,7 +101,8 @@ type ArticleTextTree = {
 
 function inspectArticleTextTree(
   articleTextDir: string,
-  publishedSlugs: ReadonlySet<string>
+  publishedSlugs: ReadonlySet<string>,
+  proofFiles: ReadonlySet<string>
 ): ArticleTextTree {
   const stray: string[] = []
   const corrupt: string[] = []
@@ -108,6 +116,11 @@ function inspectArticleTextTree(
     if (entry.isDirectory()) {
       for (const revision of readdirSync(path, { withFileTypes: true })) {
         const revisionPath = join(path, revision.name)
+        if (
+          revision.isFile() &&
+          proofFiles.has(`/posts/${entry.name}/${revision.name}`)
+        )
+          continue
         if (!revision.isFile() || !archivedRevisionName.test(revision.name)) {
           stray.push(revisionPath)
         } else if (
@@ -178,14 +191,31 @@ export async function evaluateManifestGate(
   }
 
   const entries = parseManifestEntries(cleartext)
+  const hidden = options.hiddenPosts ?? posts.filter((post) => post.hidden)
+  if (
+    hidden.length > 0 &&
+    asClearsignedBody(cleartext) !==
+      asClearsignedBody(
+        buildManifestText({ fingerprint: manifestFingerprint, entries })
+      )
+  ) {
+    return {
+      kind: "signatureInvalid",
+      detail:
+        "The public manifest must contain only the generated listed-post entries and framing.",
+    }
+  }
   const manifestBySlug = new Map(
     entries.map((entry) => [entry.slug, entry.sha256])
   )
+  const hiddenSlugs = new Set(hidden.map(({ slug }) => slug))
   const publishedSlugs = new Set(
-    options.publishedSlugs ?? posts.map((post) => post.slug)
+    (options.publishedSlugs ?? posts.map((post) => post.slug)).filter(
+      (slug) => !hiddenSlugs.has(slug)
+    )
   )
 
-  if (publishedSlugs.size === 0) {
+  if (publishedSlugs.size === 0 && hidden.length === 0) {
     return { kind: "noPublishedPosts" }
   }
 
@@ -226,7 +256,18 @@ export async function evaluateManifestGate(
     }
   }
 
-  const tree = inspectArticleTextTree(articleTextDir, publishedSlugs)
+  const proofFiles = new Set(
+    hidden.flatMap((post) => [
+      articleProofHref(post),
+      articleProofSignatureHref(post, "composite"),
+      articleProofSignatureHref(post, "hash-based"),
+    ])
+  )
+  const tree = inspectArticleTextTree(
+    articleTextDir,
+    new Set([...publishedSlugs, ...hiddenSlugs]),
+    proofFiles
+  )
   return {
     kind: "verified",
     drift,

@@ -1,7 +1,10 @@
+import { existsSync } from "node:fs"
+import { join } from "node:path"
+
 import { describe, expect, it } from "vitest"
 
 import { dynamic, GET } from "@/app/llms-full.txt/route"
-import { posts } from "@/lib/blog/posts"
+import { posts, postTextHref } from "@/lib/blog/posts"
 import { readPostText } from "@/lib/blog/post-text"
 import { absoluteUrl } from "@/lib/site/site"
 
@@ -10,7 +13,7 @@ describe("/llms-full.txt", () => {
     expect(dynamic).toBe("force-static")
   })
 
-  it("carries every post's url and its published article text verbatim", async () => {
+  it("carries each listed post's URL and text verbatim and omits hidden posts", async () => {
     const response = GET()
     const text = await response.text()
 
@@ -18,8 +21,17 @@ describe("/llms-full.txt", () => {
       "text/plain; charset=utf-8"
     )
     for (const post of posts) {
-      expect(text).toContain(`- URL: ${absoluteUrl(post.href)}`)
-      expect(text).toContain(readPostText(post).trimEnd())
+      const url = absoluteUrl(post.href)
+      if (post.hidden) {
+        expect(text).not.toContain(url)
+        expect(text.split("\n")).not.toContain(`## ${post.title}`)
+        if (existsSync(join("public", postTextHref(post)))) {
+          expect(text).not.toContain(readPostText(post).trimEnd())
+        }
+      } else {
+        expect(text).toContain(`- URL: ${url}`)
+        expect(text).toContain(readPostText(post).trimEnd())
+      }
     }
   })
 })

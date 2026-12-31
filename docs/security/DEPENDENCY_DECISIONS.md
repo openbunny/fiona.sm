@@ -143,13 +143,15 @@ entries were removed.
 
 ## npm overrides
 
-`katex` is the one entry in `package.json` `overrides`. On 9 December 2026,
-removing it made `just scan-osv` and `bun audit` report its advisory through the
-parents below. `bun pm why <package>` shows the current path.
+On 9 December 2026, removing the `katex` override made `just scan-osv` and
+`bun audit` report its advisory. On 31 December, `just scan-osv` flagged the
+`ws` version pinned by miniflare. Remove each override when `bun pm why` shows
+the parent accepts a patched version.
 
-| Override | Pin    | Advisory (first fixed)       | Held by                                                                                                                                   |
-| -------- | ------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `katex`  | 0.19.1 | GHSA-238p-pmpm-9mq7 (0.18.2) | micromark-extension-math 3.1.0 requires `^0.16.0` and resolves 0.16.47; reached through markdownlint 0.42.2 from markdownlint-cli2 0.24.2 |
+| Override | Pin    | Advisory (first fixed)                                                                               | Held by                                                                                                                                   |
+| -------- | ------ | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `katex`  | 0.19.1 | GHSA-238p-pmpm-9mq7 (0.18.2)                                                                         | micromark-extension-math 3.1.0 requires `^0.16.0` and resolves 0.16.47; reached through markdownlint 0.42.2 from markdownlint-cli2 0.24.2 |
+| `ws`     | 8.23.4 | GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr (8.23.2), GHSA-25qv-j4h4-x525, GHSA-8862-65x6-997w (8.23.4) | miniflare 5.20261208.1 requires 8.23.1 through wrangler 4.173.1                                                                           |
 
 ## ESLint 10 peer ranges
 

@@ -29,9 +29,9 @@ export function selfCiteReferences(
       id: selfCiteId(target.slug),
       authors: site.name,
       year,
-      title: target.title,
+      title: target.hidden ? "Unlisted article" : target.title,
       venue: new URL(site.url).host,
-      url: absoluteUrl(archiveHref(relation)),
+      ...(target.hidden ? {} : { url: absoluteUrl(archiveHref(relation)) }),
     }
   })
 }

@@ -78,6 +78,7 @@ describe("evaluateManifestGate", () => {
       buildOutputDir: dir,
       articleTextDir,
       publishedSlugs: ["alpha"],
+      hiddenPosts: [],
     })
 
     expect(state).toEqual({ kind: "manifestMissing" })
@@ -96,6 +97,7 @@ describe("evaluateManifestGate", () => {
       buildOutputDir: dir,
       articleTextDir,
       publishedSlugs: ["alpha"],
+      hiddenPosts: [],
     })
 
     expect(state).toEqual({ kind: "manifestUnsigned" })
@@ -114,6 +116,7 @@ describe("evaluateManifestGate", () => {
       buildOutputDir: dir,
       articleTextDir,
       publishedSlugs: ["alpha"],
+      hiddenPosts: [],
     })
 
     expect(state.kind).toBe("signatureInvalid")
@@ -141,6 +144,7 @@ describe("evaluateManifestGate", () => {
       buildOutputDir: dir,
       articleTextDir,
       publishedSlugs: ["alpha"],
+      hiddenPosts: [],
     })
 
     expect(state).toEqual({
@@ -166,6 +170,7 @@ describe("evaluateManifestGate", () => {
       buildOutputDir: dir,
       articleTextDir,
       publishedSlugs: ["alpha"],
+      hiddenPosts: [],
     })
 
     expect(state.kind).toBe("signatureInvalid")
@@ -188,6 +193,7 @@ describe("evaluateManifestGate", () => {
       buildOutputDir: dir,
       articleTextDir,
       publishedSlugs: ["alpha"],
+      hiddenPosts: [],
     })
 
     expect(state.kind).toBe("signatureInvalid")
@@ -214,6 +220,7 @@ describe("evaluateManifestGate", () => {
       buildOutputDir: dir,
       articleTextDir,
       publishedSlugs: ["alpha"],
+      hiddenPosts: [],
     })
 
     expect(state).toEqual({
@@ -235,6 +242,7 @@ describe("evaluateManifestGate", () => {
       buildOutputDir: dir,
       articleTextDir,
       publishedSlugs: [],
+      hiddenPosts: [],
     })
 
     expect(state).toEqual({ kind: "noPublishedPosts" })
@@ -256,6 +264,7 @@ describe("evaluateManifestGate", () => {
       buildOutputDir: dir,
       articleTextDir,
       publishedSlugs: ["alpha", "beta"],
+      hiddenPosts: [],
     })
 
     expect(state).toEqual({
@@ -297,6 +306,7 @@ describe("evaluateManifestGate", () => {
       buildOutputDir: dir,
       articleTextDir,
       publishedSlugs: ["alpha"],
+      hiddenPosts: [],
     })
 
     expect(state).toEqual({
@@ -329,6 +339,7 @@ describe("evaluateManifestGate", () => {
       buildOutputDir: dir,
       articleTextDir,
       publishedSlugs: ["alpha", "beta"],
+      hiddenPosts: [],
     })
 
     expect(state).toEqual({
@@ -365,6 +376,7 @@ describe("evaluateManifestGate", () => {
       buildOutputDir: dir,
       articleTextDir,
       publishedSlugs: ["alpha"],
+      hiddenPosts: [],
     })
 
     expect(state).toEqual({
@@ -407,6 +419,7 @@ describe("evaluateManifestGate", () => {
         buildOutputDir: dir,
         articleTextDir,
         publishedSlugs: ["alpha"],
+        hiddenPosts: [],
       })
 
       if (state.kind !== "verified") {
@@ -425,6 +438,7 @@ describe("evaluateManifestGate", () => {
         buildOutputDir: dir,
         articleTextDir,
         publishedSlugs: ["alpha"],
+        hiddenPosts: [],
       })
 
       if (state.kind !== "verified") {
@@ -449,6 +463,7 @@ describe("evaluateManifestGate", () => {
         buildOutputDir: dir,
         articleTextDir,
         publishedSlugs: ["alpha"],
+        hiddenPosts: [],
       })
 
       if (state.kind !== "verified") {
@@ -475,6 +490,7 @@ describe("evaluateManifestGate", () => {
         buildOutputDir: dir,
         articleTextDir,
         publishedSlugs: ["alpha"],
+        hiddenPosts: [],
       })
 
       if (state.kind !== "verified") {
@@ -501,6 +517,7 @@ describe("evaluateManifestGate", () => {
         buildOutputDir: dir,
         articleTextDir,
         publishedSlugs: ["alpha"],
+        hiddenPosts: [],
       })
 
       if (state.kind !== "verified") {
@@ -548,6 +565,7 @@ describe("the revision archive", () => {
       buildOutputDir: dir,
       articleTextDir,
       publishedSlugs: ["alpha"],
+      hiddenPosts: [],
     })
 
   it("reports ok once the current digest is archived under its own name", async () => {

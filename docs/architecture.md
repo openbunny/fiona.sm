@@ -206,16 +206,26 @@ Without it, the route is not prerendered and
 assertion fails the build. No handler reads request state (`headers()`,
 `cookies()`, `searchParams`).
 
-The feed carries, for every post in `lib/blog/posts.ts`, its title, links to the
-post and to its signed plain text, its publication and update dates, its author,
-its description as a summary and its full text as content; `/llms-full.txt`
-carries the same text. Both read it with `readPostText`
+The feed carries, for every listed post in `lib/blog/posts.ts`, its title, links
+to the post and to its signed plain text, its publication and update dates, its
+author, its description as a summary and its full text as content;
+`/llms-full.txt` carries the same text. Both read it with `readPostText`
 (`lib/blog/post-text.ts`) from `public/posts/<slug>.txt`, which
 `manifest verify` holds byte-identical to the built article and to the signed
 manifest's digest (exit 512, [post manifest](post-manifest.md)). The feed
 therefore adds no unchecked copy of post text. A new post's
 `public/posts/<slug>.txt` must exist before a full build can prerender these
 routes ([adding a post](adding-a-post.md), step 6).
+
+Hidden articles retain the same static route and text copies. The article page
+links to its proof at `/posts/<slug>/proof.asc`. The proof signs the canonical
+URL and the normalized text digest. The manifest gate and the post-quantum gate
+verify the proof and its text against the export. The local gate derives the
+proof signer set from `/posts.asc` in the pinned policy and obtains the paths
+from the article registry. Public policy files remain independent of hidden
+article paths.
+[Hidden article signing](post-manifest.md#signing-a-hidden-article) owns the
+release procedure.
 
 `lib/feed/atom.ts`'s `buildAtomFeed` takes pre-shaped, already-absolute entries
 and imports nothing from `lib/blog/posts.ts`; the route handler, not the

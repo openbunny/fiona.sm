@@ -63,8 +63,15 @@ export function PostRelations({
   readonly post: BlogPost
   readonly source?: readonly BlogPost[]
 }): ReactElement | null {
-  const outbound = post.relations ?? []
-  const inbound = inboundRelations(post.slug, source)
+  const outbound = (post.relations ?? [])
+    .map((relation) => ({
+      relation,
+      target: relationTarget(post, relation, source),
+    }))
+    .filter(({ target }) => !target.hidden)
+  const inbound = inboundRelations(post.slug, source).filter(
+    ({ from }) => !from.hidden
+  )
   if (outbound.length === 0 && inbound.length === 0) return null
 
   return (
@@ -73,20 +80,17 @@ export function PostRelations({
       className="text-[1rem] leading-[1.7] text-ink-mid"
     >
       <div className="flex flex-col">
-        {outbound.map((relation) => {
-          const target = relationTarget(post, relation, source)
-          return (
-            <RelationLine
-              key={`out-${relation.slug}`}
-              verb={relation.role}
-              title={target.title}
-              href={target.href}
-              sha256={relation.sha256}
-              archive={archiveHref(relation)}
-              inbound={false}
-            />
-          )
-        })}
+        {outbound.map(({ relation, target }) => (
+          <RelationLine
+            key={`out-${relation.slug}`}
+            verb={relation.role}
+            title={target.title}
+            href={target.href}
+            sha256={relation.sha256}
+            archive={archiveHref(relation)}
+            inbound={false}
+          />
+        ))}
         {inbound.map((relation: InboundRelation) => (
           <RelationLine
             key={`in-${relation.from.slug}`}

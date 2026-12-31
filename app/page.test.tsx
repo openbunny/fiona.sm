@@ -5,7 +5,7 @@ import { screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 
 import Page from "@/app/page"
-import { posts, requirePostBySlug } from "@/lib/blog/posts"
+import { posts } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { fingerprintSpoken } from "@/lib/canary/fingerprint"
 import { renewalWindowDays } from "@/lib/canary/renewal-progress"
@@ -44,7 +44,7 @@ describe("Page (personal home)", () => {
     expect(badge.closest("header")).toBe(h1.closest("header"))
   })
 
-  it("links the latest post in a top banner, with its date alongside", async () => {
+  it("links the latest listed post with its date and omits hidden posts", async () => {
     await renderPage()
 
     expect(screen.getByText("Latest post")).toBeInTheDocument()
@@ -53,7 +53,13 @@ describe("Page (personal home)", () => {
       "href",
       "/blog"
     )
-    const latest = requirePostBySlug(posts[0]?.slug ?? "")
+    const [latest] = posts
+      .filter((post) => !post.hidden)
+      .toSorted((a, b) => b.date.localeCompare(a.date))
+    if (latest === undefined) throw new Error("Expected a listed banner post")
+    for (const { hidden, href } of posts) {
+      if (hidden) expect(document.querySelector(`a[href="${href}"]`)).toBeNull()
+    }
     expect(screen.getByRole("link", { name: latest.title })).toHaveAttribute(
       "href",
       latest.href

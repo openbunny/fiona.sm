@@ -48,12 +48,6 @@ export default async function VerifyPage(): Promise<ReactElement> {
   const postQuantumNames = postQuantumSigners(policy, "/posts.asc").map(
     (signer) => signer.algorithm
   )
-  if (examplePost === undefined) {
-    throw new Error(
-      "lib/blog/posts.ts publishes no posts, so /blog/verify-posts has no post to demonstrate the per-post check with."
-    )
-  }
-
   return (
     <SiteFrame route="/blog/verify-posts">
       <PageTitle title="Verify blog posts" lastChangedAt={lastChangedAt} />
@@ -119,44 +113,47 @@ export default async function VerifyPage(): Promise<ReactElement> {
         origin={canary.siteOrigin}
         classicalFingerprint={canary.fingerprint}
       />
-      <CommandBlock
-        id="verify-post"
-        number={number("verify-post")}
-        title="Verify a post's text"
-        steps={articleTextVerifySteps(
-          canary.siteOrigin,
-          canary.fingerprint,
-          examplePost.slug
-        )}
-        lead={
-          <>
-            <p className={proseClass}>
-              Run these commands in the directory where step{" "}
-              {number("verify-manifest")} saved{" "}
-              <code>{signedTextName("posts.asc")}</code>, which it does only
-              when the manifest verifies: the digest they check against comes
-              from that signed text, not from <code>/posts.asc</code> as served.{" "}
-              <code>/posts/{examplePost.slug}.txt</code> is the exact text the
-              manifest hashed. Hashing the live page instead, with{" "}
-              <code>curl &lt;post-url&gt; | shasum -a 256</code>, hashes
-              different bytes — markup, scripts, styling, and anything outside{" "}
-              <code>&lt;article&gt;</code> — so a mismatch there is not evidence
-              of tampering.
-            </p>
-            <p className={proseClass}>
-              The <code>.txt</code> file keeps the post&apos;s text as marked
-              up, not as a browser renders it: scripts, styles, and
-              screen-reader-only content dropped, whitespace collapsed, each
-              block element — paragraph, heading, list item, and similar — on
-              its own line. Read it against the post to confirm it is a faithful
-              rendering of what the page says. A matching digest means the
-              published <code>.txt</code> agrees with the signed manifest entry
-              for this slug; it proves nothing beyond that, and nothing at all
-              to a reader who skips step {number("verify-manifest")}.
-            </p>
-          </>
-        }
-      />
+      {examplePost === undefined ? null : (
+        <CommandBlock
+          id="verify-post"
+          number={number("verify-post")}
+          title="Verify a post's text"
+          steps={articleTextVerifySteps(
+            canary.siteOrigin,
+            canary.fingerprint,
+            examplePost.slug
+          )}
+          lead={
+            <>
+              <p className={proseClass}>
+                Run these commands in the directory where step{" "}
+                {number("verify-manifest")} saved{" "}
+                <code>{signedTextName("posts.asc")}</code>, which it does only
+                when the manifest verifies: the digest they check against comes
+                from that signed text, not from <code>/posts.asc</code> as
+                served. <code>/posts/{examplePost.slug}.txt</code> is the exact
+                text the manifest hashed. Hashing the live page instead, with{" "}
+                <code>curl &lt;post-url&gt; | shasum -a 256</code>, hashes
+                different bytes — markup, scripts, styling, and anything outside{" "}
+                <code>&lt;article&gt;</code> — so a mismatch there is not
+                evidence of tampering.
+              </p>
+              <p className={proseClass}>
+                The <code>.txt</code> file keeps the post&apos;s text as marked
+                up, not as a browser renders it: scripts, styles, and
+                screen-reader-only content dropped, whitespace collapsed, each
+                block element — paragraph, heading, list item, and similar — on
+                its own line. Read it against the post to confirm it is a
+                faithful rendering of what the page says. A matching digest
+                means the published <code>.txt</code> agrees with the signed
+                manifest entry for this slug; it proves nothing beyond that, and
+                nothing at all to a reader who skips step{" "}
+                {number("verify-manifest")}.
+              </p>
+            </>
+          }
+        />
+      )}
     </SiteFrame>
   )
 }

@@ -19,6 +19,17 @@ structured data all read `description` from this entry. When a later edit
 changes the post, set `updated` (ISO `YYYY-MM-DD`); the sitemap, the feed and
 the structured data then report it as the modification date.
 
+Set `hidden: true,` in the post's entry to omit it from article discovery. Omit
+the flag for a listed post. The normal `/blog/<slug>` URL still resolves. The
+page emits `noindex`. Cloudflare sends `X-Robots-Tag: noindex` on its companion
+routes and on local Markdown, PDF, and figure files linked or embedded in the
+article. Third-party hosts and copies from the public Git repository control
+their own indexing.
+
+Follow the
+[hidden article signing procedure](post-manifest.md#signing-a-hidden-article)
+before deployment. The article page links to its own signed proof.
+
 Every image file is named by the SHA-512 of its content (`AGENTS.md` §10). Step
 3 renames each file it produces with:
 
@@ -126,9 +137,10 @@ gates on the assembled signed candidate in step 6.
 
 ## 6. Hand off the manifest
 
-The release gate refuses a new post until the owner signs its manifest entry and
-both post-quantum keys sign the exact clearsigned manifest. Finish the editorial
-review and build before any signature. Follow the
+For a listed post, the release gate requires the owner's signed manifest entry
+and both post-quantum signatures over the exact clearsigned manifest. For a
+hidden post, it requires the same signers on that article's proof. Finish the
+editorial review and build before any signature. Follow the
 [manifest procedure](post-manifest.md#regenerating-and-signing) to freeze the
 reviewed input outside the checkout, collect owner signatures, verify the
 candidate and assemble the public files. The owner makes one commit after the

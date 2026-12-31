@@ -12,10 +12,11 @@ The numbered sections state these rules; this list collects the ones that stop
 an agent.
 
 - Signing is the owner's: `bun run canary renew` (§4), `bun run manifest sign`
-  (§7), `bun run cv sign` (§13), `just resign-pqc` and every post-quantum key
-  generation, signature and `bun run pqc ceremony finalize` (§11). An agent
-  produces at most the `--dry-run` output of `canary renew`, `manifest sign` or
-  `cv sign`.
+  and `bun run manifest sign-article` (§7), `bun run cv sign` (§13),
+  `just resign-pqc` and every post-quantum key generation, signature and
+  `bun run pqc ceremony finalize` (§11). An agent produces at most the
+  `--dry-run` output of `canary renew`, `manifest sign`,
+  `manifest sign-article`, or `cv sign`.
 - Confirm with the owner before a tree-wide change of case (§1).
 - Never weaken a gate to get to green (§6).
 - An exception to the CSP is a reviewed security change to `cspDirectives`,
@@ -336,15 +337,14 @@ fix the gate and say so in the commit; if the code is wrong, fix the code.
 ## 7. The post content manifest must verify, or the build must fail
 
 `public/posts.asc` is a clearsigned manifest attesting to the built `<article>`
-text of every published post — a different claim from signed commits, which
-attest to source, not to what a reader's browser receives.
-`public/posts/<slug>.txt` publishes that exact text for each post, byte for
-byte, so a reader with no access to this repository can still re-derive and
-check the hash: without it, re-deriving a hash would need the private
-normalization source and a local build, which only someone with repository
-access has. [The post content manifest](docs/post-manifest.md) owns the
-normalization, the file format, the signing procedure, and the verifier's states
-and exit codes.
+text of every listed post — a different claim from signed commits, which attest
+to source, not to what a reader's browser receives. `public/posts/<slug>.txt`
+publishes that exact text for each post, byte for byte, so a reader with no
+access to this repository can still re-derive and check the hash: without it,
+re-deriving a hash would need the private normalization source and a local
+build, which only someone with repository access has.
+[The post content manifest](docs/post-manifest.md) owns the normalization, the
+file format, the signing procedure, and the verifier's states and exit codes.
 
 The site does not build without a manifest that verifies, the same invariant §4
 states for the canary. `bun run manifest verify` runs after `next build` in
@@ -363,17 +363,23 @@ pass `--no-enforce` in a deploy path.
 `release` job on every push to `main`, in CI's `e2e` job on other events, and
 locally in `just check-all` through `just test-e2e`.
 
-Only the owner's YubiKey-backed key signs the manifest, the same restriction §4
-states for the canary: sign through `bun run manifest sign`
-(`lib/manifest/manifest-sign.ts`), never by hand-running `gpg --clearsign`.
-`manifest sign` generates the manifest and clearsigns it in one run: it refuses
-a card whose key differs from the classical identity and signer the pinned
-post-quantum policy selects, then verifies the signed result against the
-published public key before writing it. `--dry-run` prints the generated text
-without reading the card. An agent asked to touch the manifest produces that
-dry-run text and stops there; it never runs `manifest sign` without `--dry-run`.
-While the pinned post-quantum phase is not `legacy`, `just resign-pqc` follows
-signing (§11).
+A hidden article has an individual clearsigned proof instead of a public
+manifest entry (D-347). The proof binds its canonical URL and built article
+digest. Only its own page links to the proof. The deploy gates require the
+article proof and all signers that the pinned policy requires for the listed
+manifest. See
+[hidden article signing](docs/post-manifest.md#signing-a-hidden-article).
+
+Only the owner's YubiKey-backed key signs the manifest and individual proofs, as
+§4 requires for the canary. Use `bun run manifest sign` for the public manifest
+and `bun run manifest sign-article` for an individual proof. `manifest sign`
+generates the manifest and clearsigns it in one run: it refuses a card whose key
+differs from the classical identity and signer the pinned post-quantum policy
+selects, then verifies the signed result against the published public key before
+writing it. `--dry-run` prints the generated text without reading the card. An
+agent asked to touch the manifest produces that dry-run text and stops there; it
+never runs `manifest sign` without `--dry-run`. While the pinned post-quantum
+phase is not `legacy`, `just resign-pqc` follows signing (§11).
 
 ## 8. `knip` gates in default mode, not `--production`
 

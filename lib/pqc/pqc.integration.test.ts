@@ -11,8 +11,15 @@ import {
 } from "openpgp"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
+import { posts } from "@/lib/blog/posts"
 import { loadAnchor } from "@/lib/pqc/anchor"
 import { binaryFromPublicKey, verifyClearsigned } from "@/lib/openpgp-armor"
+import {
+  articleProofHref,
+  articleProofSignatureHref,
+  articleProofStatement,
+  articleProofUrl,
+} from "@/lib/manifest/article-proof"
 import { buildManifestText } from "@/lib/manifest/manifest-text"
 import {
   finalizeStaging,
@@ -81,6 +88,25 @@ function fixtureKey(role: string) {
 
 async function signFile(tool: string, key: string, file: string) {
   return run(tool, ["sign", key], await readFile(file))
+}
+
+async function signHiddenProofs(
+  root: string,
+  clearsign: (statement: string) => Promise<string | Uint8Array>
+) {
+  for (const post of posts.filter((entry) => entry.hidden)) {
+    const wrapper = await clearsign(
+      articleProofStatement(articleProofUrl(post), "a".repeat(64))
+    )
+    await put(root, articleProofHref(post), wrapper)
+    for (const role of ["composite", "hash-based"] as const) {
+      await put(
+        root,
+        articleProofSignatureHref(post, role),
+        await run("sqop", ["sign", fixtureKey(role)], wrapper)
+      )
+    }
+  }
 }
 
 function codes(evaluation: Evaluation) {
@@ -198,6 +224,13 @@ beforeAll(async () => {
       "--test-only",
     ])
   }
+  await signHiddenProofs(site, (statement) =>
+    run(
+      "sqop",
+      ["inline-sign", "--as", "clearsigned", fixtureKey("classical")],
+      statement
+    )
+  )
   const legacy: TrustPolicy = {
     type: "fiona.sm/crypto-policy",
     version: 1,
@@ -280,6 +313,121 @@ afterAll(async () => {
 })
 
 describe("RFC 9980 activation with two independent implementations", () => {
+  it("requires both policy signatures over the individual article proof", async () => {
+    const { overlaySite } = await import("@/lib/pqc/ceremony")
+    const post = {
+      slug: "fixture-hidden",
+      href: "/blog/fixture-hidden",
+      title: "Fixture hidden article",
+      description: "An article fixture.",
+      date: "2026-12-01",
+      hidden: true,
+    }
+    const proofPath = articleProofHref(post)
+    const wrapper = await run(
+      "sqop",
+      ["inline-sign", "--as", "clearsigned", fixtureKey("classical")],
+      articleProofStatement(
+        "https://fiona.sm/blog/fixture-hidden",
+        "a".repeat(64)
+      )
+    )
+    const extras = new Map([[proofPath, wrapper]])
+    const inputs = overlaySite(staging, site)
+    const verify = () =>
+      evaluate({
+        anchor,
+        reader: {
+          async read(path) {
+            return extras.get(path) ?? (await inputs.read(path))
+          },
+        },
+        checker: sopChecker(),
+        now,
+        hiddenArticles: [post],
+      })
+    const compositeProof = articleProofSignatureHref(post, "composite")
+    const hashBasedProof = articleProofSignatureHref(post, "hash-based")
+    extras.set(
+      compositeProof,
+      await run("sqop", ["sign", fixtureKey("composite")], wrapper)
+    )
+    expect((await verify()).findings).toContainEqual(
+      expect.objectContaining({
+        code: "MISSING_SIGNATURE",
+        subject: hashBasedProof,
+      })
+    )
+    extras.set(
+      hashBasedProof,
+      await run("sqop", ["sign", fixtureKey("hash-based")], wrapper)
+    )
+    expect((await verify()).artifactChecks[proofPath]).toMatchObject({
+      signatures: "verified",
+      statement: "valid",
+    })
+    extras.set(
+      compositeProof,
+      (await inputs.read(signaturePaths.composite)) ?? new Uint8Array()
+    )
+    expect((await verify()).findings).toContainEqual(
+      expect.objectContaining({
+        code: "INVALID_SIGNATURE",
+        subject: compositeProof,
+      })
+    )
+  })
+
+  it("rejects an individual article proof signed for another URL", async () => {
+    const { overlaySite } = await import("@/lib/pqc/ceremony")
+    const post = {
+      slug: "fixture-hidden",
+      href: "/blog/fixture-hidden",
+      title: "Fixture hidden article",
+      description: "An article fixture.",
+      date: "2026-12-01",
+      hidden: true,
+    }
+    const proofPath = articleProofHref(post)
+    const wrapper = await run(
+      "sqop",
+      ["inline-sign", "--as", "clearsigned", fixtureKey("classical")],
+      articleProofStatement(
+        "https://fiona.sm/blog/another-post",
+        "a".repeat(64)
+      )
+    )
+    const files = new Map([[proofPath, wrapper]])
+    for (const role of ["composite", "hash-based"] as const) {
+      files.set(
+        articleProofSignatureHref(post, role),
+        await run("sqop", ["sign", fixtureKey(role)], wrapper)
+      )
+    }
+    const inputs = overlaySite(staging, site)
+    const result = await evaluate({
+      anchor,
+      reader: {
+        async read(path) {
+          return files.get(path) ?? (await inputs.read(path))
+        },
+      },
+      checker: sopChecker(),
+      now,
+      hiddenArticles: [post],
+    })
+    expect(result.artifactChecks[proofPath]).toMatchObject({
+      signatures: "verified",
+      statement: "invalid",
+    })
+    expect(result.findings).toContainEqual(
+      expect.objectContaining({
+        code: "WRONG_SUBJECT",
+        subject: proofPath,
+      })
+    )
+  })
+
   it("authenticates the staged dual-phase policy and finalizes it", async () => {
     const { overlaySite } = await import("@/lib/pqc/ceremony")
     const evaluation = await evaluate({
@@ -500,6 +648,14 @@ describe("RFC 9980 activation with two independent implementations", () => {
         })
         await put(replacement, artifact.path, wrapper)
       }
+      await signHiddenProofs(release, async (text) =>
+        sign({
+          message: await createCleartextMessage({ text }),
+          signingKeys: privateKey,
+          signingKeyIDs: signer(0),
+          config,
+        })
+      )
       const plan = await planClassicalRotation({
         ...request,
         candidate: localSite(replacement),

@@ -1,4 +1,4 @@
-import { routeHeaders } from "@/lib/site/route-headers"
+import { routeHeaders, type RouteHeaderRule } from "@/lib/site/route-headers"
 import { securityHeaders } from "@/lib/site/security-headers"
 import { cacheImmutable, cacheRevalidate } from "@/lib/site/site-constants"
 
@@ -13,13 +13,21 @@ type Block = {
 const byteOrder = (left: string, right: string): number =>
   Buffer.compare(Buffer.from(left), Buffer.from(right))
 
-export function cloudflareHeaders(): string {
+export function cloudflareHeaders(
+  noindexPaths: readonly string[] = []
+): string {
   const globalHeaders = new Map<string, string>([
     ...securityHeaders.map(({ key, value }) => [key, value] as const),
     ["Cache-Control", cacheRevalidate],
   ])
   const blocks = new Map<string, Block>()
-  for (const rule of routeHeaders.filter(({ source }) => source !== "/*")) {
+  const noindexRules: RouteHeaderRule[] = noindexPaths.map((source) => ({
+    source,
+    headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+  }))
+  for (const rule of [...routeHeaders, ...noindexRules].filter(
+    ({ source }) => source !== "/*"
+  )) {
     if (rule.source.startsWith("/*")) {
       throw new Error(
         `${rule.source} would sort among the global rules; give it a literal first segment.`

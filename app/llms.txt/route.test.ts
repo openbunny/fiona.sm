@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import { dynamic, GET } from "@/app/llms.txt/route"
-import { posts } from "@/lib/blog/posts"
+import { posts, postTextHref } from "@/lib/blog/posts"
 import { canary } from "@/lib/canary/canary"
 import { listCanaryArchives } from "@/lib/canary/canary-history"
 import { loadAnchor } from "@/lib/pqc/anchor"
@@ -20,7 +20,7 @@ describe("/llms.txt", () => {
     expect(existsSync(join(process.cwd(), "public/llms.txt"))).toBe(false)
   })
 
-  it("serves plain text naming the current key, every post and every archived statement", async () => {
+  it("serves plain text naming the current key, listed posts and every archived statement", async () => {
     const response = GET()
     const text = await response.text()
 
@@ -34,7 +34,11 @@ describe("/llms.txt", () => {
       )
     }
     for (const post of posts) {
-      expect(text).toContain(`- [${post.title}](${absoluteUrl(post.href)}): `)
+      const url = absoluteUrl(post.href)
+      if (post.hidden) {
+        expect(text).not.toContain(url)
+        expect(text).not.toContain(absoluteUrl(postTextHref(post)))
+      } else expect(text).toContain(`- [${post.title}](${url}): `)
     }
     for (const archive of listCanaryArchives()) {
       expect(text).toContain(absoluteUrl(archive.href))

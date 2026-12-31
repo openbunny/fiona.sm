@@ -12,7 +12,10 @@ import { Bibliography } from "@/components/blog/bibliography"
 import { CiteMarkLink } from "@/components/blog/cite-mark"
 import { CiteBlock } from "@/components/blog/cite-block"
 import { PostRelations } from "@/components/blog/post-relations"
-import { PostVerifyNote } from "@/components/blog/post-verify-note"
+import {
+  ArticleProofNote,
+  PostVerifyNote,
+} from "@/components/blog/post-verify-note"
 import { JsonLd } from "@/components/json-ld"
 import type { Reference } from "@/lib/content-types"
 import { BandSection } from "@/components/band-section"
@@ -138,18 +141,30 @@ export async function PostArticle({
 }): Promise<ReactElement> {
   const post = requirePostBySlug(slug)
   assertArticleRelations()
+  const selfCites = selfCiteReferences(post)
+  const unlisted = new Set(
+    selfCites.filter(({ url }) => url === undefined).map(({ id }) => id)
+  )
+  const anchorId = (id: string, number: number): string =>
+    unlisted.has(id) ? `unlisted.${String(number)}` : id
   const collector = createCitationCollector(citationNumbering)
   const article = body((id, ...group) => (
-    <CiteMarkLink marks={collector.cite([id, ...group])} />
+    <CiteMarkLink
+      marks={collector.cite([id, ...group]).map((mark) => ({
+        ...mark,
+        id: anchorId(mark.id, mark.number),
+      }))}
+    />
   ))
   const cited = collector.close()
   assertCitedRelations(post, cited.order)
-  const selfCites = selfCiteReferences(post)
   assertDistinctReferenceIds(post, selfCites, references)
   const items = [...selfCites, ...references]
   assertCitationGraph(post, items, cited)
   const imageUrl = (await ogCardImage(slug, post.href)).url
-  const sha256 = manifestEntryForSlug(slug, readManifestLookup())?.sha256
+  const sha256 = post.hidden
+    ? undefined
+    : manifestEntryForSlug(slug, readManifestLookup())?.sha256
 
   const sectionNumbers = new Map(
     (contents ?? []).map((heading, index) => [heading.id, index + 1])
@@ -157,7 +172,9 @@ export async function PostArticle({
 
   return (
     <SiteFrame route={post.href}>
-      <JsonLd data={blogPostingJsonLd({ post, imageUrl, sha256 })} />
+      {post.hidden ? null : (
+        <JsonLd data={blogPostingJsonLd({ post, imageUrl, sha256 })} />
+      )}
       <PageHead
         eyebrow={<time dateTime={post.date}>{formatShortDate(post.date)}</time>}
         title={<PostTitle title={post.title} />}
@@ -171,10 +188,14 @@ export async function PostArticle({
           </article>
         </SectionNumbersProvider>
         <PostRelations post={post} />
-        <PostVerifyNote slug={slug} />
+        {post.hidden ? (
+          <ArticleProofNote post={post} />
+        ) : (
+          <PostVerifyNote slug={slug} />
+        )}
       </div>
       <BandSection id="references" heading="References">
-        <Bibliography items={items} cited={cited} />
+        <Bibliography items={items} cited={cited} anchorId={anchorId} />
       </BandSection>
       <div className={`${paddedColumnClass} pb-[8vh]`}>
         <CiteBlock
@@ -182,7 +203,9 @@ export async function PostArticle({
           citation={{
             post,
             sha256,
-            manifestSignedOn: (await manifestSignedAt()).slice(0, 10),
+            manifestSignedOn: post.hidden
+              ? undefined
+              : (await manifestSignedAt()).slice(0, 10),
           }}
         />
       </div>

@@ -1,4 +1,4 @@
-import { posts } from "@/lib/blog/posts"
+import { type BlogPost, posts } from "@/lib/blog/posts"
 import { builtArticleText, hashArticleText } from "@/lib/manifest/article-hash"
 import { defaultBuildOutputDir } from "@/lib/manifest/manifest-paths"
 import {
@@ -10,6 +10,7 @@ export type GenerateManifestOptions = {
   readonly fingerprint: string
   readonly buildOutputDir?: string
   readonly publishedSlugs?: readonly string[]
+  readonly source?: readonly BlogPost[]
 }
 
 type GeneratedArticleText = {
@@ -26,8 +27,12 @@ export function generateManifest(
   options: GenerateManifestOptions
 ): GeneratedManifest {
   const buildOutputDir = options.buildOutputDir ?? defaultBuildOutputDir()
+  const source = options.source ?? posts
+  const hidden = new Set(
+    source.filter((post) => post.hidden).map(({ slug }) => slug)
+  )
   const slugs = [
-    ...(options.publishedSlugs ?? posts.map((post) => post.slug)),
+    ...(options.publishedSlugs ?? source.map((post) => post.slug)),
   ].sort((a, b) => a.localeCompare(b))
 
   const articleTexts: GeneratedArticleText[] = slugs.map((slug) => ({
@@ -35,10 +40,9 @@ export function generateManifest(
     text: builtArticleText(buildOutputDir, slug),
   }))
 
-  const entries: ManifestEntry[] = articleTexts.map(({ slug, text }) => ({
-    slug,
-    sha256: hashArticleText(text),
-  }))
+  const entries: ManifestEntry[] = articleTexts
+    .filter(({ slug }) => !hidden.has(slug))
+    .map(({ slug, text }) => ({ slug, sha256: hashArticleText(text) }))
 
   return {
     manifestText: buildManifestText({

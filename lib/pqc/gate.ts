@@ -1,6 +1,7 @@
 import { lstat } from "node:fs/promises"
 import { join } from "node:path"
 
+import { posts } from "@/lib/blog/posts"
 import { type Evaluation, evaluate } from "@/lib/pqc/evaluate"
 import type { ParsedPolicy } from "@/lib/pqc/policy"
 import { policyPath } from "@/lib/pqc/policy"
@@ -70,6 +71,7 @@ export async function runGate(
     reader,
     checker,
     now,
+    hiddenArticles: posts.filter((post) => post.hidden),
   })
   findings.push(...result.findings)
   if (result.epoch !== epoch || result.policySha256 !== anchor.sha256) {

@@ -3,6 +3,12 @@ import { dirname, join, resolve } from "node:path"
 
 import { Command, Option } from "commander"
 
+import { posts } from "@/lib/blog/posts"
+import {
+  articleProofHref,
+  hiddenProofArtifact,
+} from "@/lib/manifest/article-proof"
+
 import { stderrLogger } from "@/cli/shared/signing"
 import { errorMessage } from "@/lib/error-message"
 import { MS_PER_DAY } from "@/lib/iso-date"
@@ -381,7 +387,17 @@ program
             "the pinned policy is not activated; nothing to re-sign"
           )
         }
-        const paths = policy.artifacts
+        const article = posts.find(
+          (post) => post.hidden && articleProofHref(post) === options.artifact
+        )
+        const signingPolicy =
+          article === undefined
+            ? policy
+            : {
+                ...policy,
+                artifacts: [hiddenProofArtifact(policy, article)],
+              }
+        const paths = signingPolicy.artifacts
           .filter((artifact) => Object.keys(artifact.signatures).length > 0)
           .map((artifact) => artifact.path)
           .filter((path) => !options.artifact || path === options.artifact)
@@ -412,7 +428,7 @@ program
         let commands: string[]
         try {
           commands = resignCommands(
-            policy,
+            signingPolicy,
             options.site,
             keyPaths(options),
             work,

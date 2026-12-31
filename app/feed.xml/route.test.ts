@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest"
 
 import { dynamic, GET } from "@/app/feed.xml/route"
-import {
-  postModifiedOn,
-  postTextHref,
-  posts,
-  postsLatestFirst,
-} from "@/lib/blog/posts"
+import { postModifiedOn, postTextHref, posts } from "@/lib/blog/posts"
 import { isoDateMidnightUtc } from "@/lib/iso-date"
 import { absoluteUrl, site } from "@/lib/site/site"
+
+const listed = posts
+  .filter((post) => !post.hidden)
+  .toSorted((a, b) => b.date.localeCompare(a.date))
 
 async function feed(): Promise<string> {
   const response = GET()
@@ -20,15 +19,13 @@ describe("/feed.xml", () => {
     expect(dynamic).toBe("force-static")
   })
 
-  it("carries one entry per post, newest first", async () => {
+  it("carries one entry per listed post, newest first", async () => {
     const body = await feed()
     const ids = [...body.matchAll(/<id>([^<]+)<\/id>/gu)]
       .map((match) => match[1])
       .slice(1)
 
-    expect(ids).toEqual(
-      postsLatestFirst(posts).map((post) => absoluteUrl(post.href))
-    )
+    expect(ids).toEqual(listed.map((post) => absoluteUrl(post.href)))
   })
 
   it("dates each entry from the post's date and last modification", async () => {
@@ -37,19 +34,21 @@ describe("/feed.xml", () => {
     const updated = [...body.matchAll(/<updated>([^<]+)<\/updated>/gu)]
 
     expect(published.map((match) => match[1])).toEqual(
-      postsLatestFirst(posts).map((post) => isoDateMidnightUtc(post.date))
+      listed.map((post) => isoDateMidnightUtc(post.date))
     )
     expect(updated.slice(1).map((match) => match[1])).toEqual(
-      postsLatestFirst(posts).map((post) =>
-        isoDateMidnightUtc(postModifiedOn(post))
-      )
+      listed.map((post) => isoDateMidnightUtc(postModifiedOn(post)))
     )
   })
 
   it("links each entry's published text archive", async () => {
     const body = await feed()
     for (const post of posts) {
-      expect(body).toContain(`href="${absoluteUrl(postTextHref(post))}"`)
+      const text = absoluteUrl(postTextHref(post))
+      if (post.hidden) {
+        expect(body).not.toContain(text)
+        expect(body).not.toContain(absoluteUrl(post.href))
+      } else expect(body).toContain(`href="${text}"`)
     }
   })
 

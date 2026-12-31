@@ -10,6 +10,9 @@ extend-ignore-re = [
   "--flavour\\b",
 ]
 
+[default.extend-identifiers]
+PnL = "PnL"
+
 [default.extend-words]
 fpr = "fpr"
 theyre = "theyre"

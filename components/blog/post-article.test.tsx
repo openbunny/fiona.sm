@@ -1,5 +1,8 @@
 /** @vitest-environment jsdom */
 
+import { existsSync } from "node:fs"
+import { join } from "node:path"
+
 import type { Reference } from "@/lib/content-types"
 import type { ReactElement, ReactNode } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
@@ -13,11 +16,12 @@ import {
 import type { Metadata } from "next"
 
 import { postMetadata } from "@/lib/blog/post-metadata"
-import { posts } from "@/lib/blog/posts"
+import { postBySlug, posts, postTextHref } from "@/lib/blog/posts"
 import { selfCiteId } from "@/lib/blog/self-cite"
 import { canary } from "@/lib/canary/canary"
 import { formatShortDate } from "@/lib/iso-date"
 import { ogCardImage } from "@/lib/images/og-cards"
+import { articleProofHref } from "@/lib/manifest/article-proof"
 import { extractArticleText } from "@/lib/manifest/article-text"
 import {
   manifestEntryForSlug,
@@ -89,9 +93,10 @@ describe("published post pages", () => {
   it.each(posts)(
     "exports $slug's metadata from its own entry in lib/blog/posts.ts",
     async (post) => {
-      expect((await importPage(post.slug)).metadata).toEqual(
-        postMetadata(post.slug)
-      )
+      const { metadata } = await importPage(post.slug)
+      expect(metadata).toEqual(postMetadata(post.slug))
+      if (post.hidden) expect(metadata.robots).toMatchObject({ index: false })
+      else expect(metadata.robots).toBeUndefined()
     }
   )
 
@@ -125,13 +130,30 @@ describe("published post pages", () => {
   )
 
   it.each(posts)(
-    "states $slug's manifest entry, or its absence, beside the verification links",
+    "shows $slug's verification links for its publication status",
     async (post) => {
       const document = await renderPost(post.slug)
       const entry = manifestEntryForSlug(post.slug, readManifestLookup())
       const note = [...document.querySelectorAll("aside")].find(
         (aside) => aside.querySelector('a[href="/blog/verify-posts"]') !== null
       )
+
+      if (post.hidden) {
+        const path = articleProofHref(post)
+        const proofLink = document.querySelector(`main aside a[href="${path}"]`)
+        expect(entry).toBeUndefined()
+        expect(note).toBeUndefined()
+        expect(document.querySelector('main a[href="/posts.asc"]')).toBeNull()
+        if (existsSync(join("public", path))) {
+          expect(proofLink?.textContent).toBe("Signed article proof")
+          expect(
+            proofLink
+              ?.closest("aside")
+              ?.querySelector(`a[href="${postTextHref(post)}"]`)
+          ).not.toBeNull()
+        } else expect(proofLink).toBeNull()
+        return
+      }
 
       expect(note).toBeDefined()
       if (entry === undefined) {
@@ -192,13 +214,17 @@ describe("published post pages", () => {
       const article = extractArticleText(html)
 
       for (const relation of post.relations ?? []) {
-        expect(
-          document
-            .getElementById(`ref-${selfCiteId(relation.slug)}`)
-            ?.querySelector(
-              `a[href="https://fiona.sm/posts/${relation.slug}/${relation.sha256}.txt"]`
-            )
-        ).not.toBeNull()
+        const reference = document.getElementById(
+          `ref-${selfCiteId(relation.slug)}`
+        )
+        const archive = `https://fiona.sm/posts/${relation.slug}/${relation.sha256}.txt`
+        if (postBySlug(relation.slug)?.hidden) {
+          expect(reference).toBeNull()
+          expect(document.querySelector(`a[href="${archive}"]`)).toBeNull()
+        } else
+          expect(
+            reference?.querySelector(`a[href="${archive}"]`)
+          ).not.toBeNull()
         expect(article).toContain(relation.sha256)
       }
     }
@@ -207,18 +233,19 @@ describe("published post pages", () => {
 
 describe("PostArticle structured data", () => {
   it.each(posts)(
-    "describes $slug in a BlogPosting block and a BreadcrumbList outside the signed article",
+    "describes $slug with structured data for its publication status",
     async (post) => {
       const document = await renderPost(post.slug)
       const blocks = document.querySelectorAll(
         'script[type="application/ld+json"]'
       )
 
-      expect(blocks).toHaveLength(2)
+      expect(blocks).toHaveLength(post.hidden ? 1 : 2)
       expect(document.querySelector("article script")).toBeNull()
       expect(JSON.parse(blocks[0]?.textContent ?? "")).toMatchObject({
         "@type": "BreadcrumbList",
       })
+      if (post.hidden) return
       expect(blocks[1]?.closest("article")).toBeNull()
       expect(JSON.parse(blocks[1]?.textContent ?? "")).toEqual(
         blogPostingJsonLd({
@@ -241,6 +268,7 @@ describe("PostArticle reading guide", () => {
         [
           "beyond-post-quantum-signatures",
           "coding-agent-harness",
+          "fund-2",
           "post-quantum-migration",
           "what-a-key-transition-preserves",
           "post-quantum-ssh",

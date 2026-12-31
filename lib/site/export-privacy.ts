@@ -2,6 +2,8 @@ import { constants } from "node:fs"
 import { lstat, open, readdir } from "node:fs/promises"
 import { join, relative, resolve } from "node:path"
 
+import { type BlogPost, posts } from "@/lib/blog/posts"
+
 const chunkBytes = 1024 * 1024
 
 const refusedNames: ReadonlyArray<readonly [RegExp, string]> = [
@@ -84,7 +86,7 @@ async function contains(
       const window = carried + buffer.subarray(0, bytesRead).toString("latin1")
       const found = markers.find((marker) => window.includes(marker))
       if (found !== undefined) return found
-      carried = window.slice(-overlap)
+      carried = window.slice(Math.max(0, window.length - overlap))
     }
   } finally {
     await handle.close()
@@ -124,4 +126,31 @@ export async function exportPrivacyProblems(
     if (marked) problems.push({ path, reason: marked[1] })
   }
   return problems
+}
+
+export async function assertHiddenArticleSlugsAreScoped(
+  root: string,
+  source: readonly BlogPost[] = posts
+): Promise<void> {
+  const hidden = source.filter((post) => post.hidden).map(({ slug }) => slug)
+  if (hidden.length === 0) return
+
+  for (const { path, kind } of await entries(root)) {
+    if (kind !== "file" || path === "_headers") continue
+    const outside = hidden.filter(
+      (slug) =>
+        path !== `blog/${slug}.html` &&
+        path !== `blog/${slug}.txt` &&
+        !path.startsWith(`blog/${slug}/`) &&
+        path !== `posts/${slug}.txt` &&
+        !path.startsWith(`posts/${slug}/`)
+    )
+    if (outside.length === 0) continue
+    const disclosed =
+      outside.find((slug) => path.includes(slug)) ??
+      (await contains(join(root, path), outside))
+    if (disclosed) {
+      throw new Error(`${path} exposes the hidden article slug ${disclosed}.`)
+    }
+  }
 }

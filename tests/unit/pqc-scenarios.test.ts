@@ -2,8 +2,15 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
+import type { BlogPost } from "@/lib/blog/posts"
+import type * as blogPosts from "@/lib/blog/posts"
+import {
+  articleProofHref,
+  articleProofSignatureHref,
+  articleProofStatement,
+} from "@/lib/manifest/article-proof"
 import { buildManifestText } from "@/lib/manifest/manifest-text"
 import { planActivation } from "@/lib/pqc/ceremony"
 import { type Evaluation, evaluate } from "@/lib/pqc/evaluate"
@@ -31,6 +38,26 @@ import {
   VerifierUnavailableError,
 } from "@/lib/pqc/verifier-types"
 import { buildCanaryPlaintext } from "@/lib/renew/canary-text"
+
+const registry = vi.hoisted(() => ({
+  listed: {
+    slug: "a-post",
+    title: "Listed fixture",
+    description: "An article fixture.",
+    date: "2026-12-01",
+    href: "/blog/a-post",
+  } satisfies BlogPost,
+  hidden: undefined as BlogPost | undefined,
+}))
+
+vi.mock("@/lib/blog/posts", async (importOriginal) => ({
+  ...(await importOriginal<typeof blogPosts>()),
+  get posts() {
+    return registry.hidden === undefined
+      ? [registry.listed]
+      : [registry.listed, registry.hidden]
+  },
+}))
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
@@ -818,6 +845,7 @@ describe("verification limits", () => {
 describe("build gate", () => {
   const dirs: string[] = []
   afterEach(async () => {
+    registry.hidden = undefined
     for (const dir of dirs.splice(0))
       await rm(dir, { recursive: true, force: true })
   })
@@ -857,6 +885,60 @@ describe("build gate", () => {
     )
     expect(result.ok).toBe(true)
     expect(result.epoch).toBe(1)
+  })
+
+  it("refuses an unsigned hidden fixture and accepts its complete proof", async () => {
+    const post: BlogPost = {
+      slug: "hidden-fixture",
+      title: "Hidden fixture",
+      description: "An article fixture.",
+      date: "2026-12-01",
+      href: "/blog/hidden-fixture",
+      hidden: true,
+    }
+    registry.hidden = post
+    const { files, plan } = await activatedSite()
+    const proof = articleProofHref(post)
+
+    const missing = await runGate(
+      await materialize(files),
+      plan.policy,
+      checker(),
+      now
+    )
+    expect(missing.ok).toBe(false)
+    expect(missing.findings).toContainEqual(
+      expect.objectContaining({ code: "ARTIFACT_MISSING", subject: proof })
+    )
+
+    const wrapper = clearsigned(
+      classical,
+      articleProofStatement(
+        "https://fiona.sm/blog/hidden-fixture",
+        "1".repeat(64)
+      ),
+      plan.policy.policy.issued
+    )
+    files.set(proof, wrapper)
+    files.set(
+      articleProofSignatureHref(post, "composite"),
+      sign(composite, wrapper)
+    )
+    files.set(
+      articleProofSignatureHref(post, "hash-based"),
+      sign(hashBased, wrapper)
+    )
+
+    const signed = await runGate(
+      await materialize(files),
+      plan.policy,
+      checker(),
+      now
+    )
+    expect(signed.ok).toBe(true)
+    expect(
+      signed.findings.filter(({ severity }) => severity === "error")
+    ).toEqual([])
   })
 
   it("fails when the site publishes a policy beyond the pinned epoch", async () => {

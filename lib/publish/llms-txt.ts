@@ -30,7 +30,7 @@ export type LlmsTxtInput = {
 
 export function buildLlmsTxt(input: LlmsTxtInput): string {
   const url = (href: string): string => `${input.siteOrigin}${href}`
-  const { posts } = input
+  const posts = postsLatestFirst(input.posts)
   const lines = [
     `# ${input.name}`,
     "",
@@ -86,7 +86,7 @@ export function buildLlmsTxt(input: LlmsTxtInput): string {
 
   if (posts.length > 0) {
     lines.push("", "## Posts", "")
-    for (const post of postsLatestFirst(posts)) {
+    for (const post of posts) {
       const sha256 = input.digests?.get(post.slug)
       const citation =
         sha256 === undefined

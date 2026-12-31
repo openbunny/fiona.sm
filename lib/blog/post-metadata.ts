@@ -23,6 +23,7 @@ export function postMetadata(slug: string): Metadata {
 
   return {
     title: post.title,
+    ...(post.hidden ? { robots: { index: false } } : {}),
     description: post.description,
     alternates: {
       canonical: post.href,

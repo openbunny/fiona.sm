@@ -12,6 +12,7 @@ import {
 } from "@/cli/shared/signing"
 import { canary } from "@/lib/canary/canary"
 import { manifestEnforcementEnabled } from "@/lib/manifest/manifest-policy"
+import { signArticleProof } from "@/lib/manifest/article-proof-sign"
 import { writeArticleTexts } from "@/lib/manifest/article-archive"
 import { generateManifest } from "@/lib/manifest/manifest-generate"
 import {
@@ -164,6 +165,39 @@ selectedCommand("sign")
     }
   )
 
+selectedCommand("sign-article")
+  .argument("<slug>", "Hidden article slug")
+  .description("Clearsign a hidden article's URL and normalized text digest")
+  .option("--build-output <dir>", "Directory of built blog pages")
+  .option("--expected-sha256 <hex>", "SHA-256 of the reviewed unsigned proof")
+  .option("--dry-run", "Print the unsigned article proof without signing")
+  .action(
+    async (
+      slug: string,
+      options: SigningOptions & {
+        buildOutput?: string
+        expectedSha256?: string
+        dryRun?: boolean
+      }
+    ) => {
+      try {
+        printResult(
+          await signArticleProof({
+            ...options,
+            slug,
+            buildOutputDir:
+              options.buildOutput ??
+              defaultBuildOutputDir(options.candidateRoot),
+            dryRun: options.dryRun === true,
+            logger: log,
+          })
+        )
+      } catch (error) {
+        exitWithError(log, error)
+      }
+    }
+  )
+
 selectedCommand("verify")
   .description(
     "Recompute built article hashes and compare them against the manifest and the published .txt files"
@@ -228,7 +262,9 @@ selectedCommand("verify")
       }
 
       if (result.messages.length === 0) {
-        log.success("Every published post matches the signed manifest.")
+        log.success(
+          "Every article matches its signed manifest entry or individual proof."
+        )
       }
 
       for (const message of result.messages) {

@@ -46,14 +46,15 @@ describe("sitemap", () => {
     expect(new Set(urls()).size).toBe(urls().length)
   })
 
-  it("lists every post, dated by its latest edit", () => {
+  it("lists each listed post by its latest edit and omits hidden posts", () => {
     const entries = sitemap()
 
     for (const post of posts) {
-      expect(
-        entries.find((entry) => entry.url === `https://fiona.sm${post.href}`)
-          ?.lastModified
-      ).toBe(postModifiedOn(post))
+      const entry = entries.find(
+        ({ url }) => url === `https://fiona.sm${post.href}`
+      )
+      if (post.hidden) expect(entry).toBeUndefined()
+      else expect(entry?.lastModified).toBe(postModifiedOn(post))
     }
   })
 

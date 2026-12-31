@@ -4,9 +4,11 @@ import { statementRenewBy } from "@/lib/canary-statement"
 import { errorMessage } from "@/lib/error-message"
 import { parseIsoDate, parseLongDate } from "@/lib/iso-date"
 import {
+  buildManifestText,
   parseManifestEntries,
   parseManifestFingerprint,
 } from "@/lib/manifest/manifest-text"
+import { asClearsignedBody } from "@/lib/openpgp-armor"
 import {
   parseSecurityTxtFields,
   securityTxtHref,
@@ -74,7 +76,13 @@ const postManifest: SubjectCheck = (text, identity) => {
       `declares key ${declared}, not the classical identity ${identity.fingerprint}`
     )
   }
-  if (parseManifestEntries(text).length === 0) {
+  if (
+    parseManifestEntries(text).length === 0 &&
+    text.replace(/\r?\n$/u, "").replaceAll("\r\n", "\n") !==
+      asClearsignedBody(
+        buildManifestText({ fingerprint: declared, entries: [] })
+      )
+  ) {
     throw new Error("lists no posts")
   }
 }

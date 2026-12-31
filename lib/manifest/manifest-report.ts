@@ -15,6 +15,7 @@ export const manifestExitCode = {
   articleTextStray: 1024,
   archiveMissing: 2048,
   archiveCorrupt: 4096,
+  hiddenArticleProofInvalid: 8192,
 } as const
 
 function driftMessage(entry: PostDrift): string | undefined {

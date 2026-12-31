@@ -16,9 +16,11 @@ function backLinkLabel(
 export function Bibliography({
   items,
   cited,
+  anchorId = (id) => id,
 }: {
   readonly items: readonly Reference[]
   readonly cited: CollectedCitations
+  readonly anchorId?: (id: string, number: number) => string
 }): ReactElement {
   return (
     <ol className="flex flex-col gap-3 text-[1rem] leading-[1.7]">
@@ -31,8 +33,9 @@ export function Bibliography({
         }
         const number = cited.numberOf(id)
         const count = cited.occurrenceCount(id)
+        const anchor = anchorId(id, number)
         return (
-          <li key={id} id={`ref-${id}`}>
+          <li key={anchor} id={`ref-${anchor}`}>
             [{String(number)}] {reference.authors} ({String(reference.year)}).{" "}
             {reference.title}. {reference.venue}.
             {reference.url === undefined ? null : (
@@ -51,7 +54,10 @@ export function Bibliography({
             {Array.from({ length: Math.max(count, 1) }, (_value, index) => (
               <span key={index}>
                 {" "}
-                <a href={`#cite-${id}-${String(index + 1)}`} className="link">
+                <a
+                  href={`#cite-${anchor}-${String(index + 1)}`}
+                  className="link"
+                >
                   <span className="sr-only">
                     {backLinkLabel(number, index + 1, count)}
                   </span>

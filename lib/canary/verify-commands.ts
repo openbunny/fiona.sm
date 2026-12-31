@@ -27,12 +27,13 @@ export function signedFileSteps(
   fingerprint: string,
   file: string,
   what: string,
-  fingerprintComment: string
+  fingerprintComment: string,
+  filePath = file
 ): ReadonlyArray<CommandStep> {
   return [
     freshWorkspaceStep,
     {
-      command: `curl -fsS --fail-early -O ${base}/fiona.asc -O ${base}/${file}`,
+      command: `curl -fsS --fail-early -O ${base}/fiona.asc -O ${base}/${filePath}`,
       comment: `Fetch the public key and the ${what}; a failed download stops the command with an error.`,
     },
     {

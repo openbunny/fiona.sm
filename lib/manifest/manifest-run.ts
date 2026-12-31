@@ -1,3 +1,7 @@
+import { posts } from "@/lib/blog/posts"
+import { verifyHiddenArticle } from "@/lib/manifest/article-proof-gate"
+import { defaultArticleTextDir } from "@/lib/manifest/manifest-paths"
+
 import {
   evaluateManifestGate,
   type ManifestGateOptions,
@@ -22,11 +26,28 @@ export async function runManifestGate(
   options: ManifestRunOptions
 ): Promise<ManifestRunResult> {
   const state = await evaluateManifestGate(options)
+  const hidden = options.hiddenPosts ?? posts.filter((post) => post.hidden)
+  const failures =
+    state.kind === "verified"
+      ? (
+          await Promise.all(
+            hidden.map((post) =>
+              verifyHiddenArticle(
+                post,
+                options.buildOutputDir,
+                options.articleTextDir ?? defaultArticleTextDir(),
+                options.publicKeyArmor
+              )
+            )
+          )
+        ).filter((failure) => failure !== undefined)
+      : []
   return {
     exitCode: options.enforced
-      ? manifestStateExitCode(state)
+      ? manifestStateExitCode(state) |
+        (failures.length === 0 ? 0 : manifestExitCode.hiddenArticleProofInvalid)
       : manifestExitCode.clean,
-    messages: manifestStateMessages(state),
+    messages: [...manifestStateMessages(state), ...failures],
     enforced: options.enforced,
   }
 }

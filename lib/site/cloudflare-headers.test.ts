@@ -314,3 +314,39 @@ describe("cloudflareHeaders", () => {
     expect(headers.split("\n")).not.toContain("/static")
   })
 })
+
+describe("hidden article headers", () => {
+  it("applies noindex to articles, their separate forms and their assets", () => {
+    const rules = cloudflareHeaders([
+      "/blog/hidden",
+      "/blog/hidden/*",
+      "/blog/hidden.txt",
+      "/posts/hidden.txt",
+      "/posts/hidden/*",
+      "/downloads/hidden.md",
+      "/downloads/hidden.pdf",
+      "/img/hidden.webp",
+    ])
+    for (const path of [
+      "/blog/hidden",
+      "/blog/hidden/opengraph-image/digest",
+      "/blog/hidden/__next._tree.txt",
+      "/blog/hidden.txt",
+      "/posts/hidden.txt",
+      "/posts/hidden/digest.txt",
+      "/posts/hidden/proof.asc",
+      "/posts/hidden/proof.composite.sig",
+      "/posts/hidden/proof.hash-based.sig",
+      "/downloads/hidden.md",
+      "/downloads/hidden.pdf",
+      "/img/hidden.webp",
+    ]) {
+      expect(servedHeaders(rules, path).get("x-robots-tag")).toEqual([
+        "noindex",
+      ])
+    }
+    for (const path of ["/blog/visible", "/posts/visible.txt", "/robots.txt"]) {
+      expect(servedHeaders(rules, path).has("x-robots-tag")).toBe(false)
+    }
+  })
+})

@@ -38,14 +38,16 @@ export function CiteBlock({
         Cite this post
       </summary>
       <div className="mt-6 flex flex-col gap-3">
-        <p className={proseClass}>
-          Each form carries the SHA-256 above and the date the manifest holding
-          it was signed. Every revision stays published at{" "}
-          <code>/posts/{citation.post.slug}/&lt;sha-256&gt;.txt</code>, named by
-          its own digest, so a citation keeps resolving after the post is
-          revised and the reader can confirm the file is the text that was cited
-          by hashing it.
-        </p>
+        {citation.post.hidden ? null : (
+          <p className={proseClass}>
+            Each form carries the SHA-256 above and the date the manifest
+            holding it was signed. Every revision stays published at{" "}
+            <code>/posts/{citation.post.slug}/&lt;sha-256&gt;.txt</code>, named
+            by its own digest, so a citation keeps resolving after the post is
+            revised and the reader can confirm the file is the text that was
+            cited by hashing it.
+          </p>
+        )}
         <CitationForm label="Plain" text={plainCitation(citation)} />
         <CitationForm label="BibTeX" text={bibtexCitation(citation)} />
       </div>

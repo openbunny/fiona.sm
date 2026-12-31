@@ -49,6 +49,7 @@ describe("runManifestGate", () => {
       buildOutputDir: dir,
       articleTextDir,
       publishedSlugs: ["alpha"],
+      hiddenPosts: [],
       enforced: false,
     })
 
@@ -64,6 +65,7 @@ describe("runManifestGate", () => {
       buildOutputDir: dir,
       articleTextDir,
       publishedSlugs: ["alpha"],
+      hiddenPosts: [],
       enforced: true,
     })
 
@@ -91,6 +93,7 @@ describe("runManifestGate", () => {
       buildOutputDir: dir,
       articleTextDir,
       publishedSlugs: ["alpha"],
+      hiddenPosts: [],
       enforced: true,
     })
 
@@ -132,6 +135,7 @@ describe("runManifestGate", () => {
       buildOutputDir: dir,
       articleTextDir,
       publishedSlugs: ["alpha"],
+      hiddenPosts: [],
       enforced: true,
     })
 

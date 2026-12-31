@@ -14,11 +14,21 @@ export type BlogPost = {
   readonly description: string
   readonly date: string
   readonly updated?: string
+  readonly hidden?: boolean
   readonly href: string
   readonly relations?: readonly ArticleRelation[]
 }
 
 const published = [
+  {
+    slug: "fund-2",
+    title: "FUND 2 and the return on margin",
+    description:
+      "How FUND 2 plans a split across venues, manages each margin account and measures the return on capital in pair simulations.",
+    date: "2026-12-30",
+    href: "/blog/fund-2",
+    hidden: true,
+  },
   {
     slug: "coding-agent-harness",
     title: "A distributed harness for coding agents on n machines",
@@ -144,7 +154,9 @@ export const posts: readonly PublishedPost[] = published
 export function postsLatestFirst(
   source: readonly BlogPost[] = posts
 ): readonly BlogPost[] {
-  return source.toSorted((a, b) => b.date.localeCompare(a.date))
+  return source
+    .filter((post) => !post.hidden)
+    .toSorted((a, b) => b.date.localeCompare(a.date))
 }
 
 export type BannerPost = {
@@ -220,7 +232,12 @@ export const blogDescription =
 export const BLOG_POSTS_PER_PAGE = 15
 
 export function blogPageCount(source: readonly BlogPost[] = posts): number {
-  return Math.max(1, Math.ceil(source.length / BLOG_POSTS_PER_PAGE))
+  return Math.max(
+    1,
+    Math.ceil(
+      source.filter((post) => !post.hidden).length / BLOG_POSTS_PER_PAGE
+    )
+  )
 }
 
 export function blogPageHref(page: number): string {

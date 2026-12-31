@@ -1,9 +1,9 @@
 # The post content manifest
 
-`public/posts.asc` is a clearsigned list of SHA-256 hashes, one per published
-blog post, each paired with the post's slug. A signed commit attests to the
-source a post was written from; the manifest attests to the article text the
-owner built from it and signed.
+`public/posts.asc` is a clearsigned list of SHA-256 hashes, one per listed blog
+post, each paired with the post's slug. A signed commit attests to the source a
+post was written from; the manifest attests to the article text the owner built
+from it and signed.
 
 `public/posts/<slug>.txt` publishes, for each post, the exact string the
 manifest hashed, byte for byte, with no extra framing. The file itself is not
@@ -138,7 +138,60 @@ requires a new build and review.
    just build-cloudflare check-merge
    ```
 
-#### Preparing a successor's manifest
+### Signing a hidden article
+
+Set `hidden: true,` in its entry in `lib/blog/posts.ts`. The listed manifest
+excludes it. Its page links to an individual clearsigned proof at
+`/posts/<slug>/proof.asc`. The signed statement includes the canonical article
+URL and the SHA-256 of the same normalized article text that listed posts use.
+The deploy gate checks the proof, built text, plain-text copy, and current
+archive together. The active post-manifest policy supplies the same classical
+key and post-quantum signers for the individual proof. The public policy files
+carry no article proof paths.
+
+In the private checkout under the active policy, use the
+[frozen build](#freezing-the-article-html) and run manifest generation as above.
+It writes the hidden article's text and archive without adding either the slug
+or its digest to the listed manifest. Set `slug` to the entry's slug. Review the
+plaintext proof alongside the article text and set `reviewed_article_sha256` to
+the SHA-256 of `"$review/article-proof.txt"`.
+
+```bash
+bun run manifest sign-article "${slug:?}" --dry-run --signing-subkey "${selected_signer:?}" --build-output "${frozen_blog:?}" > "${review:?}/article-proof.txt"
+```
+
+**Owner only.** In the isolated owner shell, check the frozen HTML and sign the
+reviewed proof with the selected classical key.
+
+```bash
+(cd -- "${review:?}" && sha256sum -c html.sha256) && bun run manifest sign-article "${slug:?}" --signing-subkey "${selected_signer:?}" --expected-sha256 "${reviewed_article_sha256:?}" --build-output "${frozen_blog:?}"
+```
+
+Under the active post-quantum policy, prepare and review the owner signing
+commands for the proof. The program verifies the classical signature first and
+freezes the proof before printing commands. Run the reviewed program in the
+owner shell to create the detached signatures adjacent to the proof.
+
+```bash
+(set -C; bun run --silent pqc resign --site public --artifact "/posts/${slug:?}/proof.asc" --composite-key "${composite_key:?}" --hash-key "${hash_key:?}" > "${review:?}/resign-article.sh") && test -s "$review/resign-article.sh" && cat -- "$review/resign-article.sh"
+```
+
+```bash
+bash -euo pipefail "${review:?}/resign-article.sh"
+```
+
+Regenerate and re-sign `public/posts.asc` when the listed entries change,
+including when hiding a listed article or listing a hidden article. To unhide,
+remove the flag, include the article when regenerating the public manifest, and
+omit its former proof and sidecars from the assembled release. Keep the text and
+digest-named revisions. After assembly, verify both signing gates with the full
+release build.
+
+```bash
+just build-cloudflare check-merge
+```
+
+### Preparing a successor's manifest
 
 Before creating the successor wrappers,
 [freeze the HTML](#freezing-the-article-html) using the private checkout's
@@ -314,10 +367,10 @@ differs from the expected one); or `lib/blog/posts.ts` publishes no posts at
 all. The empty case fails rather than passing: a manifest and a `.txt` set with
 nothing to attest to verify nothing.
 
-Otherwise it recomputes every published post's hash from the build, compares it
-against the signed manifest, and separately checks each post's `<slug>.txt`
-against both the fresh build and the manifest entry, reporting distinct states
-that are never collapsed into one (`lib/manifest/manifest-gate.ts`):
+For listed posts it recomputes each hash from the build, compares it against the
+signed manifest, and separately checks each post's `<slug>.txt` against both the
+fresh build and the manifest entry, reporting distinct states that are never
+collapsed into one (`lib/manifest/manifest-gate.ts`):
 
 | State                 | Meaning                                                               |
 | --------------------- | --------------------------------------------------------------------- |
@@ -339,8 +392,8 @@ since only the manifest is signed:
 
 Every other entry under `public/posts/` is reported separately as a stray entry:
 an unpublished post's `.txt` file (the counterpart to `orphanInManifest`), any
-file other than a digest-named revision in an archive directory, a nested
-directory, and any symbolic link.
+file other than a digest-named revision or a hidden article proof or sidecar, a
+nested directory, and any symbolic link.
 
 A published post whose current digest has no archived revision at
 `public/posts/<slug>/<sha-256>.txt`, and an archived revision that no longer
@@ -350,26 +403,27 @@ hashes to the digest in its own file name, are reported as well
 The command's result is a bitwise combination of these codes, named in
 `manifestExitCode` in `lib/manifest/manifest-report.ts`:
 
-| Code | State                                                                                                |
-| ---- | ---------------------------------------------------------------------------------------------------- |
-| 0    | clean: every post, every post's article text file, and every archived revision matches               |
-| 1    | at least one post differs                                                                            |
-| 2    | at least one published post is missing from the manifest                                             |
-| 4    | at least one manifest entry is no longer published                                                   |
-| 8    | the signature does not verify against the expected key                                               |
-| 16   | the manifest exists but is not signed                                                                |
-| 32   | the manifest is missing entirely                                                                     |
-| 64   | the verifier itself failed (for example, the build output a published post needs is missing)         |
-| 128  | the published post list is empty                                                                     |
-| 256  | at least one published, manifested post has no committed `.txt` file                                 |
-| 512  | at least one committed `.txt` file is stale against the build, the manifest, or both                 |
-| 1024 | an entry under `public/posts/` is neither a published post's `<slug>.txt` nor `<slug>/<sha-256>.txt` |
-| 2048 | a published post's current digest has no archived revision at `public/posts/<slug>/<sha-256>.txt`    |
-| 4096 | an archived revision, published slug or not, does not hash to the digest in its own file name        |
+| Code | State                                                                                             |
+| ---- | ------------------------------------------------------------------------------------------------- |
+| 0    | clean: every post, every post's article text file, and every archived revision matches            |
+| 1    | at least one post differs                                                                         |
+| 2    | at least one published post is missing from the manifest                                          |
+| 4    | at least one manifest entry is no longer published                                                |
+| 8    | the signature does not verify against the expected key                                            |
+| 16   | the manifest exists but is not signed                                                             |
+| 32   | the manifest is missing entirely                                                                  |
+| 64   | the verifier itself failed (for example, the build output a published post needs is missing)      |
+| 128  | the published post list is empty                                                                  |
+| 256  | at least one published, manifested post has no committed `.txt` file                              |
+| 512  | at least one committed `.txt` file is stale against the build, the manifest, or both              |
+| 1024 | an entry under `public/posts/` is outside the allowed current text, archive, and proof paths      |
+| 2048 | a published post's current digest has no archived revision at `public/posts/<slug>/<sha-256>.txt` |
+| 4096 | an archived revision, published slug or not, does not hash to the digest in its own file name     |
+| 8192 | a hidden article proof or one of its text companions is missing, stale, or invalid                |
 
-Codes 1, 2, 4, 256, 512, 1024, 2048, and 4096 can combine (for example, 3 means
-both a differing post and one missing from the manifest); 8, 16, 32, and 128
-each replace the per-post checks entirely.
+Codes 1, 2, 4, 256, 512, 1024, 2048, 4096, and 8192 can combine (for example, 3
+means both a differing post and one missing from the manifest); 8, 16, 32, and
+128 each replace the per-post checks entirely.
 
 These codes are `ManifestRunResult.exitCode`, which anything that imports
 `lib/manifest/manifest-run.ts` reads directly. A process exit status is one

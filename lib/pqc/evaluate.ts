@@ -1,3 +1,8 @@
+import type { BlogPost } from "@/lib/blog/posts"
+import {
+  articleProofDigest,
+  hiddenProofArtifact,
+} from "@/lib/manifest/article-proof"
 import { binaryFromPublicKey } from "@/lib/openpgp-armor"
 import { wkdKeyHref } from "@/lib/publish/wkd"
 import {
@@ -67,6 +72,7 @@ export type EvaluationInput = {
   readonly checker: Checker
   readonly now: Date
   readonly state?: VerifierState | undefined
+  readonly hiddenArticles?: readonly BlogPost[]
 }
 
 class Collector {
@@ -499,9 +505,10 @@ async function checkSubject(
   classical: CertifiedIdentity,
   policy: TrustPolicy,
   input: EvaluationInput,
-  out: Collector
+  out: Collector,
+  article?: BlogPost
 ) {
-  if (!hasSubjectCheck(path)) {
+  if (article === undefined && !hasSubjectCheck(path)) {
     out.error(
       "UNSUPPORTED_ARTIFACT",
       path,
@@ -518,6 +525,14 @@ async function checkSubject(
       path,
       `not a clearsigned statement: ${String(error)}`
     )
+    return
+  }
+  if (article !== undefined) {
+    try {
+      articleProofDigest(cleartext, new URL(article.href, policy.origin).href)
+    } catch (error) {
+      out.error("WRONG_SUBJECT", path, String(error))
+    }
     return
   }
   const problem = subjectProblem(path, cleartext, {
@@ -632,7 +647,14 @@ async function verifyArtifacts(
       )
     }
   }
-  for (const artifact of policy.artifacts) {
+  const subjects = [
+    ...policy.artifacts.map((artifact) => ({ artifact, article: undefined })),
+    ...(input.hiddenArticles ?? []).map((article) => ({
+      artifact: hiddenProofArtifact(policy, article),
+      article,
+    })),
+  ]
+  for (const { artifact, article } of subjects) {
     const check: ArtifactCheck = {
       signatures: "unverified",
       statement: "unchecked",
@@ -689,7 +711,8 @@ async function verifyArtifacts(
           classical,
           policy,
           input,
-          out
+          out,
+          article
         )) ?? null
       check.statement = out.errorCount === errorsBefore ? "valid" : "invalid"
     }
